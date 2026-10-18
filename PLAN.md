@@ -158,6 +158,17 @@ The repository implements the 4-layer N-tier architecture defined in ADR-007. Ev
 
 ## 7. Roadmap and status
 
+### "Midnight" dark theme for editing — 2026-10-17 (Claude)
+
+The user asked for a Visual Studio-like editing look in a darker, opaque blue-black. The whole dark palette in
+`workbench.css` moved down (editor `#0E1219`), syntax uses the VS Code Dark+ hues, the caret line has a hairline
+frame, line numbers are quiet grey, menus use a deep-blue focus row, the editor's right-click menu gained Select
+All and an empty-clipboard Paste state, and Find/Replace is a floating card over the top-right of the code. The
+light theme is unchanged. Recorded as the "Midnight" addendum to ADR-012 and in `docs/branding.md`. The
+design smoke now also captures the find card and the context menu (`find-*`, `context-menu-*`). Offline
+`mvn install` green; design and visual smokes pass. README captures in `docs/images/` still show the previous
+palette.
+
 ### Patterns leave other programs out of the build — 2026-10-14 (Claude)
 
 Reported in use: Mastermind (`modules = ["src/*.asm"]`) failed with twelve *CS unreachable from current segment*

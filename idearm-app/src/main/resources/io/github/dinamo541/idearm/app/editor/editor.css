@@ -29,7 +29,9 @@
 .workbench .idearm-code-area .number, .workbench .code-minimap .minimap-number { -fx-fill: -wb-token-number; }
 .workbench .idearm-code-area .string, .workbench .code-minimap .minimap-string { -fx-fill: -wb-token-string; }
 .workbench .idearm-code-area .comment, .workbench .code-minimap .minimap-comment { -fx-fill: -wb-token-comment; }
-.workbench .idearm-code-area .comment { -fx-font-style: italic; }
+/* Upright, as in Dark+: the green alone sets comments apart. */
+.workbench .idearm-code-area .comment { -fx-font-style: normal; }
+.workbench.light .idearm-code-area .comment { -fx-font-style: italic; }
 .workbench .idearm-code-area .label, .workbench .code-minimap .minimap-label { -fx-fill: -wb-token-label; }
 
 .idearm-code-area {
@@ -117,21 +119,21 @@
     -fx-font-size: 13.5px;
 }
 .workbench .idearm-code-area .paragraph-box { -fx-padding: 1.5 0; }
-.workbench .idearm-code-area .paragraph-box:has-caret { -fx-background-color: -wb-current-line; }
+/* The caret line gets a hairline frame, as in Visual Studio, rather than a fill that competes with the selection. */
+.workbench .idearm-code-area .paragraph-box:has-caret {
+    -fx-background-color: -wb-current-line-border, -wb-current-line;
+    -fx-background-insets: 0, 1 0 1 0;
+}
 .workbench .idearm-code-area .lineno, .workbench .idearm-compound-gutter {
     -fx-background-color: -wb-editor;
     -fx-border-width: 0;
-    -fx-text-fill: -color-fg-subtle;
+    -fx-text-fill: -wb-line-number;
     -fx-font-style: normal;
     -fx-font-family: "JetBrains Mono";
     -fx-font-size: 12px;
 }
-.workbench .idearm-code-area .paragraph-box:has-caret .lineno {
-    -fx-text-fill: -color-accent-fg;
-    -fx-font-weight: bold;
-}
-.workbench .idearm-code-area .caret { -fx-stroke: -color-accent-fg; -fx-stroke-width: 2; }
-.workbench.light .idearm-code-area .caret { -fx-stroke: -color-accent-emphasis; }
+.workbench .idearm-code-area .paragraph-box:has-caret .lineno { -fx-text-fill: -wb-line-number-active; }
+.workbench .idearm-code-area .caret { -fx-stroke: -wb-caret; -fx-stroke-width: 2; }
 .workbench .idearm-code-area .selection {
     -fx-fill: -wb-selection;
     -fx-stroke: -wb-selection;
@@ -142,8 +144,8 @@
 }
 .workbench .code-minimap { -fx-background-color: -wb-editor; -fx-border-color: transparent transparent transparent -color-border-muted; -fx-border-width: 0 0 0 1; }
 .workbench .minimap-viewport {
-    -fx-background-color: rgba(108, 182, 255, 0.10);
-    -fx-border-color: rgba(108, 182, 255, 0.28);
+    -fx-background-color: rgba(86, 156, 214, 0.10);
+    -fx-border-color: rgba(86, 156, 214, 0.26);
     -fx-border-width: 1;
     -fx-background-radius: 3;
     -fx-border-radius: 3;

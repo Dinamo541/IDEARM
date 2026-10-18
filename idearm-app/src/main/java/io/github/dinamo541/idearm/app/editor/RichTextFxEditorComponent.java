@@ -19,6 +19,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -110,13 +111,17 @@ public final class RichTextFxEditorComponent implements EditorComponent {
 
         this.scrollPane = new VirtualizedScrollPane<>(codeArea);
         this.actions = new EditorActions(codeArea, () -> this.localization);
-        this.editorRoot = new javafx.scene.layout.BorderPane(scrollPane);
+        // Find/Replace floats over the top-right of the code, as in VS Code, instead of pushing the text down.
+        var searchBar = actions.searchBar();
+        var codeStack = new StackPane(scrollPane, searchBar);
+        StackPane.setAlignment(searchBar, Pos.TOP_RIGHT);
+        StackPane.setMargin(searchBar, new javafx.geometry.Insets(0, 18, 0, 0));
+        this.editorRoot = new javafx.scene.layout.BorderPane(codeStack);
         this.editorRoot.getStyleClass().add("editor-root");
         this.minimap = new CodeMinimap(codeArea);
         this.minimap.setLocalization(localization);
         this.minimap.managedProperty().bind(minimap.visibleProperty());
         this.editorRoot.setRight(minimap);
-        this.editorRoot.setTop(actions.searchBar());
         this.editorRoot.getStylesheets().add(
                 Objects.requireNonNull(getClass().getResource("editor.css"), "editor.css not found").toExternalForm()
         );
@@ -248,25 +253,21 @@ public final class RichTextFxEditorComponent implements EditorComponent {
                 menu.getItems().addAll(showAcademic, goToDef, findRefs, new SeparatorMenuItem());
             }
 
-            var cutItem = new MenuItem();
-            cutItem.textProperty().bind(localization.text("editor.command.cut"));
-            cutItem.setAccelerator(new KeyCodeCombination(KeyCode.X, KeyCombination.SHORTCUT_DOWN));
-            cutItem.setOnAction(e -> actions.execute(EditorCommand.CUT));
-
-            var copyItem = new MenuItem();
-            copyItem.textProperty().bind(localization.text("editor.command.copy"));
-            copyItem.setAccelerator(new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN));
-            copyItem.setOnAction(e -> actions.execute(EditorCommand.COPY));
-
-            var pasteItem = new MenuItem();
-            pasteItem.textProperty().bind(localization.text("editor.command.paste"));
-            pasteItem.setAccelerator(new KeyCodeCombination(KeyCode.V, KeyCombination.SHORTCUT_DOWN));
-            pasteItem.setOnAction(e -> actions.execute(EditorCommand.PASTE));
-
-            menu.getItems().addAll(cutItem, copyItem, pasteItem);
+            var pasteItem = commandItem(EditorCommand.PASTE);
+            pasteItem.setDisable(!Clipboard.getSystemClipboard().hasString());
+            menu.getItems().addAll(commandItem(EditorCommand.CUT), commandItem(EditorCommand.COPY), pasteItem,
+                    new SeparatorMenuItem(), commandItem(EditorCommand.SELECT_ALL));
             menu.show(codeArea, event.getScreenX(), event.getScreenY());
             event.consume();
         });
+    }
+
+    private MenuItem commandItem(EditorCommand command) {
+        var item = new MenuItem();
+        item.textProperty().bind(localization.text(command.key()));
+        item.setAccelerator(command.shortcut());
+        item.setOnAction(e -> actions.execute(command));
+        return item;
     }
 
     private void updateCompletionIfShowing() {

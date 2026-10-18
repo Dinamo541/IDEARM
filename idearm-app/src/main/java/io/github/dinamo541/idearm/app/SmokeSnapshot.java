@@ -91,6 +91,35 @@ final class SmokeSnapshot {
                     completion.hide();
                 });
                 steps.add(() -> {
+                    if (model.getEditorArea().getActiveDocument().getEditor()
+                            instanceof io.github.dinamo541.idearm.app.editor.RichTextFxEditorComponent rfx)
+                        rfx.execute(io.github.dinamo541.idearm.app.editor.EditorCommand.REPLACE);
+                });
+                steps.add(() -> {
+                    save(stage, folder.resolve("find-" + suffix + ".png"));
+                    var editor = model.getEditorArea().getActiveDocument().getEditor();
+                    Event.fireEvent(editor.getNode().lookup("#editor-find"),
+                            new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false));
+                });
+                steps.add(() -> {
+                    var editor = model.getEditorArea().getActiveDocument().getEditor();
+                    if (!(editor instanceof io.github.dinamo541.idearm.app.editor.RichTextFxEditorComponent rfx)) return;
+                    var area = rfx.getCodeArea();
+                    int at = Math.max(0, area.getText().indexOf("mov"));
+                    var bounds = area.getCharacterBoundsOnScreen(at, at + 1).orElseThrow();
+                    var local = area.screenToLocal(bounds.getMinX() + 2, bounds.getMinY() + 2);
+                    Event.fireEvent(area, new javafx.scene.input.ContextMenuEvent(
+                            javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED, local.getX(), local.getY(),
+                            bounds.getMinX() + 2, bounds.getMinY() + 2, false, null));
+                    var menu = javafx.stage.Window.getWindows().stream()
+                            .filter(javafx.scene.control.ContextMenu.class::isInstance)
+                            .filter(javafx.stage.Window::isShowing).findFirst();
+                    require(menu.isPresent(), "Editor context menu");
+                    menu.get().getScene().getRoot().applyCss();
+                    saveImage(menu.get().getScene().snapshot(null), folder.resolve("context-menu-" + suffix + ".png"));
+                    menu.get().hide();
+                });
+                steps.add(() -> {
                     var hover = new io.github.dinamo541.idearm.app.editor.HoverCardPopup();
                     hover.showHover(model.getEditorArea().getActiveDocument().getEditor().getNode(),
                             stage.getX() + 380, stage.getY() + 160,

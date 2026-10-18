@@ -116,3 +116,29 @@ Verification: the app module's tests pass under Xvfb (203 tests, 15 skipped), in
 the new palette values. The design smoke passes with 90 captures; the four theme/language combinations,
 welcome, debugger, consoles, dialogs, palette, hover and completion popups, Academic Center and the 800 × 600
 compact layout were inspected in both themes.
+
+## Addendum: "Midnight" dark refresh — 2026-10-17
+
+The user asked for editing to look like Visual Studio, but darker: an opaque blue close to grey-black, clean and
+minimal, with care for everything touched while editing. The structure and the light theme are unchanged; only
+the dark tokens and a few editing rules move.
+
+- **Whole dark palette.** Every dark surface drops towards blue-black while keeping the four layers: rail
+  `#07090D`, sidebar `#0B0E14`, editor `#0E1219`, raised `#141A23`; borders and hover tones follow. The brand
+  blue stays the accent for buttons, focus and the active tab stripe.
+- **VS Code Dark+ syntax.** Instructions `#569CD6`, registers `#4EC9B0`, directives `#C586C0`, numbers
+  `#B5CEA8`, strings `#CE9178`, labels `#DCDCAA`, comments `#6A9955` and no longer italic. The minimap follows.
+- **Editing surface.** The caret line carries a hairline frame instead of a fill; line numbers are a quiet grey
+  with the current one near-white rather than bold blue; the caret is a soft light blue; the selection is a deep
+  `#1D3A5F` with the rounded edges it already had. New tokens: `-wb-caret`, `-wb-line-number`,
+  `-wb-line-number-active`, `-wb-current-line-border`, `-wb-menu-focus` (light equivalents keep its look).
+- **Menus.** Context and menu-bar menus are a quiet card with a deep-blue row under the pointer instead of the
+  bright accent bar. The editor's right-click menu gains Select All and disables Paste on an empty clipboard.
+- **Floating Find/Replace.** The search bar is now a compact card hanging over the top-right of the code, as in
+  VS Code, so opening it no longer pushes the text down.
+- Completion and hover popups share the menus' border and shadow; the selected completion uses the selection blue.
+- **Fix found on the way.** A popup inherits CSS from its owner node, so the editor's right-click menu was set in
+  JetBrains Mono; menus now name Inter themselves. The design smoke adds `find-*` and `context-menu-*` captures.
+
+Verification: full offline `mvn install` green (app module: 210 tests, 1 skipped); the design and visual smokes
+pass, and the dark captures of the editor, selection, completion, hover, find card and context menu were inspected.

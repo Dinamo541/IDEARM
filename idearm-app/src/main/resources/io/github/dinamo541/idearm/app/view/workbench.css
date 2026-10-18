@@ -22,60 +22,67 @@
     -wb-brand-mint: #79efd2;
     -wb-brand-gradient: linear-gradient(to right, #52d6ef 0%, #3976f6 100%);
 
-    /* Surfaces */
-    -wb-rail: #0c1018;
-    -wb-sidebar: #10151f;
-    -wb-editor: #141a25;
-    -wb-raised: #1a2130;
-    -wb-input: #182030;
-    -wb-hover: #1f2838;
-    -wb-pressed: #273246;
-    -wb-selection: #1c3a66;
-    -wb-selection-muted: #1a2a44;
-    -wb-current-line: #182030;
+    /* Surfaces: "Midnight", an opaque blue-black in the manner of Visual Studio's dark theme. */
+    -wb-rail: #07090d;
+    -wb-sidebar: #0b0e14;
+    -wb-editor: #0e1219;
+    -wb-raised: #141a23;
+    -wb-input: #11161e;
+    -wb-hover: #18202b;
+    -wb-pressed: #202a38;
+    -wb-selection: #1d3a5f;
+    -wb-selection-muted: #152437;
+    -wb-current-line: #121823;
+    -wb-current-line-border: #1a2230;
     -wb-strong: #f4f7fc;
-    -wb-border-strong: #364158;
-    -wb-shadow: rgba(0, 0, 0, 0.55);
+    -wb-border-strong: #2a3444;
+    -wb-shadow: rgba(0, 0, 0, 0.65);
+
+    /* Editing: caret, gutter and the focused menu row, kept calm next to the code. */
+    -wb-caret: #aecbfa;
+    -wb-line-number: #5c687b;
+    -wb-line-number-active: #c6cfdc;
+    -wb-menu-focus: #1d3a5f;
 
     /* Status bar */
-    -wb-status: #0c1018;
-    -wb-status-fg: #8d99ae;
+    -wb-status: #07090d;
+    -wb-status-fg: #8590a2;
     -wb-status-debug: #c8641e;
     -wb-status-debug-fg: #ffffff;
 
-    /* Syntax: one hue per token family, tuned for the navy canvas. */
-    -wb-token-keyword: #6cb6ff;
-    -wb-token-register: #79e6cf;
-    -wb-token-directive: #c79bf2;
-    -wb-token-number: #f5a97f;
-    -wb-token-string: #a6da95;
-    -wb-token-comment: #66748c;
-    -wb-token-label: #ffd479;
+    /* Syntax: the VS Code Dark+ hues, one per token family. */
+    -wb-token-keyword: #569cd6;
+    -wb-token-register: #4ec9b0;
+    -wb-token-directive: #c586c0;
+    -wb-token-number: #b5cea8;
+    -wb-token-string: #ce9178;
+    -wb-token-comment: #6a9955;
+    -wb-token-label: #dcdcaa;
     -wb-icon-folder: #e3b660;
     -wb-icon-folder-open: #f0c674;
     -wb-icon-assembly: #52c6ff;
 
     /* AtlantaFX semantic tokens, shared by every control the theme draws. */
-    -color-bg-default: #141a25;
-    -color-bg-subtle: #10151f;
-    -color-bg-inset: #0c1018;
-    -color-bg-overlay: #1a2130;
-    -color-fg-default: #d5ddea;
-    -color-fg-muted: #8d99ae;
-    -color-fg-subtle: #5d6a80;
+    -color-bg-default: #0e1219;
+    -color-bg-subtle: #0b0e14;
+    -color-bg-inset: #07090d;
+    -color-bg-overlay: #141a23;
+    -color-fg-default: #d4d9e1;
+    -color-fg-muted: #8590a2;
+    -color-fg-subtle: #5c687b;
     -color-fg-emphasis: #ffffff;
-    -color-border-default: #283246;
-    -color-border-muted: #1c2432;
-    -color-border-subtle: #1c2432;
+    -color-border-default: #1f2733;
+    -color-border-muted: #161c26;
+    -color-border-subtle: #161c26;
     -color-accent-emphasis: #3976f6;
     -color-accent-fg: #6cb6ff;
-    -color-accent-muted: #24467e;
-    -color-accent-subtle: #162a4a;
-    -color-neutral-emphasis: #5d6a80;
-    -color-neutral-muted: #283246;
-    -color-neutral-subtle: #1f2838;
+    -color-accent-muted: #1f3d6b;
+    -color-accent-subtle: #121f33;
+    -color-neutral-emphasis: #5c687b;
+    -color-neutral-muted: #1f2733;
+    -color-neutral-subtle: #18202b;
     -color-neutral-fg: #c3ccdb;
-    -color-chart-6: #79e6cf;
+    -color-chart-6: #4ec9b0;
     -color-success-fg: #4fd69c;
     -color-success-emphasis: #1f9d68;
     -color-success-muted: #1d5c42;
@@ -89,9 +96,9 @@
     -color-danger-muted: #6a2530;
     -color-danger-subtle: #3a1820;
 
-    -fx-base: #141a25;
-    -fx-background: #141a25;
-    -fx-control-inner-background: #141a25;
+    -fx-base: #0e1219;
+    -fx-background: #0e1219;
+    -fx-control-inner-background: #0e1219;
     -fx-accent: #3976f6;
     -fx-focus-color: #3976f6;
     -fx-faint-focus-color: transparent;
@@ -109,9 +116,15 @@
     -wb-selection: #d6e5fd;
     -wb-selection-muted: #e6eefc;
     -wb-current-line: #f4f7fc;
+    -wb-current-line-border: #eef1f6;
     -wb-strong: #0b1220;
     -wb-border-strong: #b9c3d3;
     -wb-shadow: rgba(23, 35, 60, 0.18);
+
+    -wb-caret: #2f6fed;
+    -wb-line-number: #9aa3b2;
+    -wb-line-number-active: #1e2633;
+    -wb-menu-focus: #2f6fed;
 
     -wb-status: #edf0f5;
     -wb-status-fg: #576275;
@@ -600,13 +613,31 @@
 .workbench .text-area:focused { -fx-effect: null; }
 .bottom-panel .text-area { -fx-border-width: 0; }
 .bottom-panel .text-area .content { -fx-padding: 10 16; }
+/* Find/Replace: a compact card hanging from the tab strip over the top-right of the code, as in VS Code. */
 .editor-search {
-    -fx-padding: 8 12;
-    -fx-spacing: 6;
+    -fx-padding: 6 8;
+    -fx-spacing: 4;
     -fx-background-color: -wb-raised;
-    -fx-border-color: transparent transparent -color-border-default transparent;
-    -fx-effect: dropshadow(gaussian, -wb-shadow, 10, 0, 0, 3);
+    -fx-border-color: transparent -wb-border-strong -wb-border-strong -wb-border-strong;
+    -fx-border-width: 0 1 1 1;
+    -fx-background-radius: 0 0 8 8;
+    -fx-border-radius: 0 0 8 8;
+    -fx-effect: dropshadow(gaussian, -wb-shadow, 16, 0.15, 0, 4);
 }
+.workbench .editor-search .text-field { -fx-padding: 4 8; -fx-background-radius: 5; -fx-border-radius: 5; -fx-font-size: 12.5px; }
+.workbench .editor-search .text-field:focused { -fx-effect: null; }
+.workbench .editor-search .button {
+    -fx-padding: 4 8;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 5;
+    -fx-border-radius: 5;
+    -fx-font-size: 12px;
+    -fx-effect: null;
+}
+.workbench .editor-search .button:hover { -fx-background-color: -wb-hover; }
+.workbench .editor-search .button:pressed { -fx-background-color: -wb-pressed; }
+.workbench .editor-search-count { -fx-text-fill: -color-fg-muted; -fx-font-size: 11.5px; -fx-padding: 0 4; }
 .workbench .shortcut-hint { -fx-text-fill: -color-fg-subtle; -fx-font-size: 11px; }
 
 /* ───────────────────────────── Lists and tables ───────────────────────────── */
@@ -1044,22 +1075,28 @@
 .academic-flag-eff.eff-unaffected { -fx-text-fill: -color-fg-subtle; }
 
 /* ───────────────────────────── Menus, popups and tooltips ───────────────────────────── */
+/* Visual Studio-style menus: a quiet card, and a deep-blue row under the pointer instead of a bright accent bar. */
 .workbench .context-menu, .workbench.context-menu {
     -fx-background-color: -wb-raised;
-    -fx-border-color: -wb-border-strong;
+    -fx-border-color: -color-border-default;
     -fx-border-width: 1;
-    -fx-padding: 5;
-    -fx-background-radius: 9;
-    -fx-border-radius: 9;
-    -fx-effect: dropshadow(gaussian, -wb-shadow, 20, 0.15, 0, 6);
+    -fx-padding: 4;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, -wb-shadow, 24, 0.2, 0, 8);
+    /* A popup inherits from its owner node, so the editor's menu would otherwise be set in JetBrains Mono. */
+    -fx-font-family: "Inter";
+    -fx-font-size: 13px;
 }
-.workbench .menu-item { -fx-padding: 6 12; -fx-background-radius: 6; }
+.workbench .menu-item { -fx-padding: 5 12; -fx-background-radius: 5; }
 .workbench .menu-item .label { -fx-text-fill: -color-fg-default; }
-.workbench .menu-item .accelerator-text { -fx-text-fill: -color-fg-subtle; -fx-font-size: 11.5px; }
-.workbench .menu-item:focused { -fx-background-color: -color-accent-emphasis; }
-.workbench .menu-item:focused .label, .workbench .menu-item:focused .accelerator-text { -fx-text-fill: white; }
+.workbench .menu-item .accelerator-text { -fx-text-fill: -color-fg-muted; -fx-font-size: 11.5px; }
+.workbench .menu-item:focused { -fx-background-color: -wb-menu-focus; }
+.workbench .menu-item:focused .label { -fx-text-fill: white; }
+.workbench .menu-item:focused .accelerator-text { -fx-text-fill: derive(white, -12%); }
 .workbench .menu-item:focused .workbench-icon { -wb-icon-color: white; }
-.workbench .menu-item:disabled .label { -fx-opacity: 0.45; }
+.workbench .menu-item:disabled .label, .workbench .menu-item:disabled .accelerator-text { -fx-opacity: 0.4; }
+.workbench .menu-item:disabled .workbench-icon { -fx-opacity: 0.4; }
 .workbench .menu > .right-container > .arrow, .workbench .menu-item > .right-container > .arrow { -fx-background-color: -color-fg-muted; }
 .workbench .menu-item:focused > .right-container > .arrow { -fx-background-color: white; }
 .workbench .context-menu .separator { -fx-padding: 4 6; }
@@ -1081,11 +1118,11 @@
 /* Editor hover card and completion list: popups drawn with the workbench tokens. */
 .hover-card {
     -fx-background-color: -wb-raised;
-    -fx-border-color: -wb-border-strong;
+    -fx-border-color: -color-border-default;
     -fx-border-width: 1;
     -fx-border-radius: 10;
     -fx-background-radius: 10;
-    -fx-effect: dropshadow(gaussian, -wb-shadow, 18, 0.12, 0, 6);
+    -fx-effect: dropshadow(gaussian, -wb-shadow, 24, 0.2, 0, 8);
 }
 .workbench .hover-card-title { -fx-font-family: "Inter SemiBold"; -fx-font-weight: normal; -fx-font-size: 13.5px; -fx-text-fill: -wb-strong; }
 .workbench .hover-card-section { -fx-font-family: "Inter SemiBold"; -fx-font-weight: normal; -fx-font-size: 11px; -fx-text-fill: -color-fg-muted; }
@@ -1125,12 +1162,12 @@
 
 .completion-list {
     -fx-background-color: -wb-raised;
-    -fx-border-color: -wb-border-strong;
+    -fx-border-color: -color-border-default;
     -fx-border-width: 1;
     -fx-border-radius: 10;
     -fx-background-radius: 10;
     -fx-padding: 4;
-    -fx-effect: dropshadow(gaussian, -wb-shadow, 18, 0.12, 0, 6);
+    -fx-effect: dropshadow(gaussian, -wb-shadow, 24, 0.2, 0, 8);
 }
 .workbench .completion-list > .virtual-flow > .clipped-container > .sheet > .list-cell {
     -fx-background-color: transparent;
@@ -1138,7 +1175,7 @@
     -fx-padding: 3 6;
 }
 .workbench .completion-list > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:hover { -fx-background-color: -wb-hover; }
-.workbench .completion-list > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected { -fx-background-color: -color-accent-subtle; }
+.workbench .completion-list > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected { -fx-background-color: -wb-selection; }
 .workbench .completion-label { -fx-font-family: "JetBrains Mono"; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: -wb-strong; }
 .workbench .completion-detail { -fx-font-size: 11px; -fx-text-fill: -color-fg-muted; }
 .workbench .completion-list .kind-badge { -fx-font-family: "JetBrains Mono"; -fx-font-weight: bold; -fx-font-size: 9px; -fx-padding: 1 5; -fx-background-radius: 4; -fx-min-width: 34; -fx-alignment: center; }

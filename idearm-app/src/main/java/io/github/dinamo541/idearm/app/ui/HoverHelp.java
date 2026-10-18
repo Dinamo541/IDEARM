@@ -21,8 +21,8 @@ public final class HoverHelp {
                     + "-fx-background-radius: 7; -fx-border-radius: 7; -fx-border-width: 1;"
                     + (light ? "-fx-background-color: #ffffff; -fx-text-fill: #1e2633; -fx-border-color: #b9c3d3;"
                             + "-fx-effect: dropshadow(gaussian, rgba(23, 35, 60, 0.18), 14, 0.1, 0, 4);"
-                    : "-fx-background-color: #1a2130; -fx-text-fill: #d5ddea; -fx-border-color: #364158;"
-                            + "-fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 14, 0.1, 0, 4);"));
+                    : "-fx-background-color: #141a23; -fx-text-fill: #d4d9e1; -fx-border-color: #2a3444;"
+                            + "-fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.65), 14, 0.1, 0, 4);"));
         });
         button.setTooltip(tip);
     }

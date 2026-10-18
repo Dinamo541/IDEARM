@@ -34,23 +34,26 @@ a JavaFX window icon cannot replace the icon embedded in that separate executabl
 
 ## Workbench palette and typography
 
-The workbench colours grow out of the mark (ADR-012, "Hexcore" addendum). Dark surfaces are tinted towards the
-navy field instead of neutral grey; the light theme uses the same hues on cool white. All values are tokens in
-`idearm-app/src/main/resources/io/github/dinamo541/idearm/app/view/workbench.css`.
+The workbench colours grow out of the mark (ADR-012, "Hexcore" and "Midnight" addenda). Dark surfaces are an
+opaque blue-black, in the manner of Visual Studio's dark theme; the light theme uses the brand hues on cool white.
+All values are tokens in `idearm-app/src/main/resources/io/github/dinamo541/idearm/app/view/workbench.css`.
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| `-wb-rail` | `#0C1018` | `#EDF0F5` | Title bar, activity bar, status bar |
-| `-wb-sidebar` | `#10151F` | `#F5F7FA` | Explorer, outline, panel headers |
-| `-wb-editor` | `#141A25` | `#FFFFFF` | Editor canvas and panels |
-| `-wb-raised` | `#1A2130` | `#FFFFFF` | Cards, menus, popups |
+| `-wb-rail` | `#07090D` | `#EDF0F5` | Title bar, activity bar, status bar |
+| `-wb-sidebar` | `#0B0E14` | `#F5F7FA` | Explorer, outline, panel headers |
+| `-wb-editor` | `#0E1219` | `#FFFFFF` | Editor canvas and panels |
+| `-wb-raised` | `#141A23` | `#FFFFFF` | Cards, menus, popups |
+| `-wb-selection` | `#1D3A5F` | `#D6E5FD` | Text selection, selected rows |
+| `-wb-menu-focus` | `#1D3A5F` | `#2F6FED` | Menu row under the pointer |
 | `-color-accent-emphasis` | `#3976F6` | `#2F6FED` | Primary buttons, focus, active markers (brand blue) |
 | `-color-accent-fg` | `#6CB6FF` | `#1D5FD6` | Accent text and icons |
 | `-wb-brand-gradient` | `#52D6EF` → `#3976F6` | same | Welcome title and dictionary mnemonic |
-| `-wb-token-register` | `#79E6CF` | `#0B7F72` | Registers (the mint monogram) |
 
-Syntax colours keep one hue per token family: instructions blue, registers mint, directives violet, numbers
-peach, strings green, labels amber and comments slate italic.
+Dark syntax colours are the VS Code Dark+ hues: instructions `#569CD6`, registers `#4EC9B0`, directives
+`#C586C0`, numbers `#B5CEA8`, strings `#CE9178`, labels `#DCDCAA` and comments `#6A9955` (upright). The light
+theme keeps its own one-hue-per-family set (instructions blue, registers teal, directives violet, numbers
+orange, strings green, labels amber, comments slate).
 
 The interface is set in **Inter** and code in **JetBrains Mono**. Both are bundled under the SIL Open Font
 License 1.1 in `idearm-app/src/main/resources/io/github/dinamo541/idearm/app/fonts/`, with their license files,
