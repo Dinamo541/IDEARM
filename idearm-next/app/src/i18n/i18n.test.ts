@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+
+import en from "./en.json";
+import es from "./es.json";
+import { translate } from "./index";
+
+const placeholders = (text: string) => [...text.matchAll(/\{\d+\}/g)].map((match) => match[0]).sort();
+
+describe("message bundles", () => {
+  it("define the same keys in English and Spanish", () => {
+    expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it("use the same placeholders in both languages", () => {
+    for (const [key, text] of Object.entries(en)) {
+      expect(placeholders((es as Record<string, string>)[key]), key).toEqual(placeholders(text));
+    }
+  });
+
+  it("leave no message empty", () => {
+    for (const bundle of [en, es]) {
+      for (const [key, text] of Object.entries(bundle)) expect(text.trim(), key).not.toBe("");
+    }
+  });
+});
+
+describe("translate", () => {
+  it("fills positional arguments", () => {
+    expect(translate("en", "status.caret", 3, 14)).toBe("Ln 3, Col 14");
+    expect(translate("es", "status.project.opened", "HELLO")).toBe("Se abrió HELLO");
+  });
+
+  it("keeps a placeholder that has no argument", () => {
+    expect(translate("en", "status.saved")).toBe("Saved {0}");
+  });
+});

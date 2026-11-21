@@ -1,0 +1,107 @@
+// Open documents as pure state transitions. The live text lives in the editor's models; this tracks which
+// documents are open, which one is active and whether each differs from what is on disk.
+
+/** What identifies a document: its project root (null outside a project) and its path. */
+export interface DocumentId {
+  projectRoot: string | null;
+  path: string;
+}
+
+export interface OpenDocument extends DocumentId {
+  key: string;
+  name: string;
+  encoding: string;
+  /** A new document that has no file yet; saving it asks where. */
+  untitled: boolean;
+  /** The text last read from or written to disk. */
+  savedText: string;
+  dirty: boolean;
+}
+
+export interface DocumentsState {
+  documents: OpenDocument[];
+  activeKey: string | null;
+}
+
+export function documentKey(id: DocumentId): string {
+  return `${id.projectRoot ?? ""}|${id.path}`;
+}
+
+export function fileName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path;
+}
+
+/** Slash-insensitive, case-insensitive comparison: tools report Windows paths in either spelling. */
+export function samePath(left: string, right: string): boolean {
+  const normalize = (path: string) => path.replace(/\\/g, "/").toLowerCase();
+  return normalize(left) === normalize(right);
+}
+
+/** Opens a document, or activates it when it is already open. */
+export function openDocument(
+  state: DocumentsState,
+  file: DocumentId & { text: string; encoding: string },
+): DocumentsState {
+  const key = documentKey(file);
+  if (state.documents.some((document) => document.key === key)) return { ...state, activeKey: key };
+  const opened: OpenDocument = {
+    key,
+    projectRoot: file.projectRoot,
+    path: file.path,
+    name: fileName(file.path),
+    encoding: file.encoding,
+    untitled: false,
+    savedText: file.text,
+    dirty: false,
+  };
+  return { documents: [...state.documents, opened], activeKey: key };
+}
+
+/** Opens an empty Assembly document named `untitled-N.asm`, with the first N that is free. */
+export function openUntitled(state: DocumentsState): DocumentsState {
+  const taken = new Set(state.documents.map((document) => document.path));
+  let number = 1;
+  while (taken.has(`untitled-${number}.asm`)) number++;
+  const opened = openDocument(state, { projectRoot: null, path: `untitled-${number}.asm`, text: "", encoding: "utf-8" });
+  return {
+    ...opened,
+    documents: opened.documents.map((document) => (document.key === opened.activeKey ? { ...document, untitled: true } : document)),
+  };
+}
+
+/** Closes a document. Closing the active one activates its right neighbour, or the left one at the end. */
+export function closeDocument(state: DocumentsState, key: string): DocumentsState {
+  const index = state.documents.findIndex((document) => document.key === key);
+  if (index < 0) return state;
+  const documents = state.documents.filter((document) => document.key !== key);
+  const activeKey =
+    state.activeKey === key ? (documents[Math.min(index, documents.length - 1)]?.key ?? null) : state.activeKey;
+  return { documents, activeKey };
+}
+
+/** Records the editor's current text; the document is dirty while it differs from the saved text. */
+export function documentEdited(state: DocumentsState, key: string, text: string): DocumentsState {
+  const current = state.documents.find((document) => document.key === key);
+  if (!current || current.dirty === (text !== current.savedText)) return state;
+  return replaceDocument(state, { ...current, dirty: !current.dirty });
+}
+
+export function documentSaved(state: DocumentsState, key: string, text: string): DocumentsState {
+  const current = state.documents.find((document) => document.key === key);
+  return current ? replaceDocument(state, { ...current, savedText: text, dirty: false }) : state;
+}
+
+/** Activates the next (`1`) or previous (`-1`) tab, wrapping around. */
+export function cycleDocument(state: DocumentsState, step: 1 | -1): DocumentsState {
+  const count = state.documents.length;
+  if (count < 2) return state;
+  const index = state.documents.findIndex((document) => document.key === state.activeKey);
+  return { ...state, activeKey: state.documents[(index + step + count) % count].key };
+}
+
+function replaceDocument(state: DocumentsState, changed: OpenDocument): DocumentsState {
+  return {
+    ...state,
+    documents: state.documents.map((document) => (document.key === changed.key ? changed : document)),
+  };
+}

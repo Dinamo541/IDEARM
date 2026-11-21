@@ -1,0 +1,72 @@
+// The workbench's commands and their shortcuts (docs/workbench-shortcuts.md).
+import * as actions from "../state/actions";
+import { useWorkbench } from "../state/store";
+import type { Command } from "./registry";
+
+const get = useWorkbench.getState;
+const set = useWorkbench.setState;
+
+const editorAction = (actionId: string) => () => actions.editorHandle.current?.runAction(actionId);
+const toggleLayout = (field: "sideBarVisible" | "bottomVisible" | "debugBarVisible" | "wordWrap" | "minimap") => () =>
+  get().setLayout({ [field]: !get().layout[field] });
+
+export const commands: Command[] = [
+  // File
+  { id: "file.newFile", title: "menu.file.newFile", menu: "file", group: 1, keys: ["Ctrl+N"], run: actions.newFile },
+  { id: "file.openProject", title: "menu.file.openProject", menu: "file", group: 1, keys: ["Ctrl+K Ctrl+O"], run: () => set({ dialog: { kind: "openProject" } }) },
+  { id: "file.openFile", title: "menu.file.openFile", menu: "file", group: 1, keys: ["Ctrl+O"], run: () => set({ dialog: { kind: "openFile" } }) },
+  { id: "file.save", title: "menu.file.save", menu: "file", group: 2, keys: ["Ctrl+S"], run: () => void actions.saveDocument() },
+  { id: "file.saveAs", title: "menu.file.saveAs", menu: "file", group: 2, keys: ["Ctrl+Shift+S"], run: () => actions.requestSaveAs() },
+  { id: "file.saveAll", title: "menu.file.saveAll", menu: "file", group: 2, keys: ["Ctrl+K S"], run: () => void actions.saveAll() },
+  { id: "file.close", title: "menu.file.close", menu: "file", group: 3, keys: ["Ctrl+W", "Ctrl+F4"], run: () => actions.requestClose() },
+
+  // Edit: the editor owns these keys; the menu and the palette run the same editor actions.
+  { id: "edit.undo", title: "editor.command.undo", menu: "edit", group: 1, keys: ["Ctrl+Z"], editorOwned: true, run: editorAction("undo") },
+  { id: "edit.redo", title: "editor.command.redo", menu: "edit", group: 1, keys: ["Ctrl+Y"], editorOwned: true, run: editorAction("redo") },
+  { id: "edit.selectAll", title: "editor.command.selectAll", menu: "edit", group: 2, keys: ["Ctrl+A"], editorOwned: true, run: editorAction("editor.action.selectAll") },
+  { id: "edit.find", title: "editor.command.find", menu: "edit", group: 3, keys: ["Ctrl+F"], editorOwned: true, run: editorAction("actions.find") },
+  { id: "edit.replace", title: "editor.command.replace", menu: "edit", group: 3, keys: ["Ctrl+H"], editorOwned: true, run: editorAction("editor.action.startFindReplaceAction") },
+  { id: "edit.goToLine", title: "editor.command.goToLine", menu: "edit", group: 3, keys: ["Ctrl+G"], editorOwned: true, run: editorAction("editor.action.gotoLine") },
+  { id: "edit.comment", title: "editor.command.comment", menu: "edit", group: 4, keys: ["Ctrl+/"], editorOwned: true, run: editorAction("editor.action.commentLine") },
+  { id: "edit.wordWrap", title: "editor.command.wrap", menu: "edit", group: 4, keys: ["Alt+Z"], run: toggleLayout("wordWrap") },
+
+  // View
+  { id: "view.commandPalette", title: "menu.view.commandPalette", menu: "view", group: 1, keys: ["Ctrl+Shift+P", "F1"], run: () => set({ paletteOpen: true }) },
+  { id: "view.explorer", title: "menu.view.explorer", menu: "view", group: 2, keys: ["Ctrl+Shift+E"], run: () => actions.showSideView("explorer") },
+  { id: "view.outline", title: "menu.view.outline", menu: "view", group: 2, run: () => actions.showSideView("outline") },
+  { id: "view.academic", title: "menu.view.academic", menu: "view", group: 2, keys: ["Shift+F1"], run: () => actions.showSideView("academic") },
+  { id: "view.problems", title: "menu.view.problems", menu: "view", group: 3, keys: ["Ctrl+Shift+M"], run: () => actions.showBottomTab("problems") },
+  { id: "view.output", title: "menu.view.output", menu: "view", group: 3, keys: ["Ctrl+Shift+U"], run: () => actions.showBottomTab("output") },
+  { id: "view.console", title: "menu.view.console", menu: "view", group: 3, keys: ["Ctrl+`"], run: () => actions.showBottomTab("console") },
+  { id: "view.debugger", title: "menu.view.debugger", menu: "view", group: 3, keys: ["Ctrl+Shift+D"], run: () => { actions.showBottomTab("debug"); get().setLayout({ debugBarVisible: true }); } },
+  { id: "view.toggleSideBar", title: "menu.view.toggleSideBar", menu: "view", group: 4, keys: ["Ctrl+B"], run: toggleLayout("sideBarVisible") },
+  { id: "view.togglePanel", title: "menu.view.togglePanel", menu: "view", group: 4, keys: ["Ctrl+J"], run: toggleLayout("bottomVisible") },
+  { id: "view.toggleDebugBar", title: "menu.view.toggleDebugBar", menu: "view", group: 4, run: toggleLayout("debugBarVisible") },
+  { id: "view.toggleMinimap", title: "menu.view.toggleMinimap", menu: "view", group: 4, run: toggleLayout("minimap") },
+  { id: "view.nextEditor", title: "menu.view.nextEditor", menu: "view", group: 5, keys: ["Ctrl+Tab"], run: () => actions.switchDocument(1) },
+  { id: "view.previousEditor", title: "menu.view.previousEditor", menu: "view", group: 5, keys: ["Ctrl+Shift+Tab"], run: () => actions.switchDocument(-1) },
+  { id: "view.focusEditor", title: "menu.view.focusEditor", menu: "view", group: 5, keys: ["Ctrl+1"], run: () => actions.editorHandle.current?.focus() },
+  { id: "view.toggleTheme", title: "action.toggleTheme", menu: "view", group: 6, run: actions.toggleTheme },
+  { id: "view.switchLanguage", title: "action.switchLanguage", menu: "view", group: 6, run: actions.switchLanguage },
+
+  // Project
+  { id: "project.build", title: "menu.project.build", menu: "project", keys: ["F7", "Ctrl+Shift+B"], run: () => void actions.buildProject() },
+  { id: "project.cleanAndBuild", title: "menu.project.cleanAndBuild", menu: "project", keys: ["Shift+F7"], run: () => void actions.cleanAndBuild() },
+  { id: "project.clean", title: "menu.project.clean", menu: "project", run: () => void actions.cleanProject() },
+
+  // Run and debug
+  { id: "run.run", title: "menu.run.run", menu: "run", group: 1, keys: ["Ctrl+F5"], run: () => void actions.runProject() },
+  { id: "run.debug", title: "menu.run.debug", menu: "run", group: 1, keys: ["F5"], run: actions.debugStartOrContinue },
+  { id: "run.stop", title: "menu.run.stop", menu: "run", group: 1, keys: ["Shift+F5"], run: actions.stopTask },
+  { id: "run.stepOver", title: "menu.run.stepOver", menu: "run", group: 2, keys: ["F10"], run: actions.debugStepOver },
+  { id: "run.stepInto", title: "menu.run.stepInto", menu: "run", group: 2, keys: ["F11"], run: actions.debugStepInto },
+  { id: "run.pause", title: "menu.run.pause", menu: "run", group: 2, run: actions.debugPause },
+  { id: "run.toggleBreakpoint", title: "menu.run.toggleBreakpoint", menu: "run", group: 3, keys: ["F9"], run: actions.toggleBreakpointAtCursor },
+
+  // Help
+  { id: "help.about", title: "menu.help.about", menu: "help", run: () => set({ dialog: { kind: "about" } }) },
+];
+
+export function runCommand(id: string) {
+  commands.find((command) => command.id === id)?.run();
+}

@@ -1,0 +1,383 @@
+// Development-only stand-in for the backend, with the same shape as `api` and `events`. It serves one
+// in-memory sample project so the shell can be exercised in a browser with `pnpm dev`. api.ts loads it only
+// outside Tauri in development; it is never part of a production build.
+import type { UnlistenFn } from "@tauri-apps/api/event";
+
+import type { Api, Events } from "./api";
+import type { Breakpoint } from "./generated/Breakpoint";
+import type { BuildEvent } from "./generated/BuildEvent";
+import type { CommandError } from "./generated/CommandError";
+import type { CompletionItem } from "./generated/CompletionItem";
+import type { DebugEvent } from "./generated/DebugEvent";
+import type { Diagnostic } from "./generated/Diagnostic";
+import type { DocumentRef } from "./generated/DocumentRef";
+import type { HoverInfo } from "./generated/HoverInfo";
+import type { KnowledgeSearchResult } from "./generated/KnowledgeSearchResult";
+import type { OutlineItem } from "./generated/OutlineItem";
+import type { ProjectSummary } from "./generated/ProjectSummary";
+import type { RegisterState } from "./generated/RegisterState";
+import type { RunEvent } from "./generated/RunEvent";
+import type { TaskEvent } from "./generated/TaskEvent";
+import type { TaskId } from "./generated/TaskId";
+import type { TextPosition } from "./generated/TextPosition";
+
+const ENTRY = "src/main.asm";
+
+const MAIN_ASM = `; main.asm - a minimal 8086 DOS project for the IDEARM headless core.
+.8086
+.MODEL small
+.STACK 100h
+
+.DATA
+message DB 'Hello from IDEARM!', 13, 10, '$'
+
+.CODE
+main PROC
+    mov ax, @DATA
+    mov ds, ax
+    mov dx, OFFSET message
+    mov ah, 09h
+    int 21h
+    mov ax, 4C00h
+    int 21h
+main ENDP
+END main
+`;
+
+const files = new Map<string, string>([
+  [ENTRY, MAIN_ASM],
+  ["src/macros.inc", "; macros.inc - shared macros\nprint MACRO text\n    mov dx, OFFSET text\n    mov ah, 09h\n    int 21h\nENDM\n"],
+  ["idearm.toml", '[project]\nname = "HELLO"\nversion = "0.1.0"\n\n[target]\nprofile = "dos-exe-16"\ncpu = "8086"\n\n[toolchain]\nid = "borland-tasm"\n'],
+]);
+
+const project = (root: string): ProjectSummary => ({
+  root,
+  name: "HELLO",
+  version: "0.1.0",
+  targetProfile: "dos-exe-16",
+  cpu: "8086",
+  toolchain: "borland-tasm",
+  entry: ENTRY,
+  configurations: ["debug", "release"],
+});
+
+const reject = (code: string, message: string): Promise<never> =>
+  Promise.reject({ code, message, arguments: [] } satisfies CommandError);
+
+// ---- Events ----
+
+type Handler<E> = (event: TaskEvent<E>) => void;
+
+function channel<E>() {
+  const handlers = new Set<Handler<E>>();
+  return {
+    emit: (task: TaskId, event: E) => handlers.forEach((handler) => handler({ task, event })),
+    on: (handler: Handler<E>): Promise<UnlistenFn> => {
+      handlers.add(handler);
+      return Promise.resolve(() => handlers.delete(handler));
+    },
+  };
+}
+
+const build = channel<BuildEvent>();
+const run = channel<RunEvent>();
+const debug = channel<DebugEvent>();
+
+let nextTask = 1;
+const later = (step: () => void, delay: number) => window.setTimeout(step, delay);
+
+// ---- Editor queries ----
+
+const INSTRUCTION_NOTES: Record<string, [syntax: string, description: string]> = {
+  mov: ["MOV destination, source", "Copies the source operand into the destination. Flags are not affected."],
+  int: ["INT number", "Calls the interrupt handler with that number. INT 21h reaches the DOS services."],
+  add: ["ADD destination, source", "Adds the source to the destination and sets the arithmetic flags."],
+  cmp: ["CMP left, right", "Subtracts right from left to set the flags, without storing the result."],
+  jmp: ["JMP target", "Continues execution at the target."],
+};
+
+const REGISTER_NAMES = ["ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "ds", "es", "ss", "cs", "ah", "al"];
+
+function wordAt(text: string, position: TextPosition): string {
+  const line = text.split("\n")[position.line - 1] ?? "";
+  const left = line.slice(0, position.column - 1).match(/[\w@.]+$/)?.[0] ?? "";
+  const right = line.slice(position.column - 1).match(/^[\w@.]+/)?.[0] ?? "";
+  return left + right;
+}
+
+function lint(document: DocumentRef): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  document.text.split("\n").forEach((line, index) => {
+    const redundant = line.match(/\bmov\s+(\w+)\s*,\s*(\w+)\b/i);
+    if (redundant && redundant[1].toLowerCase() === redundant[2].toLowerCase()) {
+      diagnostics.push({
+        severity: "warning",
+        code: "lint.redundant-move",
+        message: `Moving ${redundant[1]} to itself has no effect.`,
+        location: { path: document.path, line: index + 1, column: line.indexOf(redundant[0]) + 1, length: redundant[0].length },
+        tool: "idearm-lint",
+        rawLine: line,
+        arguments: [redundant[1]],
+      });
+    }
+  });
+  return diagnostics;
+}
+
+function complete(document: DocumentRef, position: TextPosition): CompletionItem[] {
+  const prefix = (document.text.split("\n")[position.line - 1] ?? "")
+    .slice(0, position.column - 1)
+    .match(/\w+$/)?.[0]
+    ?.toLowerCase();
+  const instructions = Object.entries(INSTRUCTION_NOTES).map(
+    ([name, [syntax, documentation]]): CompletionItem => ({
+      label: name,
+      insertText: name,
+      detail: syntax,
+      documentation,
+      kind: "instruction",
+      minCpu: "8086",
+    }),
+  );
+  const registers = REGISTER_NAMES.map(
+    (name): CompletionItem => ({ label: name, insertText: name, detail: "register", documentation: null, kind: "register", minCpu: null }),
+  );
+  return [...instructions, ...registers].filter((item) => !prefix || item.label.startsWith(prefix));
+}
+
+function hover(document: DocumentRef, position: TextPosition): HoverInfo | null {
+  const word = wordAt(document.text, position).toLowerCase();
+  const base = { syntax: null, description: null, flagsTable: null, example: null, number: null, symbol: null, secondary: null };
+  const note = INSTRUCTION_NOTES[word];
+  if (note) return { ...base, title: word.toUpperCase(), syntax: note[0], description: note[1], kind: "instruction" };
+  if (REGISTER_NAMES.includes(word)) return { ...base, title: word.toUpperCase(), description: "16-bit 8086 register.", kind: "register" };
+  const hex = word.match(/^([0-9][0-9a-f]*)h$/);
+  if (hex) return { ...base, title: word, number: `${parseInt(hex[1], 16)} decimal`, kind: "numberConversion" };
+  return null;
+}
+
+function outline(document: DocumentRef): OutlineItem[] {
+  const items: OutlineItem[] = [];
+  document.text.split("\n").forEach((line, index) => {
+    const segment = line.match(/^\s*\.(STACK|DATA|CODE)\b/i);
+    const procedure = line.match(/^\s*(\w+)\s+PROC\b/i);
+    const variable = line.match(/^\s*(\w+)\s+D[BWDQ]\b/i);
+    const label = line.match(/^\s*(\w+):/);
+    const found: [string, string] | null = segment
+      ? [segment[1].toUpperCase(), "segment"]
+      : procedure
+        ? [procedure[1], "procedure"]
+        : variable
+          ? [variable[1], "variable"]
+          : label
+            ? [label[1], "label"]
+            : null;
+    if (found) items.push({ name: found[0], kind: found[1], line: index + 1, column: line.search(/\S/) + 1, children: [] });
+  });
+  return items;
+}
+
+const KNOWLEDGE: KnowledgeSearchResult[] = [
+  { id: "instruction.mov", title: "MOV", subtitle: "Data transfer", kind: "instruction", summary: "Copies the source operand into the destination.", score: 1 },
+  { id: "instruction.int", title: "INT", subtitle: "Interrupts", kind: "instruction", summary: "Calls an interrupt handler.", score: 1 },
+  { id: "register.ax", title: "AX", subtitle: "General purpose", kind: "register", summary: "Accumulator; AH and AL are its halves.", score: 1 },
+  { id: "directive.model", title: ".MODEL", subtitle: "Simplified segments", kind: "directive", summary: "Selects the memory model of the program.", score: 1 },
+  { id: "concept.segmentation", title: "Segmentation", subtitle: "Real mode", kind: "concept", summary: "An address is a segment and an offset.", score: 1 },
+];
+
+// ---- Debug session: walks the instructions of the sample entry file ----
+
+const EXECUTABLE_LINES = [11, 12, 13, 14, 15, 16, 17];
+const DISASSEMBLY = ["mov ax, 0B52h", "mov ds, ax", "mov dx, 0000h", "mov ah, 09h", "int 21h", "mov ax, 4C00h", "int 21h"];
+const STEP_REGISTERS: Array<Partial<RegisterState>> = [
+  {},
+  { ax: 0x0b52 },
+  { ds: 0x0b52 },
+  { dx: 0x0000 },
+  { ax: 0x0952 },
+  { ax: 0x0924 },
+  { ax: 0x4c00 },
+];
+
+let breakpoints: Breakpoint[] = [];
+let session: { task: TaskId; step: number } | null = null;
+
+function registersAt(step: number): RegisterState {
+  const start: RegisterState = {
+    ax: 0, bx: 0, cx: 0x00ff, dx: 0x0b3f, si: 0, di: 0, bp: 0, sp: 0x0100, ip: 0, cs: 0x0b50, ds: 0x0b3f,
+    es: 0x0b3f, ss: 0x0b54, flags: 0x7202, extended: {},
+  };
+  const state = STEP_REGISTERS.slice(0, step + 1).reduce<RegisterState>((all, change) => ({ ...all, ...change }), start);
+  return { ...state, ip: step * 3 };
+}
+
+function pauseAt(step: number) {
+  if (!session) return;
+  const { task } = session;
+  if (step >= EXECUTABLE_LINES.length) {
+    session = null;
+    debug.emit(task, { type: "output", text: "Hello from IDEARM!\r\n" });
+    debug.emit(task, { type: "exited", exitInfo: { exitCode: 0, durationMs: 1200, wasStopped: false, message: "" } });
+    return;
+  }
+  session.step = step;
+  debug.emit(task, { type: "paused", file: ENTRY, line: EXECUTABLE_LINES[step], registers: registersAt(step) });
+}
+
+function resume(next: (step: number) => number) {
+  if (!session) return;
+  debug.emit(session.task, { type: "resumed" });
+  const target = next(session.step);
+  later(() => pauseAt(target), 150);
+}
+
+function nextBreakpoint(step: number): number {
+  const index = EXECUTABLE_LINES.findIndex(
+    (line, at) => at > step && breakpoints.some((point) => point.enabled && point.path === ENTRY && point.line === line),
+  );
+  return index < 0 ? EXECUTABLE_LINES.length : index;
+}
+
+// ---- The API ----
+
+export const mockApi: Api = {
+  appInfo: () => Promise.resolve({ name: "IDEARM", version: "dev-mock" }),
+
+  openProject: (root) => Promise.resolve(project(root)),
+  listDirectory: (_projectRoot, path) => {
+    const prefix = path ? `${path}/` : "";
+    const entries = new Map<string, boolean>();
+    for (const file of files.keys()) {
+      if (!file.startsWith(prefix)) continue;
+      const [name, ...rest] = file.slice(prefix.length).split("/");
+      entries.set(name, rest.length > 0);
+    }
+    return Promise.resolve(
+      [...entries]
+        .map(([name, directory]) => ({ name, path: prefix + name, directory }))
+        .sort((left, right) => Number(right.directory) - Number(left.directory) || left.name.localeCompare(right.name)),
+    );
+  },
+  readFile: (_projectRoot, path) => {
+    const text = files.get(path);
+    return text === undefined
+      ? reject("file.notFound", `${path} does not exist in the sample project`)
+      : Promise.resolve({ path, text, encoding: "utf-8" });
+  },
+  writeFile: (_projectRoot, path, text) => {
+    files.set(path, text);
+    return Promise.resolve();
+  },
+
+  lintDocument: (document) => Promise.resolve(lint(document)),
+  complete: (document, position) => Promise.resolve(complete(document, position)),
+  hover: (document, position) => Promise.resolve(hover(document, position)),
+  outline: (document) => Promise.resolve(outline(document)),
+  definition: () => Promise.resolve(null),
+  references: () => Promise.resolve([]),
+
+  buildProject: (projectRoot, configuration) => {
+    const task = nextTask++;
+    const diagnostics = lint({ projectRoot, path: ENTRY, text: files.get(ENTRY) ?? "" });
+    const output = `tasm /zi ${ENTRY}\nAssembling file: main.asm\nError messages: None\ntlink /v main.obj\n`;
+    later(() => build.emit(task, { type: "started", projectRoot, configuration }), 0);
+    later(() => build.emit(task, { type: "output", text: output }), 200);
+    later(() => build.emit(task, { type: "diagnosticsPublished", diagnostics }), 300);
+    later(
+      () =>
+        build.emit(task, {
+          type: "finished",
+          result: { status: "succeeded", configuration, diagnostics, artifacts: [`build/${configuration}/main.exe`], output },
+        }),
+      500,
+    );
+    return Promise.resolve(task);
+  },
+  runProject: (projectRoot) => {
+    const task = nextTask++;
+    later(() => run.emit(task, { type: "started", projectRoot, environment: "dosbox" }), 0);
+    later(() => run.emit(task, { type: "programOutput", text: "Hello from IDEARM!\r\n" }), 300);
+    later(
+      () => run.emit(task, { type: "exited", exitInfo: { exitCode: 0, durationMs: 300, wasStopped: false, message: "" } }),
+      600,
+    );
+    return Promise.resolve(task);
+  },
+  cleanProject: () => Promise.resolve(),
+  stopTask: (task) => {
+    if (session?.task === task) {
+      session = null;
+      debug.emit(task, { type: "stopped" });
+    }
+    return Promise.resolve();
+  },
+  sendProgramInput: (task, text) => {
+    run.emit(task, { type: "programOutput", text });
+    return Promise.resolve();
+  },
+
+  debugStart: (projectRoot) => {
+    const task = nextTask++;
+    session = { task, step: 0 };
+    later(() => debug.emit(task, { type: "started", projectRoot, debugger: "emu8086" }), 0);
+    later(() => pauseAt(0), 200);
+    return Promise.resolve(task);
+  },
+  debugContinue: () => Promise.resolve(resume(nextBreakpoint)),
+  debugStepInto: () => Promise.resolve(resume((step) => step + 1)),
+  debugStepOver: () => Promise.resolve(resume((step) => step + 1)),
+  debugPause: () => Promise.resolve(),
+  debugCapabilities: () =>
+    Promise.resolve(["step", "pause", "breakpoints", "registers", "memory", "callStack", "disassembly"]),
+  debugRegisters: () => Promise.resolve(registersAt(session?.step ?? 0)),
+  debugReadMemory: (_task, address, length) => {
+    const text = "Hello from IDEARM!\r\n$";
+    const bytes = Array.from({ length }, (_, index) => text.charCodeAt(index % text.length));
+    return Promise.resolve(
+      address.kind === "segmented"
+        ? { segment: address.segment, offset: address.offset, bytes, address: null }
+        : { segment: 0, offset: 0, bytes, address: address.address },
+    );
+  },
+  debugStack: (_task, depth) =>
+    Promise.resolve(
+      Array.from({ length: Math.min(depth, 4) }, (_, index) => ({
+        offsetFromSp: index * 2,
+        segment: 0x0b54,
+        offset: 0x0100 + index * 2,
+        value: index === 0 ? 0x0b3f : 0,
+      })),
+    ),
+  debugCallStack: () =>
+    Promise.resolve([
+      { level: 0, address: "0B50:0000", function: "main", file: ENTRY, line: EXECUTABLE_LINES[session?.step ?? 0] },
+    ]),
+  debugDisassemble: (_task, count) =>
+    Promise.resolve(
+      DISASSEMBLY.slice(0, count).map((text, index) => ({
+        location: `0B50:${(index * 3).toString(16).toUpperCase().padStart(4, "0")}`,
+        bytes: "B8 52 0B",
+        text,
+        current: index === (session?.step ?? 0),
+      })),
+    ),
+  listBreakpoints: () => Promise.resolve(breakpoints),
+  toggleBreakpoint: (_projectRoot, path, line) => {
+    const at = (point: Breakpoint) => point.path === path && point.line === line;
+    breakpoints = breakpoints.some(at) ? breakpoints.filter((point) => !at(point)) : [...breakpoints, { path, line, enabled: true }];
+    return Promise.resolve(breakpoints);
+  },
+
+  searchKnowledge: (query, limit) => {
+    const wanted = query.trim().toLowerCase();
+    return Promise.resolve(
+      KNOWLEDGE.filter((entry) => `${entry.title} ${entry.subtitle} ${entry.summary}`.toLowerCase().includes(wanted)).slice(0, limit),
+    );
+  },
+};
+
+export const mockEvents: Events = {
+  onBuild: build.on,
+  onRun: run.on,
+  onDebug: debug.on,
+};

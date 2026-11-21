@@ -1,0 +1,154 @@
+/*
+ * Design tokens. The values are the `-wb-*` and `-color-*` tokens of the JavaFX workbench.css: the dark
+ * "Midnight" palette is the default and `[data-theme="light"]` repeats the brand hues on cool white.
+ * Inter and JetBrains Mono are bundled under the SIL OFL 1.1; their license files sit beside the fonts.
+ */
+@font-face {
+  font-family: "Inter";
+  font-weight: 400;
+  font-display: block;
+  src: url("../assets/fonts/Inter-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 500;
+  font-display: block;
+  src: url("../assets/fonts/Inter-Medium.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 600;
+  font-display: block;
+  src: url("../assets/fonts/Inter-SemiBold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 700;
+  font-display: block;
+  src: url("../assets/fonts/Inter-Bold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 400;
+  font-display: block;
+  src: url("../assets/fonts/JetBrainsMono-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+  src: url("../assets/fonts/JetBrainsMono-Italic.ttf") format("truetype");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 700;
+  font-display: block;
+  src: url("../assets/fonts/JetBrainsMono-Bold.ttf") format("truetype");
+}
+
+:root {
+  --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", Consolas, monospace;
+
+  --brand-cyan: #52d6ef;
+  --brand-blue: #3976f6;
+  --brand-mint: #79efd2;
+  --brand-gradient: linear-gradient(to right, #52d6ef 0%, #3976f6 100%);
+
+  --rail: #07090d;
+  --sidebar: #0b0e14;
+  --editor: #0e1219;
+  --raised: #141a23;
+  --input: #11161e;
+  --hover: #18202b;
+  --pressed: #202a38;
+  --selection: #1d3a5f;
+  --selection-muted: #152437;
+  --strong: #f4f7fc;
+  --border-strong: #2a3444;
+  --shadow: rgba(0, 0, 0, 0.65);
+  --menu-focus: #1d3a5f;
+  --menu-focus-fg: #f4f7fc;
+
+  --status: #07090d;
+  --status-fg: #8590a2;
+  --status-debug: #c8641e;
+  --status-debug-fg: #ffffff;
+
+  --token-keyword: #569cd6;
+  --token-register: #4ec9b0;
+  --token-directive: #c586c0;
+  --token-number: #b5cea8;
+  --token-label: #dcdcaa;
+  --icon-folder: #e3b660;
+  --icon-assembly: #52c6ff;
+
+  --fg: #d4d9e1;
+  --fg-muted: #8590a2;
+  --fg-subtle: #5c687b;
+  --border: #1f2733;
+  --border-muted: #161c26;
+  --accent-emphasis: #3976f6;
+  --accent-fg: #6cb6ff;
+  --accent-muted: #1f3d6b;
+  --accent-subtle: #121f33;
+  --success-fg: #4fd69c;
+  --success-subtle: #12301f;
+  --warning-fg: #f5c05a;
+  --warning-muted: #5c4518;
+  --warning-subtle: #33280f;
+  --danger-fg: #ff7a85;
+  --danger-emphasis: #ec4a5a;
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --rail: #edf0f5;
+  --sidebar: #f5f7fa;
+  --editor: #ffffff;
+  --raised: #ffffff;
+  --input: #ffffff;
+  --hover: #e8edf4;
+  --pressed: #dce3ee;
+  --selection: #d6e5fd;
+  --selection-muted: #e6eefc;
+  --strong: #0b1220;
+  --border-strong: #b9c3d3;
+  --shadow: rgba(23, 35, 60, 0.18);
+  --menu-focus: #2f6fed;
+  --menu-focus-fg: #ffffff;
+
+  --status: #edf0f5;
+  --status-fg: #576275;
+  --status-debug: #d9731f;
+  --status-debug-fg: #ffffff;
+
+  --token-keyword: #1d5fd6;
+  --token-register: #0b7f72;
+  --token-directive: #8a3fd1;
+  --token-number: #c2511b;
+  --token-label: #9a5f00;
+  --icon-folder: #c08a1e;
+  --icon-assembly: #1f7ae0;
+
+  --fg: #1e2633;
+  --fg-muted: #576275;
+  --fg-subtle: #8a94a6;
+  --border: #d3dae5;
+  --border-muted: #e4e8ef;
+  --accent-emphasis: #2f6fed;
+  --accent-fg: #1d5fd6;
+  --accent-muted: #b7cefb;
+  --accent-subtle: #e3ecfe;
+  --success-fg: #17803d;
+  --success-subtle: #e3f6ea;
+  --warning-fg: #9a6200;
+  --warning-muted: #f2d496;
+  --warning-subtle: #fdf3dc;
+  --danger-fg: #c8283a;
+  --danger-emphasis: #dc3545;
+
+  color-scheme: light;
+}

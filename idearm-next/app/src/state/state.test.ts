@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+
+import type { RegisterState } from "../contract/generated/RegisterState";
+import { closeDocument, cycleDocument, documentEdited, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
+import { applyBuildEvent, applyDebugEvent, applyRunEvent, breakpointLines, initialSession, toggleBreakpoint } from "./session";
+
+const empty: DocumentsState = { documents: [], activeKey: null };
+const file = (path: string) => ({ projectRoot: "/hello", path, text: `; ${path}`, encoding: "utf-8" });
+const three = ["a.asm", "b.asm", "c.asm"].reduce((state, path) => openDocument(state, file(path)), empty);
+const keyOf = (path: string) => `/hello|${path}`;
+
+describe("documents", () => {
+  it("opens a document once and activates it", () => {
+    const reopened = openDocument(three, file("a.asm"));
+    expect(reopened.documents).toHaveLength(3);
+    expect(reopened.activeKey).toBe(keyOf("a.asm"));
+  });
+
+  it("tells the same path inside and outside a project apart", () => {
+    const state = openDocument(three, { ...file("a.asm"), projectRoot: null });
+    expect(state.documents).toHaveLength(4);
+  });
+
+  it("activates the right neighbour when the active document closes, or the left one at the end", () => {
+    const middle = closeDocument({ ...three, activeKey: keyOf("b.asm") }, keyOf("b.asm"));
+    expect(middle.activeKey).toBe(keyOf("c.asm"));
+    expect(closeDocument(three, keyOf("c.asm")).activeKey).toBe(keyOf("b.asm"));
+  });
+
+  it("keeps the active document when another one closes, and has none after the last", () => {
+    expect(closeDocument(three, keyOf("a.asm")).activeKey).toBe(keyOf("c.asm"));
+    const one = openDocument(empty, file("a.asm"));
+    expect(closeDocument(one, keyOf("a.asm"))).toEqual(empty);
+  });
+
+  it("is dirty only while the text differs from what was saved", () => {
+    const edited = documentEdited(three, keyOf("a.asm"), "mov ax, 1");
+    expect(edited.documents[0].dirty).toBe(true);
+    expect(documentEdited(edited, keyOf("a.asm"), "; a.asm").documents[0].dirty).toBe(false);
+    const saved = documentSaved(edited, keyOf("a.asm"), "mov ax, 1");
+    expect(saved.documents[0]).toMatchObject({ dirty: false, savedText: "mov ax, 1" });
+  });
+
+  it("numbers untitled documents with the first free number", () => {
+    const two = openUntitled(openUntitled(empty));
+    expect(two.documents.map((document) => document.path)).toEqual(["untitled-1.asm", "untitled-2.asm"]);
+    expect(two.documents.every((document) => document.untitled && document.projectRoot === null)).toBe(true);
+    const reused = openUntitled(closeDocument(two, two.documents[0].key));
+    expect(reused.documents.map((document) => document.path)).toEqual(["untitled-2.asm", "untitled-1.asm"]);
+  });
+
+  it("cycles through the tabs in both directions", () => {
+    expect(cycleDocument(three, 1).activeKey).toBe(keyOf("a.asm"));
+    expect(cycleDocument(three, -1).activeKey).toBe(keyOf("b.asm"));
+  });
+});
+
+const registers = { ax: 1 } as RegisterState;
+const exit = (exitCode: number, wasStopped: boolean) => ({ exitCode, durationMs: 1, wasStopped, message: "" });
+
+describe("session events", () => {
+  it("follows a build from start to a failed finish", () => {
+    let state = applyBuildEvent(
+      { ...initialSession, buildLog: "old" },
+      { task: 7, event: { type: "started", projectRoot: "C:/work/hello", configuration: "debug" } },
+    );
+    expect(state).toMatchObject({
+      task: { kind: "build", id: 7 },
+      buildLog: "",
+      status: { key: "status.build.running", args: ["hello"] },
+    });
+    state = applyBuildEvent(state, { task: 7, event: { type: "output", text: "tasm main.asm" } });
+    const error = { severity: "error" as const, code: "x", message: "m", location: null, tool: "tasm", rawLine: "", arguments: [] };
+    const diagnostics = [error, { ...error, severity: "warning" as const }];
+    state = applyBuildEvent(state, {
+      task: 7,
+      event: { type: "finished", result: { status: "failed", configuration: "debug", diagnostics, artifacts: [], output: "" } },
+    });
+    expect(state.task).toBeNull();
+    expect(state.buildLog).toBe("tasm main.asm");
+    expect(state.buildDiagnostics).toHaveLength(2);
+    expect(state.status).toEqual({ key: "status.build.failed", args: [1] });
+  });
+
+  it("collects program output and reports how the run ended", () => {
+    let state = applyRunEvent(initialSession, { task: 2, event: { type: "started", projectRoot: "/hello", environment: "dosbox" } });
+    state = applyRunEvent(state, { task: 2, event: { type: "programOutput", text: "Hi" } });
+    state = applyRunEvent(state, { task: 2, event: { type: "exited", exitInfo: exit(3, false) } });
+    expect(state).toMatchObject({ task: null, programOutput: "Hi", status: { key: "status.run.finished", args: [3] } });
+  });
+
+  it("tracks where the debugger is stopped and clears it when the session ends", () => {
+    let state = applyDebugEvent(initialSession, { task: 5, event: { type: "started", projectRoot: "/hello", debugger: "emu8086" } });
+    expect(state.debugPhase).toBe("running");
+    state = applyDebugEvent(state, { task: 5, event: { type: "paused", file: "src/main.asm", line: 11, registers } });
+    expect(state).toMatchObject({ debugPhase: "paused", debugLocation: { file: "src/main.asm", line: 11 }, registers });
+    state = applyDebugEvent(state, { task: 5, event: { type: "resumed" } });
+    expect(state).toMatchObject({ debugPhase: "running", debugLocation: null });
+    state = applyDebugEvent(state, { task: 5, event: { type: "stopped" } });
+    expect(state).toMatchObject({ task: null, debugPhase: "idle", status: { key: "status.debug.stopped" } });
+  });
+
+  it("does not drop a newer task when an older one finishes", () => {
+    const running = { ...initialSession, task: { kind: "debug" as const, id: 9 } };
+    const state = applyRunEvent(running, { task: 2, event: { type: "exited", exitInfo: exit(0, true) } });
+    expect(state.task).toEqual({ kind: "debug", id: 9 });
+  });
+});
+
+describe("breakpoints", () => {
+  it("toggles a line on and off, whatever the spelling of the path", () => {
+    const on = toggleBreakpoint([], "src/main.asm", 12);
+    expect(on).toEqual([{ path: "src/main.asm", line: 12, enabled: true }]);
+    expect(toggleBreakpoint(on, "SRC/Main.asm", 12)).toEqual([]);
+  });
+
+  it("lists the enabled lines of one document", () => {
+    const all = [
+      { path: "src/main.asm", line: 12, enabled: true },
+      { path: "src/main.asm", line: 15, enabled: false },
+      { path: "src/other.asm", line: 3, enabled: true },
+    ];
+    expect(breakpointLines(all, "src/main.asm")).toEqual([12]);
+  });
+});
