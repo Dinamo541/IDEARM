@@ -158,6 +158,19 @@ The repository implements the 4-layer N-tier architecture defined in ADR-007. Ev
 
 ## 7. Roadmap and status
 
+### Rust and React rewrite, wave 1 — 2026-11-20 (Claude)
+
+Four parallel agents ported, each with its Java tests: `idearm-domain` (complete), `idearm-language`
+(complete, 35 of 37 test classes; the other two tested code that no longer exists), `idearm-application`
+(everything that does not need the language crate: the `editor/` and `knowledge/` packages and `LintProject`
+are left), and `idearm-emu8086` (CPU, decoder, disassembler, loaders, DOS/BIOS, source map and a synchronous
+debugger engine; the adapter to the domain debug ports is left). The React workbench shell is in
+`idearm-next/app`: layout, Monaco with an `asm` language and the light and Midnight themes, EN/ES, command
+registry and palette, panels typed with the contract, and a browser-only mock backend. Verified after
+merging: `cargo test --workspace` 584 passed, `pnpm build` green, `pnpm test` 50 passed. Only `app_info` is
+served by the backend, so every other command the workbench calls is rejected for now. Known differences
+from Java and open contract requests are listed in §9.
+
 ### Rust and React rewrite, phase 0 — 2026-11-20 (Claude)
 
 The user asked to move IDEARM to Rust with a React interface (ADR-017: Tauri 2, React/TypeScript, Monaco;
@@ -1281,11 +1294,25 @@ Details and numbers: [`spikes/REPORT.md`](spikes/REPORT.md).
 
 ## 9. Next steps: v1.0.0 release and student feedback
 
-**Rust and React rewrite (2026-11-20, ADR-017):** phase 0 is done. Wave 1 ports, in parallel and each with
-its Java tests, `idearm-domain`, `idearm-application`, `idearm-language` and `idearm-emu8086` to crates of the same name,
-and builds the React workbench shell (layout, Monaco, Midnight theme, EN/ES). Wave 2: infrastructure and
-toolchains, debugger, CLI, workbench panels. Wave 3: wire the panels to the Tauri commands, parity review,
-packaging. Prove Monaco and its workers inside the Tauri WebView before the editor depends on them.
+**Rust and React rewrite (2026-11-20, ADR-017):** phase 0 and wave 1 are done (§7). Next, wave 2:
+
+- `idearm-application`: port `editor/`, `knowledge/` and `LintProject` on top of `idearm-language`, replace
+  the line scanner in `include_resolver` (`TODO(wave-2)`) with the real parser, and add
+  `CompatibilityContext` construction from the domain model.
+- `idearm-infrastructure`, `idearm-toolchain-dos`, `idearm-toolchain-nasm`: implement the ports. Each
+  toolchain provider must implement `ToolchainProvider::external_debugger()` (TD for TASM, CodeView for
+  MASM, none for NASM); the new code `debug.external.unsupported` needs EN/ES text.
+- `idearm-emu8086`: wrap `Emu8086Debugger` in the domain `DebugSession` port. Compare `source_map.rs` and
+  `debugger.rs` with the Java `debug` package, which the porting agent could not read.
+- `idearm-cli`.
+- Contract changes the workbench asked for: native file and folder pickers (`tauri-plugin-dialog`),
+  `debug_step_out`, opening an Academic Center entry, the memory addressing mode of a session, unsaved
+  documents in `DocumentRef`, recent items, window permissions for full screen, shell terminal commands.
+- Decide whether `RegisterState.extended` must keep the debugger's register order (Java does; the Rust seed
+  sorts by name), and check the CP437/CP850 tables against a reference.
+
+Wave 3: implement the Tauri commands over the crates, parity review, packaging (third-party notices for
+the fonts and Lucide), Linux build. The root `.gitignore` ignores `Cargo.lock`; it should be committed.
 
 **New requested work (2026-10-13):** follow [Assembly IDE parity and editor modernization](docs/assembly-ide-parity-plan.md).
 M1 (save-before-launch, project pause-on-exit, console paste) is implemented with focused verification;

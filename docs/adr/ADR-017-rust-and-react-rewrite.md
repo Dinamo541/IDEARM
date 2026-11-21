@@ -29,10 +29,19 @@ Code, or a new desktop shell around the editor VS Code uses.
 - With the scaffold's default `crate-type = ["staticlib", "cdylib", "rlib"]` the link fails on this
   toolchain with `export ordinal too large`. The `cdylib` is only for mobile targets, so it is removed.
 
+- Monaco 0.57, bundled by Vite, renders inside the Tauri WebView with its editor worker loaded from
+  `http://tauri.localhost/assets/` and a clean console, checked through the WebView2 DevTools protocol in
+  both `tauri dev` and the built executable. It needs a real CSP with `'unsafe-inline'` styles and
+  `dangerousDisableAssetCspModification: ["style-src"]`, because Monaco injects `<style>` elements.
+- The status bar shows the reply of `app_info` inside Tauri.
+- The emulator port matches the Java one byte for byte over 1.4 million random CPU steps, 800,000
+  disassemblies and 150,000 DOS/BIOS calls.
+
 ## Not yet proven
 
-- That the frontend renders the reply of `app_info`: the window was checked, its contents were not.
-- Monaco inside the Tauri WebView, including its web workers.
+- The emulator's source map and debugger engine were rebuilt from the Java tests and documents, not from
+  the Java source, so behaviour the tests do not cover may differ.
+- The CP437 and CP850 tables in `idearm-domain` were not compared against a reference table.
 - Release bundling (MSI/NSIS) and a Linux build.
 
 ## Consequences
