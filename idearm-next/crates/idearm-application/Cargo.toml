@@ -1,0 +1,9 @@
+[package]
+name = "idearm-application"
+description = "IDEARM use cases: build, run, debug, package and manage a project through the domain ports."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+idearm-domain = { path = "../idearm-domain" }
