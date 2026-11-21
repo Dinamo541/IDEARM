@@ -1,0 +1,404 @@
+//! Wire contract between the Rust backend and the React frontend.
+//!
+//! Every type here crosses the Tauri bridge as JSON. `cargo test -p idearm-contract`
+//! regenerates the matching TypeScript in `app/src/contract/generated/`.
+//!
+//! Rules:
+//! - Field names are camelCase on the wire; enum variants are camelCase strings.
+//! - Paths are strings. Project-relative paths use forward slashes.
+//! - Lines and columns are 1-based, as the assemblers report them.
+//! - Values wider than 32 bits travel as upper-case hex strings without a prefix,
+//!   because a JSON number loses precision above 2^53.
+//! - The domain crates do not depend on this crate. `app/src-tauri` maps between them.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+pub mod commands;
+pub mod events;
+
+// ---------------------------------------------------------------- application
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AppInfo {
+    pub name: String,
+    pub version: String,
+}
+
+/// The error every command returns. `code` is a stable identifier the UI can
+/// localize; `message` is the English fallback.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CommandError {
+    pub code: String,
+    pub message: String,
+    pub arguments: Vec<String>,
+}
+
+// ---------------------------------------------------------------- diagnostics
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Severity {
+    Info,
+    Warning,
+    Error,
+    Fatal,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Location {
+    pub path: String,
+    pub line: Option<u32>,
+    pub column: Option<u32>,
+    pub length: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Diagnostic {
+    pub severity: Severity,
+    /// Stable code, used as the localization key.
+    pub code: String,
+    pub message: String,
+    pub location: Option<Location>,
+    /// The tool that reported it: an assembler, a linker or `idearm-lint`.
+    pub tool: String,
+    pub raw_line: String,
+    pub arguments: Vec<String>,
+}
+
+// ---------------------------------------------------------------- project
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProjectSummary {
+    /// Absolute path of the folder that holds `idearm.toml`.
+    pub root: String,
+    pub name: String,
+    pub version: String,
+    /// Target profile id, such as `dos-exe-16`.
+    pub target_profile: String,
+    pub cpu: String,
+    /// Toolchain id, such as `borland-tasm`.
+    pub toolchain: String,
+    /// Project-relative path of the entry source.
+    pub entry: String,
+    pub configurations: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FileEntry {
+    pub name: String,
+    /// Project-relative path.
+    pub path: String,
+    pub directory: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FileContent {
+    pub path: String,
+    pub text: String,
+    /// Encoding the text was decoded from, such as `utf-8` or `cp437`.
+    pub encoding: String,
+}
+
+// ---------------------------------------------------------------- editor
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TextPosition {
+    pub line: u32,
+    pub column: u32,
+}
+
+/// An open document. `text` is the unsaved buffer, so queries see what the user sees.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DocumentRef {
+    /// Absolute project root, or `None` for a file opened outside a project.
+    pub project_root: Option<String>,
+    pub path: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CompletionKind {
+    Instruction,
+    Register,
+    Directive,
+    Procedure,
+    Label,
+    Variable,
+    Constant,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CompletionItem {
+    pub label: String,
+    pub insert_text: String,
+    pub detail: Option<String>,
+    pub documentation: Option<String>,
+    pub kind: CompletionKind,
+    /// Lowest CPU that has it, such as `8086` or `386`.
+    pub min_cpu: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum HoverKind {
+    Instruction,
+    NumberConversion,
+    SymbolInfo,
+    Diagnostic,
+    Directive,
+    Register,
+    Operator,
+    PredefinedSymbol,
+    Keyword,
+    InterruptService,
+    Concept,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SymbolFacts {
+    pub name: String,
+    pub kind: String,
+    pub file: String,
+    pub line: u32,
+    /// Hex value read from a paused debug session.
+    pub live_value: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct HoverInfo {
+    pub title: String,
+    pub syntax: Option<String>,
+    pub description: Option<String>,
+    pub flags_table: Option<String>,
+    pub example: Option<String>,
+    pub kind: HoverKind,
+    /// Hex value of the number under the cursor.
+    pub number: Option<String>,
+    pub symbol: Option<SymbolFacts>,
+    pub secondary: Option<Box<HoverInfo>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OutlineItem {
+    pub name: String,
+    pub kind: String,
+    pub line: u32,
+    pub column: u32,
+    pub children: Vec<OutlineItem>,
+}
+
+// ---------------------------------------------------------------- build and run
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum BuildStatus {
+    Succeeded,
+    Failed,
+    Cancelled,
+    TimedOut,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BuildResult {
+    pub status: BuildStatus,
+    pub configuration: String,
+    pub diagnostics: Vec<Diagnostic>,
+    pub artifacts: Vec<String>,
+    pub output: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ExitInfo {
+    pub exit_code: i32,
+    pub duration_ms: u32,
+    pub was_stopped: bool,
+    pub message: String,
+}
+
+/// Identifies a running build, run or debug task so it can be stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TaskId(pub u32);
+
+// ---------------------------------------------------------------- debugging
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Breakpoint {
+    /// Project-relative path with forward slashes.
+    pub path: String,
+    pub line: u32,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum DebugCapability {
+    Step,
+    Pause,
+    Breakpoints,
+    Registers,
+    Memory,
+    Watches,
+    CallStack,
+    ProgramInput,
+    Disassembly,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RegisterState {
+    pub ax: u16,
+    pub bx: u16,
+    pub cx: u16,
+    pub dx: u16,
+    pub si: u16,
+    pub di: u16,
+    pub bp: u16,
+    pub sp: u16,
+    pub ip: u16,
+    pub cs: u16,
+    pub ds: u16,
+    pub es: u16,
+    pub ss: u16,
+    pub flags: u16,
+    /// 32/64-bit registers by name, such as `rax`, as hex strings.
+    pub extended: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MemoryView {
+    pub segment: u16,
+    pub offset: u16,
+    pub bytes: Vec<u8>,
+    /// Flat address as hex for 32/64-bit targets; `None` when segmented.
+    pub address: Option<String>,
+}
+
+/// Where to read memory: `segment:offset` on 16-bit targets, a flat hex address otherwise.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+#[ts(export)]
+pub enum MemoryAddress {
+    Segmented { segment: u16, offset: u16 },
+    Flat { address: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StackFrame {
+    pub offset_from_sp: i32,
+    pub segment: u16,
+    pub offset: u16,
+    pub value: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CallFrame {
+    pub level: u32,
+    pub address: String,
+    pub function: String,
+    pub file: String,
+    /// 0 when the line is unknown.
+    pub line: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DisasmLine {
+    pub location: String,
+    pub bytes: String,
+    pub text: String,
+    pub current: bool,
+}
+
+// ---------------------------------------------------------------- knowledge
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnowledgeSearchResult {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    /// Entity kind, such as `instruction`, `directive` or `concept`.
+    pub kind: String,
+    pub summary: String,
+    pub score: i32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diagnostic_uses_camel_case_on_the_wire() {
+        let diagnostic = Diagnostic {
+            severity: Severity::Error,
+            code: "A2008".into(),
+            message: "syntax error".into(),
+            location: Some(Location { path: "src/main.asm".into(), line: Some(3), column: None, length: None }),
+            tool: "masm".into(),
+            raw_line: "main.asm(3): error A2008: syntax error".into(),
+            arguments: vec![],
+        };
+        let json = serde_json::to_value(&diagnostic).unwrap();
+        assert_eq!(json["severity"], "error");
+        assert_eq!(json["rawLine"], "main.asm(3): error A2008: syntax error");
+        assert_eq!(json["location"]["line"], 3);
+    }
+
+    #[test]
+    fn memory_address_is_tagged_by_kind() {
+        let json = serde_json::to_value(MemoryAddress::Segmented { segment: 0x1234, offset: 0x10 }).unwrap();
+        assert_eq!(json["kind"], "segmented");
+        assert_eq!(json["segment"], 0x1234);
+    }
+}

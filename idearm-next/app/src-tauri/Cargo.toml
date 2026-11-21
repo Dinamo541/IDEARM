@@ -1,0 +1,23 @@
+[package]
+name = "idearm-app"
+description = "IDEARM desktop workbench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+# The `_lib` suffix keeps the library name distinct from the binary name, which
+# Windows needs: https://github.com/rust-lang/cargo/issues/8519
+name = "idearm_app_lib"
+# Desktop only: the `cdylib` that mobile targets need fails to link with the
+# windows-gnu toolchain ("export ordinal too large").
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+idearm-contract.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde.workspace = true
+serde_json.workspace = true

@@ -158,6 +158,17 @@ The repository implements the 4-layer N-tier architecture defined in ADR-007. Ev
 
 ## 7. Roadmap and status
 
+### Rust and React rewrite, phase 0 — 2026-11-20 (Claude)
+
+The user asked to move IDEARM to Rust with a React interface (ADR-017: Tauri 2, React/TypeScript, Monaco;
+a VS Code fork was rejected). Branch `feature/rust-react-migration` adds `idearm-next/`: a Cargo workspace,
+the `idearm-contract` crate (wire types, command names, event channels; generates the TypeScript in
+`app/src/contract/generated/`), the typed frontend API in `app/src/contract/api.ts`, and a Tauri shell with
+one working command, `app_info`. Verified: `cargo test -p idearm-contract` green, `pnpm build` green,
+`pnpm tauri build --debug --no-bundle` produces an executable that opens the `IDEARM` window. The window
+contents were not inspected. The Java modules are unchanged and remain the product. See
+`idearm-next/README.md` for layout, commands and rules.
+
 ### "Midnight" dark theme for editing — 2026-10-17 (Claude)
 
 The user asked for a Visual Studio-like editing look in a darker, opaque blue-black. The whole dark palette in
@@ -1269,6 +1280,12 @@ Details and numbers: [`spikes/REPORT.md`](spikes/REPORT.md).
 ---
 
 ## 9. Next steps: v1.0.0 release and student feedback
+
+**Rust and React rewrite (2026-11-20, ADR-017):** phase 0 is done. Wave 1 ports, in parallel and each with
+its Java tests, `idearm-domain`, `idearm-application`, `idearm-language` and `idearm-emu8086` to crates of the same name,
+and builds the React workbench shell (layout, Monaco, Midnight theme, EN/ES). Wave 2: infrastructure and
+toolchains, debugger, CLI, workbench panels. Wave 3: wire the panels to the Tauri commands, parity review,
+packaging. Prove Monaco and its workers inside the Tauri WebView before the editor depends on them.
 
 **New requested work (2026-10-13):** follow [Assembly IDE parity and editor modernization](docs/assembly-ide-parity-plan.md).
 M1 (save-before-launch, project pause-on-exit, console paste) is implemented with focused verification;

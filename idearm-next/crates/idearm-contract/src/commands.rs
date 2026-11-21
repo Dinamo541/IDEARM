@@ -1,0 +1,46 @@
+//! Names of the Tauri commands the frontend may invoke.
+//!
+//! `app/src/contract/api.ts` holds each command's arguments and return type.
+//! Every command fails with [`crate::CommandError`].
+
+// Application
+pub const APP_INFO: &str = "app_info";
+
+// Project and files
+pub const OPEN_PROJECT: &str = "open_project";
+pub const LIST_DIRECTORY: &str = "list_directory";
+pub const READ_FILE: &str = "read_file";
+pub const WRITE_FILE: &str = "write_file";
+
+// Editor queries
+pub const LINT_DOCUMENT: &str = "lint_document";
+pub const COMPLETE: &str = "complete";
+pub const HOVER: &str = "hover";
+pub const OUTLINE: &str = "outline";
+pub const DEFINITION: &str = "definition";
+pub const REFERENCES: &str = "references";
+
+// Build and run
+pub const BUILD_PROJECT: &str = "build_project";
+pub const RUN_PROJECT: &str = "run_project";
+pub const CLEAN_PROJECT: &str = "clean_project";
+pub const STOP_TASK: &str = "stop_task";
+pub const SEND_PROGRAM_INPUT: &str = "send_program_input";
+
+// Debugging
+pub const DEBUG_START: &str = "debug_start";
+pub const DEBUG_CONTINUE: &str = "debug_continue";
+pub const DEBUG_STEP_INTO: &str = "debug_step_into";
+pub const DEBUG_STEP_OVER: &str = "debug_step_over";
+pub const DEBUG_PAUSE: &str = "debug_pause";
+pub const DEBUG_CAPABILITIES: &str = "debug_capabilities";
+pub const DEBUG_REGISTERS: &str = "debug_registers";
+pub const DEBUG_READ_MEMORY: &str = "debug_read_memory";
+pub const DEBUG_STACK: &str = "debug_stack";
+pub const DEBUG_CALL_STACK: &str = "debug_call_stack";
+pub const DEBUG_DISASSEMBLE: &str = "debug_disassemble";
+pub const LIST_BREAKPOINTS: &str = "list_breakpoints";
+pub const TOGGLE_BREAKPOINT: &str = "toggle_breakpoint";
+
+// Knowledge base
+pub const SEARCH_KNOWLEDGE: &str = "search_knowledge";
