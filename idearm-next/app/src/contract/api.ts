@@ -32,7 +32,7 @@ import type { TextPosition } from "./generated/TextPosition";
 /** `projectRoot` is null for a file opened outside a project; `path` is then absolute. */
 type Root = string | null;
 
-export const api = {
+const tauriApi = {
   appInfo: () => invoke<AppInfo>("app_info"),
 
   // Project and files
@@ -92,8 +92,19 @@ export const api = {
 const on = <E>(channel: string) => (handler: (event: TaskEvent<E>) => void): Promise<UnlistenFn> =>
   listen<TaskEvent<E>>(channel, (message) => handler(message.payload));
 
-export const events = {
+const tauriEvents = {
   onBuild: on<BuildEvent>("build-event"),
   onRun: on<RunEvent>("run-event"),
   onDebug: on<DebugEvent>("debug-event"),
 };
+
+export type Api = typeof tauriApi;
+export type Events = typeof tauriEvents;
+
+// Mock seam: the development server opened in a plain browser has no backend, so it gets an in-memory one.
+// Inside Tauri, and in every production build, the real commands are used and the mock is not bundled.
+const mock =
+  import.meta.env.DEV && !("__TAURI_INTERNALS__" in globalThis) ? await import("./mock") : null;
+
+export const api: Api = mock ? mock.mockApi : tauriApi;
+export const events: Events = mock ? mock.mockEvents : tauriEvents;

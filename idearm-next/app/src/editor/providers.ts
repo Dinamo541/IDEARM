@@ -1,0 +1,105 @@
+// Completion, hover and outline for `asm`, answered by the backend. Each provider returns nothing when the
+// command rejects, so the editor keeps working while a command is not implemented yet.
+import * as monaco from "monaco-editor/editor/editor.api";
+
+import { api } from "../contract/api";
+import type { CompletionKind } from "../contract/generated/CompletionKind";
+import type { HoverInfo } from "../contract/generated/HoverInfo";
+import type { OutlineItem } from "../contract/generated/OutlineItem";
+import { ASM_LANGUAGE_ID } from "./asmLanguage";
+import { documentRefOf } from "./models";
+
+const COMPLETION_KIND: Record<CompletionKind, monaco.languages.CompletionItemKind> = {
+  instruction: monaco.languages.CompletionItemKind.Keyword,
+  register: monaco.languages.CompletionItemKind.Variable,
+  directive: monaco.languages.CompletionItemKind.Property,
+  procedure: monaco.languages.CompletionItemKind.Function,
+  label: monaco.languages.CompletionItemKind.Reference,
+  variable: monaco.languages.CompletionItemKind.Field,
+  constant: monaco.languages.CompletionItemKind.Constant,
+};
+
+function fenced(code: string): string {
+  return "```asm\n" + code + "\n```";
+}
+
+function hoverContents(info: HoverInfo): monaco.IMarkdownString[] {
+  const contents: monaco.IMarkdownString[] = [{ value: `**${info.title}**` }];
+  if (info.syntax) contents.push({ value: fenced(info.syntax) });
+  if (info.description) contents.push({ value: info.description });
+  if (info.number) contents.push({ value: `\`${info.number}\`` });
+  if (info.flagsTable) contents.push({ value: info.flagsTable });
+  if (info.example) contents.push({ value: fenced(info.example) });
+  if (info.symbol) {
+    const { kind, file, line, liveValue } = info.symbol;
+    contents.push({ value: `${kind} · ${file}:${line}${liveValue ? ` · \`${liveValue}\`` : ""}` });
+  }
+  return info.secondary ? [...contents, ...hoverContents(info.secondary)] : contents;
+}
+
+const SYMBOL_KIND: Record<string, monaco.languages.SymbolKind> = {
+  procedure: monaco.languages.SymbolKind.Function,
+  proc: monaco.languages.SymbolKind.Function,
+  segment: monaco.languages.SymbolKind.Namespace,
+  macro: monaco.languages.SymbolKind.Method,
+  variable: monaco.languages.SymbolKind.Variable,
+  constant: monaco.languages.SymbolKind.Constant,
+  struct: monaco.languages.SymbolKind.Struct,
+};
+
+function toSymbol(item: OutlineItem): monaco.languages.DocumentSymbol {
+  const range = new monaco.Range(item.line, item.column, item.line, item.column + item.name.length);
+  return {
+    name: item.name,
+    detail: item.kind,
+    kind: SYMBOL_KIND[item.kind.toLowerCase()] ?? monaco.languages.SymbolKind.Key,
+    tags: [],
+    range,
+    selectionRange: range,
+    children: item.children.map(toSymbol),
+  };
+}
+
+export function registerAsmProviders(): void {
+  monaco.languages.registerCompletionItemProvider(ASM_LANGUAGE_ID, {
+    async provideCompletionItems(model, position) {
+      const document = documentRefOf(model);
+      if (!document) return { suggestions: [] };
+      const word = model.getWordUntilPosition(position);
+      const range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
+      const items = await api
+        .complete(document, { line: position.lineNumber, column: position.column })
+        .catch(() => []);
+      return {
+        suggestions: items.map((item) => ({
+          label: item.minCpu ? { label: item.label, description: item.minCpu } : item.label,
+          kind: COMPLETION_KIND[item.kind],
+          insertText: item.insertText,
+          detail: item.detail ?? undefined,
+          documentation: item.documentation ?? undefined,
+          range,
+        })),
+      };
+    },
+  });
+
+  monaco.languages.registerHoverProvider(ASM_LANGUAGE_ID, {
+    async provideHover(model, position) {
+      const document = documentRefOf(model);
+      if (!document) return null;
+      const info = await api
+        .hover(document, { line: position.lineNumber, column: position.column })
+        .catch(() => null);
+      return info ? { contents: hoverContents(info) } : null;
+    },
+  });
+
+  monaco.languages.registerDocumentSymbolProvider(ASM_LANGUAGE_ID, {
+    async provideDocumentSymbols(model) {
+      const document = documentRefOf(model);
+      if (!document) return [];
+      const items = await api.outline(document).catch(() => []);
+      return items.map(toSymbol);
+    },
+  });
+}

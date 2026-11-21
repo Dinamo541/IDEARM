@@ -1,0 +1,168 @@
+// What the backend's build, run and debug events do to the workbench state, as pure reducers.
+import type { Breakpoint } from "../contract/generated/Breakpoint";
+import type { BuildEvent } from "../contract/generated/BuildEvent";
+import type { DebugEvent } from "../contract/generated/DebugEvent";
+import type { Diagnostic } from "../contract/generated/Diagnostic";
+import type { ExitInfo } from "../contract/generated/ExitInfo";
+import type { RegisterState } from "../contract/generated/RegisterState";
+import type { RunEvent } from "../contract/generated/RunEvent";
+import type { TaskEvent } from "../contract/generated/TaskEvent";
+import type { TaskId } from "../contract/generated/TaskId";
+import type { MessageKey } from "../i18n";
+import { fileName, samePath } from "./documents";
+
+export type TaskKind = "build" | "run" | "debug";
+export type DebugPhase = "idle" | "running" | "paused";
+
+/** A status-bar message, kept as key and arguments so it follows a language switch. */
+export interface StatusMessage {
+  key: MessageKey;
+  args: Array<string | number>;
+}
+
+export interface SessionState {
+  task: { kind: TaskKind; id: TaskId } | null;
+  buildLog: string;
+  programOutput: string;
+  buildDiagnostics: Diagnostic[];
+  debugPhase: DebugPhase;
+  /** Where the debugger is stopped. */
+  debugLocation: { file: string; line: number } | null;
+  registers: RegisterState | null;
+  waitingForInput: boolean;
+  status: StatusMessage;
+}
+
+export const initialSession: SessionState = {
+  task: null,
+  buildLog: "",
+  programOutput: "",
+  buildDiagnostics: [],
+  debugPhase: "idle",
+  debugLocation: null,
+  registers: null,
+  waitingForInput: false,
+  status: { key: "status.ready", args: [] },
+};
+
+const status = (key: MessageKey, ...args: Array<string | number>): StatusMessage => ({ key, args });
+
+const isError = (diagnostic: Diagnostic) => diagnostic.severity === "error" || diagnostic.severity === "fatal";
+
+export function applyBuildEvent<S extends SessionState>(state: S, { task, event }: TaskEvent<BuildEvent>): S {
+  switch (event.type) {
+    case "started":
+      return {
+        ...state,
+        task: { kind: "build", id: task },
+        buildLog: "",
+        buildDiagnostics: [],
+        status: status("status.build.running", fileName(event.projectRoot)),
+      };
+    case "output":
+      return { ...state, buildLog: state.buildLog + event.text };
+    case "diagnosticsPublished":
+      return { ...state, buildDiagnostics: event.diagnostics };
+    case "finished": {
+      const { result } = event;
+      const outcome =
+        result.status === "succeeded"
+          ? status("status.build.succeeded")
+          : result.status === "failed"
+            ? status("status.build.failed", result.diagnostics.filter(isError).length)
+            : status("status.task.failed", result.status);
+      return {
+        ...state,
+        task: state.task?.id === task ? null : state.task,
+        buildDiagnostics: result.diagnostics,
+        status: outcome,
+      };
+    }
+  }
+}
+
+export function applyRunEvent<S extends SessionState>(state: S, { task, event }: TaskEvent<RunEvent>): S {
+  switch (event.type) {
+    case "started":
+      return {
+        ...state,
+        task: { kind: "run", id: task },
+        programOutput: "",
+        status: status("status.run.running", fileName(event.projectRoot)),
+      };
+    case "output":
+      return { ...state, buildLog: state.buildLog + event.text };
+    case "programOutput":
+      return { ...state, programOutput: state.programOutput + event.text };
+    case "exited":
+      return {
+        ...state,
+        task: state.task?.id === task ? null : state.task,
+        status: exitStatus(event.exitInfo, "status.run.stopped", "status.run.finished"),
+      };
+  }
+}
+
+export function applyDebugEvent<S extends SessionState>(state: S, { task, event }: TaskEvent<DebugEvent>): S {
+  const ended = {
+    task: state.task?.id === task ? null : state.task,
+    debugPhase: "idle" as const,
+    debugLocation: null,
+    waitingForInput: false,
+  };
+  switch (event.type) {
+    case "started":
+      return {
+        ...state,
+        task: { kind: "debug", id: task },
+        programOutput: "",
+        debugPhase: "running",
+        debugLocation: null,
+        registers: null,
+        status: status("status.debug.running", fileName(event.projectRoot)),
+      };
+    case "paused":
+      return {
+        ...state,
+        debugPhase: "paused",
+        debugLocation: { file: event.file, line: event.line },
+        registers: event.registers,
+        waitingForInput: false,
+      };
+    case "resumed":
+      return { ...state, debugPhase: "running", debugLocation: null };
+    case "output":
+      return { ...state, programOutput: state.programOutput + event.text };
+    case "waitingForInput":
+      return { ...state, waitingForInput: true, status: status("status.debug.waitingInput") };
+    case "problem":
+      return { ...state, buildDiagnostics: [...state.buildDiagnostics, event.diagnostic] };
+    case "stopped":
+      return { ...state, ...ended, status: status("status.debug.stopped") };
+    case "exited":
+      return {
+        ...state,
+        ...ended,
+        status: exitStatus(event.exitInfo, "status.debug.stopped", "status.debug.finished"),
+      };
+  }
+}
+
+function exitStatus(exit: ExitInfo, stopped: MessageKey, finished: MessageKey): StatusMessage {
+  return exit.wasStopped ? status(stopped) : status(finished, exit.exitCode);
+}
+
+/** Adds a breakpoint on the line, or removes the one that is there. */
+export function toggleBreakpoint(breakpoints: Breakpoint[], path: string, line: number): Breakpoint[] {
+  const at = (breakpoint: Breakpoint) => samePath(breakpoint.path, path) && breakpoint.line === line;
+  return breakpoints.some(at)
+    ? breakpoints.filter((breakpoint) => !at(breakpoint))
+    : [...breakpoints, { path, line, enabled: true }];
+}
+
+/** Lines of a document that carry an enabled breakpoint. */
+export function breakpointLines(breakpoints: Breakpoint[], path: string): number[] {
+  return breakpoints
+    .filter((breakpoint) => breakpoint.enabled && samePath(breakpoint.path, path))
+    .map((breakpoint) => breakpoint.line);
+}

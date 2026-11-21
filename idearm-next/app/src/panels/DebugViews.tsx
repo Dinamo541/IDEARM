@@ -1,0 +1,172 @@
+// The inspection views of the debug side bar. Each one renders contract data it is given and nothing else.
+import { useState } from "react";
+
+import type { DisasmLine } from "../contract/generated/DisasmLine";
+import type { MemoryAddress } from "../contract/generated/MemoryAddress";
+import type { MemoryView as MemoryData } from "../contract/generated/MemoryView";
+import type { RegisterState } from "../contract/generated/RegisterState";
+import type { StackFrame } from "../contract/generated/StackFrame";
+import { useT } from "../i18n";
+import { EmptyState } from "../workbench/EmptyState";
+import { FLAG_BITS, hex, parseMemoryAddress } from "./debugFormat";
+
+const GENERAL = ["ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "ip", "cs", "ds", "es", "ss"] as const;
+
+export interface RegistersViewProps {
+  registers: RegisterState | null;
+}
+
+export function RegistersView({ registers }: RegistersViewProps) {
+  const t = useT();
+  if (!registers) return <EmptyState title={t("debugger.idle")} />;
+  const extended = Object.entries(registers.extended);
+  return (
+    <>
+      <table className="data-table mono">
+        <thead>
+          <tr>
+            <th>{t("debugger.registers.name")}</th>
+            <th>{t("debugger.registers.hex")}</th>
+            <th>{t("debugger.registers.dec")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {GENERAL.map((name) => (
+            <tr key={name}>
+              <td className="register-name">{name.toUpperCase()}</td>
+              <td>{hex(registers[name], 4)}</td>
+              <td>{registers[name]}</td>
+            </tr>
+          ))}
+          {extended.map(([name, value]) => (
+            <tr key={name}>
+              <td className="register-name">{name.toUpperCase()}</td>
+              <td colSpan={2}>{value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="section-title">{t("debugger.flags.title")}</div>
+      <div className="flags">
+        {FLAG_BITS.map(([name, bit]) => {
+          const on = (registers.flags >> bit) & 1;
+          return (
+            <span key={name} className={`flag${on ? " on" : ""}`}>
+              {name} {on}
+            </span>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+export interface MemoryViewProps {
+  memory: MemoryData | null;
+  /** 16-bit targets address memory as `segment:offset`; the others use a flat address. */
+  segmented: boolean;
+  canRead: boolean;
+  onRead: (address: MemoryAddress, length: number) => void;
+}
+
+const BYTES_PER_ROW = 8;
+const MEMORY_LENGTH = 128;
+
+export function MemoryView({ memory, segmented, canRead, onRead }: MemoryViewProps) {
+  const t = useT();
+  const [input, setInput] = useState("");
+  const label = t(segmented ? "debugger.memory.address" : "debugger.memory.flatAddress");
+  const address = parseMemoryAddress(input, segmented);
+  const rows = memory
+    ? Array.from({ length: Math.ceil(memory.bytes.length / BYTES_PER_ROW) }, (_, row) =>
+        memory.bytes.slice(row * BYTES_PER_ROW, (row + 1) * BYTES_PER_ROW),
+      )
+    : [];
+  return (
+    <>
+      <form
+        className="inline-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (address) onRead(address, MEMORY_LENGTH);
+        }}
+      >
+        <input className="mono" value={input} placeholder={label} aria-label={label} onChange={(event) => setInput(event.target.value)} />
+        <button className="button" disabled={!canRead || !address}>
+          {t("debugger.memory.read")}
+        </button>
+      </form>
+      {memory ? (
+        <table className="data-table mono memory">
+          <tbody>
+            {rows.map((bytes, row) => (
+              <tr key={row}>
+                <td className="register-name">
+                  {memory.address ?? `${hex(memory.segment, 4)}:${hex(memory.offset + row * BYTES_PER_ROW, 4)}`}
+                  {memory.address && row > 0 ? `+${hex(row * BYTES_PER_ROW, 2)}` : ""}
+                </td>
+                <td>{bytes.map((byte) => hex(byte, 2)).join(" ")}</td>
+                <td>{bytes.map((byte) => (byte >= 32 && byte < 127 ? String.fromCharCode(byte) : ".")).join("")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <EmptyState title={t("debugger.memory.empty")} />
+      )}
+    </>
+  );
+}
+
+export interface StackViewProps {
+  frames: StackFrame[];
+}
+
+export function StackView({ frames }: StackViewProps) {
+  const t = useT();
+  if (frames.length === 0) return <EmptyState title={t("debugger.stack.empty")} />;
+  return (
+    <table className="data-table mono">
+      <thead>
+        <tr>
+          <th>{t("debugger.column.offset")}</th>
+          <th>{t("debugger.column.address")}</th>
+          <th>{t("debugger.column.value")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {frames.map((frame) => (
+          <tr key={frame.offsetFromSp}>
+            <td className="register-name">SP+{hex(frame.offsetFromSp, 2)}</td>
+            <td>
+              {hex(frame.segment, 4)}:{hex(frame.offset, 4)}
+            </td>
+            <td>{hex(frame.value, 4)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export interface DisassemblyViewProps {
+  lines: DisasmLine[];
+}
+
+export function DisassemblyView({ lines }: DisassemblyViewProps) {
+  const t = useT();
+  if (lines.length === 0) return <EmptyState title={t("debugger.disasm.empty")} />;
+  return (
+    <table className="data-table mono">
+      <tbody>
+        {lines.map((line) => (
+          <tr key={line.location} className={line.current ? "current" : undefined}>
+            <td className="register-name">{line.location}</td>
+            <td className="muted">{line.bytes}</td>
+            <td>{line.text}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
