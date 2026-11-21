@@ -1,0 +1,441 @@
+//! The project description and the machine state a build resolves it against.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use crate::CodedError;
+use crate::files::absolute_normalized;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuildConfiguration {
+    pub debug_info: bool,
+    pub listing: bool,
+    pub map: bool,
+    pub defines: BTreeMap<String, String>,
+    pub extra_args: Vec<String>,
+}
+
+impl BuildConfiguration {
+    pub fn debug() -> Self {
+        Self { debug_info: true, listing: true, map: true, defines: BTreeMap::new(), extra_args: Vec::new() }
+    }
+
+    pub fn release() -> Self {
+        Self { debug_info: false, listing: false, map: false, defines: BTreeMap::new(), extra_args: Vec::new() }
+    }
+}
+
+/// Which debugger a project uses, as stored in `[debug] backend`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DebugConfiguration {
+    pub backend: String,
+}
+
+impl DebugConfiguration {
+    /// The built-in 8086 emulator. The default for DOS projects: it needs no
+    /// proprietary tool, and stepping, registers, flags, memory and watches all
+    /// work inside the IDE.
+    pub const EMULATOR: &'static str = "emu8086";
+    /// The name the emulator was also accepted under before it became the default.
+    pub const EMULATOR_ALIAS: &'static str = "internal";
+    /// Turbo Debugger or CodeView inside a DOSBox window. The debugging happens in
+    /// that window, so the IDE cannot step, read registers or apply its own
+    /// breakpoints.
+    pub const EXTERNAL: &'static str = "external";
+    /// GDB, used for 32-bit and 64-bit native targets.
+    pub const GDB: &'static str = "gdb";
+
+    pub fn new(backend: impl Into<String>) -> Self {
+        Self { backend: backend.into() }
+    }
+
+    /// Whether this project asks for the built-in emulator, under either of its names.
+    pub fn uses_emulator(&self) -> bool {
+        self.backend.eq_ignore_ascii_case(Self::EMULATOR) || self.backend.eq_ignore_ascii_case(Self::EMULATOR_ALIAS)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DistConfiguration {
+    pub launcher: bool,
+    pub zip: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HostKind {
+    DosReal,
+    DosDpmi,
+    Win32Console,
+    Win64,
+    LinuxElf,
+}
+
+/// Portable logical project settings; machine installations never belong here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Project {
+    pub schema: u32,
+    pub info: ProjectInfo,
+    pub target: TargetSelection,
+    pub toolchain: ToolchainSelection,
+    pub sources: Sources,
+    pub resources: Resources,
+    /// Build flags by configuration name (`debug`, `release`).
+    pub build: BTreeMap<String, BuildConfiguration>,
+    pub run: RunConfiguration,
+    pub debug: DebugConfiguration,
+    pub dist: DistConfiguration,
+}
+
+impl Project {
+    pub fn hello(name: &str) -> Self {
+        Self {
+            schema: 1,
+            info: ProjectInfo::new(name, "0.1.0"),
+            target: TargetSelection::new("dos-exe-16", "8086"),
+            toolchain: ToolchainSelection::new("borland-tasm", ">=3.2"),
+            sources: Sources::entry_only("src/main.asm"),
+            resources: Resources::default(),
+            build: default_build_configurations(),
+            run: RunConfiguration::default(),
+            debug: DebugConfiguration::new(DebugConfiguration::EMULATOR),
+            dist: DistConfiguration { launcher: true, zip: false },
+        }
+    }
+}
+
+/// The `debug` and `release` configurations every project the IDE writes starts with.
+pub fn default_build_configurations() -> BTreeMap<String, BuildConfiguration> {
+    BTreeMap::from([
+        ("debug".to_string(), BuildConfiguration::debug()),
+        ("release".to_string(), BuildConfiguration::release()),
+    ])
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectInfo {
+    pub name: String,
+    pub version: String,
+}
+
+impl ProjectInfo {
+    pub fn new(name: impl Into<String>, version: impl Into<String>) -> Self {
+        Self { name: name.into(), version: version.into() }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RecentKind {
+    Project,
+    File,
+}
+
+/// A local project folder or file, ordered by its last successful opening.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RecentItem {
+    kind: RecentKind,
+    path: PathBuf,
+}
+
+impl RecentItem {
+    /// The path is made absolute and normalized, so two spellings of one place are equal.
+    pub fn new(kind: RecentKind, path: impl AsRef<Path>) -> Self {
+        Self { kind, path: absolute_normalized(path.as_ref()) }
+    }
+
+    pub fn kind(&self) -> RecentKind {
+        self.kind
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn name(&self) -> String {
+        match self.path.file_name() {
+            Some(name) => name.to_string_lossy().into_owned(),
+            None => self.path.to_string_lossy().into_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedToolchain {
+    pub provider_id: String,
+    /// Installations by the role they fill in the build.
+    pub tools: BTreeMap<String, ToolInstallation>,
+    /// The emulator the tools run in, for toolchains that need one.
+    pub environment: Option<ToolInstallation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Resources {
+    pub files: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunConfiguration {
+    pub environment: String,
+    pub isolation: String,
+    pub keep_open: bool,
+    pub cycles: String,
+    pub memsize: u32,
+    pub args: Vec<String>,
+}
+
+impl Default for RunConfiguration {
+    fn default() -> Self {
+        Self {
+            environment: "dosbox".into(),
+            isolation: "required".into(),
+            keep_open: true,
+            cycles: "auto".into(),
+            memsize: 16,
+            args: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sources {
+    pub entry: String,
+    pub modules: Vec<String>,
+    pub include: Vec<String>,
+    pub exclude: Vec<String>,
+}
+
+impl Sources {
+    pub fn entry_only(entry: impl Into<String>) -> Self {
+        Self { entry: entry.into(), modules: Vec::new(), include: Vec::new(), exclude: Vec::new() }
+    }
+}
+
+/// Generated-code properties, independent of the host binary that assembles it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TargetProfile {
+    pub id: String,
+    pub architecture: String,
+    pub cpu_baseline: String,
+    pub code_mode: u32,
+    pub processor_mode: String,
+    pub platform: String,
+    pub executable_format: String,
+    pub memory_model: String,
+    pub object_format: String,
+}
+
+impl TargetProfile {
+    pub fn support(&self) -> TargetSupport {
+        TargetSupport::new(self.code_mode, &self.object_format, &self.executable_format, &self.platform)
+    }
+
+    /// Whether programs for this target run under DOS, whose tools only accept 8.3 file names.
+    pub fn is_dos(&self) -> bool {
+        self.platform.eq_ignore_ascii_case("DOS")
+    }
+
+    /// The extension of object files for this target, without the dot, always lower case.
+    pub fn object_extension(&self) -> &'static str {
+        if self.object_format.eq_ignore_ascii_case("ELF") { "o" } else { "obj" }
+    }
+
+    /// The extension of the program file, without the dot, always lower case; empty
+    /// for formats that use none (a Linux ELF program is just its name).
+    pub fn executable_extension(&self) -> &'static str {
+        match self.executable_format.to_ascii_uppercase().as_str() {
+            "COM" => "com",
+            "ELF32" | "ELF64" => "",
+            "RAW" => "bin",
+            _ => "exe",
+        }
+    }
+}
+
+/// The targets with a tested toolchain and execution path. The catalog grows when
+/// a new target has both.
+pub mod target_profiles {
+    use super::{CodedError, TargetProfile};
+
+    #[allow(clippy::too_many_arguments)]
+    fn profile(
+        id: &str,
+        cpu_baseline: &str,
+        code_mode: u32,
+        processor_mode: &str,
+        platform: &str,
+        executable_format: &str,
+        memory_model: &str,
+        object_format: &str,
+    ) -> TargetProfile {
+        TargetProfile {
+            id: id.into(),
+            architecture: "x86".into(),
+            cpu_baseline: cpu_baseline.into(),
+            code_mode,
+            processor_mode: processor_mode.into(),
+            platform: platform.into(),
+            executable_format: executable_format.into(),
+            memory_model: memory_model.into(),
+            object_format: object_format.into(),
+        }
+    }
+
+    pub fn dos_exe_16() -> TargetProfile {
+        profile("dos-exe-16", "8086", 16, "real", "DOS", "MZ", "small", "OMF")
+    }
+
+    pub fn win_pe64_console() -> TargetProfile {
+        profile("win-pe64-console", "x86-64", 64, "long", "Windows", "PE32+", "flat", "COFF")
+    }
+
+    pub fn win_pe32_console() -> TargetProfile {
+        profile("win-pe32-console", "80386", 32, "protected", "Windows", "PE32", "flat", "COFF")
+    }
+
+    pub fn linux_elf64() -> TargetProfile {
+        profile("linux-elf64", "x86-64", 64, "long", "Linux", "ELF64", "flat", "ELF")
+    }
+
+    pub fn all() -> Vec<TargetProfile> {
+        vec![dos_exe_16(), win_pe64_console(), win_pe32_console(), linux_elf64()]
+    }
+
+    pub fn require(id: &str) -> Result<TargetProfile, CodedError> {
+        all().into_iter().find(|profile| profile.id == id).ok_or_else(|| {
+            CodedError::new("target.profile.unsupported", format!("Unsupported target profile: {id}"))
+                .with_arguments([id])
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TargetSelection {
+    pub profile: String,
+    pub cpu: String,
+}
+
+impl TargetSelection {
+    pub fn new(profile: impl Into<String>, cpu: impl Into<String>) -> Self {
+        Self { profile: profile.into(), cpu: cpu.into() }
+    }
+}
+
+/// What a toolchain must be able to produce to build a target.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TargetSupport {
+    pub code_mode: u32,
+    pub object_format: String,
+    pub executable_format: String,
+    pub platform: String,
+}
+
+impl TargetSupport {
+    pub fn new(code_mode: u32, object_format: &str, executable_format: &str, platform: &str) -> Self {
+        Self {
+            code_mode,
+            object_format: object_format.into(),
+            executable_format: executable_format.into(),
+            platform: platform.into(),
+        }
+    }
+}
+
+/// Local machine state, never serialized into a portable project file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolInstallation {
+    pub tool_id: String,
+    pub version: String,
+    pub executable: PathBuf,
+    pub host_kind: HostKind,
+    /// Files the tool needs beside its executable, by role.
+    pub companions: BTreeMap<String, PathBuf>,
+    pub sha256: Option<String>,
+    /// Where the installation came from: `registered`, `system`, ...
+    pub source: String,
+}
+
+impl ToolInstallation {
+    /// An installation the user registered, without companions or checksum.
+    pub fn registered(
+        tool_id: impl Into<String>,
+        version: impl Into<String>,
+        executable: impl Into<PathBuf>,
+        host_kind: HostKind,
+    ) -> Self {
+        Self {
+            tool_id: tool_id.into(),
+            version: version.into(),
+            executable: executable.into(),
+            host_kind,
+            companions: BTreeMap::new(),
+            sha256: None,
+            source: "registered".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolchainSelection {
+    pub id: String,
+    pub version: String,
+}
+
+impl ToolchainSelection {
+    pub fn new(id: impl Into<String>, version: impl Into<String>) -> Self {
+        Self { id: id.into(), version: version.into() }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_contains_dos_exe_16() {
+        let profile = target_profiles::require("dos-exe-16").unwrap();
+        assert_eq!(profile.architecture, "x86");
+        assert_eq!(profile.cpu_baseline, "8086");
+        assert_eq!(profile.code_mode, 16);
+        assert_eq!(profile.processor_mode, "real");
+        assert_eq!(profile.platform, "DOS");
+        assert_eq!(profile.executable_format, "MZ");
+        assert_eq!(profile.memory_model, "small");
+        assert_eq!(profile.object_format, "OMF");
+        assert_eq!(profile.support(), TargetSupport::new(16, "OMF", "MZ", "DOS"));
+    }
+
+    #[test]
+    fn catalog_contains_32_and_64_bit_profiles() {
+        let pe64 = target_profiles::require("win-pe64-console").unwrap();
+        assert_eq!((pe64.code_mode, pe64.platform.as_str()), (64, "Windows"));
+        assert_eq!((pe64.executable_format.as_str(), pe64.object_format.as_str()), ("PE32+", "COFF"));
+
+        let pe32 = target_profiles::require("win-pe32-console").unwrap();
+        assert_eq!((pe32.code_mode, pe32.platform.as_str()), (32, "Windows"));
+        assert_eq!(pe32.executable_format, "PE32");
+
+        let elf64 = target_profiles::require("linux-elf64").unwrap();
+        assert_eq!((elf64.code_mode, elf64.platform.as_str()), (64, "Linux"));
+        assert_eq!((elf64.executable_format.as_str(), elf64.object_format.as_str()), ("ELF64", "ELF"));
+    }
+
+    #[test]
+    fn rejects_unsupported_profile() {
+        let failure = target_profiles::require("linux-elf-64-unknown").unwrap_err();
+        assert_eq!(failure.code, "target.profile.unsupported");
+    }
+
+    #[test]
+    fn generated_extensions_follow_the_target() {
+        assert_eq!(target_profiles::dos_exe_16().object_extension(), "obj");
+        assert_eq!(target_profiles::dos_exe_16().executable_extension(), "exe");
+        assert_eq!(target_profiles::linux_elf64().object_extension(), "o");
+        assert_eq!(target_profiles::linux_elf64().executable_extension(), "");
+    }
+
+    #[test]
+    fn a_recent_item_is_named_after_its_last_segment() {
+        let item = RecentItem::new(RecentKind::File, Path::new("project").join("src").join("..").join("main.asm"));
+        assert_eq!(item.name(), "main.asm");
+        assert_eq!(item, RecentItem::new(RecentKind::File, Path::new("project").join("main.asm")));
+    }
+}

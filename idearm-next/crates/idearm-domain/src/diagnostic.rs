@@ -26,6 +26,20 @@ impl Location {
         self.length = Some(length);
         self
     }
+
+    /// A location whose line, column and length were checked to be positive: an
+    /// absent value is `None`, never an invented line zero.
+    pub fn checked(
+        path: impl Into<String>,
+        line: Option<u32>,
+        column: Option<u32>,
+        length: Option<u32>,
+    ) -> Result<Self, crate::DomainError> {
+        if [line, column, length].contains(&Some(0)) {
+            return Err(crate::DomainError("Source line, column and length must be positive.".into()));
+        }
+        Ok(Self { path: path.into(), line, column, length })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,5 +78,41 @@ impl Diagnostic {
     pub fn with_arguments(mut self, arguments: Vec<String>) -> Self {
         self.arguments = arguments;
         self
+    }
+
+    /// Whether this problem stops a build or a run.
+    pub fn is_error(&self) -> bool {
+        self.severity >= Severity::Error
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn carries_the_span_of_the_problem_when_one_is_known() {
+        let location = Location::new("main.asm", Some(12), Some(5)).with_length(3);
+        assert_eq!((location.line, location.column, location.length), (Some(12), Some(5), Some(3)));
+    }
+
+    #[test]
+    fn has_no_span_when_only_the_line_and_column_are_known() {
+        // What every assembler reports: it names the line, never how wide the problem is.
+        assert_eq!(Location::new("main.asm", Some(12), Some(5)).length, None);
+    }
+
+    #[test]
+    fn rejects_a_span_that_covers_nothing() {
+        assert!(Location::checked("main.asm", Some(1), Some(1), Some(0)).is_err());
+        assert!(Location::checked("main.asm", Some(0), None, None).is_err());
+        assert!(Location::checked("main.asm", Some(1), None, None).is_ok());
+    }
+
+    #[test]
+    fn errors_and_fatal_problems_stop_a_build() {
+        let problem = |severity| Diagnostic::new(severity, "code", "message", None, "idearm", "");
+        assert!(problem(Severity::Error).is_error() && problem(Severity::Fatal).is_error());
+        assert!(!problem(Severity::Warning).is_error() && !problem(Severity::Info).is_error());
     }
 }
