@@ -21,6 +21,8 @@ use idearm_domain::build::file_name_rules;
 use idearm_domain::diagnostic::{Diagnostic, Location, Severity};
 use idearm_domain::files::absolute_normalized;
 use idearm_domain::model::Project;
+use idearm_language::model::IncludeNode;
+use idearm_language::parser::AssemblyParser;
 
 use crate::paths::{self, fold};
 use crate::source_set;
@@ -44,13 +46,6 @@ impl Resolution {
     }
 }
 
-/// One INCLUDE line: the name as written, and where the directive is.
-struct Include {
-    path: String,
-    line: u32,
-    column: u32,
-}
-
 /// Resolves every INCLUDE reachable from the planned sources.
 ///
 /// `project` must have its module patterns already expanded by `source_set`;
@@ -61,6 +56,7 @@ pub(crate) fn resolve(project: &Project, project_root: &Path, dos_names: bool) -
     sources.extend(project.sources.modules.iter().cloned());
     let search_path = search_path(&sources, &project.sources.include);
 
+    let parser = AssemblyParser::default();
     let mut dependencies = BTreeSet::new();
     let mut problems = Vec::new();
     let planned: HashSet<String> = sources.iter().map(|source| fold(source)).collect();
@@ -78,7 +74,7 @@ pub(crate) fn resolve(project: &Project, project_root: &Path, dos_names: bool) -
     {
         seen += 1;
         let including_file = paths::resolve(&root, &current);
-        for include in includes_of(&including_file) {
+        for include in includes_of(&parser, &including_file) {
             if is_absolute(&include.path) {
                 // INCLUDE \MASM\INCLUDE\DOS.INC names a file of the tool's installation, never one of the
                 // project: there is nothing to stage, and the assembler finds it or reports it itself.
@@ -142,47 +138,10 @@ fn search_path(sources: &[String], declared: &[String]) -> Vec<String> {
     folders
 }
 
-/// The INCLUDE lines of a source; none when it cannot be read, which the
+/// The INCLUDE directives of a source; none when it cannot be read, which the
 /// workspace check and the assembler report.
-fn includes_of(file: &Path) -> Vec<Include> {
-    paths::read_source(file).map(|source| scan_includes(&source)).unwrap_or_default()
-}
-
-// TODO(wave-2): needs idearm-language. The Java use case takes these from the
-// parser's syntax tree (`AssemblyParser.parse(text).includes()`); until that
-// crate exists this reads the same thing straight from the lines: an optional
-// `label:`, the word INCLUDE, then one name, optionally quoted, before any
-// comment. Replace `scan_includes` with the parser's include nodes.
-fn scan_includes(source: &str) -> Vec<Include> {
-    let mut includes = Vec::new();
-    for (index, line) in paths::lines(source).enumerate() {
-        let code = line.split(';').next().unwrap_or(line);
-        let mut rest = code.trim_start();
-        if let Some((label, after)) = rest.split_once(':')
-            && !label.is_empty()
-            && !label.contains(char::is_whitespace)
-        {
-            rest = after.trim_start();
-        }
-        let word_end = rest.find(char::is_whitespace).unwrap_or(rest.len());
-        let (directive, argument) = rest.split_at(word_end);
-        if !directive.eq_ignore_ascii_case("INCLUDE") {
-            continue;
-        }
-        let argument = argument.trim();
-        let name = match argument.chars().next() {
-            None => continue,
-            Some(quote @ ('"' | '\'')) => argument[1..].split(quote).next().unwrap_or_default(),
-            Some(_) => argument.split_whitespace().next().unwrap_or_default(),
-        };
-        let column = code.len() - rest.len();
-        includes.push(Include {
-            path: name.replace(['"', '\''], ""),
-            line: index as u32 + 1,
-            column: code[..column].chars().count() as u32 + 1,
-        });
-    }
-    includes
+fn includes_of(parser: &AssemblyParser, file: &Path) -> Vec<IncludeNode> {
+    paths::read_source(file).map(|source| parser.parse(&source).includes).unwrap_or_default()
 }
 
 /// The first folder on the search path that holds the included name, as a project-relative path.
@@ -205,7 +164,7 @@ fn as_stored(root: &Path, file: &Path) -> Option<String> {
     paths::relative_slashed(&fs::canonicalize(root).ok()?, &fs::canonicalize(file).ok()?)
 }
 
-fn missing(root: &Path, include: &Include, at: Location, search_path: &[String]) -> Diagnostic {
+fn missing(root: &Path, include: &IncludeNode, at: Location, search_path: &[String]) -> Diagnostic {
     let searched = search_path.join(", ");
     let (code, message, mut arguments) = match find_elsewhere(root, &include.path, search_path) {
         Some(elsewhere) => (
@@ -466,7 +425,8 @@ mod tests {
 
     #[test]
     fn reads_the_name_an_include_line_writes() {
-        let found = |line: &str| scan_includes(line).into_iter().map(|include| include.path).collect::<Vec<_>>();
+        let parser = AssemblyParser::default();
+        let found = |line: &str| parser.parse(line).includes.into_iter().map(|include| include.path).collect::<Vec<_>>();
         assert_eq!(found("include macros.inc ; helpers"), ["macros.inc"]);
         assert_eq!(found("  INCLUDE \"my macros.inc\""), ["my macros.inc"]);
         assert_eq!(found("Include 'lib\\io.inc' extra"), ["lib\\io.inc"]);
