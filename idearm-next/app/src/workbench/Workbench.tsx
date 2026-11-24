@@ -43,6 +43,7 @@ export function Workbench() {
   useKeyBindings();
   useEffect(() => {
     void actions.loadAppInfo();
+    void actions.loadRecentItems();
     return actions.connectBackendEvents();
   }, []);
   useEffect(() => {

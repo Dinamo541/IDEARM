@@ -9,18 +9,21 @@ import type { CallFrame } from "../contract/generated/CallFrame";
 import type { DebugCapability } from "../contract/generated/DebugCapability";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { DisasmLine } from "../contract/generated/DisasmLine";
+import type { KnowledgeEntry } from "../contract/generated/KnowledgeEntry";
+import type { MemoryAddressing } from "../contract/generated/MemoryAddressing";
 import type { MemoryView } from "../contract/generated/MemoryView";
 import type { OutlineItem } from "../contract/generated/OutlineItem";
 import type { ProjectSummary } from "../contract/generated/ProjectSummary";
+import type { RecentItem } from "../contract/generated/RecentItem";
 import type { StackFrame } from "../contract/generated/StackFrame";
 import type { TextPosition } from "../contract/generated/TextPosition";
 import type { ThemeName } from "../editor/themes";
 import type { Locale } from "../i18n";
 import type { DocumentsState } from "./documents";
-import { initialSession, type SessionState } from "./session";
+import { initialSession, initialTerminal, type SessionState, type TerminalState } from "./session";
 
 export type SideView = "explorer" | "outline" | "academic";
-export type BottomTab = "problems" | "output" | "console" | "debug";
+export type BottomTab = "problems" | "output" | "console" | "terminal" | "debug";
 export type DebugTab = "registers" | "memory" | "stack" | "disassembly";
 
 export interface Layout {
@@ -54,6 +57,8 @@ export const defaultLayout: Layout = {
 /** What the debug side bar shows beyond the registers that arrive with each pause. */
 export interface DebugViews {
   capabilities: DebugCapability[];
+  /** How the session addresses memory; segmented until it says otherwise. */
+  memoryAddressing: MemoryAddressing;
   stack: StackFrame[];
   callStack: CallFrame[];
   disassembly: DisasmLine[];
@@ -62,6 +67,7 @@ export interface DebugViews {
 
 export const emptyDebugViews: DebugViews = {
   capabilities: [],
+  memoryAddressing: "segmented",
   stack: [],
   callStack: [],
   disassembly: [],
@@ -71,6 +77,7 @@ export const emptyDebugViews: DebugViews = {
 export type Dialog =
   | { kind: "openProject" }
   | { kind: "openFile" }
+  | { kind: "openRecent" }
   | { kind: "saveAs"; documentKey: string }
   | { kind: "confirmClose"; documentKey: string }
   | { kind: "about" };
@@ -89,6 +96,10 @@ export interface WorkbenchState extends DocumentsState, SessionState {
   breakpoints: Breakpoint[];
   cursor: TextPosition;
   debugViews: DebugViews;
+  /** The Academic Center entry being read, or null while the panel shows its search. */
+  knowledgeEntry: KnowledgeEntry | null;
+  recentItems: RecentItem[];
+  terminal: TerminalState;
   dialog: Dialog | null;
   paletteOpen: boolean;
   setLayout: (change: Partial<Layout>) => void;
@@ -111,6 +122,9 @@ export const useWorkbench = create<WorkbenchState>()(
       breakpoints: [],
       cursor: { line: 1, column: 1 },
       debugViews: emptyDebugViews,
+      knowledgeEntry: null,
+      recentItems: [],
+      terminal: initialTerminal,
       dialog: null,
       paletteOpen: false,
       setLayout: (change) => set((state) => ({ layout: { ...state.layout, ...change } })),

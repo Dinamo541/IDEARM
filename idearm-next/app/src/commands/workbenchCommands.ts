@@ -13,10 +13,11 @@ const toggleLayout = (field: "sideBarVisible" | "bottomVisible" | "debugBarVisib
 export const commands: Command[] = [
   // File
   { id: "file.newFile", title: "menu.file.newFile", menu: "file", group: 1, keys: ["Ctrl+N"], run: actions.newFile },
-  { id: "file.openProject", title: "menu.file.openProject", menu: "file", group: 1, keys: ["Ctrl+K Ctrl+O"], run: () => set({ dialog: { kind: "openProject" } }) },
-  { id: "file.openFile", title: "menu.file.openFile", menu: "file", group: 1, keys: ["Ctrl+O"], run: () => set({ dialog: { kind: "openFile" } }) },
+  { id: "file.openProject", title: "menu.file.openProject", menu: "file", group: 1, keys: ["Ctrl+K Ctrl+O"], run: () => void actions.chooseProject() },
+  { id: "file.openFile", title: "menu.file.openFile", menu: "file", group: 1, keys: ["Ctrl+O"], run: () => void actions.chooseFile() },
+  { id: "file.openRecent", title: "recent.title", menu: "file", group: 1, keys: ["Ctrl+R"], run: () => set({ dialog: { kind: "openRecent" } }) },
   { id: "file.save", title: "menu.file.save", menu: "file", group: 2, keys: ["Ctrl+S"], run: () => void actions.saveDocument() },
-  { id: "file.saveAs", title: "menu.file.saveAs", menu: "file", group: 2, keys: ["Ctrl+Shift+S"], run: () => actions.requestSaveAs() },
+  { id: "file.saveAs", title: "menu.file.saveAs", menu: "file", group: 2, keys: ["Ctrl+Shift+S"], run: () => void actions.requestSaveAs() },
   { id: "file.saveAll", title: "menu.file.saveAll", menu: "file", group: 2, keys: ["Ctrl+K S"], run: () => void actions.saveAll() },
   { id: "file.close", title: "menu.file.close", menu: "file", group: 3, keys: ["Ctrl+W", "Ctrl+F4"], run: () => actions.requestClose() },
 
@@ -34,10 +35,11 @@ export const commands: Command[] = [
   { id: "view.commandPalette", title: "menu.view.commandPalette", menu: "view", group: 1, keys: ["Ctrl+Shift+P", "F1"], run: () => set({ paletteOpen: true }) },
   { id: "view.explorer", title: "menu.view.explorer", menu: "view", group: 2, keys: ["Ctrl+Shift+E"], run: () => actions.showSideView("explorer") },
   { id: "view.outline", title: "menu.view.outline", menu: "view", group: 2, run: () => actions.showSideView("outline") },
-  { id: "view.academic", title: "menu.view.academic", menu: "view", group: 2, keys: ["Shift+F1"], run: () => actions.showSideView("academic") },
+  { id: "view.academic", title: "menu.view.academic", menu: "view", group: 2, keys: ["Shift+F1"], run: actions.showInAcademicCenter },
   { id: "view.problems", title: "menu.view.problems", menu: "view", group: 3, keys: ["Ctrl+Shift+M"], run: () => actions.showBottomTab("problems") },
   { id: "view.output", title: "menu.view.output", menu: "view", group: 3, keys: ["Ctrl+Shift+U"], run: () => actions.showBottomTab("output") },
   { id: "view.console", title: "menu.view.console", menu: "view", group: 3, keys: ["Ctrl+`"], run: () => actions.showBottomTab("console") },
+  { id: "view.terminal", title: "menu.view.terminal", menu: "view", group: 3, run: () => actions.showBottomTab("terminal") },
   { id: "view.debugger", title: "menu.view.debugger", menu: "view", group: 3, keys: ["Ctrl+Shift+D"], run: () => { actions.showBottomTab("debug"); get().setLayout({ debugBarVisible: true }); } },
   { id: "view.toggleSideBar", title: "menu.view.toggleSideBar", menu: "view", group: 4, keys: ["Ctrl+B"], run: toggleLayout("sideBarVisible") },
   { id: "view.togglePanel", title: "menu.view.togglePanel", menu: "view", group: 4, keys: ["Ctrl+J"], run: toggleLayout("bottomVisible") },
@@ -48,6 +50,7 @@ export const commands: Command[] = [
   { id: "view.focusEditor", title: "menu.view.focusEditor", menu: "view", group: 5, keys: ["Ctrl+1"], run: () => actions.editorHandle.current?.focus() },
   { id: "view.toggleTheme", title: "action.toggleTheme", menu: "view", group: 6, run: actions.toggleTheme },
   { id: "view.switchLanguage", title: "action.switchLanguage", menu: "view", group: 6, run: actions.switchLanguage },
+  { id: "view.fullScreen", title: "menu.view.fullScreen", menu: "view", group: 6, keys: ["Ctrl+Alt+F11"], run: actions.toggleFullScreen },
 
   // Project
   { id: "project.build", title: "menu.project.build", menu: "project", keys: ["F7", "Ctrl+Shift+B"], run: () => void actions.buildProject() },
@@ -60,6 +63,7 @@ export const commands: Command[] = [
   { id: "run.stop", title: "menu.run.stop", menu: "run", group: 1, keys: ["Shift+F5"], run: actions.stopTask },
   { id: "run.stepOver", title: "menu.run.stepOver", menu: "run", group: 2, keys: ["F10"], run: actions.debugStepOver },
   { id: "run.stepInto", title: "menu.run.stepInto", menu: "run", group: 2, keys: ["F11"], run: actions.debugStepInto },
+  { id: "run.stepOut", title: "menu.run.stepOut", menu: "run", group: 2, keys: ["Shift+F11"], run: actions.debugStepOut },
   { id: "run.pause", title: "menu.run.pause", menu: "run", group: 2, run: actions.debugPause },
   { id: "run.toggleBreakpoint", title: "menu.run.toggleBreakpoint", menu: "run", group: 3, keys: ["F9"], run: actions.toggleBreakpointAtCursor },
 

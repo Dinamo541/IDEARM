@@ -1,5 +1,5 @@
-import { Bug, Hammer, SquareTerminal, TriangleAlert, X } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { Bug, Hammer, SquareChevronRight, SquareTerminal, TriangleAlert, X } from "lucide-react";
+import { useEffect, useMemo, type ReactNode } from "react";
 
 import { api } from "../contract/api";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
@@ -7,6 +7,7 @@ import { useT, type MessageKey } from "../i18n";
 import { DebugPanel } from "../panels/DebugPanel";
 import { ConsolePanel, OutputPanel } from "../panels/OutputPanel";
 import { ProblemsPanel } from "../panels/ProblemsPanel";
+import { TerminalPanel } from "../panels/TerminalPanel";
 import * as actions from "../state/actions";
 import { useWorkbench, type BottomTab, type WorkbenchState } from "../state/store";
 import { Tabs } from "./Tabs";
@@ -22,6 +23,7 @@ const TABS: Array<{ id: BottomTab; label: MessageKey; icon: ReactNode }> = [
   { id: "problems", label: "panel.problems.title", icon: <TriangleAlert size={14} /> },
   { id: "output", label: "panel.output.title", icon: <Hammer size={14} /> },
   { id: "console", label: "panel.console.title", icon: <SquareTerminal size={14} /> },
+  { id: "terminal", label: "panel.terminal.title", icon: <SquareChevronRight size={14} /> },
   { id: "debug", label: "panel.debug.title", icon: <Bug size={14} /> },
 ];
 
@@ -36,9 +38,16 @@ export function BottomPanel() {
   const breakpoints = useWorkbench((state) => state.breakpoints);
   const callStack = useWorkbench((state) => state.debugViews.callStack);
   const projectRoot = useWorkbench((state) => state.project?.root);
+  const terminal = useWorkbench((state) => state.terminal);
   const diagnostics = useAllDiagnostics();
   const tabs = TABS.map((entry) => (entry.id === "problems" ? { ...entry, count: diagnostics.length } : entry));
   const programTask = task && task.kind !== "build" ? task : null;
+
+  // The shell starts the first time its tab is shown.
+  const terminalWanted = tab === "terminal" && terminal.id === null;
+  useEffect(() => {
+    if (terminalWanted) void actions.startTerminal();
+  }, [terminalWanted]);
 
   return (
     <section className="bottom-panel">
@@ -49,7 +58,13 @@ export function BottomPanel() {
         </button>
       </div>
       <div className="pane-body">
-        {tab === "problems" && <ProblemsPanel diagnostics={diagnostics} onOpen={actions.openLocation} />}
+        {tab === "problems" && (
+          <ProblemsPanel
+            diagnostics={diagnostics}
+            onOpen={actions.openLocation}
+            onShowInAcademicCenter={(reference) => void actions.openKnowledgeEntry(reference)}
+          />
+        )}
         {tab === "output" && <OutputPanel text={buildLog} icon={<Hammer size={22} />} />}
         {tab === "console" && (
           <ConsolePanel
@@ -58,6 +73,16 @@ export function BottomPanel() {
             acceptsInput={programTask !== null}
             waitingForInput={waitingForInput}
             onSend={(text) => programTask && void api.sendProgramInput(programTask.id, text).catch(() => undefined)}
+          />
+        )}
+        {tab === "terminal" && (
+          <TerminalPanel
+            text={terminal.output}
+            running={terminal.running}
+            onWrite={actions.writeTerminal}
+            onResize={actions.resizeTerminal}
+            onRestart={() => void actions.startTerminal()}
+            onClear={actions.clearTerminal}
           />
         )}
         {tab === "debug" && (

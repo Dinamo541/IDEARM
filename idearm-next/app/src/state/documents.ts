@@ -1,10 +1,13 @@
 // Open documents as pure state transitions. The live text lives in the editor's models; this tracks which
 // documents are open, which one is active and whether each differs from what is on disk.
+import type { DocumentRef } from "../contract/generated/DocumentRef";
 
 /** What identifies a document: its project root (null outside a project) and its path. */
 export interface DocumentId {
   projectRoot: string | null;
   path: string;
+  /** A new document that has no file yet; its `path` is only the name it shows. */
+  untitled?: boolean;
 }
 
 export interface OpenDocument extends DocumentId {
@@ -29,6 +32,11 @@ export function documentKey(id: DocumentId): string {
 
 export function fileName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
+}
+
+/** The backend's view of a document: the unsaved buffer plus where it lives. An untitled one has no path. */
+export function documentRef(id: DocumentId, text: string): DocumentRef {
+  return { projectRoot: id.projectRoot, path: id.untitled ? null : id.path, name: fileName(id.path), text };
 }
 
 /** Slash-insensitive, case-insensitive comparison: tools report Windows paths in either spelling. */

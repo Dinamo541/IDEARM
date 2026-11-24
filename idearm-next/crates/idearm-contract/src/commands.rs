@@ -32,8 +32,10 @@ pub const DEBUG_START: &str = "debug_start";
 pub const DEBUG_CONTINUE: &str = "debug_continue";
 pub const DEBUG_STEP_INTO: &str = "debug_step_into";
 pub const DEBUG_STEP_OVER: &str = "debug_step_over";
+pub const DEBUG_STEP_OUT: &str = "debug_step_out";
 pub const DEBUG_PAUSE: &str = "debug_pause";
 pub const DEBUG_CAPABILITIES: &str = "debug_capabilities";
+pub const DEBUG_MEMORY_ADDRESSING: &str = "debug_memory_addressing";
 pub const DEBUG_REGISTERS: &str = "debug_registers";
 pub const DEBUG_READ_MEMORY: &str = "debug_read_memory";
 pub const DEBUG_STACK: &str = "debug_stack";
@@ -44,3 +46,16 @@ pub const TOGGLE_BREAKPOINT: &str = "toggle_breakpoint";
 
 // Knowledge base
 pub const SEARCH_KNOWLEDGE: &str = "search_knowledge";
+/// Returns an Academic Center entry by its id, or by a word from the editor or a diagnostic.
+pub const KNOWLEDGE_ENTRY: &str = "knowledge_entry";
+
+// Recent items
+pub const LIST_RECENT_ITEMS: &str = "list_recent_items";
+pub const ADD_RECENT_ITEM: &str = "add_recent_item";
+pub const CLEAR_RECENT_ITEMS: &str = "clear_recent_items";
+
+// Terminal: what the shell writes arrives on [`crate::events::TERMINAL_EVENT`].
+pub const TERMINAL_START: &str = "terminal_start";
+pub const TERMINAL_WRITE: &str = "terminal_write";
+pub const TERMINAL_RESIZE: &str = "terminal_resize";
+pub const TERMINAL_CLOSE: &str = "terminal_close";

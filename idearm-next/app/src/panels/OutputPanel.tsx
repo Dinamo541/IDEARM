@@ -5,7 +5,7 @@ import { useT } from "../i18n";
 import { EmptyState } from "../workbench/EmptyState";
 
 /** A log that follows its end as text arrives. */
-function LogView({ text }: { text: string }) {
+export function LogView({ text }: { text: string }) {
   const end = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });

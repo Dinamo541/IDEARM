@@ -1,3 +1,4 @@
+import { FileText, FolderOpen, Search } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import logo from "../assets/idearm.svg";
@@ -26,10 +27,7 @@ interface PathPromptProps {
   onOpen: (path: string) => void;
 }
 
-/**
- * Asks for a path as text. The native folder and file pickers need the Tauri dialog plugin, which the shell
- * does not register yet.
- */
+/** Asks for a path as text, where there is no native folder or file picker: the browser mock. */
 function PathPrompt({ title, label, action, onOpen }: PathPromptProps) {
   const t = useT();
   const [path, setPath] = useState("");
@@ -56,6 +54,55 @@ function PathPrompt({ title, label, action, onOpen }: PathPromptProps) {
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+/** The projects and files opened last, most recent first, filtered by name or path. */
+function OpenRecent() {
+  const t = useT();
+  const items = useWorkbench((state) => state.recentItems);
+  const [query, setQuery] = useState("");
+  const wanted = query.trim().toLowerCase();
+  const shown = items.filter((item) => `${item.name} ${item.path}`.toLowerCase().includes(wanted));
+  return (
+    <Modal title={t("recent.title")}>
+      <label className="search-field">
+        <Search size={14} />
+        <input autoFocus value={query} placeholder={t("recent.search")} aria-label={t("recent.search")} onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      {shown.length === 0 ? (
+        <p className="hint">{t("recent.empty")}</p>
+      ) : (
+        <ul className="result-list recent-list">
+          {shown.map((item) => (
+            <li key={`${item.kind}|${item.path}`}>
+              <button
+                className="result-row"
+                onClick={() => {
+                  close();
+                  actions.openRecentItem(item);
+                }}
+              >
+                <span className="result-title">
+                  {item.kind === "project" ? <FolderOpen size={14} /> : <FileText size={14} />}
+                  <span>{item.name}</span>
+                  <span className="badge">{t(item.kind === "project" ? "recent.project" : "recent.file")}</span>
+                </span>
+                <span className="result-summary mono">{item.path}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="dialog-actions">
+        <button className="button" title={t("recent.clearHelp")} disabled={items.length === 0} onClick={() => void actions.clearRecentItems()}>
+          {t("recent.clear")}
+        </button>
+        <button className="button accent" onClick={close}>
+          {t("dialog.close")}
+        </button>
+      </div>
     </Modal>
   );
 }
@@ -115,7 +162,6 @@ function About() {
 }
 
 export function DialogHost({ dialog }: { dialog: Dialog }) {
-  const projectRoot = useWorkbench((state) => state.project?.root ?? null);
   switch (dialog.kind) {
     case "openProject":
       return (
@@ -127,15 +173,16 @@ export function DialogHost({ dialog }: { dialog: Dialog }) {
         />
       );
     case "openFile":
-      // A relative path is read from the open project; an absolute one stands alone.
       return (
         <PathPrompt
           title="dialog.openFile.title"
           label="dialog.openFile.label"
           action="explorer.open"
-          onOpen={(path) => void actions.openFile(actions.isAbsolutePath(path) ? null : projectRoot, path)}
+          onOpen={(path) => void actions.openPath(path)}
         />
       );
+    case "openRecent":
+      return <OpenRecent />;
     case "saveAs":
       return (
         <PathPrompt

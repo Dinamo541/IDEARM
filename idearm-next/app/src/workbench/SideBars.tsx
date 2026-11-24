@@ -1,5 +1,5 @@
 // The activity bar, the side bar it switches and the debug side bar on the right.
-import { ArrowDownToLine, BookOpen, Bug, CornerDownRight, FolderTree, ListTree, Pause, Play, Square } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, BookOpen, Bug, CornerDownRight, FolderTree, ListTree, Pause, Play, Square } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
 
 import { api } from "../contract/api";
@@ -54,6 +54,7 @@ export function SideBar() {
   const view = useWorkbench((state) => state.layout.sideView);
   const project = useWorkbench((state) => state.project);
   const outline = useWorkbench((state) => state.outline);
+  const knowledgeEntry = useWorkbench((state) => state.knowledgeEntry);
   const active = useWorkbench(activeDocument);
 
   const root = project?.root;
@@ -79,7 +80,14 @@ export function SideBar() {
             onSelect={(item) => active && actions.openLocation({ path: active.path, line: item.line, column: item.column, length: null })}
           />
         )}
-        {view === "academic" && <AcademicPanel search={search} />}
+        {view === "academic" && (
+          <AcademicPanel
+            search={search}
+            entry={knowledgeEntry}
+            onOpen={(id) => void actions.openKnowledgeEntry(id)}
+            onBack={() => useWorkbench.setState({ knowledgeEntry: null })}
+          />
+        )}
       </div>
     </aside>
   );
@@ -107,6 +115,7 @@ function DebugControls() {
       {control("run.pause", "menu.run.pause", <Pause size={15} />, phase === "running")}
       {control("run.stepOver", "menu.run.stepOver", <CornerDownRight size={15} />, paused)}
       {control("run.stepInto", "menu.run.stepInto", <ArrowDownToLine size={15} />, paused)}
+      {control("run.stepOut", "menu.run.stepOut", <ArrowUpFromLine size={15} />, paused)}
       {control("run.stop", "menu.run.stop", <Square size={13} />, phase !== "idle", "stop-action")}
     </div>
   );
@@ -119,8 +128,6 @@ export function DebugBar() {
   const registers = useWorkbench((state) => state.registers);
   const views = useWorkbench((state) => state.debugViews);
   const paused = useWorkbench((state) => state.debugPhase === "paused");
-  // A 16-bit session reports no extended registers; its memory is addressed as segment:offset.
-  const segmented = !registers || Object.keys(registers.extended).length === 0;
 
   return (
     <aside className="debug-bar">
@@ -131,7 +138,7 @@ export function DebugBar() {
       <div className="side-body">
         {tab === "registers" && <RegistersView registers={registers} />}
         {tab === "memory" && (
-          <MemoryView memory={views.memory} segmented={segmented} canRead={paused} onRead={(address, length) => void actions.readMemory(address, length)} />
+          <MemoryView memory={views.memory} segmented={views.memoryAddressing === "segmented"} canRead={paused} onRead={(address, length) => void actions.readMemory(address, length)} />
         )}
         {tab === "stack" && <StackView frames={views.stack} />}
         {tab === "disassembly" && <DisassemblyView lines={views.disassembly} />}

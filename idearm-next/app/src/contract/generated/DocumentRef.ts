@@ -7,4 +7,13 @@ export type DocumentRef = {
 /**
  * Absolute project root, or `None` for a file opened outside a project.
  */
-projectRoot: string | null, path: string, text: string, };
+projectRoot: string | null, 
+/**
+ * `None` for a new document that has not been saved yet.
+ */
+path: string | null, 
+/**
+ * The name its tab shows, such as `untitled-1.asm`. It tells the language of a document
+ * without a path, and is the `path` of the locations reported for it.
+ */
+name: string, text: string, };

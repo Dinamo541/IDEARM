@@ -134,7 +134,11 @@ pub struct TextPosition {
 pub struct DocumentRef {
     /// Absolute project root, or `None` for a file opened outside a project.
     pub project_root: Option<String>,
-    pub path: String,
+    /// `None` for a new document that has not been saved yet.
+    pub path: Option<String>,
+    /// The name its tab shows, such as `untitled-1.asm`. It tells the language of a document
+    /// without a path, and is the `path` of the locations reported for it.
+    pub name: String,
     pub text: String,
 }
 
@@ -206,6 +210,8 @@ pub struct HoverInfo {
     /// Hex value of the number under the cursor.
     pub number: Option<String>,
     pub symbol: Option<SymbolFacts>,
+    /// The Academic Center entry that documents it, for [`commands::KNOWLEDGE_ENTRY`].
+    pub knowledge_id: Option<String>,
     pub secondary: Option<Box<HoverInfo>>,
 }
 
@@ -318,13 +324,25 @@ pub struct MemoryView {
     pub address: Option<String>,
 }
 
-/// Where to read memory: `segment:offset` on 16-bit targets, a flat hex address otherwise.
+/// Where to read memory: `segment:offset` on 16-bit targets; otherwise a flat hex address or the
+/// name of a register that holds one, such as `rsp`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 #[ts(export)]
 pub enum MemoryAddress {
     Segmented { segment: u16, offset: u16 },
     Flat { address: String },
+}
+
+/// How a debug session addresses memory, so the memory view knows what to ask for and how to label it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MemoryAddressing {
+    /// `segment:offset`, as a 16-bit DOS program does. Read with [`MemoryAddress::Segmented`].
+    Segmented,
+    /// One flat address, as a 32/64-bit program does. Read with [`MemoryAddress::Flat`].
+    Flat,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -374,6 +392,68 @@ pub struct KnowledgeSearchResult {
     pub score: i32,
 }
 
+/// A titled part of an Academic Center entry, such as its syntax, its flags or an example.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnowledgeSection {
+    pub title: String,
+    pub text: String,
+    /// The text is Assembly source or a table to show in a fixed-width face.
+    pub code: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnowledgeLink {
+    pub id: String,
+    pub title: String,
+}
+
+/// An Academic Center entry, in the language the command asked for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnowledgeEntry {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    /// Entity kind, such as `instruction`, `directive` or `concept`.
+    pub kind: String,
+    pub summary: String,
+    pub sections: Vec<KnowledgeSection>,
+    pub related: Vec<KnowledgeLink>,
+}
+
+// ---------------------------------------------------------------- recent items
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RecentKind {
+    Project,
+    File,
+}
+
+/// A project folder or a file the user opened. Lists hold the most recent first.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RecentItem {
+    pub kind: RecentKind,
+    /// Absolute path.
+    pub path: String,
+    pub name: String,
+}
+
+// ---------------------------------------------------------------- terminal
+
+/// Identifies a shell session of the terminal panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TerminalId(pub u32);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -393,6 +473,27 @@ mod tests {
         assert_eq!(json["severity"], "error");
         assert_eq!(json["rawLine"], "main.asm(3): error A2008: syntax error");
         assert_eq!(json["location"]["line"], 3);
+    }
+
+    #[test]
+    fn an_unsaved_document_has_a_name_and_no_path() {
+        let document =
+            DocumentRef { project_root: None, path: None, name: "untitled-1.asm".into(), text: String::new() };
+        let json = serde_json::to_value(&document).unwrap();
+        assert!(json["path"].is_null());
+        assert_eq!(json["name"], "untitled-1.asm");
+    }
+
+    #[test]
+    fn terminal_events_are_tagged_by_type() {
+        let message = events::TerminalMessage {
+            terminal: TerminalId(2),
+            event: events::TerminalEvent::Exited { exit_code: Some(0) },
+        };
+        let json = serde_json::to_value(&message).unwrap();
+        assert_eq!(json["terminal"], 2);
+        assert_eq!(json["event"]["type"], "exited");
+        assert_eq!(json["event"]["exitCode"], 0);
     }
 
     #[test]

@@ -17,6 +17,15 @@ export function hex(value: number, width: number): string {
   return value.toString(16).toUpperCase().padStart(width, "0");
 }
 
+/**
+ * The address of a row of a flat memory view: the view's hex address plus the row's offset, with 8 digits
+ * for a 32-bit address and 16 beyond, as the debugger's own dumps show it.
+ */
+export function flatRowAddress(address: string, offset: number): string {
+  const row = BigInt(`0x${address}`) + BigInt(offset);
+  return row.toString(16).toUpperCase().padStart(row > 0xffff_ffffn ? 16 : 8, "0");
+}
+
 const HEX = /^[0-9a-f]+$/i;
 
 /**

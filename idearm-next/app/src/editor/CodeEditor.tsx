@@ -23,6 +23,8 @@ export interface CodeEditorHandle {
   setText(text: string): void;
   revealLine(line: number, column?: number): void;
   focus(): void;
+  /** The word the cursor is on, or null between words. */
+  wordAtCursor(): string | null;
   /** Runs a built-in editor action, such as `actions.find` or `editor.action.gotoLine`. */
   runAction(actionId: string): void;
 }
@@ -155,6 +157,11 @@ export function CodeEditor(props: CodeEditorProps) {
       editorRef.current?.setPosition({ lineNumber: line, column });
     },
     focus: () => editorRef.current?.focus(),
+    wordAtCursor: () => {
+      const position = editorRef.current?.getPosition();
+      const model = editorRef.current?.getModel();
+      return (position && model?.getWordAtPosition(position)?.word) || null;
+    },
     runAction: (actionId) => {
       editorRef.current?.focus();
       editorRef.current?.trigger("workbench", actionId, null);
