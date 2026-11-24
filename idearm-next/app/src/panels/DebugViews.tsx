@@ -8,7 +8,7 @@ import type { RegisterState } from "../contract/generated/RegisterState";
 import type { StackFrame } from "../contract/generated/StackFrame";
 import { useT } from "../i18n";
 import { EmptyState } from "../workbench/EmptyState";
-import { FLAG_BITS, hex, parseMemoryAddress } from "./debugFormat";
+import { FLAG_BITS, flatRowAddress, hex, parseMemoryAddress } from "./debugFormat";
 
 const GENERAL = ["ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "ip", "cs", "ds", "es", "ss"] as const;
 
@@ -63,7 +63,7 @@ export function RegistersView({ registers }: RegistersViewProps) {
 
 export interface MemoryViewProps {
   memory: MemoryData | null;
-  /** 16-bit targets address memory as `segment:offset`; the others use a flat address. */
+  /** Whether the session addresses memory as `segment:offset` or by one flat address, as it reports. */
   segmented: boolean;
   canRead: boolean;
   onRead: (address: MemoryAddress, length: number) => void;
@@ -102,8 +102,9 @@ export function MemoryView({ memory, segmented, canRead, onRead }: MemoryViewPro
             {rows.map((bytes, row) => (
               <tr key={row}>
                 <td className="register-name">
-                  {memory.address ?? `${hex(memory.segment, 4)}:${hex(memory.offset + row * BYTES_PER_ROW, 4)}`}
-                  {memory.address && row > 0 ? `+${hex(row * BYTES_PER_ROW, 2)}` : ""}
+                  {memory.address === null
+                    ? `${hex(memory.segment, 4)}:${hex(memory.offset + row * BYTES_PER_ROW, 4)}`
+                    : flatRowAddress(memory.address, row * BYTES_PER_ROW)}
                 </td>
                 <td>{bytes.map((byte) => hex(byte, 2)).join(" ")}</td>
                 <td>{bytes.map((byte) => (byte >= 32 && byte < 127 ? String.fromCharCode(byte) : ".")).join("")}</td>

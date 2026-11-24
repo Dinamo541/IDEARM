@@ -20,6 +20,15 @@ export function translate(locale: Locale, key: MessageKey, ...args: Array<string
   });
 }
 
+/**
+ * The text of a code the backend reports, such as a diagnostic's or a command error's: `diagnostic.<code>`
+ * in the bundles, as in the Java ones. A code the bundles do not have keeps the backend's English message.
+ */
+export function translateCode(locale: Locale, code: string, args: string[], fallback: string): string {
+  const key = `diagnostic.${code}`;
+  return key in BUNDLES[locale] ? translate(locale, key as MessageKey, ...args) : fallback;
+}
+
 export function useT(): Translate {
   const locale = useWorkbench((state) => state.locale);
   return useCallback((key, ...args) => translate(locale, key, ...args), [locale]);

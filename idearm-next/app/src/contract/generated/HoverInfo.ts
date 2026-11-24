@@ -6,4 +6,8 @@ export type HoverInfo = { title: string, syntax: string | null, description: str
 /**
  * Hex value of the number under the cursor.
  */
-number: string | null, symbol: SymbolFacts | null, secondary: HoverInfo | null, };
+number: string | null, symbol: SymbolFacts | null, 
+/**
+ * The Academic Center entry that documents it, for [`commands::KNOWLEDGE_ENTRY`].
+ */
+knowledgeId: string | null, secondary: HoverInfo | null, };

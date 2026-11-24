@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import type { RegisterState } from "../contract/generated/RegisterState";
-import { closeDocument, cycleDocument, documentEdited, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
-import { applyBuildEvent, applyDebugEvent, applyRunEvent, breakpointLines, initialSession, toggleBreakpoint } from "./session";
+import { closeDocument, cycleDocument, documentEdited, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
+import {
+  applyBuildEvent,
+  applyDebugEvent,
+  applyRunEvent,
+  applyTerminalEvent,
+  breakpointLines,
+  initialSession,
+  initialTerminal,
+  toggleBreakpoint,
+} from "./session";
 
 const empty: DocumentsState = { documents: [], activeKey: null };
 const file = (path: string) => ({ projectRoot: "/hello", path, text: `; ${path}`, encoding: "utf-8" });
@@ -47,6 +56,12 @@ describe("documents", () => {
     expect(two.documents.every((document) => document.untitled && document.projectRoot === null)).toBe(true);
     const reused = openUntitled(closeDocument(two, two.documents[0].key));
     expect(reused.documents.map((document) => document.path)).toEqual(["untitled-2.asm", "untitled-1.asm"]);
+  });
+
+  it("gives the backend no path for an untitled document, only its name", () => {
+    const untitled = openUntitled(empty).documents[0];
+    expect(documentRef(untitled, "nop")).toEqual({ projectRoot: null, path: null, name: "untitled-1.asm", text: "nop" });
+    expect(documentRef(three.documents[0], "nop")).toEqual({ projectRoot: "/hello", path: "a.asm", name: "a.asm", text: "nop" });
   });
 
   it("cycles through the tabs in both directions", () => {
@@ -104,6 +119,16 @@ describe("session events", () => {
     const running = { ...initialSession, task: { kind: "debug" as const, id: 9 } };
     const state = applyRunEvent(running, { task: 2, event: { type: "exited", exitInfo: exit(0, true) } });
     expect(state.task).toEqual({ kind: "debug", id: 9 });
+  });
+
+  it("shows the terminal session that started last and ignores what an older one reports", () => {
+    let state = applyTerminalEvent(initialTerminal, { terminal: 1, event: { type: "started", shell: "cmd", workingDirectory: "C:/work" } });
+    state = applyTerminalEvent(state, { terminal: 1, event: { type: "output", text: "old" } });
+    state = applyTerminalEvent(state, { terminal: 2, event: { type: "started", shell: "cmd", workingDirectory: "C:/work" } });
+    state = applyTerminalEvent(state, { terminal: 1, event: { type: "exited", exitCode: null } });
+    state = applyTerminalEvent(state, { terminal: 2, event: { type: "output", text: "C:\\work>" } });
+    expect(state).toEqual({ id: 2, shell: "cmd", output: "C:\\work>", running: true });
+    expect(applyTerminalEvent(state, { terminal: 2, event: { type: "exited", exitCode: 0 } }).running).toBe(false);
   });
 });
 

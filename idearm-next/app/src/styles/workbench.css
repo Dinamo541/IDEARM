@@ -248,6 +248,11 @@ input::placeholder {
   color: var(--token-directive);
 }
 
+.badge.running {
+  background: var(--success-subtle);
+  color: var(--success-fg);
+}
+
 /* ---- Title bar ---- */
 
 .title-bar {
@@ -560,6 +565,42 @@ input::placeholder {
 .result-summary {
   color: var(--fg-muted);
   font-size: 12px;
+}
+
+.knowledge-entry {
+  padding: 0 14px 14px;
+}
+
+.knowledge-entry h2 {
+  margin: 12px 0 2px;
+  font-size: 15px;
+}
+
+.knowledge-entry p {
+  margin: 4px 0 8px;
+}
+
+.knowledge-entry pre {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.knowledge-entry .section-title,
+.knowledge-entry .flags {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.recent-list {
+  max-height: 340px;
+  margin-top: 8px;
+  overflow: auto;
+}
+
+.dialog .search-field {
+  flex-direction: row;
+  margin: 0;
 }
 
 .empty-state {

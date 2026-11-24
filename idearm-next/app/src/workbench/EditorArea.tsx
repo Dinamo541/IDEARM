@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, FileCodeCorner, FileText, FolderOpen, Search, X } from "lucide-react";
+import { BookOpen, ChevronRight, FileCodeCorner, FileText, FolderOpen, History, Search, X } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
 
 import logo from "../assets/idearm.svg";
@@ -33,6 +33,7 @@ function Welcome() {
           <h2>{t("welcome.start")}</h2>
           {card("file.openProject", "welcome.openProject", "welcome.openProject.description", <FolderOpen size={18} />)}
           {card("file.openFile", "welcome.openFile", "welcome.openFile.description", <FileText size={18} />)}
+          {card("file.openRecent", "welcome.recent", "welcome.recent.description", <History size={18} />)}
         </section>
         <section>
           <h2>{t("welcome.discover")}</h2>
@@ -127,7 +128,7 @@ export function EditorArea() {
           ref={(handle) => {
             actions.editorHandle.current = handle;
           }}
-          document={{ projectRoot: active.projectRoot, path: active.path, text: active.savedText }}
+          document={{ projectRoot: active.projectRoot, path: active.path, untitled: active.untitled, text: active.savedText }}
           theme={theme}
           diagnostics={diagnostics}
           breakpoints={breakpoints}

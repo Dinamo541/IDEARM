@@ -2,6 +2,8 @@
 // this file; the types come from `cargo test -p idearm-contract`.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { open, save } from "@tauri-apps/plugin-dialog";
 
 import type { AppInfo } from "./generated/AppInfo";
 import type { Breakpoint } from "./generated/Breakpoint";
@@ -16,17 +18,23 @@ import type { DocumentRef } from "./generated/DocumentRef";
 import type { FileContent } from "./generated/FileContent";
 import type { FileEntry } from "./generated/FileEntry";
 import type { HoverInfo } from "./generated/HoverInfo";
+import type { KnowledgeEntry } from "./generated/KnowledgeEntry";
 import type { KnowledgeSearchResult } from "./generated/KnowledgeSearchResult";
 import type { Location } from "./generated/Location";
 import type { MemoryAddress } from "./generated/MemoryAddress";
+import type { MemoryAddressing } from "./generated/MemoryAddressing";
 import type { MemoryView } from "./generated/MemoryView";
 import type { OutlineItem } from "./generated/OutlineItem";
 import type { ProjectSummary } from "./generated/ProjectSummary";
+import type { RecentItem } from "./generated/RecentItem";
+import type { RecentKind } from "./generated/RecentKind";
 import type { RegisterState } from "./generated/RegisterState";
 import type { RunEvent } from "./generated/RunEvent";
 import type { StackFrame } from "./generated/StackFrame";
 import type { TaskEvent } from "./generated/TaskEvent";
 import type { TaskId } from "./generated/TaskId";
+import type { TerminalId } from "./generated/TerminalId";
+import type { TerminalMessage } from "./generated/TerminalMessage";
 import type { TextPosition } from "./generated/TextPosition";
 
 /** `projectRoot` is null for a file opened outside a project; `path` is then absolute. */
@@ -34,6 +42,15 @@ type Root = string | null;
 
 const tauriApi = {
   appInfo: () => invoke<AppInfo>("app_info"),
+
+  // Native dialogs and the window, served by Tauri itself. A picker resolves to null when the user cancels.
+  pickFolder: (title: string) => open({ title, directory: true }),
+  pickFile: (title: string) => open({ title }),
+  pickSavePath: (title: string, defaultPath: string) => save({ title, defaultPath }),
+  toggleFullScreen: async () => {
+    const window = getCurrentWindow();
+    await window.setFullscreen(!(await window.isFullscreen()));
+  },
 
   // Project and files
   openProject: (root: string) => invoke<ProjectSummary>("open_project", { root }),
@@ -70,8 +87,10 @@ const tauriApi = {
   debugContinue: (task: TaskId) => invoke<void>("debug_continue", { task }),
   debugStepInto: (task: TaskId) => invoke<void>("debug_step_into", { task }),
   debugStepOver: (task: TaskId) => invoke<void>("debug_step_over", { task }),
+  debugStepOut: (task: TaskId) => invoke<void>("debug_step_out", { task }),
   debugPause: (task: TaskId) => invoke<void>("debug_pause", { task }),
   debugCapabilities: (task: TaskId) => invoke<DebugCapability[]>("debug_capabilities", { task }),
+  debugMemoryAddressing: (task: TaskId) => invoke<MemoryAddressing>("debug_memory_addressing", { task }),
   debugRegisters: (task: TaskId) => invoke<RegisterState>("debug_registers", { task }),
   debugReadMemory: (task: TaskId, address: MemoryAddress, length: number) =>
     invoke<MemoryView>("debug_read_memory", { task, address, length }),
@@ -87,6 +106,27 @@ const tauriApi = {
   // Knowledge base
   searchKnowledge: (query: string, limit: number) =>
     invoke<KnowledgeSearchResult[]>("search_knowledge", { query, limit }),
+  /**
+   * An Academic Center entry in the given language. `reference` is the id a search result or a hover carries,
+   * or a word from the editor or from a diagnostic's arguments. Null when nothing documents it.
+   */
+  knowledgeEntry: (reference: string, locale: string) =>
+    invoke<KnowledgeEntry | null>("knowledge_entry", { reference, locale }),
+
+  // Recent items, most recent first. Adding returns the list after the change.
+  listRecentItems: () => invoke<RecentItem[]>("list_recent_items"),
+  addRecentItem: (kind: RecentKind, path: string) => invoke<RecentItem[]>("add_recent_item", { kind, path }),
+  clearRecentItems: () => invoke<void>("clear_recent_items"),
+
+  // Terminal: a shell session whose output arrives through `onTerminal`.
+  /** Starts a shell in the directory, or in the user's home when it is null. */
+  terminalStart: (workingDirectory: string | null, columns: number, rows: number) =>
+    invoke<TerminalId>("terminal_start", { workingDirectory, columns, rows }),
+  /** Writes the text to the shell as typed; a command ends with a line feed. */
+  terminalWrite: (terminal: TerminalId, text: string) => invoke<void>("terminal_write", { terminal, text }),
+  terminalResize: (terminal: TerminalId, columns: number, rows: number) =>
+    invoke<void>("terminal_resize", { terminal, columns, rows }),
+  terminalClose: (terminal: TerminalId) => invoke<void>("terminal_close", { terminal }),
 };
 
 const on = <E>(channel: string) => (handler: (event: TaskEvent<E>) => void): Promise<UnlistenFn> =>
@@ -96,6 +136,8 @@ const tauriEvents = {
   onBuild: on<BuildEvent>("build-event"),
   onRun: on<RunEvent>("run-event"),
   onDebug: on<DebugEvent>("debug-event"),
+  onTerminal: (handler: (message: TerminalMessage) => void): Promise<UnlistenFn> =>
+    listen<TerminalMessage>("terminal-event", (message) => handler(message.payload)),
 };
 
 export type Api = typeof tauriApi;

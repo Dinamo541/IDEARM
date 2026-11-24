@@ -1,11 +1,11 @@
-//! Events the backend emits while a task runs.
+//! Events the backend emits while a task or a terminal runs.
 //!
-//! Each channel carries a [`TaskEvent`] whose `event` is the enum named beside the channel.
+//! Each task channel carries a [`TaskEvent`] whose `event` is the enum named beside the channel.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{BuildResult, Diagnostic, ExitInfo, RegisterState, TaskId};
+use crate::{BuildResult, Diagnostic, ExitInfo, RegisterState, TaskId, TerminalId};
 
 /// Carries [`BuildEvent`].
 pub const BUILD_EVENT: &str = "build-event";
@@ -13,6 +13,8 @@ pub const BUILD_EVENT: &str = "build-event";
 pub const RUN_EVENT: &str = "run-event";
 /// Carries [`DebugEvent`].
 pub const DEBUG_EVENT: &str = "debug-event";
+/// Carries [`TerminalMessage`].
+pub const TERMINAL_EVENT: &str = "terminal-event";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -55,4 +57,24 @@ pub enum DebugEvent {
     Problem { diagnostic: Diagnostic },
     Stopped,
     Exited { exit_info: ExitInfo },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TerminalMessage {
+    pub terminal: TerminalId,
+    pub event: TerminalEvent,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "type")]
+#[ts(export)]
+pub enum TerminalEvent {
+    /// The first event of a session. `shell` names the program, such as `powershell`.
+    Started { shell: String, working_directory: String },
+    /// Text the shell wrote, as it arrives.
+    Output { text: String },
+    /// The shell ended; `None` when it was closed before it reported a code.
+    Exited { exit_code: Option<i32> },
 }

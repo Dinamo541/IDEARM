@@ -6,6 +6,9 @@ import { api } from "../contract/api";
 import type { CompletionKind } from "../contract/generated/CompletionKind";
 import type { HoverInfo } from "../contract/generated/HoverInfo";
 import type { OutlineItem } from "../contract/generated/OutlineItem";
+import { translate } from "../i18n";
+import { openKnowledgeEntry } from "../state/actions";
+import { useWorkbench } from "../state/store";
 import { ASM_LANGUAGE_ID } from "./asmLanguage";
 import { documentRefOf } from "./models";
 
@@ -23,6 +26,15 @@ function fenced(code: string): string {
   return "```asm\n" + code + "\n```";
 }
 
+const SHOW_IN_ACADEMIC_CENTER = "idearm.showInAcademicCenter";
+
+/** A link under a hover that opens its Academic Center entry. */
+function knowledgeLink(id: string): monaco.IMarkdownString {
+  const label = translate(useWorkbench.getState().locale, "editor.context.showInAcademicCenter");
+  const argument = encodeURIComponent(JSON.stringify(id));
+  return { value: `[${label}](command:${SHOW_IN_ACADEMIC_CENTER}?${argument})`, isTrusted: { enabledCommands: [SHOW_IN_ACADEMIC_CENTER] } };
+}
+
 function hoverContents(info: HoverInfo): monaco.IMarkdownString[] {
   const contents: monaco.IMarkdownString[] = [{ value: `**${info.title}**` }];
   if (info.syntax) contents.push({ value: fenced(info.syntax) });
@@ -34,6 +46,7 @@ function hoverContents(info: HoverInfo): monaco.IMarkdownString[] {
     const { kind, file, line, liveValue } = info.symbol;
     contents.push({ value: `${kind} · ${file}:${line}${liveValue ? ` · \`${liveValue}\`` : ""}` });
   }
+  if (info.knowledgeId) contents.push(knowledgeLink(info.knowledgeId));
   return info.secondary ? [...contents, ...hoverContents(info.secondary)] : contents;
 }
 
@@ -61,6 +74,8 @@ function toSymbol(item: OutlineItem): monaco.languages.DocumentSymbol {
 }
 
 export function registerAsmProviders(): void {
+  monaco.editor.registerCommand(SHOW_IN_ACADEMIC_CENTER, (_accessor, id: string) => void openKnowledgeEntry(id));
+
   monaco.languages.registerCompletionItemProvider(ASM_LANGUAGE_ID, {
     async provideCompletionItems(model, position) {
       const document = documentRefOf(model);

@@ -3,7 +3,7 @@
 import * as monaco from "monaco-editor/editor/editor.api";
 
 import type { DocumentRef } from "../contract/generated/DocumentRef";
-import { documentKey, type DocumentId } from "../state/documents";
+import { documentKey, documentRef, type DocumentId } from "../state/documents";
 import { ASM_EXTENSIONS, ASM_LANGUAGE_ID } from "./asmLanguage";
 
 export function languageForPath(path: string): string {
@@ -39,5 +39,5 @@ export function documentText(id: DocumentId): string | null {
 /** The backend's view of a model: the unsaved buffer plus where it lives. */
 export function documentRefOf(model: monaco.editor.ITextModel): DocumentRef | null {
   const id = documents.get(model.uri.toString());
-  return id ? { projectRoot: id.projectRoot, path: id.path, text: model.getValue() } : null;
+  return id ? documentRef(id, model.getValue()) : null;
 }

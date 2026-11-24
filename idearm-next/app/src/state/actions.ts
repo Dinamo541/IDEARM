@@ -1,16 +1,19 @@
 // Workflows that span the store, the editor and the backend. Every backend call in the shell starts here
 // or in a panel, always through `api` and `events`.
 import { api, events } from "../contract/api";
+import type { CommandError } from "../contract/generated/CommandError";
 import type { Location } from "../contract/generated/Location";
 import type { MemoryAddress } from "../contract/generated/MemoryAddress";
+import type { RecentItem } from "../contract/generated/RecentItem";
 import type { CodeEditorHandle } from "../editor/CodeEditor";
 import { disposeModel, documentText } from "../editor/models";
-import type { MessageKey } from "../i18n";
+import { translate, translateCode, type MessageKey } from "../i18n";
 import {
   closeDocument,
   cycleDocument,
   documentEdited,
   documentKey,
+  documentRef,
   documentSaved,
   openDocument,
   openUntitled,
@@ -18,8 +21,8 @@ import {
   type DocumentId,
   type OpenDocument,
 } from "./documents";
-import { applyBuildEvent, applyDebugEvent, applyRunEvent, toggleBreakpoint } from "./session";
-import { activeDocument, emptyDebugViews, useWorkbench, type BottomTab, type SideView } from "./store";
+import { applyBuildEvent, applyDebugEvent, applyRunEvent, applyTerminalEvent, toggleBreakpoint } from "./session";
+import { activeDocument, emptyDebugViews, useWorkbench, type BottomTab, type Dialog, type SideView } from "./store";
 
 const get = useWorkbench.getState;
 const set = useWorkbench.setState;
@@ -31,10 +34,14 @@ function setStatus(key: MessageKey, ...args: Array<string | number>) {
   set({ status: { key, args } });
 }
 
-/** Commands reject with a `CommandError`; a command the backend does not have yet rejects with a string. */
+/**
+ * Commands reject with a `CommandError`, shown in the UI's language when the bundles have its code; a command
+ * the backend does not have yet rejects with a string.
+ */
 function errorMessage(error: unknown): string {
-  if (typeof error === "object" && error !== null && "message" in error) return String(error.message);
-  return String(error);
+  if (typeof error !== "object" || error === null || !("message" in error)) return String(error);
+  const { code, message, arguments: args } = error as Partial<CommandError>;
+  return code ? translateCode(get().locale, code, args ?? [], String(message)) : String(message);
 }
 
 // ---- Layout ----
@@ -61,10 +68,75 @@ export function switchLanguage() {
   set((state) => ({ locale: state.locale === "en" ? "es" : "en" }));
 }
 
+export function toggleFullScreen() {
+  void api.toggleFullScreen().catch((error) => setStatus("status.task.failed", errorMessage(error)));
+}
+
 // ---- Project and documents ----
 
 export async function loadAppInfo() {
   set({ appInfo: await api.appInfo().catch(() => null) });
+}
+
+export async function loadRecentItems() {
+  set({ recentItems: await api.listRecentItems().catch(() => []) });
+}
+
+function rememberRecent(kind: RecentItem["kind"], path: string) {
+  void api.addRecentItem(kind, path).then((recentItems) => set({ recentItems }), () => undefined);
+}
+
+export async function clearRecentItems() {
+  try {
+    await api.clearRecentItems();
+    set({ recentItems: [] });
+  } catch (error) {
+    setStatus("status.task.failed", errorMessage(error));
+  }
+}
+
+export function openRecentItem(item: RecentItem) {
+  void (item.kind === "project" ? openProject(item.path) : openFile(null, item.path));
+}
+
+/**
+ * Asks for a path with a native picker. Where there is none (the browser mock) the dialog that asks for it
+ * as text opens instead, and the answer arrives through that dialog.
+ */
+async function pickPath(picker: () => Promise<string | null>, fallback: Dialog): Promise<string | null> {
+  try {
+    return await picker();
+  } catch {
+    set({ dialog: fallback });
+    return null;
+  }
+}
+
+const dialogTitle = (key: MessageKey) => translate(get().locale, key);
+
+export async function chooseProject() {
+  const root = await pickPath(() => api.pickFolder(dialogTitle("dialog.openProject.title")), { kind: "openProject" });
+  if (root) await openProject(root);
+}
+
+export async function chooseFile() {
+  const path = await pickPath(() => api.pickFile(dialogTitle("dialog.openFile.title")), { kind: "openFile" });
+  if (path) await openPath(path);
+}
+
+/** Where a typed or picked path lives: in the open project when it is relative or under the project's root. */
+function locate(path: string): DocumentId {
+  const root = get().project?.root ?? null;
+  if (!isAbsolutePath(path)) return { projectRoot: root, path };
+  const inside = root !== null && samePath(path.slice(0, root.length), root) && /^[\\/]/.test(path.slice(root.length));
+  return inside
+    ? { projectRoot: root, path: path.slice(root.length + 1).replace(/\\/g, "/") }
+    : { projectRoot: null, path };
+}
+
+export function openPath(path: string) {
+  const { projectRoot, path: located } = locate(path);
+  return openFile(projectRoot, located);
 }
 
 export async function openProject(root: string) {
@@ -72,6 +144,7 @@ export async function openProject(root: string) {
     const project = await api.openProject(root);
     set({ project, configuration: project.configurations[0] ?? "debug", breakpoints: [] });
     setStatus("status.project.opened", project.name);
+    rememberRecent("project", project.root);
     showSideView("explorer");
     void api.listBreakpoints(project.root).then((breakpoints) => set({ breakpoints }), () => undefined);
     await openFile(project.root, project.entry);
@@ -88,6 +161,7 @@ export async function openFile(projectRoot: string | null, path: string, positio
     try {
       const file = await api.readFile(projectRoot, path);
       set((state) => openDocument(state, { projectRoot, path, text: file.text, encoding: file.encoding }));
+      if (projectRoot === null) rememberRecent("file", path);
     } catch (error) {
       setStatus("status.openFailed", errorMessage(error));
       return;
@@ -129,7 +203,7 @@ export function analyzeSoon(document: OpenDocument | null) {
   analysisTimer = window.setTimeout(async () => {
     const text = documentText(document);
     if (text === null) return;
-    const reference = { projectRoot: document.projectRoot, path: document.path, text };
+    const reference = documentRef(document, text);
     const [diagnostics, outline] = await Promise.all([
       api.lintDocument(reference).catch(() => []),
       api.outline(reference).catch(() => []),
@@ -143,17 +217,22 @@ export function newFile() {
   set((state) => openUntitled(state));
 }
 
-/** Asks where to save the active document. */
-export function requestSaveAs(document: OpenDocument | null = activeDocument(get())) {
-  if (document) set({ dialog: { kind: "saveAs", documentKey: document.key } });
+/** Asks where to save the active document, and saves it there. */
+export async function requestSaveAs(document: OpenDocument | null = activeDocument(get())) {
+  if (!document) return;
+  const path = await pickPath(() => api.pickSavePath(dialogTitle("menu.file.saveAs"), document.path), {
+    kind: "saveAs",
+    documentKey: document.key,
+  });
+  if (path) await saveDocumentAs(document.key, path);
 }
 
-/** Writes a document to a new path and reopens it there. A relative path belongs to the open project. */
-export async function saveDocumentAs(key: string, path: string) {
+/** Writes a document to a new path and reopens it there. */
+export async function saveDocumentAs(key: string, target: string) {
   const document = get().documents.find((candidate) => candidate.key === key);
   const text = document && documentText(document);
   if (!document || text === null || text === undefined) return;
-  const projectRoot = isAbsolutePath(path) ? null : (get().project?.root ?? null);
+  const { projectRoot, path } = locate(target);
   try {
     await api.writeFile(projectRoot, path, text, document.encoding);
   } catch (error) {
@@ -164,7 +243,7 @@ export async function saveDocumentAs(key: string, path: string) {
   setStatus("status.saved", path);
 }
 
-export function isAbsolutePath(path: string): boolean {
+function isAbsolutePath(path: string): boolean {
   return /^([a-z]:|[\\/])/i.test(path);
 }
 
@@ -261,6 +340,7 @@ function debugCommand(command: (task: number) => Promise<void>) {
 
 export const debugStepOver = () => debugCommand(api.debugStepOver);
 export const debugStepInto = () => debugCommand(api.debugStepInto);
+export const debugStepOut = () => debugCommand(api.debugStepOut);
 export const debugPause = () => debugCommand(api.debugPause);
 
 /** Toggles at once in the UI; the backend's list replaces it when the project has one. */
@@ -294,6 +374,65 @@ async function refreshDebugViews(task: number) {
   set((state) => ({ debugViews: { ...state.debugViews, stack, callStack, disassembly } }));
 }
 
+// ---- Academic Center ----
+
+/** Shows the entry an id, a word of the source or an argument of a diagnostic refers to. */
+export async function openKnowledgeEntry(reference: string) {
+  try {
+    const knowledgeEntry = await api.knowledgeEntry(reference, get().locale);
+    if (!knowledgeEntry) return setStatus("academic.notFound", reference);
+    set({ knowledgeEntry });
+    showSideView("academic");
+  } catch (error) {
+    setStatus("status.openFailed", errorMessage(error));
+  }
+}
+
+/** Shift+F1: the entry of the word at the cursor, or the Academic Center itself when there is no word. */
+export function showInAcademicCenter() {
+  const word = editorHandle.current?.wordAtCursor();
+  if (word) void openKnowledgeEntry(word);
+  else showSideView("academic");
+}
+
+// ---- Terminal ----
+
+let terminalSize = { columns: 80, rows: 24 };
+let terminalStarting = false;
+
+/** Starts a shell in the project folder, closing the one that was running. */
+export async function startTerminal() {
+  if (terminalStarting) return;
+  terminalStarting = true;
+  const { terminal, project } = get();
+  try {
+    if (terminal.id !== null && terminal.running) await api.terminalClose(terminal.id).catch(() => undefined);
+    await api.terminalStart(project?.root ?? null, terminalSize.columns, terminalSize.rows);
+  } catch (error) {
+    setStatus("status.task.failed", errorMessage(error));
+  } finally {
+    terminalStarting = false;
+  }
+}
+
+export function writeTerminal(text: string) {
+  const { terminal } = get();
+  if (terminal.id === null || !terminal.running) return;
+  void api.terminalWrite(terminal.id, text).catch((error) => setStatus("status.task.failed", errorMessage(error)));
+}
+
+/** Tells the shell how many characters fit in the panel. */
+export function resizeTerminal(columns: number, rows: number) {
+  if (columns === terminalSize.columns && rows === terminalSize.rows) return;
+  terminalSize = { columns, rows };
+  const { terminal } = get();
+  if (terminal.id !== null && terminal.running) void api.terminalResize(terminal.id, columns, rows).catch(() => undefined);
+}
+
+export function clearTerminal() {
+  set((state) => ({ terminal: { ...state.terminal, output: "" } }));
+}
+
 /** Subscribes the store to the backend's events. Returns the function that unsubscribes. */
 export function connectBackendEvents(): () => void {
   const subscriptions = [
@@ -309,6 +448,10 @@ export function connectBackendEvents(): () => void {
           (capabilities) => set((state) => ({ debugViews: { ...state.debugViews, capabilities } })),
           () => undefined,
         );
+        void api.debugMemoryAddressing(task).then(
+          (memoryAddressing) => set((state) => ({ debugViews: { ...state.debugViews, memoryAddressing } })),
+          () => undefined,
+        );
       } else if (event.type === "paused") {
         openLocation({ path: event.file, line: event.line, column: 1, length: null });
         void refreshDebugViews(task);
@@ -316,6 +459,7 @@ export function connectBackendEvents(): () => void {
         showBottomTab("console");
       }
     }),
+    events.onTerminal((message) => set((state) => ({ terminal: applyTerminalEvent(state.terminal, message) }))),
   ];
   return () => subscriptions.forEach((subscription) => void subscription.then((unlisten) => unlisten(), () => undefined));
 }

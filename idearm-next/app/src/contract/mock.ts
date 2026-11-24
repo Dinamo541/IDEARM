@@ -12,13 +12,17 @@ import type { DebugEvent } from "./generated/DebugEvent";
 import type { Diagnostic } from "./generated/Diagnostic";
 import type { DocumentRef } from "./generated/DocumentRef";
 import type { HoverInfo } from "./generated/HoverInfo";
+import type { KnowledgeEntry } from "./generated/KnowledgeEntry";
 import type { KnowledgeSearchResult } from "./generated/KnowledgeSearchResult";
 import type { OutlineItem } from "./generated/OutlineItem";
 import type { ProjectSummary } from "./generated/ProjectSummary";
+import type { RecentItem } from "./generated/RecentItem";
 import type { RegisterState } from "./generated/RegisterState";
 import type { RunEvent } from "./generated/RunEvent";
 import type { TaskEvent } from "./generated/TaskEvent";
 import type { TaskId } from "./generated/TaskId";
+import type { TerminalId } from "./generated/TerminalId";
+import type { TerminalMessage } from "./generated/TerminalMessage";
 import type { TextPosition } from "./generated/TextPosition";
 
 const ENTRY = "src/main.asm";
@@ -83,6 +87,10 @@ const build = channel<BuildEvent>();
 const run = channel<RunEvent>();
 const debug = channel<DebugEvent>();
 
+const terminalHandlers = new Set<(message: TerminalMessage) => void>();
+const emitTerminal = (terminal: TerminalId, event: TerminalMessage["event"]) =>
+  terminalHandlers.forEach((handler) => handler({ terminal, event }));
+
 let nextTask = 1;
 const later = (step: () => void, delay: number) => window.setTimeout(step, delay);
 
@@ -114,7 +122,7 @@ function lint(document: DocumentRef): Diagnostic[] {
         severity: "warning",
         code: "lint.redundant-move",
         message: `Moving ${redundant[1]} to itself has no effect.`,
-        location: { path: document.path, line: index + 1, column: line.indexOf(redundant[0]) + 1, length: redundant[0].length },
+        location: { path: document.path ?? document.name, line: index + 1, column: line.indexOf(redundant[0]) + 1, length: redundant[0].length },
         tool: "idearm-lint",
         rawLine: line,
         arguments: [redundant[1]],
@@ -147,10 +155,11 @@ function complete(document: DocumentRef, position: TextPosition): CompletionItem
 
 function hover(document: DocumentRef, position: TextPosition): HoverInfo | null {
   const word = wordAt(document.text, position).toLowerCase();
-  const base = { syntax: null, description: null, flagsTable: null, example: null, number: null, symbol: null, secondary: null };
+  const base = { syntax: null, description: null, flagsTable: null, example: null, number: null, symbol: null, knowledgeId: null, secondary: null };
+  const knowledgeId = KNOWLEDGE.find((entry) => entry.title.toLowerCase() === word)?.id ?? null;
   const note = INSTRUCTION_NOTES[word];
-  if (note) return { ...base, title: word.toUpperCase(), syntax: note[0], description: note[1], kind: "instruction" };
-  if (REGISTER_NAMES.includes(word)) return { ...base, title: word.toUpperCase(), description: "16-bit 8086 register.", kind: "register" };
+  if (note) return { ...base, title: word.toUpperCase(), syntax: note[0], description: note[1], kind: "instruction", knowledgeId };
+  if (REGISTER_NAMES.includes(word)) return { ...base, title: word.toUpperCase(), description: "16-bit 8086 register.", kind: "register", knowledgeId };
   const hex = word.match(/^([0-9][0-9a-f]*)h$/);
   if (hex) return { ...base, title: word, number: `${parseInt(hex[1], 16)} decimal`, kind: "numberConversion" };
   return null;
@@ -184,6 +193,39 @@ const KNOWLEDGE: KnowledgeSearchResult[] = [
   { id: "directive.model", title: ".MODEL", subtitle: "Simplified segments", kind: "directive", summary: "Selects the memory model of the program.", score: 1 },
   { id: "concept.segmentation", title: "Segmentation", subtitle: "Real mode", kind: "concept", summary: "An address is a segment and an offset.", score: 1 },
 ];
+
+function knowledgeEntry(reference: string): KnowledgeEntry | null {
+  const wanted = reference.trim().toLowerCase();
+  const found = KNOWLEDGE.find((entry) => entry.id === wanted || entry.title.toLowerCase() === wanted);
+  if (!found) return null;
+  const note = INSTRUCTION_NOTES[found.title.toLowerCase()];
+  return {
+    id: found.id,
+    title: found.title,
+    subtitle: found.subtitle,
+    kind: found.kind,
+    summary: found.summary,
+    sections: note ? [{ title: "Syntax", text: note[0], code: true }, { title: "Description", text: note[1], code: false }] : [],
+    related: KNOWLEDGE.filter((entry) => entry.kind === found.kind && entry.id !== found.id).map(({ id, title }) => ({ id, title })),
+  };
+}
+
+// ---- Recent items: most recent first, without repeats, at most twenty of each kind ----
+
+const RECENT_LIMIT_PER_KIND = 20;
+let recentItems: RecentItem[] = [];
+
+function remember(items: RecentItem[], opened: RecentItem): RecentItem[] {
+  const all = [opened, ...items.filter((item) => item.kind !== opened.kind || item.path !== opened.path)];
+  const count = { project: 0, file: 0 };
+  return all.filter((item) => ++count[item.kind] <= RECENT_LIMIT_PER_KIND);
+}
+
+// ---- Terminal: a stand-in shell that only echoes ----
+
+let nextTerminal = 1;
+const openTerminals = new Set<TerminalId>();
+const PROMPT = "mock> ";
 
 // ---- Debug session: walks the instructions of the sample entry file ----
 
@@ -243,6 +285,12 @@ function nextBreakpoint(step: number): number {
 export const mockApi: Api = {
   appInfo: () => Promise.resolve({ name: "IDEARM", version: "dev-mock" }),
 
+  // A browser has no native pickers: the workbench asks for the path as text when these reject.
+  pickFolder: () => reject("dialog.unavailable", "Native dialogs need the desktop app"),
+  pickFile: () => reject("dialog.unavailable", "Native dialogs need the desktop app"),
+  pickSavePath: () => reject("dialog.unavailable", "Native dialogs need the desktop app"),
+  toggleFullScreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
+
   openProject: (root) => Promise.resolve(project(root)),
   listDirectory: (_projectRoot, path) => {
     const prefix = path ? `${path}/` : "";
@@ -278,7 +326,7 @@ export const mockApi: Api = {
 
   buildProject: (projectRoot, configuration) => {
     const task = nextTask++;
-    const diagnostics = lint({ projectRoot, path: ENTRY, text: files.get(ENTRY) ?? "" });
+    const diagnostics = lint({ projectRoot, path: ENTRY, name: "main.asm", text: files.get(ENTRY) ?? "" });
     const output = `tasm /zi ${ENTRY}\nAssembling file: main.asm\nError messages: None\ntlink /v main.obj\n`;
     later(() => build.emit(task, { type: "started", projectRoot, configuration }), 0);
     later(() => build.emit(task, { type: "output", text: output }), 200);
@@ -326,9 +374,12 @@ export const mockApi: Api = {
   debugContinue: () => Promise.resolve(resume(nextBreakpoint)),
   debugStepInto: () => Promise.resolve(resume((step) => step + 1)),
   debugStepOver: () => Promise.resolve(resume((step) => step + 1)),
+  // The sample has one procedure, so stepping out of it runs like Continue.
+  debugStepOut: () => Promise.resolve(resume(nextBreakpoint)),
   debugPause: () => Promise.resolve(),
   debugCapabilities: () =>
     Promise.resolve(["step", "pause", "breakpoints", "registers", "memory", "callStack", "disassembly"]),
+  debugMemoryAddressing: () => Promise.resolve("segmented"),
   debugRegisters: () => Promise.resolve(registersAt(session?.step ?? 0)),
   debugReadMemory: (_task, address, length) => {
     const text = "Hello from IDEARM!\r\n$";
@@ -374,10 +425,43 @@ export const mockApi: Api = {
       KNOWLEDGE.filter((entry) => `${entry.title} ${entry.subtitle} ${entry.summary}`.toLowerCase().includes(wanted)).slice(0, limit),
     );
   },
+  knowledgeEntry: (reference) => Promise.resolve(knowledgeEntry(reference)),
+
+  listRecentItems: () => Promise.resolve(recentItems),
+  addRecentItem: (kind, path) => {
+    recentItems = remember(recentItems, { kind, path, name: path.split(/[\\/]/).pop() ?? path });
+    return Promise.resolve(recentItems);
+  },
+  clearRecentItems: () => {
+    recentItems = [];
+    return Promise.resolve();
+  },
+
+  terminalStart: (workingDirectory) => {
+    const terminal = nextTerminal++;
+    openTerminals.add(terminal);
+    later(() => emitTerminal(terminal, { type: "started", shell: "mock", workingDirectory: workingDirectory ?? "~" }), 0);
+    later(() => emitTerminal(terminal, { type: "output", text: `Mock shell: it echoes what you type.\n${PROMPT}` }), 50);
+    return Promise.resolve(terminal);
+  },
+  terminalWrite: (terminal, text) => {
+    if (!openTerminals.has(terminal)) return reject("terminal.closed", "The terminal is closed");
+    emitTerminal(terminal, { type: "output", text: `${text}${PROMPT}` });
+    return Promise.resolve();
+  },
+  terminalResize: () => Promise.resolve(),
+  terminalClose: (terminal) => {
+    if (openTerminals.delete(terminal)) emitTerminal(terminal, { type: "exited", exitCode: null });
+    return Promise.resolve();
+  },
 };
 
 export const mockEvents: Events = {
   onBuild: build.on,
   onRun: run.on,
   onDebug: debug.on,
+  onTerminal: (handler) => {
+    terminalHandlers.add(handler);
+    return Promise.resolve(() => terminalHandlers.delete(handler));
+  },
 };
