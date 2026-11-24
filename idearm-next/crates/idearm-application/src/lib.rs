@@ -1,17 +1,22 @@
 //! IDEARM use cases. Each one orchestrates the domain through its ports, which the
 //! caller supplies; the project tree is the only thing read directly, to expand
-//! source patterns, follow INCLUDEs and judge whether a build is up to date.
+//! source patterns, follow INCLUDEs, lint the sources and judge whether a build is up
+//! to date. The editor and knowledge queries sit on top of `idearm-language`.
 
 mod breakpoints;
 mod build;
 mod clean;
+mod compatibility;
 mod create;
 mod debug_project;
+pub mod editor;
 mod entry_selection;
 mod fresh_build;
 mod glob;
 mod import;
 mod include_resolver;
+pub mod knowledge;
+mod lint_project;
 mod package;
 mod paths;
 mod program_start;
@@ -26,10 +31,12 @@ mod testing;
 pub use breakpoints::ManageBreakpoints;
 pub use build::{BuildEvent, BuildProject, BuildResult};
 pub use clean::CleanProject;
+pub use compatibility::compatibility_context;
 pub use create::{CreateProject, ProjectOptions};
 pub use debug_project::{DebugProject, DebugResult};
 pub use entry_selection::{builds_only_the_entry, choose_entry};
 pub use import::{ImportProject, ImportRequest};
+pub use lint_project::LintProject;
 pub use package::PackageProject;
 pub use project_files::ManageProjectFiles;
 pub use run::{RunEvent, RunEventSink, RunProject, RunResult};

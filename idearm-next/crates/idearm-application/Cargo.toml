@@ -7,3 +7,5 @@ license.workspace = true
 
 [dependencies]
 idearm-domain = { path = "../idearm-domain" }
+idearm-language = { path = "../idearm-language" }
+unicode-normalization = "0.1"
