@@ -1,0 +1,13 @@
+[package]
+name = "idearm-toolchain-nasm"
+description = "IDEARM NASM toolchain: NASM and GNU ld adapters and diagnostics for native 32-bit and 64-bit programs."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+idearm-domain = { path = "../idearm-domain" }
+regex = "1"
+
+[dev-dependencies]
+tempfile = "3"
