@@ -608,7 +608,8 @@ impl Inner {
 
     fn update_registers(&self, values: &[MiValue]) {
         let names = locked(&self.register_names);
-        let all: BTreeMap<String, u64> = values
+        // GDB's own order is the one the registers panel shows.
+        let all: Vec<(String, u64)> = values
             .iter()
             .filter_map(|entry| {
                 let name = names.get(&entry.field("number")?.parse::<usize>().ok()?)?;
@@ -617,7 +618,7 @@ impl Inner {
             .collect();
         let general: &[&str] = if self.wide.load(Ordering::SeqCst) { &GENERAL_64 } else { &GENERAL_32 };
         let mut shown = all.clone();
-        shown.retain(|name, _| general.contains(&name.as_str()));
+        shown.retain(|(name, _)| general.contains(&name.as_str()));
         *locked(&self.registers) = RegisterState::from_extended(if shown.is_empty() { all } else { shown });
     }
 
