@@ -1737,7 +1737,13 @@ dependencies = [
 name = "idearm-app"
 version = "3.0.0-alpha.0"
 dependencies = [
+ "idearm-application",
  "idearm-contract",
+ "idearm-domain",
+ "idearm-emu8086",
+ "idearm-infrastructure",
+ "idearm-toolchain-dos",
+ "idearm-toolchain-nasm",
  "serde",
  "serde_json",
  "tauri",

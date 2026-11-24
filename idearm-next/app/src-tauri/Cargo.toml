@@ -17,6 +17,12 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 idearm-contract.workspace = true
+idearm-domain = { path = "../../crates/idearm-domain" }
+idearm-application = { path = "../../crates/idearm-application" }
+idearm-infrastructure = { path = "../../crates/idearm-infrastructure" }
+idearm-toolchain-dos = { path = "../../crates/idearm-toolchain-dos" }
+idearm-toolchain-nasm = { path = "../../crates/idearm-toolchain-nasm" }
+idearm-emu8086 = { path = "../../crates/idearm-emu8086" }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"

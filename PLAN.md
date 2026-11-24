@@ -158,6 +158,18 @@ The repository implements the 4-layer N-tier architecture defined in ADR-007. Ev
 
 ## 7. Roadmap and status
 
+### Rust and React rewrite, vertical slice — 2026-11-24 (Claude)
+
+`app/src-tauri` now serves opening a project, listing, reading and writing files, building, running,
+stopping, debugging (every `debug_*` command) and breakpoints, over a copy of the CLI's composition root
+(`composition.rs`, `project.rs`, `tasks.rs`, `wire.rs`). Proven on `examples/hello` by invoking the real
+commands inside the running executable through the WebView2 DevTools protocol: TASM build succeeds with
+four artifacts; the emulator session pauses at line 11, steps, reads registers, memory, stack and
+disassembly, stops at a breakpoint set during the pause, prints `Hello from IDEARM!` and exits with 0; a
+DOSBox run starts and `stop_task` ends it. The workbench starts with a clean console. Not done: nobody
+clicked through the React UI (pickers, F7/F5, panels). One integration bug surfaced and was fixed:
+`ManageProjectFiles::children` wants an absolute folder, the contract sends a project-relative one.
+
 ### Rust and React rewrite, wave 2 — 2026-11-24 (Claude)
 
 Six agents. `idearm-application` is complete (`editor/`, `knowledge/`, `LintProject`, the real parser in
@@ -1319,10 +1331,19 @@ named `Debug` and `dist`, which on Windows also match Java packages.
 - Port `DosDistPackager` and add it to `dist_packagers` in `idearm-cli/src/composition.rs`; the ignored
   test `packages_hello_world_project_successfully` proves it.
 
-Wave 3:
+Next, by hand: open `examples/hello` in the app and click through open, build (F7), run (Ctrl+F5) and
+debug (F5); the vertical slice (§7) proved the commands, not the React side.
 
-- Implement the Tauri commands over the crates, following `idearm-cli/src/composition.rs`. Use the new
+Wave 3. One agent registers the remaining Tauri commands (they all touch `app/src-tauri/src/lib.rs`);
+parity by area is parallelized only after that.
+
+- Remaining commands: editor queries, `clean_project`, knowledge, recent items, terminal. Use the new
   contract fields (`DocumentRef.path` optional and `name`, `HoverInfo.knowledge_id`).
+- Slice shortcuts to settle: a run or debug session that never starts has no event in the contract, so
+  the shell logs its diagnostics and ends with exit code 1 or `Stopped`; a finished task is forgotten, so
+  `debug_registers` after exit fails with `task.unknown`; `debug_start` ignores its configuration;
+  `read_file` and `write_file` use `std::fs` in the shell without a port or an inside-the-project check;
+  the build timeout is fixed at 60 s.
 - Contract: `RegisterState.extended` is still a `BTreeMap` and loses the register order; `hover`,
   `complete` and `search_knowledge` take no locale; `KnowledgeEntry` is generic and should follow the
   Java Academic Center views.
