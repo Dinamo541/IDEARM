@@ -158,6 +158,20 @@ The repository implements the 4-layer N-tier architecture defined in ADR-007. Ev
 
 ## 7. Roadmap and status
 
+### Rust and React rewrite, wave 2 — 2026-11-24 (Claude)
+
+Six agents. `idearm-application` is complete (`editor/`, `knowledge/`, `LintProject`, the real parser in
+`include_resolver`, `compatibility_context`). New crates: `idearm-infrastructure` (every domain port, GDB/MI
+session included), `idearm-toolchain-dos`, `idearm-toolchain-nasm` and `idearm-cli` (binary `idearm`, same
+commands and exit codes as Java; `src/composition.rs` is the composition root the Tauri shell should copy).
+`idearm-emu8086` now implements the domain `DebugSession` port, and `RegisterState.extended` is an ordered
+`Vec`. The contract and the workbench gained native pickers, `debug_step_out`, `knowledge_entry`,
+`debug_memory_addressing`, unsaved documents, recent items, full screen, the terminal commands and code
+translation (`translateCode`). Verified after merging: `cargo test --workspace` 977 passed, 9 ignored
+(local tools), `pnpm build` green, `pnpm test` 53 passed. The CLI agent ran the local-tool tests: 3 of 4
+pass; packaging a DOS project fails for lack of a packager. The backend still serves only `app_info`, and
+nobody opened the app. Open items are in §9.
+
 ### Rust and React rewrite, wave 1 — 2026-11-20 (Claude)
 
 Four parallel agents ported, each with its Java tests: `idearm-domain` (complete), `idearm-language`
@@ -1294,25 +1308,37 @@ Details and numbers: [`spikes/REPORT.md`](spikes/REPORT.md).
 
 ## 9. Next steps: v1.0.0 release and student feedback
 
-**Rust and React rewrite (2026-11-20, ADR-017):** phase 0 and wave 1 are done (§7). Next, wave 2:
+**Rust and React rewrite (2026-11-24, ADR-017):** phase 0 and waves 1 and 2 are done (§7).
 
-- `idearm-application`: port `editor/`, `knowledge/` and `LintProject` on top of `idearm-language`, replace
-  the line scanner in `include_resolver` (`TODO(wave-2)`) with the real parser, and add
-  `CompatibilityContext` construction from the domain model.
-- `idearm-infrastructure`, `idearm-toolchain-dos`, `idearm-toolchain-nasm`: implement the ports. Each
-  toolchain provider must implement `ToolchainProvider::external_debugger()` (TD for TASM, CodeView for
-  MASM, none for NASM); the new code `debug.external.unsupported` needs EN/ES text.
-- `idearm-emu8086`: wrap `Emu8086Debugger` in the domain `DebugSession` port. Compare `source_map.rs` and
-  `debugger.rs` with the Java `debug` package, which the porting agent could not read.
-- `idearm-cli`.
-- Contract changes the workbench asked for: native file and folder pickers (`tauri-plugin-dialog`),
-  `debug_step_out`, opening an Academic Center entry, the memory addressing mode of a session, unsaved
-  documents in `DocumentRef`, recent items, window permissions for full screen, shell terminal commands.
-- Decide whether `RegisterState.extended` must keep the debugger's register order (Java does; the Rust seed
-  sorts by name), and check the CP437/CP850 tables against a reference.
+Left over from wave 2, blocked on the user: the development machine's Claude settings deny reading folders
+named `Debug` and `dist`, which on Windows also match Java packages.
 
-Wave 3: implement the Tauri commands over the crates, parity review, packaging (third-party notices for
-the fonts and Lucide), Linux build. The root `.gitignore` ignores `Cargo.lock`; it should be committed.
+- Compare `source_map.rs`, `debugger.rs` and `session.rs` of `idearm-emu8086` with the Java `debug`
+  package. Unconfirmed choices: `supports()` accepts only 16-bit DOS, `Resumed` is emitted on steps,
+  listings and sources are read as Latin-1, `evaluate_variable` returns `None`.
+- Port `DosDistPackager` and add it to `dist_packagers` in `idearm-cli/src/composition.rs`; the ignored
+  test `packages_hello_world_project_successfully` proves it.
+
+Wave 3:
+
+- Implement the Tauri commands over the crates, following `idearm-cli/src/composition.rs`. Use the new
+  contract fields (`DocumentRef.path` optional and `name`, `HoverInfo.knowledge_id`).
+- Contract: `RegisterState.extended` is still a `BTreeMap` and loses the register order; `hover`,
+  `complete` and `search_knowledge` take no locale; `KnowledgeEntry` is generic and should follow the
+  Java Academic Center views.
+- Domain gaps: terminal resize and size at start, the shell name, the memory addressing mode on
+  `DebugSession`, ports for the staging root and tool detection, public names for `HostKind`,
+  `BuildStatus`, `SessionState` and `Severity` (copied three times today). Decide whether adapters may
+  fail (`assemble` and `link` return no `Result`, so Java's adapter-level rejections are gone) and where
+  `compatibility_context` lives (Java: language; Rust: application).
+- EN/ES text for `debug.executable.unreadable` and translated editor markers; recent items should
+  remember every opened file, as Java does.
+- Open the app and check what wave 2 only compiled: hover link, pickers, full screen, terminal panel.
+- Parity review, packaging (third-party notices for the fonts and Lucide), Linux build (the `cfg(unix)`
+  code has never been compiled). Install `rustfmt`; wave 2 code was formatted by hand.
+
+Open questions for the user: natively linked programs link only `kernel32` (Java and Rust alike), so
+calling `user32` or `msvcrt` fails; and the product name, since "IDEARM" suggests ARM.
 
 **New requested work (2026-10-13):** follow [Assembly IDE parity and editor modernization](docs/assembly-ide-parity-plan.md).
 M1 (save-before-launch, project pause-on-exit, console paste) is implemented with focused verification;

@@ -37,11 +37,20 @@ Code, or a new desktop shell around the editor VS Code uses.
 - The emulator port matches the Java one byte for byte over 1.4 million random CPU steps, 800,000
   disassemblies and 150,000 DOS/BIOS calls.
 
+- 2026-11-24: the CP437, CP850 and windows-1252 tables in `idearm-domain` equal the ones OpenJDK 25.0.3
+  and Python's codecs produce, and a test pins them.
+- 2026-11-24: with local tools, the Rust `idearm` binary builds and cleans `examples/hello` with TASM, runs
+  a DOS program in DOSBox with exit code 7, and builds, runs, debugs with GDB and packages a NASM Windows
+  project. Packaging a DOS project fails: there is no DOS packager yet.
+
 ## Not yet proven
 
-- The emulator's source map and debugger engine were rebuilt from the Java tests and documents, not from
-  the Java source, so behaviour the tests do not cover may differ.
-- The CP437 and CP850 tables in `idearm-domain` were not compared against a reference table.
+- The emulator's source map, debugger engine and debug session were rebuilt from the Java tests and
+  documents, not from the Java source, so behaviour the tests do not cover may differ. The Java `debug`
+  packages are still unread: a permission rule on the development machine denies folders named `Debug`.
+- The `cfg(unix)` code in `idearm-infrastructure` has never been compiled.
+- Nobody has opened the workbench since wave 2 changed it; the new panels and commands are proven by
+  compilation and unit tests only.
 - Release bundling (MSI/NSIS) and a Linux build.
 
 ## Consequences
