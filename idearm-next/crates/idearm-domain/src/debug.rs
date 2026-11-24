@@ -1,6 +1,6 @@
 //! Values a debug session exchanges with the rest of the IDE.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -75,7 +75,8 @@ pub struct RegisterState {
     pub es: u16,
     pub ss: u16,
     pub flags: u16,
-    pub extended: BTreeMap<String, u64>,
+    /// Upper-case register names with their values, in the order the debugger reports them.
+    pub extended: Vec<(String, u64)>,
 }
 
 impl Default for RegisterState {
@@ -96,7 +97,7 @@ impl Default for RegisterState {
             es: 0,
             ss: 0,
             flags: 0x0202,
-            extended: BTreeMap::new(),
+            extended: Vec::new(),
         }
     }
 }
@@ -136,13 +137,18 @@ impl RegisterState {
     }
 
     /// The registers of a 32/64-bit program as its debugger names them (`RAX`,
-    /// `EAX`, ...). The 16-bit fields hold the low word of each.
-    pub fn from_extended(registers: BTreeMap<String, u64>) -> Self {
-        if registers.is_empty() {
-            return Self::default();
+    /// `EAX`, ...), in the order given. The 16-bit fields hold the low word of each.
+    /// A name given twice keeps its first position and its last value.
+    pub fn from_extended(registers: impl IntoIterator<Item = (String, u64)>) -> Self {
+        let mut extended: Vec<(String, u64)> = Vec::new();
+        for (name, value) in registers {
+            match extended.iter_mut().find(|(known, _)| *known == name) {
+                Some(entry) => entry.1 = value,
+                None => extended.push((name, value)),
+            }
         }
         let low_word = |names: &[&str], fallback: u16| {
-            names.iter().find_map(|name| registers.get(*name)).map_or(fallback, |value| *value as u16)
+            names.iter().find_map(|name| lookup(&extended, name)).map_or(fallback, |value| value as u16)
         };
         Self {
             ax: low_word(&["RAX", "EAX", "AX"], 0),
@@ -159,21 +165,22 @@ impl RegisterState {
             es: low_word(&["ES"], 0),
             ss: low_word(&["SS"], 0),
             flags: low_word(&["RFLAGS", "EFLAGS", "FLAGS"], 0x0202),
-            extended: registers,
+            extended,
         }
     }
 
     /// An extended register by name, in any letter case.
     pub fn extended_value(&self, name: &str) -> Option<u64> {
-        self.extended.get(&name.to_uppercase()).copied()
+        lookup(&self.extended, &name.to_uppercase())
     }
 
     /// Whether a register (`AX`, `IP`, `RAX`) or flag (`CF`, `ZF`) differs from
     /// the previous stop. Unknown names never count as changed.
     pub fn is_changed(&self, name: &str, previous: &RegisterState) -> bool {
         let upper = name.to_uppercase();
-        if self.extended.contains_key(&upper) || previous.extended.contains_key(&upper) {
-            return self.extended.get(&upper) != previous.extended.get(&upper);
+        let (now, before) = (lookup(&self.extended, &upper), lookup(&previous.extended, &upper));
+        if now.is_some() || before.is_some() {
+            return now != before;
         }
         match upper.as_str() {
             "AX" => self.ax != previous.ax,
@@ -212,12 +219,16 @@ impl RegisterState {
         NAMES
             .iter()
             .copied()
-            .chain(self.extended.keys().map(String::as_str))
-            .chain(previous.extended.keys().map(String::as_str))
+            .chain(self.extended.iter().map(|(name, _)| name.as_str()))
+            .chain(previous.extended.iter().map(|(name, _)| name.as_str()))
             .filter(|name| self.is_changed(name, previous))
             .map(str::to_string)
             .collect()
     }
+}
+
+fn lookup(extended: &[(String, u64)], name: &str) -> Option<u64> {
+    extended.iter().find(|(known, _)| known == name).map(|(_, value)| *value)
 }
 
 /// A block of memory read from the debuggee.
@@ -619,7 +630,7 @@ mod tests {
     #[test]
     fn supports_extended_64_bit_registers() {
         let with = |rax: u64| RegisterState {
-            extended: BTreeMap::from([("RAX".to_string(), rax), ("RBX".to_string(), 0x100)]),
+            extended: vec![("RAX".to_string(), rax), ("RBX".to_string(), 0x100)],
             ..RegisterState::default()
         };
         let before = with(0x1122_3344_5566_7788);
@@ -634,18 +645,35 @@ mod tests {
 
     #[test]
     fn builds_from_an_extended_map() {
-        let state = RegisterState::from_extended(BTreeMap::from([
+        let state = RegisterState::from_extended([
             ("RAX".to_string(), 0x1122_3344_5566_7788),
             ("RBX".to_string(), 0x2233_4455_6677_8899),
             ("RIP".to_string(), 0x0040_1050),
             // ZF and PF set.
             ("RFLAGS".to_string(), 0x0246),
-        ]));
+        ]);
         assert_eq!((state.ax, state.bx, state.ip), (0x7788, 0x8899, 0x1050));
         assert_eq!(state.extended_value("RAX"), Some(0x1122_3344_5566_7788));
         assert_eq!(state.extended_value("RIP"), Some(0x0040_1050));
         assert!(state.zf() && state.pf() && !state.cf());
-        assert_eq!(RegisterState::from_extended(BTreeMap::new()), RegisterState::default());
+        assert_eq!(RegisterState::from_extended([]), RegisterState::default());
+    }
+
+    #[test]
+    fn extended_registers_keep_the_order_the_debugger_reports() {
+        let reported = ["RSP", "RAX", "RIP", "RBX"];
+        let state = RegisterState::from_extended(reported.iter().zip(1..).map(|(name, value)| (name.to_string(), value)));
+        assert_eq!(state.extended.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), reported);
+
+        // A register reported again keeps its place and takes the new value.
+        let again = RegisterState::from_extended([("RBX".to_string(), 1), ("RAX".to_string(), 2), ("RBX".to_string(), 3)]);
+        assert_eq!(again.extended, [("RBX".to_string(), 3), ("RAX".to_string(), 2)]);
+    }
+
+    #[test]
+    fn a_sorted_map_is_still_accepted() {
+        let map = std::collections::BTreeMap::from([("RBX".to_string(), 2), ("RAX".to_string(), 1)]);
+        assert_eq!(RegisterState::from_extended(map).extended, [("RAX".to_string(), 1), ("RBX".to_string(), 2)]);
     }
 
     #[test]
