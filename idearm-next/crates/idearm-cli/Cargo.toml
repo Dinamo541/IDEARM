@@ -1,0 +1,25 @@
+[package]
+name = "idearm-cli"
+description = "IDEARM command-line interface: create, import, build, run, package and clean a project without the workbench."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "idearm"
+path = "src/main.rs"
+
+[dependencies]
+idearm-domain = { path = "../idearm-domain" }
+idearm-application = { path = "../idearm-application" }
+idearm-infrastructure = { path = "../idearm-infrastructure" }
+idearm-toolchain-dos = { path = "../idearm-toolchain-dos" }
+idearm-toolchain-nasm = { path = "../idearm-toolchain-nasm" }
+idearm-emu8086 = { path = "../idearm-emu8086" }
+# Only to escape the strings of the `--json` output.
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+# Reads the manifests of the other crates for the layering rules.
+toml = "0.9"
