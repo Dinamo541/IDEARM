@@ -24,8 +24,8 @@ idearm-next/
     └── src-tauri/             Tauri shell: registers the commands and maps domain types to wire types
 ```
 
-Every Java module except `idearm-app` has its crate. Still missing: the DOS distribution packager, and the
-Tauri commands that serve the workbench (only `app_info` answers today).
+Every Java module except `idearm-app` has its crate, and the Tauri shell serves every command of the
+contract.
 
 ## Commands
 

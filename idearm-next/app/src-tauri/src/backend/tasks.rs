@@ -1,0 +1,584 @@
+//! Building, running and debugging. Each task works on its own thread and
+//! reports through the event channels of `idearm-contract`.
+
+use std::collections::{HashMap, VecDeque};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread;
+
+use idearm_application::{CleanProject, ManageBreakpoints, RunEvent, RunEventSink, RunResult};
+use idearm_contract::events::{self, TaskEvent};
+use idearm_contract::{
+    Breakpoint, CallFrame, CommandError, DebugCapability, DisasmLine, MemoryAddress, MemoryAddressing, MemoryView,
+    RegisterState, StackFrame, TaskId,
+};
+use idearm_domain::build::CancellationToken;
+use idearm_domain::debug::DebugEvent;
+use idearm_domain::execution::{ExecutionSession, SessionState};
+use idearm_domain::port::{DebugEventSink, DebugSession};
+
+use super::{Backend, wire};
+
+/// How many finished tasks are remembered, so the last state of a program that ended can still be read.
+const FINISHED_KEPT: usize = 8;
+
+/// A build, run or debug session, running or finished.
+#[derive(Clone)]
+struct Task {
+    project_root: String,
+    cancellation: CancellationToken,
+    run: Option<Arc<dyn ExecutionSession>>,
+    debug: Option<Arc<dyn DebugSession>>,
+    finished: bool,
+}
+
+/// The tasks the commands can address: the ones that run and the last ones that ended.
+#[derive(Default)]
+pub(super) struct Tasks {
+    last: AtomicU32,
+    entries: Mutex<Entries>,
+}
+
+#[derive(Default)]
+struct Entries {
+    tasks: HashMap<u32, Task>,
+    /// The tasks that ended, oldest first.
+    finished: VecDeque<u32>,
+}
+
+impl Tasks {
+    fn entries(&self) -> MutexGuard<'_, Entries> {
+        self.entries.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Registers a task that starts now. Identifiers start at 1.
+    fn start(&self, project_root: &str) -> (u32, CancellationToken) {
+        let id = self.last.fetch_add(1, Ordering::Relaxed) + 1;
+        let cancellation = CancellationToken::new();
+        let task = Task {
+            project_root: project_root.into(),
+            cancellation: cancellation.clone(),
+            run: None,
+            debug: None,
+            finished: false,
+        };
+        self.entries().tasks.insert(id, task);
+        (id, cancellation)
+    }
+
+    /// Marks a task as ended. It stays readable until enough later tasks have ended.
+    fn finish(&self, id: u32) {
+        let mut entries = self.entries();
+        let Some(task) = entries.tasks.get_mut(&id) else { return };
+        task.finished = true;
+        entries.finished.push_back(id);
+        while entries.finished.len() > FINISHED_KEPT {
+            if let Some(forgotten) = entries.finished.pop_front() {
+                entries.tasks.remove(&forgotten);
+            }
+        }
+    }
+
+    fn attach_run(&self, id: u32, session: Arc<dyn ExecutionSession>) {
+        if let Some(task) = self.entries().tasks.get_mut(&id) {
+            task.run = Some(session);
+        }
+    }
+
+    fn attach_debug(&self, id: u32, session: Arc<dyn DebugSession>) {
+        if let Some(task) = self.entries().tasks.get_mut(&id) {
+            task.debug = Some(session);
+        }
+    }
+
+    fn get(&self, task: TaskId) -> Result<Task, CommandError> {
+        self.entries().tasks.get(&task.0).cloned().ok_or_else(|| CommandError {
+            code: "task.unknown".into(),
+            message: format!("Task {} does not exist.", task.0),
+            arguments: vec![task.0.to_string()],
+        })
+    }
+
+    /// The debug session of a task, also after the program ended.
+    fn debug_session(&self, task: TaskId) -> Result<Arc<dyn DebugSession>, CommandError> {
+        self.get(task)?.debug.ok_or_else(|| CommandError {
+            code: "task.not-debugging".into(),
+            message: format!("Task {} has no debug session.", task.0),
+            arguments: vec![task.0.to_string()],
+        })
+    }
+
+    /// The debug sessions of a project that are still running.
+    pub(super) fn debug_sessions_of(&self, project_root: &str) -> Vec<Arc<dyn DebugSession>> {
+        let entries = self.entries();
+        let running = entries.tasks.values().filter(|task| !task.finished && task.project_root == project_root);
+        running.filter_map(|task| task.debug.clone()).collect()
+    }
+}
+
+// ---------------------------------------------------------------- build and run
+
+impl Backend {
+    /// Runs `work` on a new thread as a task that `stop_task` can cancel.
+    fn spawn(
+        self: &Arc<Self>,
+        project_root: &str,
+        work: impl FnOnce(&Arc<Backend>, TaskId, &CancellationToken) + Send + 'static,
+    ) -> TaskId {
+        let (id, cancellation) = self.tasks.start(project_root);
+        let backend = Arc::clone(self);
+        thread::spawn(move || {
+            work(&backend, TaskId(id), &cancellation);
+            backend.tasks.finish(id);
+        });
+        TaskId(id)
+    }
+
+    /// Builds in the background; `emit` receives what happens.
+    pub fn build_project(
+        self: &Arc<Self>,
+        project_root: String,
+        configuration: String,
+        emit: impl Fn(TaskEvent<events::BuildEvent>) + Send + 'static,
+    ) -> TaskId {
+        self.spawn(&project_root.clone(), move |backend, task, cancellation| {
+            let report = |event| emit(TaskEvent { task, event: wire::build_event(event) });
+            backend.services.build_project().execute(Path::new(&project_root), &configuration, cancellation, &report);
+        })
+    }
+
+    /// Waits for the build that may be using the project.
+    pub fn clean_project(&self, project_root: &str) -> Result<(), CommandError> {
+        CleanProject::new(&self.services.workspace).execute(Path::new(project_root)).map_err(wire::error)
+    }
+
+    /// Builds if needed and runs in the background; `emit` receives what happens.
+    pub fn run_project(
+        self: &Arc<Self>,
+        project_root: String,
+        configuration: String,
+        emit: impl Fn(TaskEvent<events::RunEvent>) + Send + Sync + 'static,
+    ) -> TaskId {
+        self.spawn(&project_root.clone(), move |backend, task, cancellation| {
+            let builder = backend.services.build_project();
+            let runner = backend.services.run_project(&builder);
+            let emit = Arc::new(move |event| emit(TaskEvent { task, event }));
+            let exited = Arc::new(AtomicBool::new(false));
+            let sink: RunEventSink = {
+                let (backend, emit, exited) = (Arc::clone(backend), Arc::clone(&emit), Arc::clone(&exited));
+                Arc::new(move |event| {
+                    if let RunEvent::SessionAttached(session) = &event {
+                        backend.tasks.attach_run(task.0, Arc::clone(session));
+                    }
+                    exited.fetch_or(matches!(event, RunEvent::Exited(_)), Ordering::SeqCst);
+                    if let Some(event) = wire::run_event(event) {
+                        emit(event);
+                    }
+                })
+            };
+            let result = runner.execute(Path::new(&project_root), &configuration, None, cancellation, &sink);
+            if !exited.load(Ordering::SeqCst) {
+                emit(run_ending(result));
+            }
+        })
+    }
+
+    /// Stopping a task that already ended does nothing.
+    pub fn stop_task(&self, task: TaskId) -> Result<(), CommandError> {
+        self.tasks.get(task)?.cancellation.cancel();
+        Ok(())
+    }
+
+    pub fn send_program_input(&self, task: TaskId, text: &str) -> Result<(), CommandError> {
+        let task = self.tasks.get(task)?;
+        if let Some(session) = task.debug {
+            session.send_input(text);
+        } else if let Some(session) = task.run {
+            session.send_input(text);
+        }
+        Ok(())
+    }
+}
+
+/// What ends a run whose program reported no exit: it was stopped before it started, or it never started.
+fn run_ending(result: RunResult) -> events::RunEvent {
+    match result.exit_info {
+        Some(exit) => events::RunEvent::Exited { exit_info: wire::exit_info(exit) },
+        None => events::RunEvent::Failed { diagnostics: wire::diagnostics(result.diagnostics), message: result.output },
+    }
+}
+
+// ---------------------------------------------------------------- debugging
+
+impl Backend {
+    /// Builds the configuration if needed and debugs it in the background; `emit` receives what happens.
+    pub fn debug_start(
+        self: &Arc<Self>,
+        project_root: String,
+        configuration: String,
+        emit: impl Fn(TaskEvent<events::DebugEvent>) + Send + Sync + 'static,
+    ) -> TaskId {
+        self.spawn(&project_root.clone(), move |backend, task, cancellation| {
+            let builder = backend.services.build_project();
+            let debugger = backend.services.debug_project(&builder);
+            let report = Arc::new(DebugReport::new(move |event| emit(TaskEvent { task, event })));
+            let sink: DebugEventSink = {
+                let (backend, report) = (Arc::clone(backend), Arc::clone(&report));
+                Arc::new(move |event| {
+                    if let DebugEvent::SessionAttached(session) = &event {
+                        backend.tasks.attach_debug(task.0, Arc::clone(session));
+                        report.attached();
+                    }
+                    if let Some(event) = wire::debug_event(event) {
+                        report.event(event);
+                    }
+                })
+            };
+            let result = debugger.execute(Path::new(&project_root), &configuration, cancellation, &sink);
+            let failed = result.state == SessionState::Failed;
+            report.finish(failed, wire::diagnostics(result.diagnostics), result.output);
+        })
+    }
+
+    pub fn debug_continue(&self, task: TaskId) -> Result<(), CommandError> {
+        self.tasks.debug_session(task).map(|session| session.resume())
+    }
+
+    pub fn debug_step_into(&self, task: TaskId) -> Result<(), CommandError> {
+        self.tasks.debug_session(task).map(|session| session.step_into())
+    }
+
+    pub fn debug_step_over(&self, task: TaskId) -> Result<(), CommandError> {
+        self.tasks.debug_session(task).map(|session| session.step_over())
+    }
+
+    pub fn debug_step_out(&self, task: TaskId) -> Result<(), CommandError> {
+        self.tasks.debug_session(task).map(|session| session.step_out())
+    }
+
+    pub fn debug_pause(&self, task: TaskId) -> Result<(), CommandError> {
+        self.tasks.debug_session(task).map(|session| session.pause())
+    }
+
+    pub fn debug_capabilities(&self, task: TaskId) -> Result<Vec<DebugCapability>, CommandError> {
+        Ok(self.tasks.debug_session(task)?.capabilities().into_iter().map(wire::capability).collect())
+    }
+
+    /// A session whose registers have 32/64-bit names addresses memory flat, as the Java workbench decides it.
+    pub fn debug_memory_addressing(&self, task: TaskId) -> Result<MemoryAddressing, CommandError> {
+        let flat = !self.tasks.debug_session(task)?.registers().extended.is_empty();
+        Ok(if flat { MemoryAddressing::Flat } else { MemoryAddressing::Segmented })
+    }
+
+    pub fn debug_registers(&self, task: TaskId) -> Result<RegisterState, CommandError> {
+        Ok(wire::registers(self.tasks.debug_session(task)?.registers()))
+    }
+
+    pub fn debug_read_memory(
+        &self,
+        task: TaskId,
+        address: MemoryAddress,
+        length: usize,
+    ) -> Result<MemoryView, CommandError> {
+        let session = self.tasks.debug_session(task)?;
+        let view = match address {
+            MemoryAddress::Segmented { segment, offset } => session.read_memory(segment, offset, length),
+            MemoryAddress::Flat { address } => {
+                let named = session.registers().extended_value(&address);
+                let flat = named.or_else(|| u64::from_str_radix(&address, 16).ok()).ok_or_else(|| CommandError {
+                    code: "debug.memory.address.invalid".into(),
+                    message: format!("{address} is not an address or a register."),
+                    arguments: vec![address],
+                })?;
+                session.read_flat_memory(flat, length)
+            }
+        };
+        Ok(wire::memory(view))
+    }
+
+    pub fn debug_stack(&self, task: TaskId, depth: usize) -> Result<Vec<StackFrame>, CommandError> {
+        Ok(self.tasks.debug_session(task)?.stack(depth).into_iter().map(wire::stack_frame).collect())
+    }
+
+    pub fn debug_call_stack(&self, task: TaskId) -> Result<Vec<CallFrame>, CommandError> {
+        const DEPTH: usize = 64;
+        Ok(self.tasks.debug_session(task)?.call_stack(DEPTH).into_iter().map(wire::call_frame).collect())
+    }
+
+    pub fn debug_disassemble(&self, task: TaskId, count: usize) -> Result<Vec<DisasmLine>, CommandError> {
+        Ok(self.tasks.debug_session(task)?.disassemble(count).into_iter().map(wire::disasm_line).collect())
+    }
+
+    pub fn list_breakpoints(&self, project_root: &str) -> Result<Vec<Breakpoint>, CommandError> {
+        let breakpoints = ManageBreakpoints::new(&self.services.breakpoints)
+            .breakpoints(Path::new(project_root))
+            .map_err(wire::error)?;
+        Ok(breakpoints.iter().map(wire::breakpoint).collect())
+    }
+
+    /// Returns the project's breakpoints after the change, and hands them to its running debug sessions.
+    pub fn toggle_breakpoint(
+        &self,
+        project_root: &str,
+        path: &str,
+        line: u32,
+    ) -> Result<Vec<Breakpoint>, CommandError> {
+        let manager = ManageBreakpoints::new(&self.services.breakpoints);
+        let root = Path::new(project_root);
+        manager.toggle_breakpoint(root, path, line).map_err(wire::error)?;
+        let breakpoints = manager.breakpoints(root).map_err(wire::error)?;
+        for session in self.tasks.debug_sessions_of(project_root) {
+            session.set_breakpoints(&breakpoints);
+        }
+        Ok(breakpoints.iter().map(wire::breakpoint).collect())
+    }
+}
+
+/// Decides how a debug task ends for the window. The use case closes a session that could not be launched
+/// with a problem and an exit code, and one that was never tried with nothing at all; the window gets one
+/// `Failed` for both, and the usual `Exited` or `Stopped` for a session that did start.
+struct DebugReport<F> {
+    emit: F,
+    state: Mutex<Reported>,
+}
+
+#[derive(Default)]
+struct Reported {
+    /// A session was launched, so what it reports is real.
+    attached: bool,
+    ended: bool,
+    /// Problems and the ending reported before any session was launched.
+    held: Vec<events::DebugEvent>,
+}
+
+impl<F: Fn(events::DebugEvent)> DebugReport<F> {
+    fn new(emit: F) -> Self {
+        Self { emit, state: Mutex::default() }
+    }
+
+    fn state(&self) -> MutexGuard<'_, Reported> {
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn release(&self, state: &mut Reported) {
+        for event in state.held.drain(..) {
+            (self.emit)(event);
+        }
+    }
+
+    fn attached(&self) {
+        let mut state = self.state();
+        state.attached = true;
+        self.release(&mut state);
+    }
+
+    fn event(&self, event: events::DebugEvent) {
+        use events::DebugEvent::{Exited, Failed, Problem, Stopped};
+        let mut state = self.state();
+        let ending = matches!(event, Exited { .. } | Stopped | Failed { .. });
+        state.ended |= ending;
+        if !state.attached && (ending || matches!(event, Problem { .. })) {
+            state.held.push(event);
+        } else {
+            (self.emit)(event);
+        }
+    }
+
+    /// Called once the use case returned. `failed` says it ended in failure, with these problems.
+    fn finish(&self, failed: bool, diagnostics: Vec<idearm_contract::Diagnostic>, message: String) {
+        let mut state = self.state();
+        if failed && !state.attached {
+            state.held.clear();
+            return (self.emit)(events::DebugEvent::Failed { diagnostics, message });
+        }
+        self.release(&mut state);
+        // Cancelled before anything started: nothing was reported, and the window still waits for an ending.
+        if !state.ended {
+            (self.emit)(events::DebugEvent::Stopped);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use idearm_domain::CodedError;
+    use idearm_domain::debug::RegisterState as Registers;
+    use idearm_domain::diagnostic::{Diagnostic, Severity};
+    use idearm_domain::execution::ExitInfo;
+
+    use super::*;
+
+    /// A session that only knows its registers.
+    struct EndedSession;
+
+    impl DebugSession for EndedSession {
+        fn wait_exit(&self, _timeout: Duration) -> Option<Result<ExitInfo, CodedError>> {
+            Some(Ok(ExitInfo::success(Duration::ZERO)))
+        }
+
+        fn state(&self) -> SessionState {
+            SessionState::Exited
+        }
+
+        fn stop(&self) {}
+
+        fn close(&self) -> Result<(), CodedError> {
+            Ok(())
+        }
+
+        fn registers(&self) -> Registers {
+            Registers { ax: 0x4C00, ..Registers::default() }
+        }
+    }
+
+    #[test]
+    fn a_finished_task_still_answers_with_its_last_state() {
+        let tasks = Tasks::default();
+        let (id, _) = tasks.start("project");
+        tasks.attach_debug(id, Arc::new(EndedSession));
+
+        tasks.finish(id);
+
+        assert_eq!(tasks.debug_session(TaskId(id)).unwrap().registers().ax, 0x4C00);
+        // It no longer counts as a session that runs, so new breakpoints are not sent to it.
+        assert!(tasks.debug_sessions_of("project").is_empty());
+        tasks.get(TaskId(id)).unwrap().cancellation.cancel();
+    }
+
+    #[test]
+    fn a_running_task_is_found_by_its_project() {
+        let tasks = Tasks::default();
+        let (id, _) = tasks.start("project");
+        tasks.attach_debug(id, Arc::new(EndedSession));
+
+        assert_eq!(id, 1);
+        assert_eq!(tasks.debug_sessions_of("project").len(), 1);
+        assert!(tasks.debug_sessions_of("other").is_empty());
+    }
+
+    #[test]
+    fn only_the_last_finished_tasks_are_remembered() {
+        let tasks = Tasks::default();
+        let (running, _) = tasks.start("project");
+        let finished: Vec<u32> = (0..FINISHED_KEPT + 2)
+            .map(|_| {
+                let (id, _) = tasks.start("project");
+                tasks.finish(id);
+                id
+            })
+            .collect();
+
+        for forgotten in &finished[..2] {
+            assert_eq!(tasks.get(TaskId(*forgotten)).err().unwrap().code, "task.unknown");
+        }
+        for kept in &finished[2..] {
+            assert!(tasks.get(TaskId(*kept)).is_ok());
+        }
+        assert!(tasks.get(TaskId(running)).is_ok());
+        assert_eq!(tasks.debug_session(TaskId(running)).err().unwrap().code, "task.not-debugging");
+    }
+
+    fn problem(code: &str) -> Diagnostic {
+        Diagnostic::new(Severity::Error, code, "It did not work.", None, "debugger", "")
+    }
+
+    #[test]
+    fn a_run_that_never_started_ends_with_its_own_event() {
+        let ending = run_ending(RunResult::failed(vec![problem("environment.unavailable")], "Nothing can run it."));
+
+        let events::RunEvent::Failed { diagnostics, message } = ending else { panic!("{ending:?}") };
+        assert_eq!(message, "Nothing can run it.");
+        assert_eq!(diagnostics[0].code, "environment.unavailable");
+    }
+
+    #[test]
+    fn a_run_stopped_before_it_started_ends_as_stopped() {
+        let ending = run_ending(RunResult::stopped(ExitInfo::stopped(Duration::ZERO), "Execution was cancelled."));
+
+        let events::RunEvent::Exited { exit_info } = ending else { panic!("{ending:?}") };
+        assert!(exit_info.was_stopped);
+    }
+
+    /// What the window would receive, by the `type` each event has on the wire.
+    type Sent = Arc<Mutex<Vec<String>>>;
+
+    /// A report that records what it sends.
+    fn recording() -> (Sent, DebugReport<impl Fn(events::DebugEvent)>) {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&sent);
+        let report = DebugReport::new(move |event| {
+            let name = serde_json::to_value(&event).unwrap()["type"].as_str().unwrap().to_string();
+            sink.lock().unwrap().push(name);
+        });
+        (sent, report)
+    }
+
+    fn started() -> events::DebugEvent {
+        events::DebugEvent::Started { project_root: "project".into(), debugger: "emu8086".into() }
+    }
+
+    fn exited(exit_code: i32) -> events::DebugEvent {
+        let exit_info = wire::exit_info(ExitInfo::error(exit_code, Duration::ZERO, ""));
+        events::DebugEvent::Exited { exit_info }
+    }
+
+    #[test]
+    fn a_debug_session_that_was_never_tried_ends_with_failed() {
+        let (sent, report) = recording();
+
+        report.finish(true, wire::diagnostics(vec![problem("build.failed")]), "The build failed.".into());
+
+        assert_eq!(*sent.lock().unwrap(), ["failed"]);
+    }
+
+    #[test]
+    fn a_debugger_that_could_not_be_launched_ends_with_failed_instead_of_an_exit_code() {
+        let (sent, report) = recording();
+        report.event(started());
+        report.event(events::DebugEvent::Problem { diagnostic: wire::diagnostic(problem("debug.launch.failed")) });
+        report.event(exited(1));
+
+        report.finish(true, wire::diagnostics(vec![problem("debug.launch.failed")]), "No debugger.".into());
+
+        assert_eq!(*sent.lock().unwrap(), ["started", "failed"]);
+    }
+
+    #[test]
+    fn a_session_that_started_reports_everything_as_it_happens() {
+        let (sent, report) = recording();
+        report.event(started());
+        report.event(events::DebugEvent::Problem { diagnostic: wire::diagnostic(problem("debug.note")) });
+        report.attached();
+        report.event(events::DebugEvent::Resumed);
+        report.event(exited(0));
+        assert_eq!(*sent.lock().unwrap(), ["started", "problem", "resumed", "exited"]);
+
+        // Even a session that broke after it started keeps its exit: it did start.
+        report.finish(true, Vec::new(), String::new());
+
+        assert_eq!(sent.lock().unwrap().len(), 4);
+    }
+
+    #[test]
+    fn a_debug_task_cancelled_before_it_started_ends_as_stopped() {
+        let (sent, report) = recording();
+
+        report.finish(false, Vec::new(), "Execution was cancelled.".into());
+
+        assert_eq!(*sent.lock().unwrap(), ["stopped"]);
+    }
+
+    #[test]
+    fn a_launch_cancelled_by_the_user_keeps_the_ending_the_use_case_chose() {
+        let (sent, report) = recording();
+        report.event(started());
+        report.event(events::DebugEvent::Stopped);
+
+        report.finish(false, Vec::new(), "Debug was cancelled.".into());
+
+        assert_eq!(*sent.lock().unwrap(), ["started", "stopped"]);
+    }
+}

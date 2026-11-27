@@ -59,7 +59,8 @@ export function SideBar() {
 
   const root = project?.root;
   const loadDirectory = useCallback((path: string) => (root ? api.listDirectory(root, path) : Promise.resolve([])), [root]);
-  const search = useCallback((query: string) => api.searchKnowledge(query, SEARCH_LIMIT), []);
+  const locale = useWorkbench((state) => state.locale);
+  const search = useCallback((query: string) => api.searchKnowledge(query, SEARCH_LIMIT, locale), [locale]);
 
   return (
     <aside className="side-bar">

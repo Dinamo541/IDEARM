@@ -11,8 +11,6 @@
 //!   because a JSON number loses precision above 2^53.
 //! - The domain crates do not depend on this crate. `app/src-tauri` maps between them.
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -309,8 +307,18 @@ pub struct RegisterState {
     pub es: u16,
     pub ss: u16,
     pub flags: u16,
-    /// 32/64-bit registers by name, such as `rax`, as hex strings.
-    pub extended: BTreeMap<String, String>,
+    /// The registers of a 32/64-bit program, in the order its debugger reports them.
+    pub extended: Vec<ExtendedRegister>,
+}
+
+/// A 32/64-bit register as its debugger names it, such as `RAX`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ExtendedRegister {
+    pub name: String,
+    /// Its value as a hex string.
+    pub value: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -494,6 +502,27 @@ mod tests {
         assert_eq!(json["terminal"], 2);
         assert_eq!(json["event"]["type"], "exited");
         assert_eq!(json["event"]["exitCode"], 0);
+    }
+
+    #[test]
+    fn extended_registers_keep_their_order_on_the_wire() {
+        let register = |name: &str| ExtendedRegister { name: name.into(), value: "0".into() };
+        let extended = vec![register("RIP"), register("RAX"), register("EFLAGS")];
+        let state = RegisterState { extended, ..Default::default() };
+        let json = serde_json::to_string(&state).unwrap();
+        let at = |name: &str| json.find(name).unwrap();
+        assert!(at("RIP") < at("RAX") && at("RAX") < at("EFLAGS"), "{json}");
+        assert_eq!(serde_json::from_str::<RegisterState>(&json).unwrap(), state);
+    }
+
+    #[test]
+    fn a_session_that_never_started_reports_why() {
+        let failed = events::RunEvent::Failed { diagnostics: Vec::new(), message: "No DOSBox was found.".into() };
+        let json = serde_json::to_value(&failed).unwrap();
+        assert_eq!(json["type"], "failed");
+        assert_eq!(json["message"], "No DOSBox was found.");
+        let failed = events::DebugEvent::Failed { diagnostics: Vec::new(), message: String::new() };
+        assert_eq!(serde_json::to_value(&failed).unwrap()["type"], "failed");
     }
 
     #[test]

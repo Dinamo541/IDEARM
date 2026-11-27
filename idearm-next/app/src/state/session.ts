@@ -102,6 +102,13 @@ export function applyRunEvent<S extends SessionState>(state: S, { task, event }:
         task: state.task?.id === task ? null : state.task,
         status: exitStatus(event.exitInfo, "status.run.stopped", "status.run.finished"),
       };
+    case "failed":
+      return {
+        ...state,
+        task: state.task?.id === task ? null : state.task,
+        buildDiagnostics: event.diagnostics,
+        status: status("status.run.failed", event.message),
+      };
   }
 }
 
@@ -146,6 +153,13 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
         ...state,
         ...ended,
         status: exitStatus(event.exitInfo, "status.debug.stopped", "status.debug.finished"),
+      };
+    case "failed":
+      return {
+        ...state,
+        ...ended,
+        buildDiagnostics: event.diagnostics,
+        status: status("status.debug.failed", event.message),
       };
   }
 }

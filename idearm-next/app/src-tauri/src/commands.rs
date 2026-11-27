@@ -1,0 +1,278 @@
+//! The commands as Tauri calls them, in the order of `idearm-contract/src/commands.rs`. Each one hands its
+//! arguments to the backend; a task or a terminal reports through the window's event channels.
+//!
+//! A command marked `async` reads files or waits, so it answers off the window's thread.
+
+use std::sync::Arc;
+
+use idearm_contract::events::{self, TaskEvent};
+use idearm_contract::{
+    AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, DebugCapability, Diagnostic, DisasmLine,
+    DocumentRef, FileContent, FileEntry, HoverInfo, KnowledgeEntry, KnowledgeSearchResult, Location, MemoryAddress,
+    MemoryAddressing, MemoryView, OutlineItem, ProjectSummary, RecentItem, RecentKind, RegisterState, StackFrame,
+    TaskId, TerminalId, TextPosition,
+};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter};
+
+use crate::backend::Backend;
+
+type Shared<'a> = tauri::State<'a, Arc<Backend>>;
+type Answer<T> = Result<T, CommandError>;
+
+/// Sends the events of a task to the window on its channel.
+fn task_events<E: Serialize + Clone>(app: AppHandle, channel: &'static str) -> impl Fn(TaskEvent<E>) + Send + Sync {
+    // A window that is closing cannot receive it, and nothing is left to tell.
+    move |event| drop(app.emit(channel, event))
+}
+
+// ---------------------------------------------------------------- application
+
+#[tauri::command]
+pub fn app_info() -> AppInfo {
+    AppInfo { name: "IDEARM".into(), version: env!("CARGO_PKG_VERSION").into() }
+}
+
+// ---------------------------------------------------------------- project and files
+
+#[tauri::command]
+pub fn open_project(backend: Shared<'_>, root: String) -> Answer<ProjectSummary> {
+    backend.open_project(root)
+}
+
+#[tauri::command]
+pub fn list_directory(backend: Shared<'_>, project_root: String, path: String) -> Answer<Vec<FileEntry>> {
+    backend.list_directory(&project_root, &path)
+}
+
+#[tauri::command]
+pub fn read_file(backend: Shared<'_>, project_root: Option<String>, path: String) -> Answer<FileContent> {
+    backend.read_file(project_root.as_deref(), path)
+}
+
+#[tauri::command]
+pub fn write_file(
+    backend: Shared<'_>,
+    project_root: Option<String>,
+    path: String,
+    text: String,
+    encoding: String,
+) -> Answer<()> {
+    backend.write_file(project_root.as_deref(), &path, &text, &encoding)
+}
+
+// ---------------------------------------------------------------- editor queries
+
+#[tauri::command(async)]
+pub fn lint_document(backend: Shared<'_>, document: DocumentRef) -> Vec<Diagnostic> {
+    backend.lint_document(&document)
+}
+
+#[tauri::command(async)]
+pub fn complete(
+    backend: Shared<'_>,
+    document: DocumentRef,
+    position: TextPosition,
+    locale: String,
+) -> Vec<CompletionItem> {
+    backend.complete(&document, position, &locale)
+}
+
+#[tauri::command(async)]
+pub fn hover(backend: Shared<'_>, document: DocumentRef, position: TextPosition, locale: String) -> Option<HoverInfo> {
+    backend.hover(&document, position, &locale)
+}
+
+#[tauri::command(async)]
+pub fn outline(backend: Shared<'_>, document: DocumentRef) -> Vec<OutlineItem> {
+    backend.outline(&document)
+}
+
+#[tauri::command(async)]
+pub fn definition(backend: Shared<'_>, document: DocumentRef, position: TextPosition) -> Option<Location> {
+    backend.definition(&document, position)
+}
+
+#[tauri::command(async)]
+pub fn references(backend: Shared<'_>, document: DocumentRef, position: TextPosition) -> Vec<Location> {
+    backend.references(&document, position)
+}
+
+// ---------------------------------------------------------------- build and run
+
+#[tauri::command]
+pub fn build_project(app: AppHandle, backend: Shared<'_>, project_root: String, configuration: String) -> TaskId {
+    backend.build_project(project_root, configuration, task_events(app, events::BUILD_EVENT))
+}
+
+#[tauri::command]
+pub fn run_project(app: AppHandle, backend: Shared<'_>, project_root: String, configuration: String) -> TaskId {
+    backend.run_project(project_root, configuration, task_events(app, events::RUN_EVENT))
+}
+
+#[tauri::command(async)]
+pub fn clean_project(backend: Shared<'_>, project_root: String) -> Answer<()> {
+    backend.clean_project(&project_root)
+}
+
+#[tauri::command]
+pub fn stop_task(backend: Shared<'_>, task: TaskId) -> Answer<()> {
+    backend.stop_task(task)
+}
+
+#[tauri::command]
+pub fn send_program_input(backend: Shared<'_>, task: TaskId, text: String) -> Answer<()> {
+    backend.send_program_input(task, &text)
+}
+
+// ---------------------------------------------------------------- debugging
+
+#[tauri::command]
+pub fn debug_start(app: AppHandle, backend: Shared<'_>, project_root: String, configuration: String) -> TaskId {
+    backend.debug_start(project_root, configuration, task_events(app, events::DEBUG_EVENT))
+}
+
+#[tauri::command]
+pub fn debug_continue(backend: Shared<'_>, task: TaskId) -> Answer<()> {
+    backend.debug_continue(task)
+}
+
+#[tauri::command]
+pub fn debug_step_into(backend: Shared<'_>, task: TaskId) -> Answer<()> {
+    backend.debug_step_into(task)
+}
+
+#[tauri::command]
+pub fn debug_step_over(backend: Shared<'_>, task: TaskId) -> Answer<()> {
+    backend.debug_step_over(task)
+}
+
+#[tauri::command]
+pub fn debug_step_out(backend: Shared<'_>, task: TaskId) -> Answer<()> {
+    backend.debug_step_out(task)
+}
+
+#[tauri::command]
+pub fn debug_pause(backend: Shared<'_>, task: TaskId) -> Answer<()> {
+    backend.debug_pause(task)
+}
+
+#[tauri::command]
+pub fn debug_capabilities(backend: Shared<'_>, task: TaskId) -> Answer<Vec<DebugCapability>> {
+    backend.debug_capabilities(task)
+}
+
+#[tauri::command]
+pub fn debug_memory_addressing(backend: Shared<'_>, task: TaskId) -> Answer<MemoryAddressing> {
+    backend.debug_memory_addressing(task)
+}
+
+#[tauri::command]
+pub fn debug_registers(backend: Shared<'_>, task: TaskId) -> Answer<RegisterState> {
+    backend.debug_registers(task)
+}
+
+#[tauri::command]
+pub fn debug_read_memory(
+    backend: Shared<'_>,
+    task: TaskId,
+    address: MemoryAddress,
+    length: usize,
+) -> Answer<MemoryView> {
+    backend.debug_read_memory(task, address, length)
+}
+
+#[tauri::command]
+pub fn debug_stack(backend: Shared<'_>, task: TaskId, depth: usize) -> Answer<Vec<StackFrame>> {
+    backend.debug_stack(task, depth)
+}
+
+#[tauri::command]
+pub fn debug_call_stack(backend: Shared<'_>, task: TaskId) -> Answer<Vec<CallFrame>> {
+    backend.debug_call_stack(task)
+}
+
+#[tauri::command]
+pub fn debug_disassemble(backend: Shared<'_>, task: TaskId, count: usize) -> Answer<Vec<DisasmLine>> {
+    backend.debug_disassemble(task, count)
+}
+
+#[tauri::command]
+pub fn list_breakpoints(backend: Shared<'_>, project_root: String) -> Answer<Vec<Breakpoint>> {
+    backend.list_breakpoints(&project_root)
+}
+
+#[tauri::command]
+pub fn toggle_breakpoint(
+    backend: Shared<'_>,
+    project_root: String,
+    path: String,
+    line: u32,
+) -> Answer<Vec<Breakpoint>> {
+    backend.toggle_breakpoint(&project_root, &path, line)
+}
+
+// ---------------------------------------------------------------- knowledge base
+
+#[tauri::command(async)]
+pub fn search_knowledge(
+    backend: Shared<'_>,
+    query: String,
+    limit: usize,
+    locale: String,
+) -> Vec<KnowledgeSearchResult> {
+    backend.search_knowledge(&query, limit, &locale)
+}
+
+#[tauri::command(async)]
+pub fn knowledge_entry(backend: Shared<'_>, reference: String, locale: String) -> Option<KnowledgeEntry> {
+    backend.knowledge_entry(&reference, &locale)
+}
+
+// ---------------------------------------------------------------- recent items
+
+#[tauri::command]
+pub fn list_recent_items(backend: Shared<'_>) -> Answer<Vec<RecentItem>> {
+    backend.list_recent_items()
+}
+
+#[tauri::command]
+pub fn add_recent_item(backend: Shared<'_>, kind: RecentKind, path: String) -> Answer<Vec<RecentItem>> {
+    backend.add_recent_item(kind, &path)
+}
+
+#[tauri::command]
+pub fn clear_recent_items(backend: Shared<'_>) -> Answer<()> {
+    backend.clear_recent_items()
+}
+
+// ---------------------------------------------------------------- terminal
+
+/// `columns` and `rows` are part of the contract; a shell that talks through pipes has no size to set.
+#[tauri::command]
+pub fn terminal_start(
+    app: AppHandle,
+    backend: Shared<'_>,
+    working_directory: Option<String>,
+    columns: u16,
+    rows: u16,
+) -> Answer<TerminalId> {
+    let _ = (columns, rows);
+    // A window that is closing cannot receive it, and nothing is left to tell.
+    backend.terminal_start(working_directory, Arc::new(move |message| drop(app.emit(events::TERMINAL_EVENT, message))))
+}
+
+#[tauri::command]
+pub fn terminal_write(backend: Shared<'_>, terminal: TerminalId, text: String) -> Answer<()> {
+    backend.terminal_write(terminal, &text)
+}
+
+#[tauri::command]
+pub fn terminal_resize(backend: Shared<'_>, terminal: TerminalId, columns: u16, rows: u16) -> Answer<()> {
+    backend.terminal_resize(terminal, columns, rows)
+}
+
+#[tauri::command]
+pub fn terminal_close(backend: Shared<'_>, terminal: TerminalId) {
+    backend.terminal_close(terminal);
+}

@@ -83,7 +83,7 @@ export function registerAsmProviders(): void {
       const word = model.getWordUntilPosition(position);
       const range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
       const items = await api
-        .complete(document, { line: position.lineNumber, column: position.column })
+        .complete(document, { line: position.lineNumber, column: position.column }, useWorkbench.getState().locale)
         .catch(() => []);
       return {
         suggestions: items.map((item) => ({
@@ -103,7 +103,7 @@ export function registerAsmProviders(): void {
       const document = documentRefOf(model);
       if (!document) return null;
       const info = await api
-        .hover(document, { line: position.lineNumber, column: position.column })
+        .hover(document, { line: position.lineNumber, column: position.column }, useWorkbench.getState().locale)
         .catch(() => null);
       return info ? { contents: hoverContents(info) } : null;
     },

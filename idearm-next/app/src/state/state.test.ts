@@ -97,6 +97,25 @@ describe("session events", () => {
     expect(state.status).toEqual({ key: "status.build.failed", args: [1] });
   });
 
+  it("ends a run that never started with its problems instead of an exit code", () => {
+    const problem = { severity: "error" as const, code: "environment.tool.missing", message: "No dosbox installation is registered.", location: null, tool: "runner", rawLine: "", arguments: ["dosbox"] };
+    const running = { ...initialSession, task: { kind: "run" as const, id: 4 } };
+    const state = applyRunEvent(running, { task: 4, event: { type: "failed", diagnostics: [problem], message: problem.message } });
+    expect(state).toMatchObject({ task: null, buildDiagnostics: [problem], status: { key: "status.run.failed", args: [problem.message] } });
+  });
+
+  it("ends a debug session that never started with its problems and leaves the debugger idle", () => {
+    const problem = { severity: "error" as const, code: "debug.gdb.missing", message: "GDB was not found.", location: null, tool: "debugger", rawLine: "", arguments: [] };
+    let state = applyDebugEvent(initialSession, { task: 6, event: { type: "started", projectRoot: "/hello", debugger: "gdb" } });
+    state = applyDebugEvent(state, { task: 6, event: { type: "failed", diagnostics: [problem], message: problem.message } });
+    expect(state).toMatchObject({
+      task: null,
+      debugPhase: "idle",
+      buildDiagnostics: [problem],
+      status: { key: "status.debug.failed", args: ["GDB was not found."] },
+    });
+  });
+
   it("collects program output and reports how the run ended", () => {
     let state = applyRunEvent(initialSession, { task: 2, event: { type: "started", projectRoot: "/hello", environment: "dosbox" } });
     state = applyRunEvent(state, { task: 2, event: { type: "programOutput", text: "Hi" } });

@@ -247,7 +247,7 @@ let session: { task: TaskId; step: number } | null = null;
 function registersAt(step: number): RegisterState {
   const start: RegisterState = {
     ax: 0, bx: 0, cx: 0x00ff, dx: 0x0b3f, si: 0, di: 0, bp: 0, sp: 0x0100, ip: 0, cs: 0x0b50, ds: 0x0b3f,
-    es: 0x0b3f, ss: 0x0b54, flags: 0x7202, extended: {},
+    es: 0x0b3f, ss: 0x0b54, flags: 0x7202, extended: [],
   };
   const state = STEP_REGISTERS.slice(0, step + 1).reduce<RegisterState>((all, change) => ({ ...all, ...change }), start);
   return { ...state, ip: step * 3 };

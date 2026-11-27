@@ -95,12 +95,20 @@ impl<'a> DebugProject<'a> {
         }
     }
 
-    /// Builds the debug configuration if needed and debugs it until the program
-    /// ends or `cancellation` is requested. Exactly one terminal event (`Exited`
-    /// or `Stopped`) reaches `events` once a session was started.
-    pub fn execute(&self, project_root: &Path, cancellation: &CancellationToken, events: &DebugEventSink) -> DebugResult {
+    /// Builds the configuration if needed and debugs it until the program ends or
+    /// `cancellation` is requested. A blank `configuration` means `debug`. Exactly
+    /// one terminal event (`Exited` or `Stopped`) reaches `events` once a session
+    /// was started.
+    pub fn execute(
+        &self,
+        project_root: &Path,
+        configuration: &str,
+        cancellation: &CancellationToken,
+        events: &DebugEventSink,
+    ) -> DebugResult {
+        let configuration = if configuration.trim().is_empty() { "debug" } else { configuration };
         let root = absolute_normalized(project_root);
-        match self.debug(&root, cancellation, events) {
+        match self.debug(&root, configuration, cancellation, events) {
             Ok(result) => result,
             Err(failure) if failure.is_cancellation() => {
                 DebugResult::stopped(ExitInfo::stopped(Duration::ZERO), "Execution was cancelled.")
@@ -115,6 +123,7 @@ impl<'a> DebugProject<'a> {
     fn debug(
         &self,
         root: &Path,
+        configuration: &str,
         cancellation: &CancellationToken,
         events: &DebugEventSink,
     ) -> Result<DebugResult, CodedError> {
@@ -131,7 +140,7 @@ impl<'a> DebugProject<'a> {
         let build = match fresh_build::ensure(
             root,
             &project,
-            "debug",
+            configuration,
             &self.toolchains,
             self.builder,
             cancellation,
@@ -677,6 +686,15 @@ mod tests {
         }
 
         fn debug(&self, cancellation: &CancellationToken, events: &DebugEventSink) -> DebugResult {
+            self.debug_configuration("debug", cancellation, events)
+        }
+
+        fn debug_configuration(
+            &self,
+            configuration: &str,
+            cancellation: &CancellationToken,
+            events: &DebugEventSink,
+        ) -> DebugResult {
             let (toolchain, workspace) = (FakeToolchain::borland(), FakeWorkspace::default());
             let builder = BuildProject::new(
                 &self.repository,
@@ -698,7 +716,7 @@ mod tests {
                 &self.breakpoints,
                 self.root.file("staging"),
             )
-            .execute(self.root.path(), cancellation, events)
+            .execute(self.root.path(), configuration, cancellation, events)
         }
 
         /// Debugs to the end, returning the result and every event delivered.
@@ -777,6 +795,25 @@ mod tests {
         assert_eq!(spec.listings, [("src/main.asm".to_string(), fixture.root.file("build/debug/lst/main.lst"))]);
         assert_eq!(spec.breakpoints.len(), 1, "only enabled breakpoints reach the debugger");
         assert_eq!(fixture.runner.runs(), 0, "an up-to-date program is debugged as it is");
+    }
+
+    #[test]
+    fn debugs_the_configuration_it_is_asked_for() {
+        let mut project = sample_project();
+        project.build.insert("release".into(), idearm_domain::model::BuildConfiguration::release());
+        let environment = FakeEnvironment::dosbox(ScriptedSession::exited());
+        let fixture = Fixture::new("debug-release", project.clone(), environment);
+        publish_build(fixture.root.path(), &project, &FakeToolchain::borland(), "release");
+        let debug = |configuration: &str| {
+            let result =
+                fixture.debug_configuration(configuration, &CancellationToken::new(), &Recorder::default().sink());
+            assert_eq!(result.state, SessionState::Exited, "{configuration}: {result:?}");
+            fixture.environment().last_launch().unwrap().executable
+        };
+
+        assert!(debug("release").starts_with(fixture.root.file("build/release")));
+        // A blank configuration is the debug one, as when running.
+        assert!(debug(" ").starts_with(fixture.root.file("build/debug")));
     }
 
     #[test]

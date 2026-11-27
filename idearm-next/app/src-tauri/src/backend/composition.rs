@@ -1,45 +1,68 @@
 //! The composition root, after `idearm-cli/src/composition.rs`: every adapter and
 //! provider the use cases need, built by hand.
 
-use std::path::PathBuf;
+use std::env;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use idearm_application::{BuildProject, DebugProject, RunProject};
-use idearm_domain::DomainError;
 use idearm_domain::port::{DebugEnvironmentProvider, ExecutionEnvironmentProvider, ProcessLauncher, ToolchainProvider};
 use idearm_emu8086::Emu8086DebugEnvironmentProvider;
-use idearm_infrastructure::persistence::{FileBreakpointStore, TomlProjectRepository};
+use idearm_infrastructure::persistence::{FileBreakpointStore, FileRecentItemsStore, TomlProjectRepository};
 use idearm_infrastructure::process::{
     CompositeToolRunner, GdbDebugEnvironmentProvider, HostExecutionEnvironmentProvider, HostProcessToolRunner,
-    JobProcessLauncher, ProcessService,
+    HostTerminalRunner, JobProcessLauncher, ProcessService,
 };
 use idearm_infrastructure::tools::DefaultToolRegistry;
-use idearm_infrastructure::workspace::{FileBuildWorkspace, LocalProjectFiles, staging_location};
+use idearm_infrastructure::workspace::{
+    FileBuildWorkspace, LocalDocumentFiles, LocalProjectFiles, staging_location,
+};
 use idearm_toolchain_dos::HybridToolRunner;
 use idearm_toolchain_dos::borland::BorlandToolchainProvider;
 use idearm_toolchain_dos::execution::{DosBoxDebugEnvironmentProvider, DosBoxExecutionEnvironmentProvider};
 use idearm_toolchain_dos::microsoft::Microsoft16ToolchainProvider;
 use idearm_toolchain_nasm::NasmToolchainProvider;
 
+/// A build that goes past this is assumed to be a tool waiting for input (ADR-002).
+const DEFAULT_BUILD_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Raises or lowers the build timeout, in seconds, for a slow machine or a large project. The command line
+/// and the Java product read the same variable.
+const BUILD_TIMEOUT_VARIABLE: &str = "IDEARM_BUILD_TIMEOUT_SECONDS";
+
+/// Moves the folder that holds the settings of this user, as in the Java product.
+const USER_DATA_VARIABLE: &str = "IDEARM_USER_DATA_DIR";
+
 pub struct Composition {
     pub projects: TomlProjectRepository,
     pub files: LocalProjectFiles,
+    pub documents: LocalDocumentFiles,
     pub breakpoints: FileBreakpointStore,
-    workspace: FileBuildWorkspace,
+    pub recent_items: FileRecentItemsStore,
+    pub terminals: HostTerminalRunner,
+    pub workspace: FileBuildWorkspace,
     tools: DefaultToolRegistry,
     /// Native tools run on the host; everything else builds inside DOSBox.
     runner: CompositeToolRunner,
     /// Outside the project and on an ASCII path, because DOSBox has to mount it.
     staging_root: PathBuf,
+    build_timeout: Duration,
     toolchains: Vec<Box<dyn ToolchainProvider>>,
     execution_environments: Vec<Box<dyn ExecutionEnvironmentProvider>>,
     debug_environments: Vec<Box<dyn DebugEnvironmentProvider>>,
 }
 
 impl Composition {
-    /// What this machine offers: its registered and detected tools, and its staging folder.
+    /// What this machine offers: its registered and detected tools, its staging folder and the settings of
+    /// its user.
     pub fn system() -> Self {
+        let configured = env::var(BUILD_TIMEOUT_VARIABLE).ok();
+        Self::with(&user_data_directory(), build_timeout(configured.as_deref()))
+    }
+
+    /// As [`Composition::system`], keeping the user's settings in `user_data`.
+    pub fn with(user_data: &Path, build_timeout: Duration) -> Self {
         let staging_root = staging_location::resolve();
         // One launcher owns every emulator it starts, so none outlives the program (ADR-002).
         let launcher: Arc<dyn ProcessLauncher> = Arc::new(JobProcessLauncher::new());
@@ -50,11 +73,15 @@ impl Composition {
         Self {
             projects: TomlProjectRepository::new(),
             files: LocalProjectFiles::new(),
+            documents: LocalDocumentFiles::new(),
             breakpoints: FileBreakpointStore::new(),
+            recent_items: FileRecentItemsStore::new(user_data.join("recent.json")),
+            terminals: HostTerminalRunner::new(),
             workspace: FileBuildWorkspace::new(),
             tools: DefaultToolRegistry::system(),
             runner,
             staging_root,
+            build_timeout,
             toolchains: vec![
                 Box::new(BorlandToolchainProvider),
                 Box::new(Microsoft16ToolchainProvider::new()),
@@ -76,9 +103,17 @@ impl Composition {
         self.toolchains.iter().map(|provider| provider.as_ref()).collect()
     }
 
-    /// `timeout` bounds one whole build and must be positive.
-    pub fn build_project(&self, timeout: Duration) -> Result<BuildProject<'_>, DomainError> {
-        BuildProject::new(&self.projects, &self.tools, self.toolchains(), &self.workspace, &self.runner, timeout)
+    /// A build bounded by the configured timeout.
+    pub fn build_project(&self) -> BuildProject<'_> {
+        BuildProject::new(
+            &self.projects,
+            &self.tools,
+            self.toolchains(),
+            &self.workspace,
+            &self.runner,
+            self.build_timeout,
+        )
+        .expect("the build timeout is positive")
     }
 
     pub fn run_project<'a>(&'a self, builder: &'a BuildProject<'a>) -> RunProject<'a> {
@@ -104,5 +139,41 @@ impl Composition {
             &self.breakpoints,
             &self.staging_root,
         )
+    }
+}
+
+/// How long one build may take before its tools are killed: the configured number of seconds when it is a
+/// positive whole number, a minute otherwise.
+pub fn build_timeout(configured: Option<&str>) -> Duration {
+    configured
+        .and_then(|seconds| seconds.trim().parse::<u64>().ok())
+        .filter(|seconds| *seconds > 0)
+        .map_or(DEFAULT_BUILD_TIMEOUT, Duration::from_secs)
+}
+
+/// Where the settings of this user live: `%APPDATA%\IDEARM` on Windows and `~/.idearm` elsewhere, as in
+/// the Java product, unless the environment names another folder.
+fn user_data_directory() -> PathBuf {
+    let named = |variable: &str| env::var_os(variable).filter(|value| !value.is_empty()).map(PathBuf::from);
+    named(USER_DATA_VARIABLE)
+        .or_else(|| named("APPDATA").map(|folder| folder.join("IDEARM")))
+        .unwrap_or_else(|| env::home_dir().unwrap_or_else(|| PathBuf::from(".")).join(".idearm"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_build_timeout_is_the_configured_number_of_seconds() {
+        assert_eq!(build_timeout(Some("300")), Duration::from_secs(300));
+        assert_eq!(build_timeout(Some(" 5 ")), Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_missing_or_unusable_timeout_is_one_minute() {
+        for configured in [None, Some(""), Some("0"), Some("-3"), Some("soon"), Some("1.5")] {
+            assert_eq!(build_timeout(configured), Duration::from_secs(60), "{configured:?}");
+        }
     }
 }

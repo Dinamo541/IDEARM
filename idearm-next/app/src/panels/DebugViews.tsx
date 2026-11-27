@@ -19,7 +19,6 @@ export interface RegistersViewProps {
 export function RegistersView({ registers }: RegistersViewProps) {
   const t = useT();
   if (!registers) return <EmptyState title={t("debugger.idle")} />;
-  const extended = Object.entries(registers.extended);
   return (
     <>
       <table className="data-table mono">
@@ -38,7 +37,7 @@ export function RegistersView({ registers }: RegistersViewProps) {
               <td>{registers[name]}</td>
             </tr>
           ))}
-          {extended.map(([name, value]) => (
+          {registers.extended.map(({ name, value }) => (
             <tr key={name}>
               <td className="register-name">{name.toUpperCase()}</td>
               <td colSpan={2}>{value}</td>
