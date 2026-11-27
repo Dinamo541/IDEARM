@@ -1,0 +1,45 @@
+//! What the commands do, without Tauri: the composed services, the tasks and terminals that run, and the
+//! mapping between the domain and the wire types. No domain logic lives here.
+//!
+//! Nothing under this module may name `tauri`. `tests/backend.rs` compiles these files on their own,
+//! because on Windows a test program that links Tauri's dialogs does not start without the manifest of
+//! the application.
+
+pub mod composition;
+mod editor;
+mod project;
+mod tasks;
+mod terminal;
+pub mod wire;
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use idearm_language::index::ProjectSymbolIndex;
+
+use composition::Composition;
+
+/// What the commands share: the composed services, the tasks and terminals, and what is known of each project.
+pub struct Backend {
+    services: Composition,
+    tasks: tasks::Tasks,
+    terminals: terminal::Terminals,
+    /// The symbols of each project a document was asked about, by project root.
+    symbols: Mutex<HashMap<String, Arc<Mutex<ProjectSymbolIndex>>>>,
+}
+
+impl Backend {
+    pub fn new(services: Composition) -> Self {
+        Self {
+            services,
+            tasks: tasks::Tasks::default(),
+            terminals: terminal::Terminals::default(),
+            symbols: Mutex::default(),
+        }
+    }
+}
+
+/// The value behind a lock, also after a thread panicked while it held it.
+fn locked<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}

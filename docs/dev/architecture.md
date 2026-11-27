@@ -67,6 +67,20 @@ only what several crates share goes in the workspace table.
 `idearm-cli/src/composition.rs` wires every provider for the command line. The Tauri shell works over a copy
 of that composition root (`PLAN.md` §7, vertical slice of 2026-11-24).
 
+## The Tauri shell
+
+`app/src-tauri/src/` has two parts:
+
+- `commands.rs` holds the functions Tauri calls, one per command of the contract, and `lib.rs` registers
+  them. A command only hands its arguments to the backend.
+- `backend/` holds what each command does: the composition root, the running tasks and terminals, and the
+  mapping to the wire types. Nothing in it may name `tauri`.
+
+The tests of the shell are the unit tests under `backend/`, and they run from `app/src-tauri/tests/backend.rs`,
+which compiles that folder on its own. Built into the library they would link Tauri's dialogs, and on Windows
+such a test program does not start without the manifest of the application. One of those tests fails when a
+command of the contract is not registered.
+
 ## When a crate is done
 
 A crate is done when the Java tests of the module it replaces are ported and pass under `cargo test`. Every UI

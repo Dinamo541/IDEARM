@@ -1742,6 +1742,7 @@ dependencies = [
  "idearm-domain",
  "idearm-emu8086",
  "idearm-infrastructure",
+ "idearm-language",
  "idearm-toolchain-dos",
  "idearm-toolchain-nasm",
  "serde",

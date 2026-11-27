@@ -41,4 +41,27 @@ describe("translate", () => {
     expect(translateCode("en", "debug.external.unsupported", ["nasm"], "fallback")).toContain("The nasm toolchain");
     expect(translateCode("en", "A2008", [], "syntax error")).toBe("syntax error");
   });
+
+  it("has a text in both languages for every code the shell reports to the user", () => {
+    const codes = [
+      "file.outside-project",
+      "file.path.relative",
+      "file.write.unmappable",
+      "file.read.failed",
+      "file.write.failed",
+      "file.resolve.failed",
+      "recent.load.failed",
+      "recent.save.failed",
+      "terminal.closed",
+      "terminal.launch.failed",
+      "task.unknown",
+      "task.not-debugging",
+      "task.crashed",
+    ];
+    for (const code of codes) {
+      expect(translateCode("en", code, ["a", "b", "c"], "fallback"), code).not.toBe("fallback");
+      expect(translateCode("es", code, ["a", "b", "c"], "fallback"), code).not.toBe("fallback");
+    }
+    expect(translateCode("es", "file.outside-project", ["../x.txt"], "fallback")).toBe("../x.txt no está dentro del proyecto.");
+  });
 });

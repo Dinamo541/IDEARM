@@ -29,13 +29,20 @@ impl HostTerminalRunner {
     }
 }
 
-fn shell_command() -> Command {
+/// The program a session runs: PowerShell on Windows, the user's shell elsewhere.
+fn shell_program() -> String {
     if cfg!(windows) {
-        let mut command = Command::new("powershell.exe");
-        command.arg("-NoLogo");
-        return command;
+        return "powershell.exe".into();
     }
-    Command::new(env::var("SHELL").ok().filter(|shell| !shell.trim().is_empty()).unwrap_or_else(|| "/bin/bash".into()))
+    env::var("SHELL").ok().filter(|shell| !shell.trim().is_empty()).unwrap_or_else(|| "/bin/bash".into())
+}
+
+fn shell_command() -> Command {
+    let mut command = Command::new(shell_program());
+    if cfg!(windows) {
+        command.arg("-NoLogo");
+    }
+    command
 }
 
 fn start(working_directory: &Path, listener: Listener) -> io::Result<HostTerminalSession> {
@@ -82,6 +89,11 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl TerminalRunner for HostTerminalRunner {
+    fn shell_name(&self) -> String {
+        let program = shell_program();
+        Path::new(&program).file_stem().map_or(program.clone(), |name| name.to_string_lossy().into_owned())
+    }
+
     fn start_session(
         &self,
         working_directory: &Path,
@@ -156,7 +168,9 @@ mod tests {
         let listener = move |text: String| {
             let _ = sender.lock().unwrap().send(text);
         };
-        let session = HostTerminalRunner::new().start_session(temp.path(), Box::new(listener)).unwrap();
+        let runner = HostTerminalRunner::new();
+        assert_eq!(runner.shell_name() == "powershell", cfg!(windows));
+        let session = runner.start_session(temp.path(), Box::new(listener)).unwrap();
         assert!(session.is_alive());
         assert_eq!(session.wait_exit(Duration::from_millis(20)), None);
 

@@ -974,6 +974,22 @@ input::placeholder {
   user-select: text;
 }
 
+.log-note {
+  font-weight: 600;
+}
+
+.log-note.running {
+  color: var(--fg-muted);
+}
+
+.log-note.succeeded {
+  color: var(--success-fg);
+}
+
+.log-note.failed {
+  color: var(--danger-fg);
+}
+
 .console {
   display: flex;
   flex-direction: column;

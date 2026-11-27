@@ -60,19 +60,20 @@ const tauriApi = {
   writeFile: (projectRoot: Root, path: string, text: string, encoding: string) =>
     invoke<void>("write_file", { projectRoot, path, text, encoding }),
 
-  // Editor queries
+  // Editor queries. `locale` is the language of the texts that come back, such as `en` or `es`.
   lintDocument: (document: DocumentRef) => invoke<Diagnostic[]>("lint_document", { document }),
-  complete: (document: DocumentRef, position: TextPosition) =>
-    invoke<CompletionItem[]>("complete", { document, position }),
-  hover: (document: DocumentRef, position: TextPosition) =>
-    invoke<HoverInfo | null>("hover", { document, position }),
+  complete: (document: DocumentRef, position: TextPosition, locale: string) =>
+    invoke<CompletionItem[]>("complete", { document, position, locale }),
+  hover: (document: DocumentRef, position: TextPosition, locale: string) =>
+    invoke<HoverInfo | null>("hover", { document, position, locale }),
   outline: (document: DocumentRef) => invoke<OutlineItem[]>("outline", { document }),
   definition: (document: DocumentRef, position: TextPosition) =>
     invoke<Location | null>("definition", { document, position }),
   references: (document: DocumentRef, position: TextPosition) =>
     invoke<Location[]>("references", { document, position }),
 
-  // Build and run: each returns at once and reports progress through events.
+  // Build and run: each returns at once and reports progress through events. A run or a debug session
+  // that cannot start ends with a `failed` event instead of `exited`.
   buildProject: (projectRoot: string, configuration: string) =>
     invoke<TaskId>("build_project", { projectRoot, configuration }),
   runProject: (projectRoot: string, configuration: string) =>
@@ -104,8 +105,8 @@ const tauriApi = {
     invoke<Breakpoint[]>("toggle_breakpoint", { projectRoot, path, line }),
 
   // Knowledge base
-  searchKnowledge: (query: string, limit: number) =>
-    invoke<KnowledgeSearchResult[]>("search_knowledge", { query, limit }),
+  searchKnowledge: (query: string, limit: number, locale: string) =>
+    invoke<KnowledgeSearchResult[]>("search_knowledge", { query, limit, locale }),
   /**
    * An Academic Center entry in the given language. `reference` is the id a search result or a hover carries,
    * or a word from the editor or from a diagnostic's arguments. Null when nothing documents it.
@@ -122,7 +123,7 @@ const tauriApi = {
   /** Starts a shell in the directory, or in the user's home when it is null. */
   terminalStart: (workingDirectory: string | null, columns: number, rows: number) =>
     invoke<TerminalId>("terminal_start", { workingDirectory, columns, rows }),
-  /** Writes the text to the shell as typed; a command ends with a line feed. */
+  /** Writes the text to the shell as typed; a command ends with a line feed. The shell reads whole lines. */
   terminalWrite: (terminal: TerminalId, text: string) => invoke<void>("terminal_write", { terminal, text }),
   terminalResize: (terminal: TerminalId, columns: number, rows: number) =>
     invoke<void>("terminal_resize", { terminal, columns, rows }),

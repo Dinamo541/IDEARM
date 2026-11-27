@@ -1,9 +1,39 @@
 //! The recently opened projects and files: most recent first, without repeats,
 //! and at most twenty of each kind so files never push projects out.
 
+use std::io;
+
 use idearm_domain::model::RecentItem;
+use idearm_domain::port::RecentItemsStore;
 
 pub const LIMIT_PER_KIND: usize = 20;
+
+/// The recent items as they are kept between sessions.
+pub struct ManageRecentItems<'a> {
+    store: &'a dyn RecentItemsStore,
+}
+
+impl<'a> ManageRecentItems<'a> {
+    pub fn new(store: &'a dyn RecentItemsStore) -> Self {
+        Self { store }
+    }
+
+    pub fn list(&self) -> io::Result<Vec<RecentItem>> {
+        Ok(normalize(&self.store.load()?))
+    }
+
+    /// Remembers that `opened` was opened and returns the list after it. A history that cannot be read is
+    /// started again, so one damaged file does not stop the list from working.
+    pub fn add(&self, opened: RecentItem) -> io::Result<Vec<RecentItem>> {
+        let items = remember(&self.store.load().unwrap_or_default(), opened);
+        self.store.save(&items)?;
+        Ok(items)
+    }
+
+    pub fn clear(&self) -> io::Result<()> {
+        self.store.save(&[])
+    }
+}
 
 /// The list without repeated items and cut to the limit of each kind, keeping its order.
 pub fn normalize(items: &[RecentItem]) -> Vec<RecentItem> {
@@ -27,9 +57,49 @@ pub fn remember(items: &[RecentItem], opened: RecentItem) -> Vec<RecentItem> {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+    use std::sync::Mutex;
 
     use super::*;
     use idearm_domain::model::RecentKind;
+
+    /// A store in memory; `None` stands for a history that cannot be read.
+    struct MemoryStore(Mutex<Option<Vec<RecentItem>>>);
+
+    impl RecentItemsStore for MemoryStore {
+        fn load(&self) -> io::Result<Vec<RecentItem>> {
+            self.0.lock().unwrap().clone().ok_or_else(|| io::Error::other("damaged"))
+        }
+
+        fn save(&self, items: &[RecentItem]) -> io::Result<()> {
+            *self.0.lock().unwrap() = Some(items.to_vec());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn opened_items_are_kept_most_recent_first_until_cleared() {
+        let store = MemoryStore(Mutex::new(Some(Vec::new())));
+        let recent = ManageRecentItems::new(&store);
+
+        recent.add(file("one.asm")).unwrap();
+        recent.add(RecentItem::new(RecentKind::Project, "project")).unwrap();
+        let after = recent.add(file("one.asm")).unwrap();
+
+        assert_eq!(after, [file("one.asm"), RecentItem::new(RecentKind::Project, "project")]);
+        assert_eq!(recent.list().unwrap(), after);
+        recent.clear().unwrap();
+        assert_eq!(recent.list().unwrap(), []);
+    }
+
+    #[test]
+    fn a_damaged_history_is_reported_when_listed_and_replaced_when_something_is_opened() {
+        let store = MemoryStore(Mutex::new(None));
+        let recent = ManageRecentItems::new(&store);
+
+        assert!(recent.list().is_err());
+        assert_eq!(recent.add(file("one.asm")).unwrap(), [file("one.asm")]);
+        assert_eq!(recent.list().unwrap(), [file("one.asm")]);
+    }
 
     fn file(name: &str) -> RecentItem {
         RecentItem::new(RecentKind::File, name)

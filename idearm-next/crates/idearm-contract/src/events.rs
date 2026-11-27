@@ -43,6 +43,9 @@ pub enum RunEvent {
     Output { text: String },
     ProgramOutput { text: String },
     Exited { exit_info: ExitInfo },
+    /// The program never started: the build failed, or nothing on this machine can run it. It ends the
+    /// task in place of `Exited`. `message` says why in one line and `diagnostics` are the problems found.
+    Failed { diagnostics: Vec<Diagnostic>, message: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -57,6 +60,9 @@ pub enum DebugEvent {
     Problem { diagnostic: Diagnostic },
     Stopped,
     Exited { exit_info: ExitInfo },
+    /// No debug session started: the build failed, or no debugger could be launched. It ends the task in
+    /// place of `Stopped` and `Exited`. `message` says why in one line and `diagnostics` are the problems found.
+    Failed { diagnostics: Vec<Diagnostic>, message: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

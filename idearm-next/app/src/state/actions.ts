@@ -437,7 +437,11 @@ export function clearTerminal() {
 export function connectBackendEvents(): () => void {
   const subscriptions = [
     events.onBuild((event) => set((state) => applyBuildEvent(state, event))),
-    events.onRun((event) => set((state) => applyRunEvent(state, event))),
+    events.onRun((message) => {
+      set((state) => applyRunEvent(state, message));
+      // Why the program never started is in Problems.
+      if (message.event.type === "failed") showBottomTab("problems");
+    }),
     events.onDebug((message) => {
       set((state) => applyDebugEvent(state, message));
       const { event, task } = message;
@@ -457,6 +461,8 @@ export function connectBackendEvents(): () => void {
         void refreshDebugViews(task);
       } else if (event.type === "waitingForInput") {
         showBottomTab("console");
+      } else if (event.type === "failed") {
+        showBottomTab("problems");
       }
     }),
     events.onTerminal((message) => set((state) => ({ terminal: applyTerminalEvent(state.terminal, message) }))),
