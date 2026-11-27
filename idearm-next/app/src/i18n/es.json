@@ -87,7 +87,7 @@
   "panel.problems.line": "Línea",
   "panel.problems.code": "Código",
   "panel.problems.message": "Mensaje",
-  "panel.build.title": "Compilación",
+  "panel.build.title": "Registro de compilación",
   "panel.build.empty": "Todo listo para compilar",
   "build.log.running": "Compilando...",
   "build.log.succeeded": "COMPILACIÓN CORRECTA [{0}]",
@@ -180,5 +180,18 @@
   "terminal.status.running": "EJECUTANDO",
   "terminal.status.stopped": "DETENIDO",
   "terminal.input.placeholder": "Escribe un comando aquí...",
-  "diagnostic.debug.external.unsupported": "La cadena de herramientas {0} no tiene un depurador de DOS. Elija el emulador 8086 integrado en las Propiedades del proyecto."
+  "diagnostic.debug.external.unsupported": "La cadena de herramientas {0} no tiene un depurador de DOS. Elija el emulador 8086 integrado en las Propiedades del proyecto.",
+  "diagnostic.file.outside-project": "{0} no está dentro del proyecto.",
+  "diagnostic.file.path.relative": "{0} no es una ruta absoluta y no hay un proyecto abierto donde buscarla.",
+  "diagnostic.file.write.unmappable": "{0} no se puede guardar como {2}: esa codificación no tiene el carácter {1}.",
+  "diagnostic.file.read.failed": "No se pudo leer {0}: {1}",
+  "diagnostic.file.write.failed": "No se pudo escribir {0}: {1}",
+  "diagnostic.file.resolve.failed": "No se pudo encontrar {0}: {1}",
+  "diagnostic.recent.load.failed": "No se pudieron leer los elementos recientes: {0}",
+  "diagnostic.recent.save.failed": "No se pudieron guardar los elementos recientes: {0}",
+  "diagnostic.terminal.closed": "La terminal {0} está cerrada.",
+  "diagnostic.terminal.launch.failed": "No se pudo iniciar el intérprete de la terminal: {0}",
+  "diagnostic.task.unknown": "La tarea {0} no existe.",
+  "diagnostic.task.not-debugging": "La tarea {0} no tiene una sesión de depuración.",
+  "diagnostic.task.crashed": "La tarea terminó por un error interno."
 }

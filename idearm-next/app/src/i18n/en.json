@@ -87,7 +87,7 @@
   "panel.problems.line": "Line",
   "panel.problems.code": "Code",
   "panel.problems.message": "Message",
-  "panel.build.title": "Build",
+  "panel.build.title": "Build Log",
   "panel.build.empty": "Ready to build",
   "build.log.running": "Building...",
   "build.log.succeeded": "BUILD SUCCEEDED [{0}]",
@@ -180,5 +180,18 @@
   "terminal.status.running": "RUNNING",
   "terminal.status.stopped": "STOPPED",
   "terminal.input.placeholder": "Type command here...",
-  "diagnostic.debug.external.unsupported": "The {0} toolchain has no DOS debugger. Choose the built-in 8086 emulator in Project Properties."
+  "diagnostic.debug.external.unsupported": "The {0} toolchain has no DOS debugger. Choose the built-in 8086 emulator in Project Properties.",
+  "diagnostic.file.outside-project": "{0} is not inside the project.",
+  "diagnostic.file.path.relative": "{0} is not an absolute path, and no project is open to look for it in.",
+  "diagnostic.file.write.unmappable": "{0} cannot be saved as {2}: that encoding has no character {1}.",
+  "diagnostic.file.read.failed": "{0} could not be read: {1}",
+  "diagnostic.file.write.failed": "{0} could not be written: {1}",
+  "diagnostic.file.resolve.failed": "{0} could not be found: {1}",
+  "diagnostic.recent.load.failed": "The recent items could not be read: {0}",
+  "diagnostic.recent.save.failed": "The recent items could not be saved: {0}",
+  "diagnostic.terminal.closed": "Terminal {0} is closed.",
+  "diagnostic.terminal.launch.failed": "The terminal shell could not start: {0}",
+  "diagnostic.task.unknown": "Task {0} does not exist.",
+  "diagnostic.task.not-debugging": "Task {0} has no debug session.",
+  "diagnostic.task.crashed": "The task ended because of an internal error."
 }
