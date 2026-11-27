@@ -79,7 +79,7 @@ fn builds_and_cleans_hello_project_end_to_end() {
 
 /// Fails until the DOS distribution packager is ported: the composition only has the native one.
 #[test]
-#[ignore = "needs TASM, TLINK and DOSBox on this machine, and the DOS packager, which is not ported yet"]
+#[ignore = "needs TASM, TLINK and DOSBox on this machine"]
 fn packages_hello_world_project_successfully() {
     let hello = hello_project();
     let project = hello.to_str().unwrap();

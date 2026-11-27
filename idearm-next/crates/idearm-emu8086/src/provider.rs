@@ -44,20 +44,21 @@ impl DebugEnvironmentProvider for Emu8086DebugEnvironmentProvider {
     }
 }
 
-/// The source lines of the program, from the listings of the build. A listing that cannot be
-/// read maps nothing: the program is still debugged, by its disassembly.
+/// The source lines of the entry module, from its listing, which the build reports first.
+/// Only that module's offsets line up with the start of the code segment: the listing of any
+/// other module also starts at 0000, wherever the linker placed its code. A listing that cannot
+/// be read maps nothing: the program is still debugged, by its disassembly.
 fn source_map(spec: &DebugLaunchSpec) -> SourceMap {
-    let mut map = SourceMap::new();
-    for (source, listing) in &spec.listings {
-        let Some(listing) = read_bytes_as_text(listing) else {
-            continue;
-        };
-        map.merge(match read_bytes_as_text(&spec.project_root.join(source)) {
-            Some(text) => SourceMap::parse_listing_with_source(source, &listing, &text.lines().collect::<Vec<_>>()),
-            None => SourceMap::parse_listing(source, &listing),
-        });
+    let Some((source, listing)) = spec.listings.first() else {
+        return SourceMap::new();
+    };
+    let Some(listing) = read_bytes_as_text(listing) else {
+        return SourceMap::new();
+    };
+    match read_bytes_as_text(&spec.project_root.join(source)) {
+        Some(text) => SourceMap::parse_listing_with_source(source, &listing, &text.lines().collect::<Vec<_>>()),
+        None => SourceMap::parse_listing(source, &listing),
     }
-    map
 }
 
 /// A file with every byte read as the character with that code. The assembler echoes the bytes

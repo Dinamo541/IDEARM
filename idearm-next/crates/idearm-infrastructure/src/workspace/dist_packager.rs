@@ -88,7 +88,7 @@ fn package(
     })
 }
 
-fn copy_resources(
+pub(super) fn copy_resources(
     project_root: Option<&Path>,
     destination: &Path,
     resources: &[PathBuf],
@@ -123,7 +123,7 @@ fn copy_resources(
 }
 
 /// Empties a folder the IDE generated; a folder without the marker is someone else's and is refused.
-fn reset_generated_directory(directory: &Path) -> Result<(), Failure> {
+pub(super) fn reset_generated_directory(directory: &Path) -> Result<(), Failure> {
     if !directory.exists() {
         fs::create_dir_all(directory)?;
         return Ok(());
@@ -150,7 +150,7 @@ fn reset_generated_directory(directory: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-fn create_zip(source_directory: &Path, zip_file: &Path) -> io::Result<()> {
+pub(super) fn create_zip(source_directory: &Path, zip_file: &Path) -> io::Result<()> {
     // The zip itself and the IDE's marker file stay out of the archive.
     let files: Vec<PathBuf> = regular_files(source_directory)?
         .into_iter()

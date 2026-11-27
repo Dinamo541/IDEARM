@@ -35,6 +35,9 @@ fn parses_a_tasm_listing() {
     assert_eq!(map.find_location(0x0003), Some(&SourceLocation::new("MAIN.ASM", 8)));
     // An offset inside an instruction belongs to that instruction's line.
     assert_eq!(map.find_location(0x0004), Some(&SourceLocation::new("MAIN.ASM", 8)));
+    // Code far past the last listed instruction is another module's and has no line here.
+    assert_eq!(map.find_location(0x001E), Some(&SourceLocation::new("MAIN.ASM", 13)));
+    assert_eq!(map.find_location(0x001F), None);
 }
 
 // Source maps built from the listings real assemblers produced (`fixtures/listings`).

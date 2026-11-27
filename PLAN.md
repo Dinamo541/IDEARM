@@ -1322,14 +1322,25 @@ Details and numbers: [`spikes/REPORT.md`](spikes/REPORT.md).
 
 **Rust and React rewrite (2026-11-24, ADR-017):** phase 0 and waves 1 and 2 are done (§7).
 
-Left over from wave 2, blocked on the user: the development machine's Claude settings deny reading folders
-named `Debug` and `dist`, which on Windows also match Java packages.
+Done on 2026-11-27, once the Claude settings stopped denying folders named `Debug` and `dist`:
 
-- Compare `source_map.rs`, `debugger.rs` and `session.rs` of `idearm-emu8086` with the Java `debug`
-  package. Unconfirmed choices: `supports()` accepts only 16-bit DOS, `Resumed` is emitted on steps,
-  listings and sources are read as Latin-1, `evaluate_variable` returns `None`.
-- Port `DosDistPackager` and add it to `dist_packagers` in `idearm-cli/src/composition.rs`; the ignored
-  test `packages_hello_world_project_successfully` proves it.
+- `DosDistPackager` is ported (`idearm-infrastructure/src/workspace/dos_dist_packager.rs`, next to the
+  native packager whose helpers it shares) and wired into the CLI; `packages_hello_world_project_successfully`
+  passes with the local tools.
+- `idearm-emu8086` was compared with the Java `debug` package. Fixed to match Java: only the entry
+  module's listing maps source lines (merging every listing mapped other modules at wrong offsets), and
+  an address more than 16 bytes past a mapped instruction has no line. Kept on purpose: `supports()`
+  also requires DOS, and the source is read byte for byte like the listing (Java decodes it, which
+  loses lines with non-ASCII text).
+
+Still different from Java, for the debugger parity agent of wave 3:
+
+- `evaluate_variable` returns `None`: the Rust source map keeps no data offsets (Java's
+  `addDataMapping` and `findDataOffset`), which `DebugViewModel` uses to show variable values.
+- `Resumed` is emitted on every step; Java emits none for Step Into or for a Step Over that is one
+  instruction.
+- Source lines are matched to the listing with no limit ahead; Java looks at most 64 lines ahead.
+- An empty `dist` folder without the marker is refused; Java accepts it.
 
 Next, by hand: open `examples/hello` in the app and click through open, build (F7), run (Ctrl+F5) and
 debug (F5); the vertical slice (§7) proved the commands, not the React side.

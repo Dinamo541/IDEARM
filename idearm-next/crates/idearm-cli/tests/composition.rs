@@ -50,9 +50,9 @@ fn dist_packagers_are_wired() {
     let composition = composition();
     let packagers = composition.dist_packagers();
     assert!(!packagers.is_empty(), "Packaging a project needs at least one packager.");
-    let natives =
-        [target_profiles::win_pe64_console(), target_profiles::win_pe32_console(), target_profiles::linux_elf64()];
-    for native in natives {
+    let targets =
+        [target_profiles::win_pe64_console(), target_profiles::win_pe32_console(), target_profiles::linux_elf64(), target_profiles::dos_exe_16()];
+    for native in targets {
         assert!(packagers.iter().any(|packager| packager.supports(&native)), "{}", native.id);
     }
 }

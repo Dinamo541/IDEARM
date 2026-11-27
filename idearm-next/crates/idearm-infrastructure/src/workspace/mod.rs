@@ -3,6 +3,7 @@
 
 mod build_workspace;
 mod dist_packager;
+mod dos_dist_packager;
 mod project_files;
 mod recycle_bin;
 pub(crate) mod safe_paths;
@@ -12,4 +13,5 @@ mod watcher;
 
 pub use build_workspace::FileBuildWorkspace;
 pub use dist_packager::NativeDistPackager;
+pub use dos_dist_packager::DosDistPackager;
 pub use project_files::LocalProjectFiles;

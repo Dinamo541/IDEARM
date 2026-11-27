@@ -24,6 +24,9 @@ impl SourceLocation {
     }
 }
 
+/// How far past a mapped instruction an offset still belongs to its line.
+const MAX_FLOOR_DISTANCE: u16 = 16;
+
 #[derive(Debug, Clone, Default)]
 pub struct SourceMap {
     by_offset: BTreeMap<u16, SourceLocation>,
@@ -40,13 +43,6 @@ impl SourceMap {
         self.by_offset.entry(offset).or_insert_with(|| SourceLocation::new(file, line));
     }
 
-    /// Adds the mappings of another map, for a program assembled from several files.
-    pub fn merge(&mut self, other: SourceMap) {
-        for (offset, location) in other.by_offset {
-            self.by_offset.entry(offset).or_insert(location);
-        }
-    }
-
     pub fn is_empty(&self) -> bool {
         self.by_offset.is_empty()
     }
@@ -61,9 +57,11 @@ impl SourceMap {
     }
 
     /// The source line of the instruction at `offset`, or of the closest one before it: an
-    /// offset in the middle of an instruction belongs to that instruction's line.
+    /// offset in the middle of an instruction or of a macro expansion belongs to that line. An
+    /// offset far from every mapped instruction, such as another module's code, has no line.
     pub fn find_location(&self, offset: u16) -> Option<&SourceLocation> {
-        self.by_offset.range(..=offset).next_back().map(|(_, location)| location)
+        let (&start, location) = self.by_offset.range(..=offset).next_back()?;
+        (offset - start <= MAX_FLOOR_DISTANCE).then_some(location)
     }
 
     /// Reads a listing using the line numbers it prints. Right for TASM listings of a source

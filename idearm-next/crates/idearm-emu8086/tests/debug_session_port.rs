@@ -574,6 +574,30 @@ fn the_provider_starts_a_session_on_the_first_source_line_of_the_program() {
 }
 
 #[test]
+fn only_the_listing_of_the_entry_module_maps_source_lines() {
+    let project = Project::new("modules");
+    // The entry listing does not describe the instruction at 0109.
+    let unlisted = b"      7\t0109  CD 21\t\t\t     int 21h\r\n";
+    let at = LISTING.windows(unlisted.len()).position(|window| window == unlisted).unwrap();
+    std::fs::write(project.0.join("build/main.lst"), [&LISTING[..at], &LISTING[at + unlisted.len()..]].concat())
+        .unwrap();
+    // A second module: its listing counts from its own start, wherever the linker placed its code.
+    std::fs::write(project.0.join("src/util.asm"), ".CODE\r\n    int 21h\r\nEND\r\n").unwrap();
+    let listing = b"Turbo Assembler\t Version 4.1\r\n      1\t0000\t\t\t     .CODE\r\n      2\t0109  CD 21\t\t\t     int 21h\r\n      3\t\t\t\t     END\r\n";
+    std::fs::write(project.0.join("build/util.lst"), listing).unwrap();
+    let mut spec = project.spec(vec![breakpoint("src/util.asm", 2, true)]);
+    spec.listings.push(("src/util.asm".into(), project.0.join("build/util.lst")));
+    let events = Recorder::default();
+
+    let session = Emu8086DebugEnvironmentProvider.launch_debug(spec, events.sink()).unwrap();
+
+    // The breakpoint in the other module resolves to nothing, so the program runs to its end.
+    session.resume();
+    assert_eq!(exit_of(&*session).exit_code, 0);
+    session.close().unwrap();
+}
+
+#[test]
 fn a_program_without_a_listing_is_still_debugged() {
     let project = Project::new("no-listing");
     std::fs::remove_file(project.0.join("build/main.lst")).unwrap();

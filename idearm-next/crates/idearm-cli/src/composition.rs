@@ -18,7 +18,7 @@ use idearm_infrastructure::process::{
     JobProcessLauncher, ProcessService,
 };
 use idearm_infrastructure::tools::DefaultToolRegistry;
-use idearm_infrastructure::workspace::{FileBuildWorkspace, NativeDistPackager, staging_location};
+use idearm_infrastructure::workspace::{DosDistPackager, FileBuildWorkspace, NativeDistPackager, staging_location};
 use idearm_toolchain_dos::HybridToolRunner;
 use idearm_toolchain_dos::borland::BorlandToolchainProvider;
 use idearm_toolchain_dos::execution::{DosBoxDebugEnvironmentProvider, DosBoxExecutionEnvironmentProvider};
@@ -72,8 +72,7 @@ impl Composition {
                 Box::new(GdbDebugEnvironmentProvider::new()),
                 Box::new(DosBoxDebugEnvironmentProvider::new(launcher)),
             ],
-            // The DOS packager is not ported yet: packaging a DOS project fails with `dist.packager.unavailable`.
-            dist_packagers: vec![Box::new(NativeDistPackager::new())],
+            dist_packagers: vec![Box::new(NativeDistPackager::new()), Box::new(DosDistPackager::new())],
         }
     }
 
