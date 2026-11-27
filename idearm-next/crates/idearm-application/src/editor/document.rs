@@ -332,6 +332,14 @@ end main
     }
 
     impl DocumentFiles for Tree {
+        fn resolve(&self, file: &Path) -> Result<PathBuf, CodedError> {
+            Ok(file.to_path_buf())
+        }
+
+        fn exists(&self, file: &Path) -> bool {
+            self.files.contains_key(file)
+        }
+
         fn read(&self, file: &Path) -> Result<Vec<u8>, CodedError> {
             self.files.get(file).cloned().ok_or_else(|| CodedError::new("file.read.failed", "missing"))
         }

@@ -364,8 +364,17 @@ pub trait ProjectFiles: Send + Sync {
 /// The documents the editor opens and saves, as whole files.
 ///
 /// Which paths may be read or written is decided in the application layer before a
-/// call reaches this port.
+/// call reaches this port, on the paths `resolve` gives.
 pub trait DocumentFiles: Send + Sync {
+    /// The path a file really has: links and junctions followed, and names spelled
+    /// as the file system has them, so two spellings of one place resolve to the
+    /// same path. What does not exist yet keeps the name it was given, under the
+    /// real path of the nearest folder that exists.
+    fn resolve(&self, file: &Path) -> Result<PathBuf, CodedError>;
+
+    /// Whether something is at the path, even something that cannot be read.
+    fn exists(&self, file: &Path) -> bool;
+
     fn read(&self, file: &Path) -> Result<Vec<u8>, CodedError>;
 
     /// Replaces what the file holds, creating the file when it is missing.
