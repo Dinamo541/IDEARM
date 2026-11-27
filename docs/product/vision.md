@@ -74,12 +74,25 @@ one assembler.
   into the student's folder unless the student saves it as a project.
 - One session at a time; Stop ends it.
 
-### 4. An editor that works like VS Code
+### 4. An editor that works and looks like VS Code
 
 Explorer, tabs, bottom panels (Build Log, Problems, Debug, Terminal), status bar, command palette, themes
 (light and Midnight) and VS Code's key bindings: F5 debug or continue, Ctrl+F5 run, Shift+F5 stop, F9
-breakpoint, F10, F11 and Shift+F11 to step, F7 or Ctrl+Shift+B to build. VS Code is a reference for the
-experience only; nothing is copied from its code.
+breakpoint, F10, F11 and Shift+F11 to step, F7 or Ctrl+Shift+B to build.
+
+- **One integrated title bar, as VS Code's custom title bar.** The window has no Windows title bar above
+  the app. The app's own bar holds the logo, the menus, a centered search box for the command palette
+  (VS Code calls it the Command Center) and the minimize, maximize and close buttons. It still behaves as a
+  native title bar: drag to move, double click to maximize, Windows 11 Snap Layouts on the maximize button,
+  resize by the window edges, and the system menu with `Alt+Space`.
+- **The look follows VS Code closely**, and also Google's Antigravity IDE, which is built on it. A VS Code
+  user should feel at home at first sight: the same layout (activity bar, side bar, editor tabs with
+  breadcrumbs, bottom panel, status bar), the same density and sizes, flat surfaces with thin borders,
+  16 px line icons and the system UI font. The status bar changes color while debugging.
+- **IDEARM keeps its identity:** its logo, name, accent color and Midnight theme, and its Assembly views:
+  Academic Center, registers, memory and disassembly.
+- VS Code and Antigravity are references for the experience only. Nothing is copied from their code or
+  their assets, apart from assets whose license allows it, listed with their notices.
 
 ## What IDEARM is not
 
