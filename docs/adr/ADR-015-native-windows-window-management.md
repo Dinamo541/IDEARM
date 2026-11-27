@@ -45,4 +45,4 @@ Snap choices and flyouts belong to Windows and depend on its version, display si
 multitasking settings. They are not simulated by the IDE. Physical multi-monitor/DPI transitions need a
 multi-monitor verification environment. Other platforms retain the existing window implementation.
 
-Verification results are recorded in [window management review](../window-management-review.md).
+Verification results are recorded in [window management review](../history/window-management-review.md).

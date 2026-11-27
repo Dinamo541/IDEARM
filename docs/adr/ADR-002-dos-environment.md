@@ -3,7 +3,7 @@
 - **Status:** Accepted (evidence from Phase 0 spikes S2, S2b, S4 and S6); **amended 2026-09-21** (spike S7, see
   [Amendment 1](#amendment-1--dosbox-074-3-by-default-invisible-builds-and-secure-mode-2026-09-21))
 - **Date:** 2026-09-14
-- **Reference:** `docs/technical-plan.md` §8.3, §11, §21 · `spikes/REPORT.md`
+- **Reference:** `docs/history/technical-plan.md` §8.3, §11, §21 · `spikes/REPORT.md`
 
 ## Context
 DOSBox plays two different roles: running DOS tools (TASM, TLINK, 16-bit LINK) headless, and running the user's

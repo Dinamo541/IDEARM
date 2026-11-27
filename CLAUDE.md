@@ -43,13 +43,14 @@ Desktop IDE for learning, building and debugging x86 Assembly. The product is be
 
 Start with `docs/product/vision.md`, which says what the product must be, and `docs/product/roadmap.md`, which says the order of the work and how an orchestrator session runs it.
 
-`PLAN.md` is over 1,400 lines, so read only the section you need:
+`PLAN.md` is the entry point, at most 250 lines: rules (§2), key decisions (§3), architecture (§4), repository map (§5), machine facts (§6) and the latest status entries (§7). The rest lives in `docs/`:
 
-- §2: full rules
-- §5: repository map
-- §7: status
-- §8: verified facts, which should not be re-investigated
-- §9: next steps
-- §10: build and run
+- `docs/dev/verified-facts.md`: facts already proven, which should not be re-investigated
+- `docs/dev/build.md`: build and run commands of both products
+- `docs/dev/architecture.md`: the Rust crates and the contract
+- `docs/user/`: user guide, troubleshooting and shortcuts
+- `docs/history/`: archive, not current guidance; `plan-history.md` holds the older `PLAN.md` status entries and handoff notes
 
-At the end of a work session, update §7 and §9, and record new decisions as ADRs in `docs/adr/`.
+At the end of a work session, add a dated entry at the top of `PLAN.md` §7, tick the roadmap boxes whose checks passed, and record new decisions as ADRs in `docs/adr/`. Keep `PLAN.md` within 250 lines by moving its oldest entries to `docs/history/plan-history.md`.
+
+After moving or renaming a doc, run `node scripts/check-doc-links.cjs`; it must report no missing link.

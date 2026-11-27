@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (user requirement)
 - **Date:** 2026-09-14
-- **Reference:** `docs/technical-plan.md` FR-63, NFR-11, §15, §22 (F3)
+- **Reference:** `docs/history/technical-plan.md` FR-63, NFR-11, §15, §22 (F3)
 
 ## Context
 The user requires every project artifact to be in English, while the IDE itself must let users switch its

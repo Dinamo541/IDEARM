@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (user decision: public distribution on GitHub)
 - **Date:** 2026-09-14
-- **Reference:** `docs/technical-plan.md` §13, §17
+- **Reference:** `docs/history/technical-plan.md` §13, §17
 
 ## Context
 TASM (Borland/Embarcadero) and MASM 6.11 (Microsoft) are proprietary and not redistributable. Turtoria downloads

@@ -64,14 +64,14 @@ files are the 4.1.1 `inter-ui` web faces unpacked to TrueType; JetBrains Mono 2.
 
 ## README screenshots
 
-`docs/images/workbench-dark.png`, `docs/images/workbench-light-es.png` and `docs/images/welcome-dark.png` are
+`docs/user/images/workbench-dark.png`, `docs/user/images/workbench-light-es.png` and `docs/user/images/welcome-dark.png` are
 unedited copies of the real captures from the 2026-10-15 design smoke run (`IDEARM_DESIGN_SMOKE`). They show the
 repository's `hello` example in English and Spanish, and the welcome screen. The README reuses the original SVG
 logo directly from the app's branding folder.
 
 When refreshing these screenshots, run the design smoke described in ADR-012 against a copy of `examples/hello`
 in a folder named `hello`, inspect the images, and copy only the workbench and welcome captures into
-`docs/images/`. Keep recent-history captures and local machine paths out of the public README images.
+`docs/user/images/`. Keep recent-history captures and local machine paths out of the public README images.
 
 ## Workbench icons
 

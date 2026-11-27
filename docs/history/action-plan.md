@@ -5,7 +5,7 @@
 > the product releasable. Items marked **(reproduced)** were confirmed with a throwaway probe program during the
 > review; the rest come from reading the code.
 >
-> Read [`PLAN.md`](../PLAN.md) first for the project rules. This file is the work list; PLAN.md §7 records what
+> Read [`PLAN.md`](../../PLAN.md) first for the project rules. This file is the work list; PLAN.md §7 records what
 > gets done.
 >
 > **Status 2026-09-22:** Phase 1 is implemented: P1-01 … P1-07, plus P1-09 (DOSBox 0.74-3 by default) and P1-10
@@ -39,7 +39,7 @@
 
 | ID | Question | Recommendation | Blocks |
 |---|---|---|---|
-| D1 | Default debugger for new DOS projects: built-in emulator (`emu8086`) or Turbo Debugger/CodeView in DOSBox (`external`, today's default, needs TD.EXE/CV.EXE)? | **Decided 2026-09-23: `emu8086`** — it needs no proprietary tool and every IDE panel works with it ([ADR-010](adr/ADR-010-debugger-capabilities-and-default-backend.md)). | P2-02 |
+| D1 | Default debugger for new DOS projects: built-in emulator (`emu8086`) or Turbo Debugger/CodeView in DOSBox (`external`, today's default, needs TD.EXE/CV.EXE)? | **Decided 2026-09-23: `emu8086`** — it needs no proprietary tool and every IDE panel works with it ([ADR-010](../adr/ADR-010-debugger-capabilities-and-default-backend.md)). | P2-02 |
 | D2 | May the user build while a program or debug session is still open (for example DOSBox waiting for a key)? | Yes for Build/Clean from the IDE after P3-04; keep one Run/Debug session at a time. | P3-04 |
 | D3 | Charset used for a source that is not valid UTF-8. | **Decided 2026-09-21: Windows-1252** (what Notepad/Notepad++ "ANSI" write on Spanish Windows); switchable per file later (P2-04). | P1-02 |
 | D4 | Charset of *new* files in DOS projects. | Keep UTF-8, and warn when a DOS string literal contains non-ASCII characters (P2-04). | P2-04 |
@@ -343,7 +343,7 @@ offers to switch. Update the examples and user guide §6.1.
 **Done 2026-09-23.** `emu8086` is the default in `Project`, `CreateProject`, `ImportProject` and the
 `idearm.toml` reader; a Debugger dropdown in New Project and Project Properties writes `[debug] backend`;
 `debug.tool.missing` now names the emulator as the way out. `CreateProjectTest` covers both defaults and an
-explicit choice. See [ADR-010](adr/ADR-010-debugger-capabilities-and-default-backend.md).
+explicit choice. See [ADR-010](../adr/ADR-010-debugger-capabilities-and-default-backend.md).
 
 ### P2-03 · Debugger capabilities and Pause — M
 

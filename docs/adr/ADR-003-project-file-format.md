@@ -2,7 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2026-09-14
-- **Reference:** `docs/technical-plan.md` §7, §16
+- **Reference:** `docs/history/technical-plan.md` §7, §16
 
 ## Context
 Each project must store its logical configuration (what is built, with what, and where it runs) without physical

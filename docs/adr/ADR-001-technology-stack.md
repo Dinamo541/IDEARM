@@ -2,7 +2,7 @@
 
 - **Status:** Proposed (mostly verified by spike S1; installer check pending)
 - **Date:** 2026-09-14
-- **Reference:** `docs/technical-plan.md` §18
+- **Reference:** `docs/history/technical-plan.md` §18
 
 ## Context
 The IDE needs a code editor, a VS Code-like UI, robust management of external processes (assemblers, linkers,

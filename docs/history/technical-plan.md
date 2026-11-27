@@ -5,8 +5,8 @@
 > interface is bilingual: **English by default, switchable to Spanish** at runtime.
 > Items marked **[verified]** were checked by inspecting files or binaries during the analysis.
 > Items marked **[verify F0]** were technical hypotheses validated in Phase 0; they have been replaced by the findings,
-> which are recorded in [`spikes/REPORT.md`](../spikes/REPORT.md).
-> The short handoff brief for people and AI agents is [`PLAN.md`](../PLAN.md) at the repository root.
+> which are recorded in [`spikes/REPORT.md`](../../spikes/REPORT.md).
+> The short handoff brief for people and AI agents is [`PLAN.md`](../../PLAN.md) at the repository root.
 
 ---
 
@@ -721,7 +721,7 @@ dist/
 
 (These debugging levels L0–L2 are unrelated to the architecture layers L1–L4.)
 
-> **Amendment 1 (2026-09-23, [ADR-010](adr/ADR-010-debugger-capabilities-and-default-backend.md)).** L1 is the
+> **Amendment 1 (2026-09-23, [ADR-010](../adr/ADR-010-debugger-capabilities-and-default-backend.md)).** L1 is the
 > default for DOS projects, not an alternative to L0: the emulator needs no proprietary tool and drives every
 > panel, while L0 debugs inside the DOSBox window and reports nothing back. The capabilities this section
 > assumed are now declared per session (`DebugCapability`), so the workbench offers only what the chosen
@@ -1209,9 +1209,9 @@ binaries.
 ## 27. Status and next steps
 
 1. This document lives in the repo as `docs/technical-plan.md`, with decisions in `docs/adr/` (ADR-001…007).
-   [`PLAN.md`](../PLAN.md) at the repository root is the short handoff brief for people and AI agents; it tracks the
+   [`PLAN.md`](../../PLAN.md) at the repository root is the short handoff brief for people and AI agents; it tracks the
    current status and next steps.
-2. **Phase 0 is complete** (2026-09-14): results in [`spikes/REPORT.md`](../spikes/REPORT.md), ADR-002 and ADR-005;
+2. **Phase 0 is complete** (2026-09-14): results in [`spikes/REPORT.md`](../../spikes/REPORT.md), ADR-002 and ADR-005;
    curated tool output in `fixtures/`. **F1 is next.**
 
 **External sources consulted:**

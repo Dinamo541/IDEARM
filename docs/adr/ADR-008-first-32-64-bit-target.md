@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (user approval of F11 plan)
 - **Date:** 2026-09-16
-- **Reference:** `docs/technical-plan.md` §7, §8, §1054-1061; `PLAN.md` §7 (Phase F11)
+- **Reference:** `docs/history/technical-plan.md` §7, §8, §1054-1061; `PLAN.md` §7 (Phase F11)
 
 ## Context
 IDEARM was initially built around 16-bit real-mode DOS assembly programs using Borland TASM and Microsoft MASM 6.11, executed in DOSBox and an in-process 8086 emulator (`idearm-emu8086`).

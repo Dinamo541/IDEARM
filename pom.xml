@@ -12,7 +12,7 @@
     <description>IDE specialized in x86 Assembly.</description>
 
     <!--
-        N-layer architecture (docs/technical-plan.md §9, ADR-007):
+        N-layer architecture (docs/history/technical-plan.md §9, ADR-007):
         L1 Presentation -> L2 Application -> L3 Domain <- L4 Infrastructure.
         Modules are added when they get their first class.
     -->
