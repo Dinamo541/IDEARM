@@ -158,6 +158,27 @@ The repository implements the 4-layer N-tier architecture defined in ADR-007. Ev
 
 ## 7. Roadmap and status
 
+### Roadmap phase 1, repository housekeeping — 2026-11-27 (Claude)
+
+- Worktrees: `.claude/worktrees/` is empty and `git worktree list` shows only the repository. The ten
+  `agent-*` worktrees of waves 1 and 2 and their branches are gone, each one listed by
+  `git branch --merged feature/rust-react-migration` first; two of them needed their folders removed by
+  hand after `git worktree remove` failed with "Filename too long". Also removed, with the owner's yes:
+  `infallible-booth-26d097` with `claude/infallible-booth-26d097`, and the merged branch
+  `worktree-agent-a8c511312ac99ae9a`, which had no worktree.
+- Decision 1: `Develop` is deleted locally and on `origin`. Its only unmerged commit, `d53989d` (the VS Code
+  2026 look of the Java editing view), conflicts with the Midnight theme in six files and Java is frozen, so
+  it is kept under the tag `archive/develop-vscode-2026-look` and serves as a reference for phase 3,
+  package D.
+- Decision 2: the uncommitted cold-start fix of the Java visual smoke in `mystifying-germain-a72528` was
+  committed on its branch (`0959dcb`) and tagged `archive/java-visual-smoke-fixture`; the worktree and the
+  branch are gone. It is not merged: `SmokeSnapshot.java` on this branch still assumes an open document.
+- Both tags are on `origin`. They are signed and annotated, because this machine sets `tag.gpgsign`.
+- Differs from the roadmap: `feature/midnight-dark-theme` is merged into `feature/rust-react-migration` but
+  not into `origin/main`, so its remote branch was kept until the feature branch is pushed; the local one is
+  deleted. The push and the draft pull request wait for the owner's `gh auth login`.
+- Checks: none of the code changed in this phase, so no test ran.
+
 ### Rust and React rewrite, vertical slice — 2026-11-24 (Claude)
 
 `app/src-tauri` now serves opening a project, listing, reading and writing files, building, running,

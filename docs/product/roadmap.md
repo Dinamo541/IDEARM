@@ -76,20 +76,25 @@ Ask the owner open decisions 1 and 2 when this phase starts. For decision 1, sho
 show the diff.
 
 - [x] Commit the project `CLAUDE.md` (2026-11-27).
-- [ ] Worktrees in `.claude/worktrees/`:
-  - Remove the ten `agent-*` worktrees and their `worktree-agent-*` branches, once
-    `git branch --merged feature/rust-react-migration` lists each branch.
-  - `mystifying-germain-a72528` is on `claude/mystifying-germain-a72528` at `22e0ebd`. It has uncommitted
-    changes to `PLAN.md`, `docs/workbench-shortcuts.md` and `SmokeSnapshot.java`. Do what decision 2 says.
-  - `infallible-booth-26d097` is a detached HEAD at `22e0ebd`. Remove it only with the owner's yes.
+- [x] Worktrees in `.claude/worktrees/` (2026-11-27): none is left.
+  - The ten `agent-*` worktrees and their `worktree-agent-*` branches are removed; every branch was merged.
+    So is an eleventh merged branch that had no worktree, `worktree-agent-a8c511312ac99ae9a`.
+  - `mystifying-germain-a72528` held an uncommitted cold-start fix of the Java visual smoke. It was
+    committed on its branch as `0959dcb` and is kept under the tag `archive/java-visual-smoke-fixture`,
+    which is on `origin`. The worktree and its branch are removed.
+  - `infallible-booth-26d097` and its branch `claude/infallible-booth-26d097` are removed.
 - [ ] Remote branches:
-  - `Develop` holds one commit that is on no other branch: `d53989d`, "Give the editing view VS Code's 2026
-    look with deep blacks". Do what decision 1 says.
-  - `feature/midnight-dark-theme` is merged. Delete it with the owner's yes.
+  - [x] `Develop` is deleted, locally and on `origin` (2026-11-27). Its one unmerged commit, `d53989d`,
+    "Give the editing view VS Code's 2026 look with deep blacks", is kept under the tag
+    `archive/develop-vscode-2026-look`, which is on `origin`. Phase 3, package D uses it as a reference.
+  - [ ] `origin/feature/midnight-dark-theme` is still there. Its four commits are in
+    `feature/rust-react-migration` but not in `origin/main`, so the remote branch is their only copy on
+    GitHub. Delete it, with the yes the owner already gave, right after the push below. The local branch
+    is deleted.
   - From now on the branch model is `main` plus short-lived feature branches.
 - [ ] Push `feature/rust-react-migration` and open a draft pull request into `main`, with the owner's yes.
-      The owner must run `gh auth login` first. If GitHub is not ready, record that and go on; nothing
-      else in phases 1 and 2 needs it.
+      The owner must run `gh auth login` first. On 2026-11-27 GitHub was not ready: the owner had not run
+      it yet and will say when it is done. Nothing else in phases 1 and 2 needs it.
 
 Done when `git worktree list` shows only what the owner kept.
 
@@ -240,6 +245,12 @@ Each package owns different files. The shared files follow the merge rule in **H
       panel.
 - [ ] EN/ES text for `debug.executable.unreadable`, and translated editor markers.
 - [ ] Recent items remember every opened file, as Java does.
+
+Reference for the tabs and the breadcrumbs: the tag `archive/develop-vscode-2026-look` (`d53989d`), a Java
+commit that was never merged. Its tabs are a flat strip with an accent line on the active file, a dot for
+unsaved changes and the full path in the tooltip. Its breadcrumbs read folder > file > segment > procedure,
+follow the caret and jump to the symbol on a click (`EditorBreadcrumbs.java`, and `OutlineItem.endLine` so a
+procedure ends at its `ENDP`). Take the behavior from it, not the JavaFX code.
 
 ### E. Debugger parity
 
