@@ -160,11 +160,28 @@ IDEARM/
 
 Latest entries only, newest first. Add each new entry at the top. Everything older, from the phase 0
 checklist of the Java product to its release 2.0.0 and the rewrite's phase 0, waves 1 and 2 and vertical
-slice (2026-11-20 to 2026-11-24), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
+slice and leftovers (2026-11-20 to 2026-11-27), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
 
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 2 are
 done, except the items of phase 1 that wait for the push. Phase 3 is under way.
+
+### Roadmap phase 3, package 3.0 — 2026-11-27 (Claude)
+
+- Merged as `34344f8`. The Tauri shell serves the 40 commands of the contract (`terminal_start` included: its
+  absence was why the Terminal showed "Stopped"). `app/src-tauri/src/` is now `commands.rs` plus `backend/`;
+  the shell's tests live in `tests/backend.rs` because a test binary of the library cannot load the dialogs.
+- Contract: `RunEvent::Failed` and `DebugEvent::Failed`; `RegisterState.extended` is an ordered list;
+  `hover`, `complete` and `search_knowledge` take a locale. Documents go through the `DocumentFiles` port,
+  which resolves links and letter case; without a project any absolute path is allowed, as Open File needs.
+- Hand check 2: no build process opens a window (0 new top-level windows over 416 samples); the "console"
+  was the bottom panel showing raw output. The tab is "Build Log" and ends with a result line.
+- A read-only review ran before the merge; its three findings and nine minor ones were fixed first.
+- Checks after the merge: `cargo test --workspace -q` 1052 passed, 9 ignored; `pnpm build`; `pnpm test` 58;
+  `mvn -q compile`; link check 205 links, 0 missing.
+- Open: `lint.*` codes have no translation; the build timeout is only the environment variable
+  `IDEARM_BUILD_TIMEOUT_SECONDS`; `local_tools` tests race on `examples/hello` unless run with
+  `--test-threads=1`; the symbol index is not refreshed when files change outside the editor.
 
 ### Owner's hand check of the app (roadmap phase 0) — 2026-11-27
 
@@ -210,14 +227,6 @@ Shortened; the full entry is in the history file.
   not into `origin/main`, so its remote branch was kept until the feature branch is pushed; the local one is
   deleted. The push and the draft pull request wait for the owner's `gh auth login`.
 - Checks: none of the code changed in this phase, so no test ran.
-
-### Rust and React rewrite, wave 2 leftovers — 2026-11-27 (Claude)
-
-Shortened from the former §9. `DosDistPackager` is ported
-(`idearm-infrastructure/src/workspace/dos_dist_packager.rs`) and wired into the CLI;
-`packages_hello_world_project_successfully` passes with the local tools. `idearm-emu8086` was compared with
-the Java `debug` package: only the entry module's listing maps source lines now, and an address more than 16
-bytes past a mapped instruction has no line. The differences that remain are roadmap phase 3, package E.
 
 ## 8. Verified facts
 

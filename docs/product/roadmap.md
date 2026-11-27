@@ -159,25 +159,25 @@ package 3.0 or of the pillar they belong to.
 
 Every item here touches `app/src-tauri/src/lib.rs`, so a single agent does them all:
 
-- [ ] Register the remaining Tauri commands: the editor queries, `clean_project`, knowledge, recent items and
+- [x] Register the remaining Tauri commands: the editor queries, `clean_project`, knowledge, recent items and
       terminal. Use the contract fields `DocumentRef.path` (optional), `DocumentRef.name` and
       `HoverInfo.knowledge_id`.
-- [ ] A run or debug session that never starts gets its own event in the contract. Today the shell logs the
+- [x] A run or debug session that never starts gets its own event in the contract. Today the shell logs the
       diagnostics and ends with exit code 1 or `Stopped`.
-- [ ] A finished task is no longer forgotten at once. Today `debug_registers` after the program exits fails
+- [x] A finished task is no longer forgotten at once. Today `debug_registers` after the program exits fails
       with `task.unknown`.
-- [ ] `debug_start` honours its configuration.
-- [ ] `read_file` and `write_file` go through a port, with a check that the path is inside the project. Today
+- [x] `debug_start` honours its configuration.
+- [x] `read_file` and `write_file` go through a port, with a check that the path is inside the project. Today
       they call `std::fs` in the shell.
-- [ ] The build timeout is configurable. Today it is fixed at 60 s.
-- [ ] `RegisterState.extended` keeps the register order on the wire. Today it is a `BTreeMap`.
-- [ ] `hover`, `complete` and `search_knowledge` take a locale.
-- [ ] Hand check 2, F7. Today it opens something like a console and does not say what it did.
+- [x] The build timeout is configurable. Today it is fixed at 60 s.
+- [x] `RegisterState.extended` keeps the register order on the wire. Today it is a `BTreeMap`.
+- [x] `hover`, `complete` and `search_knowledge` take a locale.
+- [x] Hand check 2, F7. Today it opens something like a console and does not say what it did.
   - Find out whether TASM, TLINK, DOSBox or any other build process starts with a visible console window.
     On Windows a build process must be created with `CREATE_NO_WINDOW`.
   - F7 focuses the Build Log, which shows every command and its output and ends with a clear success or
     failure line. The diagnostics appear in Problems.
-- [ ] Hand check 5, first half. Cause confirmed on 2026-11-27: the status bar reads "Command
+- [x] Hand check 5, first half. Cause confirmed on 2026-11-27: the status bar reads "Command
       terminal_start not found", because the contract and the frontend declare `terminal_start` and the
       shell registers no such command. The terminal command is registered, so the bottom Terminal no longer shows
       "Stopped" and accepts input. Package B then replaces it with a real terminal.
