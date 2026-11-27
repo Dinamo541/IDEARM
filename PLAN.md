@@ -1322,6 +1322,9 @@ Details and numbers: [`spikes/REPORT.md`](spikes/REPORT.md).
 
 **Rust and React rewrite (2026-11-24, ADR-017):** phase 0 and waves 1 and 2 are done (§7).
 
+From 2026-11-27 the work follows [the roadmap](docs/product/roadmap.md) and [the product
+vision](docs/product/vision.md). The roadmap already holds the wave-3 list below.
+
 Done on 2026-11-27, once the Claude settings stopped denying folders named `Debug` and `dist`:
 
 - `DosDistPackager` is ported (`idearm-infrastructure/src/workspace/dos_dist_packager.rs`, next to the

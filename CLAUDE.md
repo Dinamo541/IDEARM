@@ -1,0 +1,55 @@
+# IDEARM
+
+Desktop IDE for learning, building and debugging x86 Assembly. The product is being rewritten in Rust, React and Tauri in `idearm-next/` (ADR-017). The Java 25 and JavaFX application, a multi-module Maven project, is frozen at 2.x until the rewrite reaches parity.
+
+## Commands: Rust rewrite (`idearm-next/`)
+
+- All tests: `cargo test --workspace -q`
+- One crate: `cargo test -q -p <crate>`
+- Tests with local tools: `cargo test -q -p idearm-cli --test local_tools -- --include-ignored`
+- Regenerate the TypeScript contract: `cargo test -q -p idearm-contract`
+- Frontend, in `app/`: `pnpm build` and `pnpm test`
+- Workbench in a browser against the mock backend: `pnpm dev` (in `app/`)
+- Run the app: `pnpm tauri dev` (in `app/`)
+
+## Commands: Java application
+
+- Compile: `mvn -q compile` (not `-o`: the enforcer plugin is not in the local Maven cache yet)
+- One test: `mvn -q -pl <module> -am test -Dtest=<Class> -Dsurefire.failIfNoSpecifiedTests=false`
+- Default tests, without TASM, MASM, NASM or DOSBox: `mvn test`
+- Standard checks before submitting: `mvn verify`
+- Tests with local tools: `mvn test -Plocal-tools`
+- Run the app: `mvn -f idearm-app/pom.xml javafx:run`
+- After changing another module, run first: `mvn -pl idearm-app -am install -DskipTests`
+- Smoke run: `$env:IDEARM_SMOKE = '1'; mvn -f idearm-app/pom.xml javafx:run`
+
+## Modules
+
+`idearm-domain`, `idearm-language`, `idearm-application`, `idearm-infrastructure`, `idearm-toolchain-dos`, `idearm-emu8086`, `idearm-toolchain-nasm`, `idearm-cli` and `idearm-app`.
+
+## Rules
+
+- Write code, comments, docs, scripts, file names and commit messages in English.
+- Every UI string goes into both languages: `app/src/i18n/en.json` and `es.json` in the Rust app, `messages_en.properties` and `messages_es.properties` in the Java one. Those files are the UI's only Spanish text.
+- `docs/prompts/` and `docs/academic-assistant/` are in Spanish on purpose. Do not translate them.
+- Dependency direction: `Presentation → Application → Domain ← Infrastructure`. No JavaFX below Presentation and no I/O in the Domain.
+- Add assembler-specific behavior through providers and adapters, never with `if assembler == TASM`.
+- Keep proprietary tools out of the repo, CI and installer, and never download them.
+- Files the IDE creates use lower-case extensions. Names the user types keep their spelling.
+- Prove technical hypotheses before code depends on them, and mark unknowns explicitly.
+- Do not overengineer: create a module when its first class exists.
+
+## Project docs
+
+Start with `docs/product/vision.md`, which says what the product must be, and `docs/product/roadmap.md`, which says the order of the work and how an orchestrator session runs it.
+
+`PLAN.md` is over 1,400 lines, so read only the section you need:
+
+- §2: full rules
+- §5: repository map
+- §7: status
+- §8: verified facts, which should not be re-investigated
+- §9: next steps
+- §10: build and run
+
+At the end of a work session, update §7 and §9, and record new decisions as ADRs in `docs/adr/`.
