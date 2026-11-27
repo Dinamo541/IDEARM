@@ -102,6 +102,11 @@ fn a_project_file_is_read_and_written_and_a_path_outside_it_is_refused() {
     let written = backend.write_file(Some(&root), "../outside.txt", "changed", "utf-8").unwrap_err();
     assert_eq!(written.code, "file.outside-project");
     assert_eq!(fs::read_to_string(sandbox.0.join("outside.txt")).unwrap(), "private");
+    // Windows finds the project under any letter case, so the check must too.
+    if cfg!(windows) {
+        let shouted = backend.read_file(Some(&root.to_uppercase()), "SRC/MAIN.ASM".into()).unwrap();
+        assert_eq!(shouted.text, entry.text);
+    }
     // A file opened on its own is named by its absolute path.
     let alone = wire::path(&sandbox.0.join("outside.txt"));
     assert_eq!(backend.read_file(None, alone).unwrap().text, "private");

@@ -5,6 +5,7 @@ use std::path::Path;
 use idearm_application::recent_items::ManageRecentItems;
 use idearm_application::{ManageDocuments, ManageProjectFiles};
 use idearm_contract::{CommandError, FileContent, FileEntry, ProjectSummary, RecentItem, RecentKind};
+use idearm_domain::CodedError;
 use idearm_domain::model;
 use idearm_domain::port::ProjectRepository;
 
@@ -84,10 +85,11 @@ impl Backend {
     }
 }
 
+/// The code is what the window shows in its own language; the message is the English fallback.
 fn recent_failure(code: &str, cause: std::io::Error) -> CommandError {
-    CommandError {
-        code: code.into(),
-        message: format!("The recent items are not available: {cause}"),
-        arguments: vec![cause.to_string()],
-    }
+    let action = if code == "recent.load.failed" { "read" } else { "saved" };
+    wire::error(
+        CodedError::new(code, format!("The recent items could not be {action}: {cause}"))
+            .with_arguments([cause.to_string()]),
+    )
 }

@@ -36,19 +36,27 @@ pub(super) struct Terminals {
 
 impl Terminals {
     /// Starts a shell in the folder. `Started` is sent before anything the shell writes, and `Exited` once.
+    /// A shell that cannot start is only an error: no terminal exists, so no event speaks of one.
     pub fn start(&self, runner: &dyn TerminalRunner, folder: &Path, emit: Emit) -> Result<TerminalId, CommandError> {
         let id = self.last.fetch_add(1, Ordering::Relaxed) + 1;
-        let send = move |event| emit(TerminalMessage { terminal: TerminalId(id), event });
-        send(TerminalEvent::Started { shell: runner.shell_name(), working_directory: wire::path(folder) });
-        let send = Arc::new(send);
-        let output = Arc::clone(&send);
-        let session = match runner.start_session(folder, Box::new(move |text| output(TerminalEvent::Output { text }))) {
-            Ok(session) => session,
-            Err(failure) => {
-                send(TerminalEvent::Exited { exit_code: None });
-                return Err(wire::error(failure));
+        let send = Arc::new(move |event| emit(TerminalMessage { terminal: TerminalId(id), event }));
+        // What the shell writes before `Started` was sent waits here; `None` once it was.
+        let early = Arc::new(Mutex::new(Some(Vec::new())));
+        let output = {
+            let (send, early) = (Arc::clone(&send), Arc::clone(&early));
+            move |text: String| match locked(&early).as_mut() {
+                Some(waiting) => waiting.push(text),
+                None => send(TerminalEvent::Output { text }),
             }
         };
+        let session = runner.start_session(folder, Box::new(output)).map_err(wire::error)?;
+        {
+            let mut early = locked(&early);
+            send(TerminalEvent::Started { shell: runner.shell_name(), working_directory: wire::path(folder) });
+            for text in early.take().unwrap_or_default() {
+                send(TerminalEvent::Output { text });
+            }
+        }
         let terminal = Arc::new(Terminal { session: Mutex::new(session), closed: AtomicBool::new(false) });
         locked(&self.sessions).insert(id, Arc::clone(&terminal));
 
@@ -279,8 +287,7 @@ mod tests {
         let failure = terminals.start(&shell, Path::new("work"), window.emit()).unwrap_err();
 
         assert_eq!(failure.code, "terminal.launch.failed");
-        let events = window.events();
-        assert!(matches!(events[..], [TerminalEvent::Started { .. }, TerminalEvent::Exited { exit_code: None }]));
+        assert_eq!(window.events(), []);
     }
 
     #[test]

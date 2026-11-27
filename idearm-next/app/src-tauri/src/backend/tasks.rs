@@ -2,6 +2,7 @@
 //! reports through the event channels of `idearm-contract`.
 
 use std::collections::{HashMap, VecDeque};
+use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -15,10 +16,14 @@ use idearm_contract::{
 };
 use idearm_domain::build::CancellationToken;
 use idearm_domain::debug::DebugEvent;
+use idearm_domain::diagnostic::{Diagnostic, Severity};
 use idearm_domain::execution::{ExecutionSession, SessionState};
 use idearm_domain::port::{DebugEventSink, DebugSession};
 
 use super::{Backend, wire};
+
+/// What a task that broke inside the IDE is reported with.
+const CRASHED: &str = "The task ended because of an internal error.";
 
 /// How many finished tasks are remembered, so the last state of a program that ended can still be read.
 const FINISHED_KEPT: usize = 8;
@@ -120,17 +125,24 @@ impl Tasks {
 // ---------------------------------------------------------------- build and run
 
 impl Backend {
-    /// Runs `work` on a new thread as a task that `stop_task` can cancel.
+    /// Runs `work` on a new thread as a task that `stop_task` can cancel. A task always ends: if `work`
+    /// panics, the task is finished all the same and `crashed` tells the window, which would otherwise
+    /// wait for an ending for ever.
     fn spawn(
         self: &Arc<Self>,
         project_root: &str,
         work: impl FnOnce(&Arc<Backend>, TaskId, &CancellationToken) + Send + 'static,
+        crashed: impl FnOnce(TaskId, idearm_contract::Diagnostic) + Send + 'static,
     ) -> TaskId {
         let (id, cancellation) = self.tasks.start(project_root);
         let backend = Arc::clone(self);
         thread::spawn(move || {
-            work(&backend, TaskId(id), &cancellation);
+            let outcome = panic::catch_unwind(AssertUnwindSafe(|| work(&backend, TaskId(id), &cancellation)));
             backend.tasks.finish(id);
+            if outcome.is_err() {
+                let problem = Diagnostic::new(Severity::Error, "task.crashed", CRASHED, None, "idearm", "");
+                crashed(TaskId(id), wire::diagnostic(problem));
+            }
         });
         TaskId(id)
     }
@@ -140,12 +152,28 @@ impl Backend {
         self: &Arc<Self>,
         project_root: String,
         configuration: String,
-        emit: impl Fn(TaskEvent<events::BuildEvent>) + Send + 'static,
+        emit: impl Fn(TaskEvent<events::BuildEvent>) + Send + Sync + 'static,
     ) -> TaskId {
-        self.spawn(&project_root.clone(), move |backend, task, cancellation| {
-            let report = |event| emit(TaskEvent { task, event: wire::build_event(event) });
-            backend.services.build_project().execute(Path::new(&project_root), &configuration, cancellation, &report);
-        })
+        let emit = Arc::new(emit);
+        let (report, crashed_configuration) = (Arc::clone(&emit), configuration.clone());
+        self.spawn(
+            &project_root.clone(),
+            move |backend, task, cancellation| {
+                let report = |event| report(TaskEvent { task, event: wire::build_event(event) });
+                let builder = backend.services.build_project();
+                builder.execute(Path::new(&project_root), &configuration, cancellation, &report);
+            },
+            move |task, problem| {
+                let result = idearm_contract::BuildResult {
+                    status: idearm_contract::BuildStatus::Failed,
+                    configuration: crashed_configuration,
+                    diagnostics: vec![problem],
+                    artifacts: Vec::new(),
+                    output: String::new(),
+                };
+                emit(TaskEvent { task, event: events::BuildEvent::Finished { result } });
+            },
+        )
     }
 
     /// Waits for the build that may be using the project.
@@ -160,7 +188,9 @@ impl Backend {
         configuration: String,
         emit: impl Fn(TaskEvent<events::RunEvent>) + Send + Sync + 'static,
     ) -> TaskId {
-        self.spawn(&project_root.clone(), move |backend, task, cancellation| {
+        let emit = Arc::new(emit);
+        let (crashed, root) = (Arc::clone(&emit), project_root.clone());
+        let work = move |backend: &Arc<Backend>, task: TaskId, cancellation: &CancellationToken| {
             let builder = backend.services.build_project();
             let runner = backend.services.run_project(&builder);
             let emit = Arc::new(move |event| emit(TaskEvent { task, event }));
@@ -181,6 +211,10 @@ impl Backend {
             if !exited.load(Ordering::SeqCst) {
                 emit(run_ending(result));
             }
+        };
+        self.spawn(&root, work, move |task, problem| {
+            let event = events::RunEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
+            crashed(TaskEvent { task, event });
         })
     }
 
@@ -219,7 +253,9 @@ impl Backend {
         configuration: String,
         emit: impl Fn(TaskEvent<events::DebugEvent>) + Send + Sync + 'static,
     ) -> TaskId {
-        self.spawn(&project_root.clone(), move |backend, task, cancellation| {
+        let emit = Arc::new(emit);
+        let (crashed, root) = (Arc::clone(&emit), project_root.clone());
+        let work = move |backend: &Arc<Backend>, task: TaskId, cancellation: &CancellationToken| {
             let builder = backend.services.build_project();
             let debugger = backend.services.debug_project(&builder);
             let report = Arc::new(DebugReport::new(move |event| emit(TaskEvent { task, event })));
@@ -238,6 +274,10 @@ impl Backend {
             let result = debugger.execute(Path::new(&project_root), &configuration, cancellation, &sink);
             let failed = result.state == SessionState::Failed;
             report.finish(failed, wire::diagnostics(result.diagnostics), result.output);
+        };
+        self.spawn(&root, work, move |task, problem| {
+            let event = events::DebugEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
+            crashed(TaskEvent { task, event });
         })
     }
 
@@ -361,42 +401,48 @@ impl<F: Fn(events::DebugEvent)> DebugReport<F> {
         self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn release(&self, state: &mut Reported) {
-        for event in state.held.drain(..) {
+    /// Sends the events once the state is no longer locked, so a slow window never blocks the session.
+    fn send(&self, events: Vec<events::DebugEvent>) {
+        for event in events {
             (self.emit)(event);
         }
     }
 
     fn attached(&self) {
-        let mut state = self.state();
-        state.attached = true;
-        self.release(&mut state);
+        let held = {
+            let mut state = self.state();
+            state.attached = true;
+            std::mem::take(&mut state.held)
+        };
+        self.send(held);
     }
 
     fn event(&self, event: events::DebugEvent) {
         use events::DebugEvent::{Exited, Failed, Problem, Stopped};
-        let mut state = self.state();
         let ending = matches!(event, Exited { .. } | Stopped | Failed { .. });
-        state.ended |= ending;
-        if !state.attached && (ending || matches!(event, Problem { .. })) {
-            state.held.push(event);
-        } else {
-            (self.emit)(event);
+        {
+            let mut state = self.state();
+            state.ended |= ending;
+            if !state.attached && (ending || matches!(event, Problem { .. })) {
+                return state.held.push(event);
+            }
         }
+        (self.emit)(event);
     }
 
     /// Called once the use case returned. `failed` says it ended in failure, with these problems.
     fn finish(&self, failed: bool, diagnostics: Vec<idearm_contract::Diagnostic>, message: String) {
-        let mut state = self.state();
-        if failed && !state.attached {
-            state.held.clear();
-            return (self.emit)(events::DebugEvent::Failed { diagnostics, message });
+        let (mut events, never_started, ended) = {
+            let mut state = self.state();
+            (std::mem::take(&mut state.held), failed && !state.attached, state.ended)
+        };
+        if never_started {
+            events = vec![events::DebugEvent::Failed { diagnostics, message }];
+        } else if !ended {
+            // Cancelled before anything started: nothing was reported, and the window still waits for an ending.
+            events.push(events::DebugEvent::Stopped);
         }
-        self.release(&mut state);
-        // Cancelled before anything started: nothing was reported, and the window still waits for an ending.
-        if !state.ended {
-            (self.emit)(events::DebugEvent::Stopped);
-        }
+        self.send(events);
     }
 }
 
@@ -410,6 +456,7 @@ mod tests {
     use idearm_domain::execution::ExitInfo;
 
     use super::*;
+    use crate::backend::composition::Composition;
 
     /// A session that only knows its registers.
     struct EndedSession;
@@ -446,6 +493,37 @@ mod tests {
         // It no longer counts as a session that runs, so new breakpoints are not sent to it.
         assert!(tasks.debug_sessions_of("project").is_empty());
         tasks.get(TaskId(id)).unwrap().cancellation.cancel();
+    }
+
+    type Window<E> = Box<dyn Fn(TaskEvent<E>) + Send + Sync>;
+
+    /// What a task that broke reports, as the window receives it.
+    fn crash<E: Send + 'static>(start: impl FnOnce(&Arc<Backend>, Window<E>) -> TaskId) -> E {
+        let settings = std::env::temp_dir().join(format!("idearm-shell-tasks-{}", std::process::id()));
+        let backend = Arc::new(Backend::new(Composition::with(&settings, Duration::from_secs(60))));
+        let (sender, received) = std::sync::mpsc::channel();
+        let sender = Mutex::new(sender);
+        let task = start(&backend, Box::new(move |event| drop(sender.lock().unwrap().send(event))));
+
+        let event = received.recv_timeout(Duration::from_secs(30)).expect("the window is told");
+        assert_eq!(event.task, task);
+        // The task is over: it can still be addressed, and it no longer runs.
+        assert!(backend.tasks.get(task).unwrap().finished);
+        event.event
+    }
+
+    #[test]
+    fn a_task_that_panics_ends_and_tells_the_window() {
+        let ended = crash(|backend, emit| {
+            let work = |_: &Arc<Backend>, _: TaskId, _: &CancellationToken| panic!("expected by this test");
+            backend.spawn("project", work, move |task, problem| {
+                let event = events::RunEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
+                emit(TaskEvent { task, event });
+            })
+        });
+
+        let events::RunEvent::Failed { diagnostics, message } = ended else { panic!("{ended:?}") };
+        assert_eq!((diagnostics[0].code.as_str(), message.as_str()), ("task.crashed", CRASHED));
     }
 
     #[test]

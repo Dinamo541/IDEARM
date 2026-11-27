@@ -45,12 +45,12 @@ pub fn list_directory(backend: Shared<'_>, project_root: String, path: String) -
     backend.list_directory(&project_root, &path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_file(backend: Shared<'_>, project_root: Option<String>, path: String) -> Answer<FileContent> {
     backend.read_file(project_root.as_deref(), path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_file(
     backend: Shared<'_>,
     project_root: Option<String>,

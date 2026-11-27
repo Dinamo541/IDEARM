@@ -1,6 +1,7 @@
 //! The editor queries and the knowledge base. Each query sees the unsaved text of its document, and the
 //! symbols of the project the document belongs to.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -21,12 +22,15 @@ use super::{Backend, locked, wire};
 impl Backend {
     /// The symbols of a project, read from its sources the first time they are asked for.
     fn symbols_of(&self, project_root: &str) -> Arc<Mutex<ProjectSymbolIndex>> {
+        if let Some(index) = locked(&self.symbols).get(project_root) {
+            return Arc::clone(index);
+        }
+        // Reading a whole project takes a while, so the other projects are not kept waiting for it. Two
+        // queries may both read a project that was just opened; the first index to arrive is kept.
+        let services = &self.services;
+        let read = index_project(&services.files, &services.documents, Path::new(project_root));
         let mut indexes = locked(&self.symbols);
-        let index = indexes.entry(project_root.to_string()).or_insert_with(|| {
-            let services = &self.services;
-            Arc::new(Mutex::new(index_project(&services.files, &services.documents, Path::new(project_root))))
-        });
-        Arc::clone(index)
+        Arc::clone(indexes.entry(project_root.to_string()).or_insert_with(|| Arc::new(Mutex::new(read))))
     }
 
     pub(super) fn forget_symbols(&self, project_root: &str) {
@@ -63,13 +67,32 @@ impl Backend {
     }
 
     /// A variable shows its current value while a debug session of the project is running.
+    ///
+    /// Asking the debugger takes a round trip, and a query holds the symbols of its project. So the hover is
+    /// worked out once to learn which variable it needs, the debugger is asked with nothing held, and the
+    /// hover is worked out again with the answer.
     pub fn hover(&self, document: &DocumentRef, position: TextPosition, locale: &str) -> Option<HoverInfo> {
-        let session = document.project_root.as_deref().and_then(|root| self.tasks.debug_sessions_of(root).pop());
-        let evaluate: &VariableEvaluator<'_> = &|file, line, size| {
-            session.as_ref()?.evaluate_variable(file, line, size as usize).map(|value| value as i64)
+        let hover = |evaluate: &VariableEvaluator<'_>| {
+            self.query(document, locale, |query| query.hover(position.line, position.column, Some(evaluate)))
         };
-        self.query(document, locale, |query| query.hover(position.line, position.column, Some(evaluate)))
-            .map(wire::hover)
+        let wanted = Mutex::new(Vec::new());
+        let first = hover(&|file, line, size| {
+            locked(&wanted).push((file.to_string(), line, size));
+            None
+        });
+        let wanted = wanted.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let session = document.project_root.as_deref().and_then(|root| self.tasks.debug_sessions_of(root).pop());
+        let (Some(session), false) = (session, wanted.is_empty()) else {
+            return first.map(wire::hover);
+        };
+        let values: HashMap<_, _> = wanted
+            .into_iter()
+            .filter_map(|(file, line, size)| {
+                let value = session.evaluate_variable(&file, line, size as usize)?;
+                Some(((file, line, size), value as i64))
+            })
+            .collect();
+        hover(&|file, line, size| values.get(&(file.to_string(), line, size)).copied()).map(wire::hover)
     }
 
     pub fn outline(&self, document: &DocumentRef) -> Vec<OutlineItem> {
