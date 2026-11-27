@@ -157,6 +157,23 @@ The repository implements the 4-layer N-tier architecture defined in ADR-007. Ev
 
 ## 7. Roadmap and status
 
+### The visual smoke opens its own fixture — 2026-09-23 (Claude)
+
+- `IDEARM_VISUAL_SMOKE` failed from a cold start on every machine: `SmokeSnapshot.visual` read the active
+  document straight away, and `experience` read the current project, but the app restores no session, and under
+  `mvn -f idearm-app/pom.xml javafx:run` the `examples/hello` default does not resolve from `idearm-app/`. The
+  result was two `NullPointerException` lines that anyone running the smoke after a UI change read as their own
+  regression. Reproduced at `22e0ebd` in a separate worktree: pre-existing, not caused by any one session.
+- Fixed: the smoke now opens the project its output folder holds (`<folder>/sample-project`), writing the fixture
+  — `idearm.toml` plus `src/main.asm`, a copy of the shipped example — the first time, and activates a source
+  before the first key event; `experience` takes that same project instead of assuming one. A precondition that
+  genuinely cannot be met prints one `VISUAL SMOKE PRECONDITION FAILED: <reason>` line and exits **2**, so a
+  missing fixture fails the Maven run and reads differently from a UI regression.
+- Verified: a run into an empty folder builds the fixture and passes the editor, snapshot and recent-picker
+  steps; the run against `scratch/workbench-review` passes end to end, hover check included, exit 0; pointing the
+  variable at a path that cannot hold the fixture prints the one line and fails the build with exit 2.
+  `mvn verify` green: **502 tests, 0 failures/errors, 2 skipped**.
+
 ### GitHub documentation refresh — 2026-09-22 (Codex)
 
 - Rebuilt the README around installation, first use, real dark/light workbench screenshots, capabilities,
@@ -189,9 +206,12 @@ The repository implements the 4-layer N-tier architecture defined in ADR-007. Ev
   `toRealPath(NOFOLLOW_LINKS)` with `toRealPath()` (`SafePaths`, `TomlProjectRepository`; `SafePathsTest`). With it,
   TASM builds in DOSBox 0.74-3 without a window and the program runs, exit code 0.
 - Desktop smoke: with that user folder the IDE opens a Windows-1252 file with accents (`windows-1252 · CRLF`,
-  bytes unchanged) and the editor, recent-history and window-control checks pass; the tooltip check needs the
-  window to have focus, so it fails while someone uses another window (it passes under Xvfb). Run the smoke with
-  `IDEARM_USER_DATA_DIR` pointing to a scratch folder, or it adds entries to the user's real recent history.
+  bytes unchanged). The editor, recent-history and window-control checks were run by hand with a project already
+  open — **corrected on 2026-09-23:** from a cold start the visual smoke could not reach them at all, because it
+  assumed an open document and a current project that no startup restores (see the 2026-09-23 entry). The tooltip
+  check needs the window to have focus, so it fails while someone uses another window (it passes under Xvfb). Run
+  the smoke with `IDEARM_USER_DATA_DIR` pointing to a scratch folder, or it adds entries to the real recent
+  history.
 - Not done (needs the user's approval): version `1.0.0`, git init/publish and the `v1.0.0` tag. Still open: window
   controls on a real Linux desktop, a packaged Linux build, macOS.
 
@@ -995,7 +1015,8 @@ mvn install -Plocal-tools                                      # plus the requir
 ```
 
 Visual smoke without touching your own recent history: set `IDEARM_USER_DATA_DIR` to a scratch folder together
-with `IDEARM_VISUAL_SMOKE=<folder for screenshots>`.
+with `IDEARM_VISUAL_SMOKE=<folder for screenshots>`. The smoke opens `<that folder>/sample-project`, writing it
+the first time, so it needs nothing open beforehand; it exits 2 if that fixture cannot be prepared.
 
 Linux: the same Maven commands; `sh scripts/idearm.sh` is the CLI launcher. The CI Linux job
 (`.github/workflows/ci.yml`) runs `xvfb-run -a mvn -B verify -DexcludedGroups=requires-tasm,requires-masm` with

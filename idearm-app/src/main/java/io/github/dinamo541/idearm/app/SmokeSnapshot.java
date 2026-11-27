@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
 import javafx.animation.PauseTransition;
@@ -25,8 +26,14 @@ import javafx.util.Duration;
  * A scripted walk through the explorer that saves screenshots, for checking the UI without a person at the
  * screen. It only runs when {@code IDEARM_SMOKE_SNAPSHOT} names an output folder, and it creates one file in the
  * project it was given ({@code IDEARM_SMOKE_PROJECT}), so point it at a scratch copy.
+ *
+ * <p>The visual smoke ({@code IDEARM_VISUAL_SMOKE}) writes into that same folder, and opens its own fixture
+ * project there before touching the editor: the app restores no session, so a cold start has nothing open.
  */
 final class SmokeSnapshot {
+
+    /** What the process exits with when its fixture is missing; anything but 0 tells CI it proved nothing. */
+    private static final int PRECONDITION_STATUS = 2;
 
     private SmokeSnapshot() {
     }
@@ -78,83 +85,149 @@ final class SmokeSnapshot {
                                 }, () -> { robot.mouseMove(restore); Platform.exit(); }))));
     }
 
+    /**
+     * Opens the fixture project the smoke folder holds and activates one of its sources, writing the fixture the
+     * first time. Nothing is open on a cold start, so without this every editor step would read an empty
+     * workbench and report the missing document as if the UI had regressed.
+     *
+     * @return the open project folder, or {@code null} when the precondition could not be met and the run was
+     *         already aborted with a message of its own
+     */
+    private static Path openFixtureProject(WorkbenchView view, Path outputFolder) {
+        Path project = outputFolder.resolve("sample-project");
+        var model = view.getViewModel();
+        try {
+            Files.createDirectories(project.resolve("src"));
+            writeIfAbsent(project.resolve("idearm.toml"), FIXTURE_PROJECT);
+            writeIfAbsent(project.resolve("src").resolve("main.asm"), FIXTURE_SOURCE);
+            model.openProject(project);
+            if (model.getEditorArea().getActiveDocument() == null) {
+                // Opening a project only opens the source it declares; for the editor keys any source will do.
+                Path source;
+                try (var files = Files.walk(project)) {
+                    source = files.filter(Files::isRegularFile)
+                            .filter(file -> file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".asm"))
+                            .sorted().findFirst().orElse(null);
+                }
+                if (source == null) {
+                    return abort("the fixture project " + project + " holds no source file to open");
+                }
+                model.getEditorArea().openFile(source);
+            }
+        } catch (IOException | RuntimeException failure) {
+            return abort("the fixture project " + project + " could not be prepared: " + failure);
+        }
+        if (model.getEditorArea().getActiveDocument() == null) {
+            return abort("no document is active after opening the fixture project " + project);
+        }
+        Path opened = model.getCurrentProjectPath();
+        if (opened == null || !opened.equals(project.toAbsolutePath().normalize())) {
+            return abort("the workbench did not adopt " + project + " as its project (it holds " + opened + ")");
+        }
+        System.out.println("VISUAL SMOKE: fixture project " + opened + " open with "
+                + model.getEditorArea().getActiveDocument().getFilePath().getFileName());
+        return opened;
+    }
+
+    private static void writeIfAbsent(Path file, String content) throws IOException {
+        if (!Files.exists(file)) {
+            Files.writeString(file, content);
+        }
+    }
+
+    /** A fixture the smoke cannot build is not a UI regression: name it, and leave a status CI can read. */
+    private static Path abort(String reason) {
+        System.out.println("VISUAL SMOKE PRECONDITION FAILED: " + reason);
+        System.out.flush();
+        // Closing the toolkit instead would let its own teardown choose the exit status, and a run that never
+        // started has exactly one thing to report.
+        Runtime.getRuntime().halt(PRECONDITION_STATUS);
+        return null;
+    }
+
     /** Verifies real editor key events and renders both themes without saving source edits. */
     static void visual(Stage stage, WorkbenchView view, Path outputFolder) {
-        step(900, () -> {
+        Path[] project = {null};
+        step(900, () -> project[0] = openFixtureProject(view, outputFolder), () -> {
+            if (project[0] == null) return;
+            // The editor needs one more pulse in the scene before its skin answers lookups and key events.
+            step(600, () -> editorShortcuts(stage, view, outputFolder),
+                    () -> step(500, () -> save(stage, outputFolder.resolve("workbench-light-es.png")),
+                            () -> experience(stage, view, outputFolder, project[0])));
+        });
+    }
+
+    private static void editorShortcuts(Stage stage, WorkbenchView view, Path outputFolder) {
+        try {
+            var document = view.getViewModel().getEditorArea().getActiveDocument();
+            var editor = (io.github.dinamo541.idearm.app.editor.RichTextFxEditorComponent) document.getEditor();
+            var area = editor.getCodeArea();
+            String original = editor.getText();
             try {
-                var document = view.getViewModel().getEditorArea().getActiveDocument();
-                var editor = (io.github.dinamo541.idearm.app.editor.RichTextFxEditorComponent) document.getEditor();
-                var area = editor.getCodeArea();
-                String original = editor.getText();
+                editor.setText("one\ntwo\nthree");
+                area.moveTo(5);
+                Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DOWN, false, false, true, false));
+                require(area.getText().equals("one\nthree\ntwo"), "Alt+Down");
+                Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, true, false, true, false));
+                require(area.getText().equals("one\nthree\ntwo\ntwo"), "Shift+Alt+Up");
+                Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.Z, false, true, false, false));
+                require(area.getText().equals("one\nthree\ntwo"), "Ctrl+Z");
+                Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.SLASH, false, true, false, false));
+                require(area.getText().contains("; two"), "Ctrl+/");
+                Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.K, true, true, false, false));
+                require(area.getText().equals("one\nthree"), "Ctrl+Shift+K");
+                var clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+                var previous = new java.util.HashMap<javafx.scene.input.DataFormat, Object>();
+                clipboard.getContentTypes().forEach(format -> {
+                    Object value = clipboard.getContent(format);
+                    if (value != null) previous.put(format, value);
+                });
                 try {
-                    editor.setText("one\ntwo\nthree");
-                    area.moveTo(5);
-                    Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DOWN, false, false, true, false));
-                    require(area.getText().equals("one\nthree\ntwo"), "Alt+Down");
-                    Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, true, false, true, false));
-                    require(area.getText().equals("one\nthree\ntwo\ntwo"), "Shift+Alt+Up");
-                    Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.Z, false, true, false, false));
-                    require(area.getText().equals("one\nthree\ntwo"), "Ctrl+Z");
-                    Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.SLASH, false, true, false, false));
-                    require(area.getText().contains("; two"), "Ctrl+/");
-                    Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.K, true, true, false, false));
-                    require(area.getText().equals("one\nthree"), "Ctrl+Shift+K");
-                    var clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
-                    var previous = new java.util.HashMap<javafx.scene.input.DataFormat, Object>();
-                    clipboard.getContentTypes().forEach(format -> {
-                        Object value = clipboard.getContent(format);
-                        if (value != null) previous.put(format, value);
-                    });
-                    try {
-                        editor.setText("one\ntwo"); area.moveTo(1);
-                        Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.X, false, true, false, false));
-                        require(area.getText().equals("two") && "one\n".equals(clipboard.getString()), "Ctrl+X empty selection");
-                    } finally { clipboard.setContent(previous); }
-                    editor.setText("one one");
-                    editor.execute(io.github.dinamo541.idearm.app.editor.EditorCommand.REPLACE);
-                    stage.getScene().getRoot().applyCss();
-                    ((TextField) editor.getNode().lookup("#editor-find")).setText("one");
-                    ((TextField) editor.getNode().lookup("#editor-replace")).setText("three");
-                    editor.getNode().lookupAll(".editor-search .button").stream()
-                            .filter(javafx.scene.control.Button.class::isInstance)
-                            .map(javafx.scene.control.Button.class::cast)
-                            .filter(button -> view.getLocalization().get("editor.replaceAll").equals(button.getText()))
-                            .findFirst().orElseThrow().fire();
-                    require(area.getText().equals("three three"), "Replace All with length changes");
-                    area.undo();
-                    require(area.getText().equals("one one"), "Replace All single undo");
-                    Event.fireEvent(editor.getNode().lookup("#editor-find"),
-                            new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false));
-                    System.out.println("VISUAL SMOKE: editor shortcuts PASS");
-                } finally { editor.setText(original); }
-                save(stage, outputFolder.resolve("workbench-dark.png"));
-                view.lookupAll(".workbench-toolbar .button").stream()
+                    editor.setText("one\ntwo"); area.moveTo(1);
+                    Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.X, false, true, false, false));
+                    require(area.getText().equals("two") && "one\n".equals(clipboard.getString()), "Ctrl+X empty selection");
+                } finally { clipboard.setContent(previous); }
+                editor.setText("one one");
+                editor.execute(io.github.dinamo541.idearm.app.editor.EditorCommand.REPLACE);
+                stage.getScene().getRoot().applyCss();
+                ((TextField) editor.getNode().lookup("#editor-find")).setText("one");
+                ((TextField) editor.getNode().lookup("#editor-replace")).setText("three");
+                editor.getNode().lookupAll(".editor-search .button").stream()
                         .filter(javafx.scene.control.Button.class::isInstance)
                         .map(javafx.scene.control.Button.class::cast)
-                        .filter(button -> "theme-action".equals(button.getId())).findFirst().orElseThrow().fire();
-                view.getLocalization().localeProperty().set(io.github.dinamo541.idearm.app.i18n.Localization.SPANISH);
-            } catch (RuntimeException | AssertionError failure) {
-                System.out.println("VISUAL SMOKE FAILED: " + failure);
-            }
-        }, () -> step(500, () -> save(stage, outputFolder.resolve("workbench-light-es.png")),
-                () -> experience(stage, view, outputFolder)));
+                        .filter(button -> view.getLocalization().get("editor.replaceAll").equals(button.getText()))
+                        .findFirst().orElseThrow().fire();
+                require(area.getText().equals("three three"), "Replace All with length changes");
+                area.undo();
+                require(area.getText().equals("one one"), "Replace All single undo");
+                Event.fireEvent(editor.getNode().lookup("#editor-find"),
+                        new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false));
+                System.out.println("VISUAL SMOKE: editor shortcuts PASS");
+            } finally { editor.setText(original); }
+            save(stage, outputFolder.resolve("workbench-dark.png"));
+            view.lookupAll(".workbench-toolbar .button").stream()
+                    .filter(javafx.scene.control.Button.class::isInstance)
+                    .map(javafx.scene.control.Button.class::cast)
+                    .filter(button -> "theme-action".equals(button.getId())).findFirst().orElseThrow().fire();
+            view.getLocalization().localeProperty().set(io.github.dinamo541.idearm.app.i18n.Localization.SPANISH);
+        } catch (RuntimeException | AssertionError failure) {
+            System.out.println("VISUAL SMOKE FAILED: " + failure);
+        }
     }
 
     /** Real JavaFX coverage for MRU navigation, chrome, delayed hover, and the exported app mark. */
-    private static void experience(Stage stage, WorkbenchView view, Path folder) {
+    private static void experience(Stage stage, WorkbenchView view, Path folder, Path project) {
         try {
             require(stage.getStyle() == javafx.stage.StageStyle.UNDECORATED, "Client-rendered title bar");
             var model = view.getViewModel();
-            var currentProject = model.getCurrentProjectPath();
             var missing = new io.github.dinamo541.idearm.domain.model.RecentItem(
                     io.github.dinamo541.idearm.domain.model.RecentItem.Kind.PROJECT, folder.resolve("missing-project"));
-            require(!model.openRecent(missing) && model.getCurrentProjectPath().equals(currentProject), "Missing recent project preserves workbench");
-            Files.createDirectories(folder.resolve("sample-project/src"));
-            Path file = Files.writeString(folder.resolve("sample-project/src/recientes.asm"), "; Recent navigation smoke fixture\nmov ax, 1\n");
+            require(!model.openRecent(missing) && project.equals(model.getCurrentProjectPath()), "Missing recent project preserves workbench");
+            Path file = Files.writeString(project.resolve("src").resolve("recientes.asm"), "; Recent navigation smoke fixture\nmov ax, 1\n");
             model.getEditorArea().openFile(file);
-            model.openProject(folder.resolve("sample-project"));
-            // Return to the real example without saving its in-memory keyboard-test buffer.
-            model.openProject(currentProject);
+            // Back to the fixture entry source, so the recent picker activates a file that is not already the
+            // active tab, and without saving the in-memory keyboard-test buffer.
+            model.openProject(project);
             model.getRecentItems().remember(io.github.dinamo541.idearm.domain.model.RecentItem.Kind.FILE, file);
             saveImage(io.github.dinamo541.idearm.app.ui.BrandLogo.image(512), folder.resolve("idearm-logo.png"));
             saveImage(io.github.dinamo541.idearm.app.ui.BrandLogo.image(256), folder.resolve("idearm-icon-256.png"));
@@ -221,6 +294,68 @@ final class SmokeSnapshot {
             System.out.println("EXPERIENCE SMOKE: recent picker, window controls, delayed hover and close cancellation PASS");
         }, Platform::exit)))));
     }
+
+    /** The fixture project description, a copy of the shipped example so the screenshots stay real. */
+    private static final String FIXTURE_PROJECT = """
+            schema = 1
+
+            [project]
+            name = "SMOKE"
+            version = "0.1.0"
+
+            [target]
+            profile = "dos-exe-16"
+            cpu = "8086"
+
+            [toolchain]
+            id = "borland-tasm"
+            version = ">=3.2"
+
+            [sources]
+            entry = "src/main.asm"
+
+            [build.release]
+            debug-info = false
+            listing = true
+            map = true
+
+            [build.debug]
+            debug-info = true
+            listing = true
+            map = true
+
+            [run]
+            environment = "dosbox"
+            isolation = "required"
+            keep-open = true
+
+            [dist]
+            launcher = true
+            zip = false
+            """;
+
+    /** The fixture source; the editor steps rewrite this buffer in memory and restore it without saving. */
+    private static final String FIXTURE_SOURCE = """
+            ; main.asm - the visual smoke fixture.
+            .8086
+            .MODEL small
+            .STACK 100h
+
+            .DATA
+            message DB 'Hello from IDEARM!', 13, 10, '$'
+
+            .CODE
+            main PROC
+                mov ax, @DATA
+                mov ds, ax
+                mov dx, OFFSET message
+                mov ah, 09h
+                int 21h
+                mov ax, 4C00h
+                int 21h
+            main ENDP
+            END main
+            """;
 
     private static void require(boolean condition, String action) {
         if (!condition) throw new AssertionError(action);

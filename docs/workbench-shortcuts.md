@@ -107,8 +107,12 @@ Reference: [VS Code's Windows shortcut sheet](https://code.visualstudio.com/shor
   Set `IDEARM_USER_DATA_DIR` to an isolated scratch directory. It verifies editor keys, Replace All + Undo,
   recent search/Enter, stale locations, minimize/maximize/restore, actual delayed pointer hover, and cancelling
   close with unsaved changes. It captures both themes, exports the logo and creates fixtures under its output
-  directory. Original buffers and retrievable clipboard formats are restored; no example source edits are saved.
-  Check for both `VISUAL SMOKE: ... PASS` and `EXPERIENCE SMOKE: ... PASS`, and no `FAILED` log lines.
+  directory. It needs nothing open beforehand: it opens `<output folder>/sample-project` itself, writing that
+  fixture the first time, and activates its entry source before the first key event. Original buffers and
+  retrievable clipboard formats are restored; no example source edits are saved.
+  Check for both `VISUAL SMOKE: ... PASS` and `EXPERIENCE SMOKE: ... PASS`, and no `FAILED` log lines. A fixture
+  that cannot be prepared prints one `VISUAL SMOKE PRECONDITION FAILED:` line and exits 2, which fails the Maven
+  run: that is a missing fixture, not a UI regression.
 - Local verification artifacts are in the ignored `scratch/workbench-review/` folder.
 
 Next useful refinements: configurable keybindings, a project-wide Ctrl+P picker, regex search, and multi-cursor
