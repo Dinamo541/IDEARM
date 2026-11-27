@@ -1,0 +1,128 @@
+# Verified facts (do not re-investigate)
+
+Copied verbatim from `PLAN.md` §8 on 2026-11-27 (roadmap phase 2); only the link targets were changed.
+Add new facts here, with the date and how they were verified.
+
+Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
+
+**Reference projects**
+- Mastermind uses **MASM 6.11**, not TASM. Its `build.py` builds a single file inside DOSBox, mounts the project
+  root with write access, and its `--package` bundles MASM with the sources. `debug.py` calls a non-existent
+  `build._cleanup`. `src/main.asm` never terminates the program; `Extras.asm` defines a second `main`.
+- Turtoria downloads TASM from an unofficial mirror and uses DOSBox Staging; Architecture_Project_2 ships TASM
+  binaries next to its sources and opens non-8.3 resource files (`inv_bottom.spr`) at run time.
+
+**Tools**
+- `ML.EXE` 6.11 is a Win32 console binary and runs natively (≈ 20–60 ms per file). `LINK.EXE` 5.31 is DOS-only and
+  **prompts for input unless its command line ends with `;`**. Objects are OMF; executables are DOS MZ, which do
+  not run on 64-bit Windows.
+- Exit codes: TASM 0 = clean, 1 = errors, 2 = fatal · TLINK 1 on error · LINK 5.31 2 on error · ML 1 on error.
+- **TLINK writes the .EXE even when linking fails.** Decide success by exit code, never by output existence.
+- Diagnostic formats (all captured in `fixtures/diagnostics/`):
+  - TASM: `**Error** S:\ERRSYM.ASM(12) Undefined symbol: PRINTNUMBER` · `**Fatal** S:\NOEND.ASM(19) Unexpected end of file encountered` · `**Fatal** Command line: Can't locate file: S:\NOFILE.ASM` · `*Warning* S:\WARN.ASM(7) Reserved word used as symbol: LENGTH` (warnings need `/w2`)
+  - TLINK: `Error: Undefined symbol PRINTNUMBER in module S:\EXTERN.ASM` · `Error: HELPER defined in module S:\DUPA.ASM is duplicated in module S:\DUPB.ASM` · `Warning: No stack`
+  - ML 6.11: `C:\...\ERRSYM.ASM(12): error A2006: undefined symbol : printNumber` · `C:\...\WARN.ASM(3): warning A4011: multiple .MODEL directives found : .MODEL ignored`
+  - LINK 5.31: `C:\OBJ\EXTERN.OBJ(C:\...\EXTERN.ASM) : error L2029: 'printNumber' : unresolved external` · `LINK : warning L4021: no stack segment` · with response files it echoes `Object Modules [.obj]: ...` prompt lines
+- **TASM does not reject 80186 instructions under `.8086`:** it silently expands them into 8086 sequences. ML 6.11
+  reports A2001/A2070. The CPU-baseline lint must live in the IDE.
+- MASM 6 makes every `PROC` public, so two modules with `main PROC` fail in LINK (L2025); TASM only reports symbols
+  declared `PUBLIC`.
+- **TASM's MASM mode and MASM 6.11 are not interchangeable:** `loadmap.asm` builds cleanly with TASM 3.2/4.1 (3.5 s
+  session) but ML 6.11 reports 15 errors.
+- Listings (`.LST`) from both assemblers give line number, offset and bytes per source line; MAP files give the
+  segment layout and entry point.
+- TASM, TLINK and ML accept LF-only line endings and UTF-8 bytes in comments and strings.
+- Response files work: `TASM @FILE`, `TLINK @FILE` (one long line or `+` continuation), `LINK @FILE` (`+` continuation).
+
+**DOSBox family**
+- DOSBox-X `-silent -exit -fastlaunch` runs headless: one program assembled and linked from Java in ≈ 1.5 s.
+  DOSBox 0.74-3 has no silent mode, but **`SDL_VIDEODRIVER=dummy` + `SDL_AUDIODRIVER=dummy` hide it** (TASM HELLO
+  in 1.8 s, correct artifacts and exit codes). **Staging crashes with the dummy driver** (`0xC0000409`), so it cannot
+  build hidden. `-noconsole` is Windows-only (S7).
+- **`config -securemode` as the last `[autoexec]` line after the mounts** blocks `MOUNT`/`IMGMOUNT`/`BOOT` in 0.74-3,
+  DOSBox-X 2026.08.31 and Staging 0.82.2, and later batch lines keep running (S7).
+- `memsize` 1–63 works in every dialect; 0.74-3 clamps 64 to 63 (S7).
+- ML 6.11 runs inside DOSBox 0.74-3 when `DOSXNT.EXE` (MASM `BIN`) is on the DOS `PATH` (S7).
+- 0.74-3 and Staging both ship as `dosbox`/`dosbox.exe` without a Windows version resource; their version text
+  (`DOSBox 0.74-3`, `dosbox-staging 0.82.2`) is inside the binary beyond the first 512 KB (S7).
+- **Linux (Ubuntu 24.04, 2026-09-22):** apt's `dosbox` is 0.74-3; with no display at all it does not fail but runs
+  without a window (SDL falls back, exit 0). A program run by GDB inherits GDB's stdin, which carries MI commands:
+  give it `< /dev/null` through `-exec-arguments` (GDB starts it through a shell). JavaFX tests and the IDE run under
+  `xvfb-run`; maximize/restore/minimize checks fail there even with Openbox (real desktop still to check).
+- `mount X "path" -ro` is honored by DOSBox-X and Staging and **ignored by DOSBox 0.74-3**.
+- Host paths with spaces and non-ASCII characters **cannot be mounted reliably** (only DOSBox 0.74-3 with an ANSI conf
+  worked) → always mount an ASCII-only staging folder.
+- A DOS program can open a long file name only in DOSBox-X with `[dos] lfn=true` (both the classic and the LFN API
+  then work).
+- **A redirection inside `IF` creates its file even when the condition is false** → use environment variables as
+  flags in generated batches.
+- Staging localizes shell messages to the host language → never parse DOS shell output.
+- `>` redirection captures tool output and DOS program output.
+- **The `[autoexec]` section is copied into a 4 KiB AUTOEXEC.BAT.** A longer one aborts the emulator with
+  `E_Exit: SYSTEM:Autoexec.bat file overflow`, so anything long (the 1..255 errorlevel ladder) belongs in a batch
+  file on the mounted drive. Verified 2026-09-15 with DOSBox-X 2026.08.31.
+- **A batch started from autoexec without `call` never returns**, so a trailing `exit` never runs and the emulator
+  stays at the DOS prompt after the program ends. Use `call NAME.BAT`, and end the batch with `exit` as well.
+- The exit-code ladder reproduces a program's exact DOS status: a program ending with `AH=4Ch, AL=7` is reported
+  as 7 through the `EXITCODE.TXT` sentinel.
+- DOS matches file names case-insensitively, so batches and response files written in lower case (`run.bat`,
+  `s001.rsp`) work in DOSBox-X, while every file DOS creates comes out upper case (`MAIN.OBJ`).
+
+**Native toolchain (MSYS2 UCRT64, verified 2026-09-16/17)**
+- MSYS2's ld 2.46 emulates only `i386pep` and `i386pe` (no ELF output) but reads `elf64-x86-64` and `elf32-i386`
+  objects. It links directly against DLLs: `-LC:/Windows/System32 -lkernel32` (64-bit), `-LC:/Windows/SysWOW64`
+  (32-bit). PE32 imports need `--enable-stdcall-fixup` to silence the `_ExitProcess@4` warning.
+- NASM's `win32`/`win64` formats only support `cv8` debug information, which GDB 17.2 does not read
+  ("No symbol table is loaded"). ELF objects with `-g -F dwarf`, linked into a PE, give GDB source lines.
+- With DWARF, ld reports `<compilation folder>\/<source as given to NASM>:<line>:(.text+0x1): undefined reference`;
+  NASM's compilation folder is the source's own folder, so only the part after the `/` join is a usable path.
+- ld prints its full path as the message prefix (`C:\msys64\ucrt64\bin\ld.exe: ...`), and a missing entry symbol is
+  only a warning; the output program then starts at the beginning of `.text`.
+- `cmd /c start "" /wait cmd /c run.cmd` opens a console window but does not return the program's exit code; the
+  batch writes it to a file. An access violation arrives as `-1073741819` (`0xC0000005`).
+- GDB/MI reports `exit-code` in octal. `-gdb-set new-console on` gives the debuggee its own window on Windows.
+  `-data-list-register-values x` lists 92 registers on amd64, including FPU, vector and pseudo registers.
+- GDB/MI answers are read by one thread: a listener running on that thread must not wait for another answer.
+- DOSBox-X 2026.08.31 declares its version only in its Windows version resource (`ProductVersion`), near the end of
+  its 23 MB executable.
+- On the module path, `ServiceLoader.load(X.class)` throws unless the calling module declares `uses X`; the class
+  path does not check this.
+
+**Assembler listings**
+- **TASM's first listing column counts listing lines, not source lines.** Lines from an `INCLUDE` (marked with a
+  nesting digit in column 1) and continuation lines of a long `DB` both take numbers, so later numbers drift from
+  the source (real example: `MOV AX, @DATA` on source line 9 is listed as line 15). Match listing text to the
+  source instead.
+- TASM rewrites runs of spaces as tabs in the echoed source text, even inside string literals; compare with
+  whitespace collapsed. Relocatable bytes carry markers (`0000s`, `0000r`, `0000e`).
+- ML 6.11 listings print no line numbers: ` 0000  B8 4C00` for code and tab-indented text for lines without code.
+- Data and code segments both start at offset 0000; only code-segment lines may be mapped to execution addresses.
+
+**Processes**
+- `Process.destroy()` stops DOSBox-X in ≈ 120 ms. Without a Job Object, DOSBox stays running when its owner dies; a
+  Job Object created through Java's FFM API (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) kills it.
+- Child output must always be redirected (read or discarded); inherited handles keep the parent's pipes open.
+- **A file lock is per JVM, not per call:** a use case that holds the project and delegates to another one locks
+  the same file twice and `tryLock` reports the caller's own lock as busy. The workspace lock is therefore
+  re-entrant for the thread that owns it, and still refuses any other thread.
+- A child process inherits the whole machine environment unless it is cleared: builds pass an explicit allowlist so
+  `INCLUDE`, `LIB`, `TASM` or `MASM` cannot make the same project build differently on another machine.
+- **On Windows, watching a folder keeps a handle on it**: a watched folder that is deleted stays "pending delete"
+  and a new folder with the same name cannot be created until the watch key is cancelled. Watch the project root
+  recursively (`ExtendedWatchEventModifier.FILE_TREE`) instead of each subfolder.
+- `Files.move` does nothing when source and target differ only in letter case on Windows (they are the same file);
+  a case-only rename needs a temporary name in between.
+- **`Path.toRealPath()` expands Windows 8.3 short names**, so comparing it with `toAbsolutePath().normalize()` takes
+  a short path (`C:\...\JOSPRE~1\...`) for a link. `toRealPath(LinkOption.NOFOLLOW_LINKS)` also expands them but does
+  not resolve links or junctions: the two differ only when a link is on the way (verified 2026-09-22, JDK 25).
+- `SHFileOperationW` with `FOF_ALLOWUNDO | FOF_WANTNUKEWARNING` sends entries to the Recycle Bin and asks before
+  destroying anything it cannot recycle (x64 `SHFILEOPSTRUCTW`: 56 bytes; `wFunc` at 8, `pFrom` at 16, `fFlags` at 32).
+
+**Java platform and editor**
+- JavaFX 25 requires JDK 23+; on JDK 25 it needs `--enable-native-access=javafx.graphics` to avoid a warning.
+- ResourceBundle lookups use explicit per-language bundles (no base bundle): `ResourceBundle.Control` cannot be used
+  from a named module, and the JVM default locale on this machine is Spanish.
+- RichTextFX 0.11.5 does not start on JavaFX 25; 0.11.7 does. With per-paragraph highlighting, typing in the 104 KB
+  `loadmap.asm` takes p95 11 ms (incubator `CodeArea`: 33 ms). Re-highlighting the whole file per keystroke is too slow.
+- javafx-maven-plugin 0.0.8 does not put `jfx-incubator-*` artifacts on the module path, and `javafx:run` does not
+  compile (use `compile javafx:run`).
