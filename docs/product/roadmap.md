@@ -66,9 +66,9 @@ writes the briefs, merges the results and runs the checks. It writes little code
     tools.
   - `idearm-emu8086` was compared with the Java `debug` package. The differences that remain go to
     phase 3, package E.
-- [ ] **Owner:** open `examples/hello` in the app (`pnpm tauri dev` in `idearm-next/app/`) and click through
-      open, build (F7), run (Ctrl+F5) and debug (F5). Write down what fails. This does not block phases 1 and
-      2. The orchestrator asks for the result before phase 3 starts and records it in `PLAN.md` §7.
+- [x] **Owner:** open `examples/hello` in the app (`pnpm tauri dev` in `idearm-next/app/`) and click through
+      open, build (F7), run (Ctrl+F5) and debug (F5). Done on 2026-11-27; the five failures are in
+      `PLAN.md` §7 and are marked "hand check" in phase 3.
 
 ## Phase 1: repository housekeeping
 
@@ -172,6 +172,13 @@ Every item here touches `app/src-tauri/src/lib.rs`, so a single agent does them 
 - [ ] The build timeout is configurable. Today it is fixed at 60 s.
 - [ ] `RegisterState.extended` keeps the register order on the wire. Today it is a `BTreeMap`.
 - [ ] `hover`, `complete` and `search_knowledge` take a locale.
+- [ ] Hand check 2, F7. Today it opens something like a console and does not say what it did.
+  - Find out whether TASM, TLINK, DOSBox or any other build process starts with a visible console window.
+    On Windows a build process must be created with `CREATE_NO_WINDOW`.
+  - F7 focuses the Build Log, which shows every command and its output and ends with a clear success or
+    failure line. The diagnostics appear in Problems.
+- [ ] Hand check 5, first half: the terminal command is registered, so the bottom Terminal no longer shows
+      "Stopped" and accepts input. Package B then replaces it with a real terminal.
 
 ### Packages A to E (parallel, after 3.0)
 
@@ -190,6 +197,9 @@ Each package owns different files. The shared files follow the merge rule in **H
       TypeScript equivalents that pass.
 
 ### B. Integrated terminal (vision pillar 2)
+
+Hand check 5: the owner found the Terminal showing "Stopped" and taking no input. It must look and behave
+like VS Code's terminal, part of the panel, not a log with a text box.
 
 - [ ] **Spike first, then an ADR.** Prove two things:
   - `portable-pty` (ConPTY) builds and links on `stable-x86_64-pc-windows-gnu` and spawns PowerShell. This
@@ -212,6 +222,11 @@ Each package owns different files. The shared files follow the merge rule in **H
 
 ### C. One-click Run of the active file (vision pillar 3)
 
+- [ ] Hand check 3, Ctrl+F5. Today DOSBox opens and the IDE shows nothing.
+  - The IDE shows that a session is running and when it ended, with its exit code.
+  - The program's output stays visible in DOSBox ("Press any key to continue") according to the project's
+    pause setting.
+  - Prove with `examples/hello` that the message is really printed.
 - [ ] A Run/Debug/Build button group sits at the top right of the editor:
   - enabled for a runnable `.asm` file, disabled for an `.inc` file or no file;
   - pressing it saves, then builds, then runs;
@@ -239,6 +254,12 @@ Each package owns different files. The shared files follow the merge rule in **H
 
 ### D. VS Code-like editor (vision pillar 4)
 
+- [ ] Hand check 1, title bar. Today the native Windows title bar shows above the app's own.
+  - **Spike first, then ADR-020.** Read ADR-015 first: the Java product met the same problem. With
+    `decorations: false` in Tauri, prove dragging the window, Windows 11 Snap Layouts and resizing by the
+    edges. If the spike fails, stop and report the alternatives to the owner.
+  - Then one integrated bar as in VS Code: menus and title, and the app's own minimize, maximize and close
+    buttons. Dragging, double click to maximize and Snap Layouts keep working.
 - [ ] Every binding in `docs/user/workbench-shortcuts.md` works in the Rust app, or is marked as not done
       yet.
 - [ ] Hand check of what wave 2 only compiled: the hover link, the pickers, full screen and the terminal
@@ -263,6 +284,10 @@ These are the differences with the Java `debug` package that the 2026-11-27 comp
 - [ ] Decide whether an empty `dist` folder without the marker is accepted, as Java does, or keep the refusal
       and record why.
 - [ ] `DebugSession` carries the memory addressing mode.
+- [ ] Hand check 4, registers. After `MOV DX, OFFSET msg` in `examples/hello` the owner could not tell
+      whether DX changed.
+  - A test proves DX holds the right value after that instruction.
+  - The registers that change on each step are highlighted, as in Java.
 
 ## Phase 4: parity, domain gaps, packaging and Linux
 

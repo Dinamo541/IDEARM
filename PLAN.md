@@ -159,12 +159,27 @@ IDEARM/
 ## 7. Status
 
 Latest entries only, newest first. Add each new entry at the top. Everything older, from the phase 0
-checklist of the Java product to its release 2.0.0 and the first steps of the rewrite (phase 0 and wave 1,
-2026-11-20), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
+checklist of the Java product to its release 2.0.0 and the rewrite's phase 0, waves 1 and 2 and vertical
+slice (2026-11-20 to 2026-11-24), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
 
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
-its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Of roadmap phases 0 and 1,
-the owner's hand check of the app and the items that wait for the push are still open.
+its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 2 are
+done, except the items of phase 1 that wait for the push. Phase 3 is under way.
+
+### Owner's hand check of the app (roadmap phase 0) — 2026-11-27
+
+The owner ran `examples/hello` with `pnpm tauri dev`. Working: opening the project, syntax highlighting,
+and F5 (the debugger stops on the first line, F10 and F11 step, some registers change). Failing, each one
+now an item of roadmap phase 3:
+
+1. Title bar: the native Windows bar shows above the app's own. Package D, after a spike and an ADR.
+2. F7 opens something like a console and does not say what it did. Package 3.0.
+3. Ctrl+F5 opens DOSBox, but the IDE shows nothing: no running state, no end, no exit code, and it is
+   unknown whether the program printed its message. Package C.
+4. F5: after `MOV DX, OFFSET msg` it is unclear whether DX changed; changed registers are not
+   highlighted. Package E.
+5. The bottom Terminal shows "Stopped" and accepts no input, and neither does the console. Package 3.0
+   registers the command; package B makes it a real terminal.
 
 ### Roadmap phase 2, documentation reorganization — 2026-11-27 (Claude)
 
@@ -203,27 +218,6 @@ Shortened from the former §9. `DosDistPackager` is ported
 `packages_hello_world_project_successfully` passes with the local tools. `idearm-emu8086` was compared with
 the Java `debug` package: only the entry module's listing maps source lines now, and an address more than 16
 bytes past a mapped instruction has no line. The differences that remain are roadmap phase 3, package E.
-
-### Rust and React rewrite, vertical slice — 2026-11-24 (Claude)
-
-Shortened. `app/src-tauri` now serves opening a project, listing, reading and writing files, building, running,
-stopping, debugging (every `debug_*` command) and breakpoints, over a copy of the CLI's composition root
-(`composition.rs`, `project.rs`, `tasks.rs`, `wire.rs`). Proven on `examples/hello` by invoking the real
-commands inside the running executable through the WebView2 DevTools protocol: TASM build succeeds with
-four artifacts; the emulator session pauses at line 11, steps, reads registers, memory, stack and
-disassembly, stops at a breakpoint set during the pause, prints `Hello from IDEARM!` and exits with 0; a
-DOSBox run starts and `stop_task` ends it. Not done: nobody clicked through the React UI (pickers, F7/F5,
-panels).
-
-### Rust and React rewrite, wave 2 — 2026-11-24 (Claude)
-
-Shortened. Six agents. `idearm-application` is complete. New crates: `idearm-infrastructure` (every domain
-port, GDB/MI session included), `idearm-toolchain-dos`, `idearm-toolchain-nasm` and `idearm-cli` (binary
-`idearm`, same commands and exit codes as Java; `src/composition.rs` is the composition root).
-`idearm-emu8086` implements the domain `DebugSession` port. The contract and the workbench gained native
-pickers, `debug_step_out`, `knowledge_entry`, `debug_memory_addressing`, unsaved documents, recent items,
-full screen, the terminal commands and code translation. Verified after merging: `cargo test --workspace`
-977 passed, 9 ignored (local tools), `pnpm build` green, `pnpm test` 53 passed.
 
 ## 8. Verified facts
 
