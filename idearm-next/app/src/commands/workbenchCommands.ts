@@ -1,4 +1,4 @@
-// The workbench's commands and their shortcuts (docs/workbench-shortcuts.md).
+// The workbench's commands and their shortcuts (docs/user/workbench-shortcuts.md).
 import * as actions from "../state/actions";
 import { useWorkbench } from "../state/store";
 import type { Command } from "./registry";

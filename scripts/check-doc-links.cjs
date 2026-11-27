@@ -1,26 +1,20 @@
 /** List the Markdown links and images that point at a local file that does not exist.
  * Usage: node scripts/check-doc-links.cjs
- * Reads every .md file of the repository except those under node_modules, target, .git and .claude.
+ * Reads every .md file that git tracks, so local folders git ignores are not checked.
  * Links with a scheme (https:, mailto:, file:) and pure #anchor links are not checked, and neither are
  * anchors inside a file. Names are compared with their exact letter case, as GitHub and Linux do.
- * Exits with 1 when a target is missing. Needs Node only.
+ * Exits with 1 when a target is missing. Needs Node and git.
  */
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const skippedFolders = new Set(['node_modules', 'target', '.git', '.claude']);
 
-function markdownFiles(folder, found = []) {
-    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
-        const file = path.join(folder, entry.name);
-        if (entry.isDirectory()) {
-            if (!skippedFolders.has(entry.name)) markdownFiles(file, found);
-        } else if (entry.name.toLowerCase().endsWith('.md')) {
-            found.push(file);
-        }
-    }
-    return found;
+/** The Markdown files git tracks, so ignored folders such as scratch, node_modules and target stay out. */
+function markdownFiles() {
+    const listed = execFileSync('git', ['ls-files', '-z', '--', '*.md'], { cwd: root, encoding: 'utf8' });
+    return listed.split('\0').filter(Boolean).map((file) => path.join(root, file));
 }
 
 /** True when every segment of the path below the repository exists with this exact spelling. */
@@ -51,7 +45,7 @@ function targets(line) {
 
 let missing = 0;
 let checked = 0;
-for (const file of markdownFiles(root)) {
+for (const file of markdownFiles()) {
     let fenced = false;
     fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, index) => {
         if (/^\s*(```|~~~)/.test(line)) {

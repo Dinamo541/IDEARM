@@ -5,7 +5,7 @@
 //! with CRLF or LF line endings. Decoding every file as strict UTF-8 made files
 //! with accents in their comments impossible to open. The text is decoded as
 //! UTF-8 when it is valid UTF-8, and as Windows-1252 otherwise (a decision
-//! recorded in docs/action-plan.md, D3); inside the editor every line ends in
+//! recorded in docs/history/action-plan.md, D3); inside the editor every line ends in
 //! `\n`, and saving restores the original charset, byte order mark and line
 //! separator.
 
