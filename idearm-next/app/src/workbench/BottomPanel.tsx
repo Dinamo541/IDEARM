@@ -21,7 +21,7 @@ export function useAllDiagnostics(): Diagnostic[] {
 
 const TABS: Array<{ id: BottomTab; label: MessageKey; icon: ReactNode }> = [
   { id: "problems", label: "panel.problems.title", icon: <TriangleAlert size={14} /> },
-  { id: "output", label: "panel.output.title", icon: <Hammer size={14} /> },
+  { id: "output", label: "panel.build.title", icon: <Hammer size={14} /> },
   { id: "console", label: "panel.console.title", icon: <SquareTerminal size={14} /> },
   { id: "terminal", label: "panel.terminal.title", icon: <SquareChevronRight size={14} /> },
   { id: "debug", label: "panel.debug.title", icon: <Bug size={14} /> },
@@ -32,6 +32,7 @@ export function BottomPanel() {
   const tab = useWorkbench((state) => state.layout.bottomTab);
   const setLayout = useWorkbench((state) => state.setLayout);
   const buildLog = useWorkbench((state) => state.buildLog);
+  const buildOutcome = useWorkbench((state) => state.buildOutcome);
   const programOutput = useWorkbench((state) => state.programOutput);
   const task = useWorkbench((state) => state.task);
   const waitingForInput = useWorkbench((state) => state.waitingForInput);
@@ -65,7 +66,9 @@ export function BottomPanel() {
             onShowInAcademicCenter={(reference) => void actions.openKnowledgeEntry(reference)}
           />
         )}
-        {tab === "output" && <OutputPanel text={buildLog} icon={<Hammer size={22} />} />}
+        {tab === "output" && (
+          <OutputPanel text={buildLog} icon={<Hammer size={22} />} building={task?.kind === "build"} outcome={buildOutcome} />
+        )}
         {tab === "console" && (
           <ConsolePanel
             text={programOutput}

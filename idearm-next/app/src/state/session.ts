@@ -1,6 +1,7 @@
 // What the backend's build, run, debug and terminal events do to the workbench state, as pure reducers.
 import type { Breakpoint } from "../contract/generated/Breakpoint";
 import type { BuildEvent } from "../contract/generated/BuildEvent";
+import type { BuildResult } from "../contract/generated/BuildResult";
 import type { DebugEvent } from "../contract/generated/DebugEvent";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { ExitInfo } from "../contract/generated/ExitInfo";
@@ -22,9 +23,17 @@ export interface StatusMessage {
   args: Array<string | number>;
 }
 
+/** How the last build ended, for the line that closes the build log. */
+export type BuildOutcome = Pick<BuildResult, "status" | "configuration" | "artifacts"> & {
+  errors: Diagnostic[];
+  warnings: number;
+};
+
 export interface SessionState {
   task: { kind: TaskKind; id: TaskId } | null;
   buildLog: string;
+  /** Null while a build runs and until the first one ends. */
+  buildOutcome: BuildOutcome | null;
   programOutput: string;
   buildDiagnostics: Diagnostic[];
   debugPhase: DebugPhase;
@@ -38,6 +47,7 @@ export interface SessionState {
 export const initialSession: SessionState = {
   task: null,
   buildLog: "",
+  buildOutcome: null,
   programOutput: "",
   buildDiagnostics: [],
   debugPhase: "idle",
@@ -58,6 +68,7 @@ export function applyBuildEvent<S extends SessionState>(state: S, { task, event 
         ...state,
         task: { kind: "build", id: task },
         buildLog: "",
+        buildOutcome: null,
         buildDiagnostics: [],
         status: status("status.build.running", fileName(event.projectRoot)),
       };
@@ -76,6 +87,13 @@ export function applyBuildEvent<S extends SessionState>(state: S, { task, event 
       return {
         ...state,
         task: state.task?.id === task ? null : state.task,
+        buildOutcome: {
+          status: result.status,
+          configuration: result.configuration,
+          artifacts: result.artifacts,
+          errors: result.diagnostics.filter(isError),
+          warnings: result.diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length,
+        },
         buildDiagnostics: result.diagnostics,
         status: outcome,
       };
@@ -93,7 +111,8 @@ export function applyRunEvent<S extends SessionState>(state: S, { task, event }:
         status: status("status.run.running", fileName(event.projectRoot)),
       };
     case "output":
-      return { ...state, buildLog: state.buildLog + event.text };
+      // The log of the build a run starts; the line that closed an earlier build no longer describes it.
+      return { ...state, buildLog: state.buildLog + event.text, buildOutcome: null };
     case "programOutput":
       return { ...state, programOutput: state.programOutput + event.text };
     case "exited":

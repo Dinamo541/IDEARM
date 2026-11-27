@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RegisterState } from "../contract/generated/RegisterState";
+import { buildSummary } from "../panels/buildSummary";
 import { closeDocument, cycleDocument, documentEdited, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
 import {
   applyBuildEvent,
@@ -95,6 +96,34 @@ describe("session events", () => {
     expect(state.buildLog).toBe("tasm main.asm");
     expect(state.buildDiagnostics).toHaveLength(2);
     expect(state.status).toEqual({ key: "status.build.failed", args: [1] });
+    expect(state.buildOutcome).toEqual({ status: "failed", configuration: "debug", artifacts: [], errors: [error], warnings: 1 });
+  });
+
+  it("forgets how the last build ended when another build or a run's build starts", () => {
+    const built = { ...initialSession, buildOutcome: { status: "succeeded" as const, configuration: "debug", artifacts: [], errors: [], warnings: 0 } };
+    const building = applyBuildEvent(built, { task: 8, event: { type: "started", projectRoot: "/hello", configuration: "debug" } });
+    expect(building.buildOutcome).toBeNull();
+    expect(applyRunEvent(built, { task: 9, event: { type: "output", text: "tasm" } }).buildOutcome).toBeNull();
+  });
+
+  it("closes the build log with the errors and a line that says how the build ended", () => {
+    const error = {
+      severity: "error" as const,
+      code: "A2008",
+      message: "Undefined symbol: total",
+      location: { path: "src/main.asm", line: 6, column: null, length: null },
+      tool: "tasm",
+      rawLine: "",
+      arguments: [],
+    };
+    const failed = { status: "failed" as const, configuration: "debug", artifacts: [], errors: [error], warnings: 2 };
+    expect(buildSummary("en", failed)).toEqual([
+      "src/main.asm:6: Undefined symbol: total",
+      "BUILD FAILED [debug]: 1 error(s), 2 warning(s). See the Problems panel.",
+    ]);
+    const succeeded = { status: "succeeded" as const, configuration: "release", artifacts: ["C:/hello/build/release/bin/main.exe"], errors: [], warnings: 0 };
+    expect(buildSummary("es", succeeded)).toEqual(["COMPILACIÓN CORRECTA [release]", "  -> C:/hello/build/release/bin/main.exe"]);
+    expect(buildSummary("en", { ...succeeded, status: "timedOut" })).toEqual(["BUILD TIMED OUT [release]. A tool may be waiting for input."]);
   });
 
   it("ends a run that never started with its problems instead of an exit code", () => {
