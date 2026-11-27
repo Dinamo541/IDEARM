@@ -177,7 +177,9 @@ Every item here touches `app/src-tauri/src/lib.rs`, so a single agent does them 
     On Windows a build process must be created with `CREATE_NO_WINDOW`.
   - F7 focuses the Build Log, which shows every command and its output and ends with a clear success or
     failure line. The diagnostics appear in Problems.
-- [ ] Hand check 5, first half: the terminal command is registered, so the bottom Terminal no longer shows
+- [ ] Hand check 5, first half. Cause confirmed on 2026-11-27: the status bar reads "Command
+      terminal_start not found", because the contract and the frontend declare `terminal_start` and the
+      shell registers no such command. The terminal command is registered, so the bottom Terminal no longer shows
       "Stopped" and accepts input. Package B then replaces it with a real terminal.
 
 ### Packages A to E (parallel, after 3.0)
@@ -258,8 +260,50 @@ like VS Code's terminal, part of the panel, not a log with a text box.
   - **Spike first, then ADR-020.** Read ADR-015 first: the Java product met the same problem. With
     `decorations: false` in Tauri, prove dragging the window, Windows 11 Snap Layouts and resizing by the
     edges. If the spike fails, stop and report the alternatives to the owner.
-  - Then one integrated bar as in VS Code: menus and title, and the app's own minimize, maximize and close
-    buttons. Dragging, double click to maximize and Snap Layouts keep working.
+  - Then one integrated bar, as VS Code's custom title bar (`window.titleBarStyle: custom`). Left to right:
+    the logo, the menus, a centered Command Center search box that opens the command palette, and the
+    app's own minimize, maximize and close buttons.
+  - It must behave as a native bar:
+    - dragging moves the window;
+    - a double click maximizes it and restores it;
+    - hovering maximize shows the Windows 11 Snap Layouts;
+    - the edges resize the window;
+    - `Alt+Space` opens the system menu;
+    - the bar dims when the window loses focus.
+  - Check by hand on Windows 11, at 100 % and 150 % scaling, and on two monitors.
+  - Seen by the owner on two monitors on 2026-11-27, to settle in the spike: a faint second "x" next to
+    the close button, and stray lines at the right edge of the window.
+- [ ] **VS Code look (vision pillar 4).** The workbench looks very close to VS Code's Dark Modern and Light
+      Modern themes, and to Google's Antigravity IDE, while it keeps IDEARM's logo, accent color and
+      Midnight theme.
+  - Layout:
+    - activity bar on the left;
+    - side bar with collapsible sections;
+    - editor tabs with breadcrumbs under them;
+    - a bottom panel whose tabs are Problems, Build Log, Debug Console and Terminal;
+    - status bar.
+  - Sizes, measured from VS Code at 100 % scaling and written down in the ADR or in the theme file:
+    tabs, tree rows, status bar, panel header, title bar, the UI font (Segoe UI on Windows, the system font
+    elsewhere) and 16 px line icons.
+  - Surfaces:
+    - flat, with 1 px borders;
+    - a visible focus border;
+    - hover and selected states as in VS Code;
+    - resizable sashes between the areas;
+    - the status bar changes color while debugging.
+  - Every color is a theme token, in light, dark and Midnight. The palette of
+    `archive/develop-vscode-2026-look` is a starting point.
+  - Check: screenshots of IDEARM and VS Code side by side, same window size, same folder open, both
+    themes. The owner approves them. Record the visual decisions in an ADR.
+  - Nothing is copied from VS Code's or Antigravity's code. Icon or font assets are used only if their
+    license allows it, and they are added to `THIRD-PARTY-NOTICES.txt`.
+  - The owner's reference screenshots of VS Code are in `.reference/vscode/` at the repository root, a
+    folder git ignores on the owner's machine: Dark Modern and Light Modern at 1280x800 and scale 1, with
+    `examples/hello`, `main.asm`, the Explorer and the Terminal open. Its `README.md` gives the
+    conditions and `capture.ps1` captures a window by its title. Measure the sizes there, and capture
+    IDEARM under the same conditions.
+- [ ] The welcome page fits a short window: today its logo is cut off at the top when the window is wide
+      and low. It adapts or scrolls.
 - [ ] Every binding in `docs/user/workbench-shortcuts.md` works in the Rust app, or is marked as not done
       yet.
 - [ ] Hand check of what wave 2 only compiled: the hover link, the pickers, full screen and the terminal
