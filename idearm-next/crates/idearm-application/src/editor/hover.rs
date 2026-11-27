@@ -54,6 +54,8 @@ pub struct HoverInfo {
     /// The value of a numeric literal, read as unsigned 64-bit: a full 64-bit mask is `-1`.
     pub number: Option<i64>,
     pub symbol: Option<SymbolFacts>,
+    /// The id of the knowledge entry that documents it, when the corpus has one.
+    pub knowledge_id: Option<String>,
     pub secondary: Option<Box<HoverInfo>>,
 }
 
@@ -75,6 +77,7 @@ impl HoverInfo {
             kind,
             number: None,
             symbol: None,
+            knowledge_id: None,
             secondary: None,
         }
     }
@@ -91,6 +94,27 @@ pub type VariableEvaluator<'a> = dyn Fn(&str, u32, u32) -> Option<i64> + 'a;
 
 /// The hover content of a word, or `None` when nothing is known about it.
 pub fn hover(
+    word: &str,
+    language: Language,
+    index: Option<&ProjectSymbolIndex>,
+    evaluator: Option<&VariableEvaluator<'_>>,
+) -> Option<HoverInfo> {
+    let mut info = describe(word, language, index, evaluator)?;
+    link_to_knowledge(&mut info, word);
+    Some(info)
+}
+
+/// Names the knowledge entry of everything the language defines; a number and a symbol of the project have none.
+fn link_to_knowledge(info: &mut HoverInfo, word: &str) {
+    if !matches!(info.kind, HoverKind::NumberConversion | HoverKind::SymbolInfo | HoverKind::Diagnostic) {
+        info.knowledge_id = crate::knowledge::entry_id(Corpus::get(), word).map(str::to_owned);
+    }
+    if let Some(secondary) = &mut info.secondary {
+        link_to_knowledge(secondary, word);
+    }
+}
+
+fn describe(
     word: &str,
     language: Language,
     index: Option<&ProjectSymbolIndex>,
@@ -224,7 +248,7 @@ fn numeric_hover(text: &str, language: Language) -> Option<HoverInfo> {
 }
 
 /// The corpus item for a token, also tried with and without the `.` of a MASM directive and the `%` of a NASM one.
-fn find_syntax_item<'a>(corpus: &'a Corpus, token: &str) -> Option<&'a SyntaxItem> {
+pub(crate) fn find_syntax_item<'a>(corpus: &'a Corpus, token: &str) -> Option<&'a SyntaxItem> {
     let other_spelling = |marker: char| match token.strip_prefix(marker) {
         Some(bare) => corpus.find_syntax_item(bare),
         None => corpus.find_syntax_item(&format!("{marker}{token}")),

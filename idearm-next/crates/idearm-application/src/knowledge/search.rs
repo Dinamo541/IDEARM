@@ -23,6 +23,17 @@ pub enum KnowledgeEntityKind {
 }
 
 impl KnowledgeEntityKind {
+    /// A stable name of the kind, for a front end to tell kinds apart.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Instruction => "instruction",
+            Self::Register => "register",
+            Self::Syntax => "syntax",
+            Self::Service => "service",
+            Self::Concept => "concept",
+        }
+    }
+
     pub fn label(self, language: Language) -> &'static str {
         match self {
             Self::Instruction => language.pick("Instruction", "Instrucción"),
@@ -369,10 +380,9 @@ fn search_services<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<Kn
         } else {
             continue;
         };
-        let function = if selector.trim().is_empty() { String::new() } else { format!(" AH={selector}") };
         found.push(KnowledgeSearchResult {
             id: service.id.clone(),
-            title: format!("INT {}{function}", service.vector),
+            title: super::entry::service_title(&service.vector, selector),
             subtitle: format!("{} {}", service.environment, service.vector_status.description()),
             summary: summary.to_owned(),
             entity: KnowledgeEntity::Service(service),

@@ -2,6 +2,7 @@
 //! navigation and the educational warnings of one document.
 
 mod completion;
+mod document;
 mod explain;
 mod hover;
 mod lint_source;
@@ -11,7 +12,9 @@ use idearm_domain::diagnostic::Location;
 use idearm_language::index::{ProjectSymbolIndex, SymbolKind};
 
 pub use completion::{CompletionItem, CompletionKind, complete, complete_for_cpu};
+pub use document::{DocumentQuery, index_project, word_at};
 pub use explain::{ExplainRequest, ExplanationNode, explain, explain_selection};
+pub(crate) use hover::find_syntax_item;
 pub use hover::{HoverInfo, HoverKind, SymbolFacts, VariableEvaluator, format_binary, hover};
 pub use lint_source::LintSource;
 pub use outline::{OutlineItem, OutlineKind, outline};
