@@ -121,7 +121,7 @@ A red mark means the file will not assemble until you fix it; the educational wa
 never returns to DOS, are marked in amber instead. The check covers every family the built-in dictionary
 describes, floating-point (x87), `SETcc` and `CMOVcc` included, so a slip such as `FADDD` for `FADD` is caught
 like any other. IDEARM still stays quiet when it cannot be sure: a macro or a label of your own is not reported.
-[`docs/troubleshooting.md`](troubleshooting.md) explains what to do when a word of yours is marked anyway.
+[`docs/user/troubleshooting.md`](troubleshooting.md) explains what to do when a word of yours is marked anyway.
 
 ### The Problems panel
 

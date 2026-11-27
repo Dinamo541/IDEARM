@@ -145,18 +145,18 @@ example uses the Windows API and is intended for Windows.
 
 ## Inside the workbench
 
-![IDEARM in the dark theme: Assembly editor, project explorer, document outline and Problems panel](docs/images/workbench-dark.png)
+![IDEARM in the dark theme: Assembly editor, project explorer, document outline and Problems panel](docs/user/images/workbench-dark.png)
 
 <p align="center"><em>The IDEARM workbench in English, with the dark theme and the hello project open.</em></p>
 
 <details>
 <summary><strong>See the light theme and Spanish interface</strong></summary>
 
-![IDEARM in the light theme with Spanish menus, the Assembly editor and project panels](docs/images/workbench-light-es.png)
+![IDEARM in the light theme with Spanish menus, the Assembly editor and project panels](docs/user/images/workbench-light-es.png)
 
 Both the theme and interface language can be changed from the workbench.
 
-![The IDEARM welcome screen: action cards for new, open and recent projects, commands and the instruction reference](docs/images/welcome-dark.png)
+![The IDEARM welcome screen: action cards for new, open and recent projects, commands and the instruction reference](docs/user/images/welcome-dark.png)
 
 With no file open, the welcome screen offers the next steps, each with its keyboard shortcut.
 
@@ -186,8 +186,8 @@ programs run with your operating-system permissions; staging is not an OS sandbo
 - Linux program input is available during normal execution; interactive input under GDB is currently limited.
 - Linux window controls still need verification on a real desktop; macOS remains untested.
 
-See the [user guide](docs/user-guide.md) for target configuration and the
-[troubleshooting guide](docs/troubleshooting.md) for tool-specific limitations.
+See the [user guide](docs/user/user-guide.md) for target configuration and the
+[troubleshooting guide](docs/user/troubleshooting.md) for tool-specific limitations.
 
 ## Essential shortcuts
 
@@ -203,7 +203,7 @@ See the [user guide](docs/user-guide.md) for target configuration and the
 | `F12` / `Shift+F12` | Go to definition / find references |
 | `Ctrl+Shift+P` | Open the command palette |
 
-See [all editor and workbench shortcuts](docs/workbench-shortcuts.md).
+See [all editor and workbench shortcuts](docs/user/workbench-shortcuts.md).
 
 ## Command line
 
@@ -228,21 +228,22 @@ sh scripts/idearm.sh run /path/to/your/linux-project
 
 Replace `/path/to/your/linux-project` with a project created using the `linux-elf64` profile. DOS projects
 work through the same launchers when their required tools are installed. See the
-[CLI reference](docs/user-guide.md#8-the-command-line) for `clean`, `import`, `tools add` and `--json` options.
+[CLI reference](docs/user/user-guide.md#8-the-command-line) for `clean`, `import`, `tools add` and `--json` options.
 
 ## Documentation
 
 | Resource | Contents |
 | --- | --- |
-| [User guide](docs/user-guide.md) | Tool setup, project configuration, DOS and native workflows, debugger and CLI. |
-| [Troubleshooting](docs/troubleshooting.md) | Build, link, run, debug and packaging problems with causes and fixes. |
-| [Keyboard shortcuts](docs/workbench-shortcuts.md) | Editing commands, navigation and workbench controls. |
+| [User guide](docs/user/user-guide.md) | Tool setup, project configuration, DOS and native workflows, debugger and CLI. |
+| [Troubleshooting](docs/user/troubleshooting.md) | Build, link, run, debug and packaging problems with causes and fixes. |
+| [Keyboard shortcuts](docs/user/workbench-shortcuts.md) | Editing commands, navigation and workbench controls. |
 | [Contributing](CONTRIBUTING.md) | Development setup, checks and pull request guidance. |
-| [Project brief and status](PLAN.md) | Architecture, verified facts, current status and next steps. |
-| [Technical plan](docs/technical-plan.md) | Requirements, design, domain model and toolchain strategy. |
+| [Project brief and status](PLAN.md) | Rules, key decisions, architecture and current status. |
+| [Vision](docs/product/vision.md) and [roadmap](docs/product/roadmap.md) | What the product must be, and the order of the work. |
+| [Build](docs/dev/build.md) and [verified facts](docs/dev/verified-facts.md) | Build and run commands, and facts about the tools that were already proven. |
 | [Architecture decisions](docs/adr/) | Recorded decisions and their rationale. |
-| [Action plan](docs/action-plan.md) | Prioritized work and completion criteria. |
-| [Visual identity](docs/branding.md) | Logo assets, colors and regeneration instructions. |
+| [Project history](docs/history/README.md) | Archive: the original [technical plan](docs/history/technical-plan.md), the [action plan](docs/history/action-plan.md), reviews and older status entries. |
+| [Visual identity](docs/dev/branding.md) | Logo assets, colors and regeneration instructions. |
 
 ## Development
 
@@ -295,7 +296,7 @@ DEB packages. Installer builds need WiX on Windows, or `dpkg-deb` and `fakeroot`
 Bug reports, documentation improvements, reproducible examples and code contributions are welcome. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-- **Need help?** Start with [troubleshooting](docs/troubleshooting.md).
+- **Need help?** Start with [troubleshooting](docs/user/troubleshooting.md).
 - **Found a bug?** [Open a bug report](https://github.com/Dinamo541/IDEARM/issues/new?template=bug_report.yml)
   with steps to reproduce, your target profile, Tool Doctor results and the relevant Build Log.
 - **Have an idea?** [Suggest an improvement](https://github.com/Dinamo541/IDEARM/issues/new?template=feature_request.yml)

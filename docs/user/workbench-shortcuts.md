@@ -16,7 +16,7 @@ File → Exit. The Windows Snap Layout hover flyout is not implemented.
 
 Button hover help appears after 450 ms, with explanations and shortcuts. Shared vector icons, hover/pressed/
 focus states and translated accessible names cover the workbench, explorer, debugger, terminal, find widget
-and recent picker. See [branding](branding.md) for the SVG, PNG and Windows icon.
+and recent picker. See [branding](../dev/branding.md) for the SVG, PNG and Windows icon.
 
 Source control, extensions, multi-cursor editing, folding, and the complete VS Code command set are not
 implemented by this update.
@@ -130,8 +130,8 @@ Reference: [VS Code's Windows shortcut sheet](https://code.visualstudio.com/shor
 - Shared UI helpers: `app.ui.WindowChrome`, `WorkbenchIcons`, `HoverHelp`, `BrandLogo`.
 - Windows uses JavaFX 25 `HeaderBar` / `StageStyle.EXTENDED` with `-Djavafx.enablePreview=true`, configured
   in Maven and the packaged launcher. Direct Java launches must pass that property; otherwise the portable
-  fallback chrome is used. See [ADR-015](adr/ADR-015-native-windows-window-management.md).
-- Decisions and limitations: [ADR-009](adr/ADR-009-workbench-history-and-window-chrome.md).
+  fallback chrome is used. See [ADR-015](../adr/ADR-015-native-windows-window-management.md).
+- Decisions and limitations: [ADR-009](../adr/ADR-009-workbench-history-and-window-chrome.md).
 - Test totals for the whole repository are kept in `PLAN.md`.
 - `IDEARM_VISUAL_SMOKE=<output folder>` starts the existing desktop entry point in verification mode.
   Set `IDEARM_USER_DATA_DIR` to an isolated scratch directory. It verifies editor keys, Replace All + Undo,
@@ -144,7 +144,7 @@ Reference: [VS Code's Windows shortcut sheet](https://code.visualstudio.com/shor
   and checks theme changes with the dictionary still open. Use isolated `IDEARM_USER_DATA_DIR` and an example
   selected through `IDEARM_SMOKE_PROJECT`; no build or program execution is performed.
 - The visual-system conventions and theme propagation are recorded in
-  [ADR-012](adr/ADR-012-workbench-visual-system.md).
+  [ADR-012](../adr/ADR-012-workbench-visual-system.md).
 - Local verification artifacts are in the ignored `scratch/workbench-review/` folder.
 - `IDEARM_WINDOW_SMOKE=<output folder>` checks the window controls, compact menus and automatic panel
   restoration at 1280 × 800, 960 × 540, 640 × 500 and 500 × 360 in dark English and light Spanish. It captures

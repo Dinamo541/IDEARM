@@ -269,6 +269,13 @@ These are the differences with the Java `debug` package that the 2026-11-27 comp
 - [ ] `docs/dev/parity-checklist.md` lists every Java feature, with its Rust status and the test that
       proves it. Sources: `docs/user/user-guide.md`, the views in `idearm-app/.../view/` and the CLI
       commands. The owner decides which features may be dropped.
+- [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product that
+      `PLAN.md` §9 listed before it was shortened (`docs/history/plan-history.md`) and that no other item
+      here covers:
+  - under GDB on Linux the program's input is empty;
+  - the explorer shows every file, including `.idearm/`;
+  - on Linux the window controls are unverified on a real desktop;
+  - macOS is untested.
 - [ ] Domain gaps:
   - ports for the staging root and for tool detection;
   - public names for `HostKind`, `BuildStatus`, `SessionState` and `Severity`, which are copied three times
@@ -312,3 +319,5 @@ These are the differences with the Java `debug` package that the 2026-11-27 comp
 | 4 | Name of the tag that keeps the Java product | `v2-java-final` |
 | 5 | The final product name ("IDEARM" may suggest ARM) | Decide before 3.0.0 |
 | 6 | Whether native programs link more than `kernel32` (`user32` and `msvcrt` calls fail today) | Not before 3.0.0 |
+| 7 | Whether the Java product still gets its `v2.0.0` tag. The old `PLAN.md` §9 planned `v2.0.0-rc.1`, then `v2.0.0`, then `2.1.0-SNAPSHOT` on `main`; on 2026-11-27 the local repository has the tag `v2.0.0-rc.1` and no `v2.0.0` | None yet. Decide before phase 5 tags the last Java commit |
+| 8 | When a class tries the product. The old `PLAN.md` §9 asked for student feedback: a class builds, runs and debugs the examples following the user guide, and every confusing step becomes a guide fix or an issue | None yet |

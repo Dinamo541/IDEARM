@@ -2,7 +2,7 @@
 
 ## Native Windows integration — 2026-10-02
 
-Windows x64, JDK 25.0.3 / JavaFX 25.0.2. Implementation: [ADR-015](adr/ADR-015-native-windows-window-management.md).
+Windows x64, JDK 25.0.3 / JavaFX 25.0.2. Implementation: [ADR-015](../adr/ADR-015-native-windows-window-management.md).
 
 - The supported Windows path uses `StageStyle.EXTENDED` and `HeaderBar`. Native hit testing identifies title
   regions as `HTCAPTION`, Maximize/Restore as `HTMAXBUTTON`, and normal header actions as `HTCLIENT`.
@@ -80,4 +80,4 @@ behavior, physical multi-monitor/DPI transitions and an installed MSI were not e
 That review used the original custom title bar without native Windows Snap Layouts (ADR-009), now superseded
 on Windows by ADR-015 above.
 
-See [window shortcuts](workbench-shortcuts.md) and [branding](branding.md) for usage and asset regeneration.
+See [window shortcuts](../user/workbench-shortcuts.md) and [branding](../dev/branding.md) for usage and asset regeneration.

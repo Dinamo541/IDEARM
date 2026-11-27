@@ -89,7 +89,7 @@ supersedes the VS Code-neutral palette above; the structure, tokens-first approa
 - **Palette from the brand.** Surfaces are tinted towards the mark's navy field, in four layers: rail (title,
   activity and status bars), sidebar, editor and raised (cards, menus, popups). The accent is the brand blue
   `#3976F6`; registers use the mint of the monogram; the welcome title and the dictionary mnemonic use the
-  frame's cyan-to-blue gradient. The light theme repeats the hues on cool white. `docs/branding.md` lists the
+  frame's cyan-to-blue gradient. The light theme repeats the hues on cool white. `docs/dev/branding.md` lists the
   main tokens.
 - **Bundled typefaces.** Inter for the interface and JetBrains Mono for code, both under the SIL OFL 1.1 and
   loaded by `WorkbenchFonts` at startup. Linux has neither Segoe UI nor Consolas, and the editor had fallen back
