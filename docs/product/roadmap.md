@@ -20,10 +20,15 @@ writes the briefs, merges the results and runs the checks. It writes little code
 
   A subagent does not need the whole conversation, only its brief.
 - **Code-writing subagents.** A subagent that writes code works in its own git worktree, on its own branch,
-  and commits there. Two subagents never own the same file.
+  and commits there. Two subagents never own the same file. Two things to know about these worktrees:
+  - They start from `main`, which has no `idearm-next/`. Every brief must tell the subagent to run
+    `git merge --ff-only feature/rust-react-migration` first.
+  - Starting several of them in one batch can fail one of them with a git race. If that happens, launch it
+    again.
+- **Root `Cargo.toml`.** No subagent edits it. Its members are a glob, so a new crate needs no change there.
 - **Shared files.** Some files are touched by several packages: `app/src-tauri/src/lib.rs`, the
-  `idearm-contract` crate and the TypeScript it generates, `app/src/i18n/en.json` and `es.json`, the
-  `Cargo.toml` files and `app/package.json`. Subagents may add to them. The orchestrator merges their
+  `idearm-contract` crate and the TypeScript it generates, `app/src/i18n/en.json` and `es.json`,
+  `app/src-tauri/Cargo.toml` and `app/package.json`. Subagents may add to them. The orchestrator merges their
   branches one at a time and resolves any conflict in those files.
 - **Read-only subagents.** Research, such as finding how the Java product behaves, goes to read-only
   subagents. They need no worktree.
