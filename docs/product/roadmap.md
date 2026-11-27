@@ -116,7 +116,7 @@ docs/
 └── history/       the project's archive, not meant to be read as current guidance
 ```
 
-- [ ] `docs/history/` receives these files unchanged:
+- [x] `docs/history/` receives these files unchanged:
   - `action-plan.md`, `technical-plan.md` and `assembly-ide-parity-plan.md`;
   - `editor-parity-spike.md`, `debug-lifecycle-review.md`, `idearm-debugger-visual-review.md` and
     `window-management-review.md`;
@@ -126,16 +126,16 @@ docs/
   - `plan-history.md`: every dated entry of `PLAN.md` §7, plus the handoff notes of §9, copied verbatim;
   - `README.md`: a short index saying what each file is and when it was written, and that the folder is an
     archive.
-- [ ] `docs/dev/` receives:
+- [x] `docs/dev/` receives:
   - `verified-facts.md`, which is `PLAN.md` §8 verbatim;
   - `build.md`, with the build and run commands of both products, from `PLAN.md` §10 and
     `idearm-next/README.md`;
   - `architecture.md`, which describes the Rust crates and the contract, from `idearm-next/README.md` and
     ADR-017;
   - `branding.md`, moved here.
-- [ ] `PLAN.md` §9 has nothing left that this roadmap lacks. Phases 3 and 4 already hold its wave-3 list.
+- [x] `PLAN.md` §9 has nothing left that this roadmap lacks. Phases 3 and 4 already hold its wave-3 list.
       Move anything new written there since 2026-11-27 into this roadmap.
-- [ ] `PLAN.md` shrinks to an entry point of at most 250 lines. It keeps:
+- [x] `PLAN.md` shrinks to an entry point of at most 250 lines. It keeps:
   - what IDEARM is, linking `vision.md`;
   - the rules (§2);
   - the key decisions, ADR-017 included;
@@ -143,10 +143,10 @@ docs/
   - the machine facts;
   - the current status, with the latest entries only;
   - links to this roadmap, the verified facts and the build doc.
-- [ ] Every link to a moved file is updated: README, CONTRIBUTING, the ADRs, `idearm-next/README.md`,
+- [x] Every link to a moved file is updated: README, CONTRIBUTING, the ADRs, `idearm-next/README.md`,
       `docs/academic-assistant/` and the "Project docs" section of `CLAUDE.md`. Write a small check that lists
       Markdown links pointing at missing files. It must report none.
-- [ ] `spikes/` stays until phase 5, because it holds code with its own poms.
+- [x] `spikes/` stays until phase 5, because it holds code with its own poms.
 
 Done when the link check is clean and `mvn -q compile` still passes.
 
