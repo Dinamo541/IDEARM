@@ -177,7 +177,9 @@ Every item here touches `app/src-tauri/src/lib.rs`, so a single agent does them 
     On Windows a build process must be created with `CREATE_NO_WINDOW`.
   - F7 focuses the Build Log, which shows every command and its output and ends with a clear success or
     failure line. The diagnostics appear in Problems.
-- [ ] Hand check 5, first half: the terminal command is registered, so the bottom Terminal no longer shows
+- [ ] Hand check 5, first half. Cause confirmed on 2026-11-27: the status bar reads "Command
+      terminal_start not found", because the contract and the frontend declare `terminal_start` and the
+      shell registers no such command. The terminal command is registered, so the bottom Terminal no longer shows
       "Stopped" and accepts input. Package B then replaces it with a real terminal.
 
 ### Packages A to E (parallel, after 3.0)
@@ -269,6 +271,8 @@ like VS Code's terminal, part of the panel, not a log with a text box.
     - `Alt+Space` opens the system menu;
     - the bar dims when the window loses focus.
   - Check by hand on Windows 11, at 100 % and 150 % scaling, and on two monitors.
+  - Seen by the owner on two monitors on 2026-11-27, to settle in the spike: a faint second "x" next to
+    the close button, and stray lines at the right edge of the window.
 - [ ] **VS Code look (vision pillar 4).** The workbench looks very close to VS Code's Dark Modern and Light
       Modern themes, and to Google's Antigravity IDE, while it keeps IDEARM's logo, accent color and
       Midnight theme.
@@ -293,6 +297,13 @@ like VS Code's terminal, part of the panel, not a log with a text box.
     themes. The owner approves them. Record the visual decisions in an ADR.
   - Nothing is copied from VS Code's or Antigravity's code. Icon or font assets are used only if their
     license allows it, and they are added to `THIRD-PARTY-NOTICES.txt`.
+  - The owner's reference screenshots of VS Code are in `.reference/vscode/` at the repository root, a
+    folder git ignores on the owner's machine: Dark Modern and Light Modern at 1280x800 and scale 1, with
+    `examples/hello`, `main.asm`, the Explorer and the Terminal open. Its `README.md` gives the
+    conditions and `capture.ps1` captures a window by its title. Measure the sizes there, and capture
+    IDEARM under the same conditions.
+- [ ] The welcome page fits a short window: today its logo is cut off at the top when the window is wide
+      and low. It adapts or scrolls.
 - [ ] Every binding in `docs/user/workbench-shortcuts.md` works in the Rust app, or is marked as not done
       yet.
 - [ ] Hand check of what wave 2 only compiled: the hover link, the pickers, full screen and the terminal
