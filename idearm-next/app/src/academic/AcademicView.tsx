@@ -11,9 +11,12 @@ import type { ReferenceWork } from "../contract/generated/ReferenceWork";
 import { translate, type Locale, type MessageKey } from "../i18n";
 import en from "../i18n/en.json";
 import {
+  BACKENDS,
   BITNESS,
+  CPUS,
   DIALECTS,
   LAYERS,
+  SEARCH_LIMIT,
   canGoBack,
   canGoForward,
   facetField,
@@ -48,10 +51,17 @@ const FACET_LABEL: Record<string, MessageKey> = {
   syntaxClass: "academic.filter.syntaxClass",
 };
 
-/** How many entries a list has, in the words of its layer. */
+/** How many entries a list has, in the words of its layer. A search that fills its limit has more. */
 function countText(t: Text, state: CenterState): string {
-  if (isSearching(state)) return t("academic.count.results", state.results?.length ?? 0);
+  const found = state.results?.length ?? 0;
+  if (isSearching(state)) return t(found >= SEARCH_LIMIT ? "academic.count.capped" : "academic.count.results", found);
   return t(`academic.count.${state.layer}`, state.catalog?.items.length ?? 0);
+}
+
+/** What places a result in its layer: its subtitle, and the text of the code that follows it. */
+function placeText(locale: Locale, result: KnowledgeSearchResult): string {
+  const [prefix, code] = result.subtitleCode?.split(".") ?? [];
+  return [result.subtitle, code ? coded(locale, `academic.${prefix}`, code) : ""].filter(Boolean).join(" · ");
 }
 
 function Toolbar({ state, t, center }: { state: CenterState; t: Text; center: Center }) {
@@ -88,11 +98,33 @@ function Filters({ state, t, center }: { state: CenterState; t: Text; center: Ce
         </select>
       </label>
       <label>
+        <span>{t("academic.filter.cpu")}</span>
+        <select value={filter.cpu ?? ""} onChange={(event) => void center.setCpu(event.target.value || null)}>
+          <option value="">{t("academic.filter.allCpus")}</option>
+          {CPUS.map((cpu) => (
+            <option key={cpu} value={cpu}>
+              {cpu}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
         <span>{t("academic.filter.dialect")}</span>
         <select value={filter.dialect} onChange={(event) => void center.setDialect(event.target.value)}>
           {DIALECTS.map((dialect) => (
             <option key={dialect} value={dialect}>
               {dialect === "COMMON" ? t("academic.filter.allDialects") : dialect}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>{t("academic.filter.backend")}</span>
+        <select value={filter.backend ?? ""} onChange={(event) => void center.setBackend(event.target.value || null)}>
+          <option value="">{t("academic.filter.allBackends")}</option>
+          {BACKENDS.map((backend) => (
+            <option key={backend} value={backend}>
+              {t(`academic.backend.${backend}`)}
             </option>
           ))}
         </select>
@@ -134,7 +166,7 @@ function ResultList({ items, searching, locale, t, center }: { items: KnowledgeS
               <span className="mono">{result.title}</span>
               {searching && <span className={`badge kind-${result.kind}`}>{coded(locale, "academic.kind", result.kind)}</span>}
             </span>
-            <span className="result-subtitle">{result.subtitle}</span>
+            <span className="result-subtitle">{placeText(locale, result)}</span>
             <span className="result-summary">{result.summary}</span>
           </button>
         </li>
@@ -220,7 +252,12 @@ function Badge({ badge, kind, locale, t, center }: { badge: KnowledgeItem; kind:
       return chip(text, valid ? () => void center.narrow({ bitness: Number(badge.value) }) : undefined, title, valid ? "" : "invalid");
     }
     case "cpu":
-      return chip(t("academic.badge.cpu", badge.label));
+      // A coprocessor is not a CPU the filter offers.
+      return chip(t("academic.badge.cpu", badge.label), (CPUS as readonly string[]).includes(badge.label) ? () => void center.narrow({ cpu: badge.label }) : undefined);
+    case "environment":
+      return chip(`${badge.label} · ${coded(locale, "academic.vectorStatus", badge.value)}`);
+    case "topic":
+      return chip(coded(locale, "academic.topic", badge.value));
     case "level":
       return chip(coded(locale, "academic.level", badge.value));
     case "assemblable":
@@ -265,7 +302,8 @@ function Item({ item, section, ...props }: { item: KnowledgeItem; section: strin
             <ul>
               {list.map((operand, index) => (
                 <li key={index}>
-                  <span className="mono">{operand.label}</span> <span className="academic-muted">{operand.text}</span>
+                  <span className="mono">{operand.label}</span>{" "}
+                  <span className="academic-muted">{[coded(locale, "academic.access", operand.value), operand.text].filter(Boolean).join(": ")}</span>
                 </li>
               ))}
             </ul>
@@ -321,12 +359,17 @@ function Item({ item, section, ...props }: { item: KnowledgeItem; section: strin
   }
 }
 
-/** The work, the section and the page of a source, as far as the citation and the reference list give them. */
-function SourceLine({ source, t }: { source: KnowledgeSource; t: Text }) {
+/**
+ * The work, the section and the page of a source, as far as the citation and the reference list give them;
+ * then how far the reference list says the work was consulted, and whether the link to it is an inference.
+ */
+function SourceLine({ source, locale, t }: { source: KnowledgeSource; locale: Locale; t: Text }) {
   const parts = [source.work, source.section, source.page && t("academic.source.page", source.page), source.detail].filter(Boolean);
   return (
     <li>
       {parts.length > 0 && <span>{parts.join(" · ")}</span>}
+      {source.status && <span className={`academic-chip status-${source.status}`}>{coded(locale, "academic.sources.status", source.status)}</span>}
+      {source.inferred && <span className="academic-muted">{t("academic.sources.inferred")}</span>}
       <span className="mono academic-citation">{source.citation}</span>
     </li>
   );
@@ -383,7 +426,7 @@ function EntryView({ entry, ...props }: { entry: KnowledgeEntry } & EntryProps) 
         ) : (
           <ul>
             {entry.sources.map((source, index) => (
-              <SourceLine key={index} source={source} t={t} />
+              <SourceLine key={index} source={source} locale={locale} t={t} />
             ))}
           </ul>
         )}
@@ -409,6 +452,7 @@ function Work({ work, locale, t }: { work: ReferenceWork; locale: Locale; t: Tex
     <li className="academic-card academic-work">
       <div className="academic-card-title">{work.title || work.key}</div>
       {work.status && <span className={`academic-chip status-${work.status}`}>{coded(locale, "academic.sources.status", work.status)}</span>}
+      {datum("academic.sources.note", work.note)}
       {datum("academic.sources.author", work.author)}
       {datum("academic.sources.originalTitle", work.originalTitle)}
       {datum("academic.sources.edition", work.edition)}
@@ -416,6 +460,7 @@ function Work({ work, locale, t }: { work: ReferenceWork; locale: Locale; t: Tex
       {datum("academic.sources.revision", work.revision)}
       {datum("academic.sources.url", work.url)}
       {work.annexSection && datum("academic.sources.annex", work.annexSection)}
+      {work.inferred && <div className="academic-muted">{t("academic.sources.inferred")}</div>}
       {work.citationCount > 0 ? (
         <details>
           <summary>{t("academic.sources.cited", work.citationCount)}</summary>

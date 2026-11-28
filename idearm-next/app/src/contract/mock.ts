@@ -59,6 +59,7 @@ const project = (root: string): ProjectSummary => ({
   version: "0.1.0",
   targetProfile: "dos-exe-16",
   cpu: "8086",
+  codeMode: 16,
   toolchain: "borland-tasm",
   entry: ENTRY,
   configurations: ["debug", "release"],

@@ -185,6 +185,11 @@
   color: var(--success-fg);
 }
 
+.academic-sources .academic-chip {
+  align-self: flex-start;
+}
+
+.academic-chip.status-outside,
 .academic-chip.status-reserved,
 .academic-chip.status-located,
 .academic-chip.status-pending,

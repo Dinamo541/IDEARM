@@ -1,7 +1,6 @@
 // Workflows that span the store, the editor and the backend. Every backend call in the shell starts here
 // or in a panel, always through `api` and `events`.
-import { bitnessOfProfile } from "../academic/center";
-import { center } from "../academic/store";
+import { center, useAcademic } from "../academic/store";
 import { api, events } from "../contract/api";
 import type { CommandError } from "../contract/generated/CommandError";
 import type { Location } from "../contract/generated/Location";
@@ -379,16 +378,21 @@ async function refreshDebugViews(task: number) {
 // ---- Academic Center ----
 
 /** The architecture of the open project, which the Academic Center is narrowed to when the editor opens it. */
-const projectBitness = () => bitnessOfProfile(get().project?.targetProfile);
+const projectBitness = () => get().project?.codeMode ?? 0;
 
 /**
  * Shows the entry an id, a word of the source or an argument of a diagnostic refers to. The filters of the
- * Academic Center stay when they list the entry and are reset when they hide it (ADR-016).
+ * Academic Center stay when they list the entry and are reset when they hide it (ADR-016). A word nothing
+ * documents is searched for instead, as the Java Academic Center does.
  */
 export async function openKnowledgeEntry(reference: string) {
   try {
-    if (!(await center.open(reference, projectBitness()))) return setStatus("academic.notFound", reference);
     showSideView("academic");
+    if (await center.open(reference, projectBitness())) return;
+    // Another entry asked for meanwhile also ends this one; only a word nothing documents is searched for.
+    if (useAcademic.getState().notFound !== reference) return;
+    setStatus("academic.notFound", reference);
+    await center.searchFor(reference);
   } catch (error) {
     setStatus("status.openFailed", errorMessage(error));
   }
