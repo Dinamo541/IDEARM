@@ -25,21 +25,36 @@ every hit test themselves, so the application's window is never asked about a bu
   menus. wry turns on WebView2's non-client region support (`SetIsNonClientRegionSupportEnabled(true)` in
   `wry-0.57.3/src/webview2/mod.rs`), so WebView2 answers `HTCAPTION` there and Windows itself moves the
   window, maximizes it on a double click, opens the system menu on a right click and offers Aero Snap. No
-  JavaScript takes part. The bar also carries `data-tauri-drag-region`, which is what moves the window on
-  the platforms whose WebView has no `app-region` (Linux, macOS).
+  JavaScript takes part. One mechanism per system: on Windows the bar does not carry Tauri's
+  `data-tauri-drag-region`, because Tauri's own double-click handler could maximize a second time; on the
+  systems whose WebView has no `app-region` (Linux, macOS) that attribute is what moves the window
+  (`dragRegionProps` in `workbench/chrome.ts`). The two were never run together, and the Linux path was not
+  run at all. Menus, the palette, dialogs and their backdrop are `no-drag`, so a click on them over the bar
+  does not move the window.
 - Minimize, maximize or restore and close are buttons of the page that call the window API
-  (`api.windowMinimize`, `windowToggleMaximize`, `windowClose`); the capability file allows exactly those
-  window commands.
+  (`api.windowMinimize`, `windowToggleMaximize`, `windowClose`). `capabilities/default.json` grants, beyond
+  `core:default`: `minimize`, `toggle-maximize` and `close` for those buttons; `is-maximized` and
+  `is-fullscreen` so the bar shows the right button; `set-fullscreen` for the full-screen command; and
+  `start-dragging` with `internal-toggle-maximize`, which Tauri's drag region uses outside Windows.
+  Focus, resize, move and scale changes arrive as events and need no window permission.
 - **Snap Layouts:** `app/src-tauri/src/window_chrome.rs` creates one small native child window and the page
   tells it where its maximize button is (`set_maximize_button_bounds`, physical pixels, each time the
   button may have moved). That child answers `HTMAXBUTTON` and never paints, so the page's button shows
   through it. Because it takes the pointer there, it emits `maximize-button-hover` so the page can show the
   hover, and it maximizes or restores the window on a click with `WM_SYSCOMMAND`. It is written against
   `user32` directly: no crate was added. On other systems the module does nothing.
+- The child is above everything the page draws, so the page takes it away (a rectangle without area) while
+  a dialog, the command palette or a menu is open, and in full screen (`maximizeButtonShown`). In full
+  screen the three window buttons are not shown either: F11 or Ctrl+Alt+F11 leaves it.
+- The place is reported again when the window is resized or moved, when the scale of the window or the
+  `devicePixelRatio` of the page changes, and when the button's box changes; the conversion to physical
+  pixels is `maximizeButtonBounds`, tested at 100 %, 125 % and 150 %.
 - The bar dims while the window is not focused (`onFocusChanged` sets `.workbench.unfocused`).
 - The minimum window size goes from 900 x 600 to 500 x 360, the size ADR-015 chose: Windows only snaps a
   window into a zone it can shrink to. Below 760 px the six menus fold into one and the layout toggles
-  leave the bar.
+  leave the bar. The panes shrink, and then leave, so the editor keeps at least 240 x 120
+  ([ADR-021](ADR-021-vs-code-look.md)); 500 x 360 is the smallest size at which that was computed to hold,
+  with the side bar at 205 px and the panel at 167 px. It was computed and tested as a function, not seen.
 
 Rejected: a third-party plugin for the Snap Layouts (`tauri-plugin-snap-layout`, `tauri-plugin-frame`,
 `tauri-plugin-decorum`): the technique is small enough to own, and the brief forbids new crates that can
@@ -68,7 +83,11 @@ Not proven by a program, so left for the hand check:
 
 - choosing a zone in the flyout and the window landing in it;
 - the same list at 150 % scaling and on the second monitor, and dragging the window from one to the other;
-- the focus dimming as a person sees it, and `Alt+Space` while the caret is in the editor;
+- the focus dimming as a person sees it, and `Alt+Space` while the caret is in the editor (it was proven
+  with the window in the foreground, without knowing where the keyboard focus was);
+- the overlay following the button from one scale to another, the overlay leaving under a dialog, the
+  palette and a menu, and full screen: these were added after the app was stopped and have unit tests only;
+- that a double click on the bar maximizes once and not twice;
 - the spike ran against the bar of wave 2 with the drag region injected as a style sheet. The bar built on
   it afterwards (`TitleBar.tsx`) passes its tests and builds, but the app was stopped by the machine's low
   memory guard before that bar could be driven the same way.
@@ -88,8 +107,8 @@ screen; the hand check below includes that window.
 
 - The shell has Windows-only code with `unsafe` in one file. It depends on `user32` behaviour that Windows
   documents (`WM_NCHITTEST`, `HTMAXBUTTON`), not on WebView2 internals.
-- The page must report the maximize button's place whenever it moves; `TitleBar.tsx` does it on mount, on
-  resize and when the button's box changes.
+- The page must report the maximize button's place whenever it moves or is covered; `TitleBar.tsx` does it
+  as listed above.
 - Closing the window from the bar or with `Alt+F4` does not ask about unsaved documents yet, as before this
   change. The Java product asks; this is listed in `docs/user/workbench-shortcuts.md` as not done.
 - If the hand check fails, the alternatives are: native decorations again with a title bar coloured to the
@@ -115,3 +134,11 @@ Run `pnpm tauri dev` in `idearm-next/app`. Do the list once at 100 % scaling, on
 9. Make the window very wide and about 400 px high, on each monitor: no second "x" beside close and no
    stray line at the right edge.
 10. Make the window narrower than 760 px: the menus fold into one button and every command is still there.
+    Shrink it to its minimum: the editor stays visible and the side bar and the panel shrink or leave.
+11. Open the command palette, a dialog (File, Open Recent) and a menu, each in turn, and rest the pointer
+    where maximize is: no Snap Layouts flyout, and a click there does not maximize. Click the palette's
+    text box and the dimmed area over the bar: the window does not move.
+12. Press F11: the window fills the screen and the three window buttons are gone; resting the pointer at
+    the top right offers nothing. Press F11 again: the buttons return and Snap Layouts works again.
+13. With the window maximized on one monitor, move it to the monitor with the other scale and rest the
+    pointer on maximize: the flyout opens exactly over the button.

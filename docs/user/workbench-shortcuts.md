@@ -139,11 +139,11 @@ hand.
 | Ctrl+Shift+P / F1, Shift+F1 | Done |
 | Ctrl+Shift+B / F7, Shift+F7 | Done |
 | F5, Ctrl+F5, Shift+F5, F9, F10, Shift+F11 | Done |
-| F11 | Done: full screen outside a debug session, Step Into during one |
+| F11 | Done: the key toggles full screen outside a debug session and steps into during one; Run, Step Into only steps |
 | Ctrl+Alt+F11 | Done |
 | Esc to exit full screen | Not done yet: use F11 or Ctrl+Alt+F11 |
 | Ctrl+backtick | Shows the Debug Console today; the terminal takes this binding with roadmap package B |
-| Alt+Space | Done by Windows: the system menu opens (ADR-020) |
+| Alt+Space | Windows' own: the system menu opened in the spike of ADR-020; with the caret in the editor it is still in that ADR's hand check |
 | Win+Z, Win+Left / Win+Right, Win+Up / Win+Down | Windows' own; the window keeps the styles they need (ADR-020), not tried by hand yet |
 | Alt+F4 | Closes the window, but does not ask about unsaved files yet |
 | Ctrl+N | Opens a new untitled file instead of creating one in the explorer |
@@ -152,7 +152,9 @@ hand.
 The title bar of the Rust app is described in
 [ADR-020](../adr/ADR-020-frameless-window-and-integrated-title-bar.md) and its look in
 [ADR-021](../adr/ADR-021-vs-code-look.md). Its window can shrink to 500 x 360; below 760 px wide the six menus
-fold into one. The side bar and the bottom panel do not collapse by themselves in a small window yet.
+fold into one. In a small window the side bar, the debug side bar and the bottom panel shrink so the editor
+keeps at least 240 x 120, and a pane that still does not fit is left out until the window grows; Ctrl+B and
+Ctrl+J keep working.
 
 ## Maintenance and verification
 

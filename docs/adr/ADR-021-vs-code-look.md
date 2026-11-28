@@ -62,13 +62,20 @@ editor `#ffffff`, strips `#e5e5e5`, selected row `#e4e6f1`, Command Center `#f0f
 - **Themes** (`styles/tokens.css`): `dark`, the default, close to Dark Modern; `light`, close to Light
   Modern; `midnight`, IDEARM's own blue-black, which was the only dark theme before. All three keep
   IDEARM's accent `#3976f6` (`#2f6fed` on light) where VS Code uses its blue, and the orange debugging bar.
-  The theme command goes dark, light, Midnight. Every colour of `workbench.css` and `editor.css` is a token,
+  The theme command goes dark, light, Midnight, and the status bar names the one it lands on. Before this
+  change the only dark theme was saved as `dark`; the saved state moves to version 2 and a saved `dark`
+  becomes `midnight` (`migratePersisted` in `state/store.ts`), so whoever used the app keeps the look they
+  had and only a new user starts on the new default. Every colour of `workbench.css` and `editor.css` is a token,
   and each theme defines the same tokens; `styles/tokens.test.ts` fails otherwise.
 - **Fonts:** the UI uses Segoe UI on Windows and the system font elsewhere, so the bundled Inter files are
   removed from the Rust app. The code font stays JetBrains Mono, which is part of IDEARM's look and the
   same on every system; VS Code's default is Consolas.
 - **Focus, hover, selection:** a 1 px focus border in the accent on whatever the keyboard reaches; list rows
   hover in `--hover` and select in `--selection`, neutral as in VS Code.
+- **Small windows** (`fitLayout` in `workbench/chrome.ts`): the side bar, the debug side bar and the panel are
+  given less than they ask for so the editor keeps at least 240 x 120, down to their minimums (170, 240 and
+  100 px); a pane that still does not fit is left out, the side bar before the debug side bar. The saved
+  layout is not changed, so the panes return when the window grows.
 - **Welcome page:** centred by an auto margin instead of by its container, so a window too short for it
   scrolls from the logo down; under 560 px of height the brand shrinks.
 
@@ -90,6 +97,8 @@ editor `#ffffff`, strips `#e5e5e5`, selected row `#e4e6f1`, Command Center `#f0f
   debug side bar.
 - The panel has no terminal toolbar of its own; the terminal is roadmap package B.
 - The first activity icon sits about 2 px lower than VS Code's.
+- The areas are rounded cards 4 px apart, as in the reference captures, where the roadmap says "flat
+  surfaces". This is the owner's to confirm with the screenshots.
 
 ## To capture the screenshots
 
