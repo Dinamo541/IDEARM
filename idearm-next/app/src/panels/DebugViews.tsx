@@ -8,17 +8,27 @@ import type { RegisterState } from "../contract/generated/RegisterState";
 import type { StackFrame } from "../contract/generated/StackFrame";
 import { useT } from "../i18n";
 import { EmptyState } from "../workbench/EmptyState";
-import { FLAG_BITS, flatRowAddress, hex, parseMemoryAddress } from "./debugFormat";
-
-const GENERAL = ["ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "ip", "cs", "ds", "es", "ss"] as const;
+import "./debug.css";
+import {
+  FLAG_BITS,
+  GENERAL_REGISTERS,
+  NO_REGISTER_CHANGES,
+  flatRowAddress,
+  hex,
+  parseMemoryAddress,
+  type RegisterChanges,
+} from "./debugFormat";
 
 export interface RegistersViewProps {
   registers: RegisterState | null;
+  /** What the last stop changed, which is highlighted. */
+  changes?: RegisterChanges;
 }
 
-export function RegistersView({ registers }: RegistersViewProps) {
+export function RegistersView({ registers, changes = NO_REGISTER_CHANGES }: RegistersViewProps) {
   const t = useT();
   if (!registers) return <EmptyState title={t("debugger.idle")} />;
+  const changed = (name: string) => (changes.registers.includes(name) ? "register-changed" : undefined);
   return (
     <>
       <table className="data-table mono">
@@ -30,15 +40,15 @@ export function RegistersView({ registers }: RegistersViewProps) {
           </tr>
         </thead>
         <tbody>
-          {GENERAL.map((name) => (
-            <tr key={name}>
+          {GENERAL_REGISTERS.map((name) => (
+            <tr key={name} className={changed(name)}>
               <td className="register-name">{name.toUpperCase()}</td>
               <td>{hex(registers[name], 4)}</td>
               <td>{registers[name]}</td>
             </tr>
           ))}
           {registers.extended.map(({ name, value }) => (
-            <tr key={name}>
+            <tr key={name} className={changed(name)}>
               <td className="register-name">{name.toUpperCase()}</td>
               <td colSpan={2}>{value}</td>
             </tr>
@@ -50,7 +60,7 @@ export function RegistersView({ registers }: RegistersViewProps) {
         {FLAG_BITS.map(([name, bit]) => {
           const on = (registers.flags >> bit) & 1;
           return (
-            <span key={name} className={`flag${on ? " on" : ""}`}>
+            <span key={name} className={`flag${on ? " on" : ""}${changes.flags.includes(name) ? " register-changed" : ""}`}>
               {name} {on}
             </span>
           );

@@ -1,0 +1,83 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DebugEvent } from "../contract/generated/DebugEvent";
+import type { RegisterState } from "../contract/generated/RegisterState";
+import type { TaskEvent } from "../contract/generated/TaskEvent";
+
+// A backend that answers for a debug session only once it is attached, as the real one does.
+const backend = vi.hoisted(() => ({
+  attached: false,
+  debug: (_message: unknown) => {},
+  asked: [] as string[],
+}));
+
+vi.mock("../editor/models", () => ({ disposeModel: vi.fn(), documentText: vi.fn() }));
+vi.mock("../contract/api", () => {
+  const answer = <T,>(command: string, value: T) => () => {
+    backend.asked.push(command);
+    return backend.attached ? Promise.resolve(value) : Promise.reject({ code: "task.not-debugging", message: "", arguments: [] });
+  };
+  const subscribed = () => Promise.resolve(() => {});
+  return {
+    api: {
+      readFile: () => Promise.reject({ code: "file.missing", message: "", arguments: [] }),
+      debugCapabilities: answer("capabilities", ["step", "memory"]),
+      debugMemoryAddressing: answer("addressing", "flat"),
+      debugStack: answer("stack", [{ offsetFromSp: 0, segment: 0x1014, offset: 0x100, value: 7 }]),
+      debugCallStack: answer("callStack", []),
+      debugDisassemble: answer("disassembly", []),
+    },
+    events: {
+      onBuild: subscribed,
+      onRun: subscribed,
+      onTerminal: subscribed,
+      onDebug: (handler: (message: unknown) => void) => {
+        backend.debug = handler;
+        return subscribed();
+      },
+    },
+  };
+});
+
+import { connectBackendEvents } from "./actions";
+import { useWorkbench } from "./store";
+
+const registers = { ax: 0, flags: 0x0202, extended: [] } as unknown as RegisterState;
+const send = (event: DebugEvent) => backend.debug({ task: 4, event } satisfies TaskEvent<DebugEvent>);
+/** Lets the promises of the handlers settle. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("a debug session that gets attached", () => {
+  beforeEach(() => {
+    backend.attached = false;
+    backend.asked = [];
+    connectBackendEvents();
+    send({ type: "started", projectRoot: "/hello", debugger: "emu8086" });
+  });
+
+  it("is asked what it can do then, and fills the views of a stop that came first", async () => {
+    // The emulator stops on the first line while it is launched: the backend does not know the session yet.
+    send({ type: "paused", file: "src/main.asm", line: 11, registers });
+    await settled();
+    expect(backend.asked).not.toContain("capabilities");
+    expect(useWorkbench.getState().debugViews).toMatchObject({ capabilities: [], memoryAddressing: "segmented", stack: [] });
+
+    backend.attached = true;
+    send({ type: "attached" });
+    await settled();
+
+    const views = useWorkbench.getState().debugViews;
+    expect(views.capabilities).toEqual(["step", "memory"]);
+    expect(views.memoryAddressing).toBe("flat");
+    expect(views.stack).toHaveLength(1);
+  });
+
+  it("does not read the views of a program that is running", async () => {
+    backend.attached = true;
+    send({ type: "attached" });
+    await settled();
+
+    expect(backend.asked.sort()).toEqual(["addressing", "capabilities"]);
+    expect(useWorkbench.getState().debugViews.capabilities).toEqual(["step", "memory"]);
+  });
+});

@@ -19,6 +19,7 @@ use common::run;
 use idearm_application::{CreateProject, ProjectOptions};
 use idearm_domain::debug::{Breakpoint, DebugEvent, DebugLaunchSpec};
 use idearm_domain::execution::{LaunchSpec, SessionState, dosbox};
+use idearm_emu8086::{Emu8086Debugger, SourceMap, StopReason};
 use idearm_domain::port::{
     DebugEnvironmentProvider, DebugEventSink, DebugSession, ExecutionEnvironmentProvider, ProjectRepository,
     ToolRegistry,
@@ -98,6 +99,47 @@ fn packages_hello_world_project_successfully() {
     run(&["clean", project]);
     assert!(!distribution.exists(), "Clean must remove dist/ directory");
     assert!(!hello.join("build").exists(), "Clean must remove build/ directory");
+}
+
+/// The owner's hand check 4 on the real program: a copy of `examples/hello` is built with the
+/// tools of this machine and stepped in the built-in emulator. After `mov dx, OFFSET message`
+/// DX points at the text, whatever offset the linker gave it.
+#[test]
+#[ignore = "needs TASM, TLINK and DOSBox on this machine"]
+fn dx_points_at_the_message_after_it_is_loaded_in_a_built_copy_of_hello() {
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("hello");
+    fs::create_dir_all(root.join("src")).unwrap();
+    for file in ["idearm.toml", "src/main.asm"] {
+        fs::copy(hello_project().join(file), root.join(file)).unwrap();
+    }
+    let built = run(&["build", root.to_str().unwrap(), "--config", "debug"]);
+    assert_eq!(built.code, 0, "Build failed.\n{}{}", built.out, built.err);
+
+    let source = fs::read_to_string(root.join("src/main.asm")).unwrap();
+    let listing: String =
+        fs::read(root.join("build/debug/lst/main.lst")).unwrap().into_iter().map(char::from).collect();
+    let map = SourceMap::parse_listing_with_source("src/main.asm", &listing, &source.lines().collect::<Vec<_>>());
+    let message_line = line_of(&root, "message DB 'Hello from IDEARM!', 13, 10, '$'");
+    let message_offset = map.find_data_offset("src/main.asm", message_line).expect("the listing places message");
+    let program = root.join("build/debug/bin/main.exe");
+    let mut debugger = Emu8086Debugger::launch_file(&program, &[], map, &[], |_| {}).unwrap();
+
+    let load = line_of(&root, "mov dx, OFFSET message");
+    while debugger.location().map(|location| location.line) != Some(load) {
+        assert_eq!(debugger.step_into(), StopReason::Paused);
+    }
+    // DX starts at 0, which is also the offset expected: a value of its own shows the write.
+    debugger.cpu_mut().registers.dx = 0xFFFF;
+    assert_eq!(debugger.step_into(), StopReason::Paused);
+
+    let registers = debugger.registers();
+    assert_eq!(debugger.location().map(|location| location.line), Some(line_of(&root, "mov ah, 09h")));
+    assert_eq!(registers.dx, message_offset);
+    assert_eq!(debugger.read_memory(registers.ds, registers.dx, 5).bytes, b"Hello");
+    assert_eq!(debugger.evaluate_variable("src/main.asm", message_line, 1), Some(u64::from(b'H')));
+    // With this source and TASM/TLINK that offset is 0000h: message opens the data segment.
+    assert_eq!(registers.dx, 0x0000);
 }
 
 /// A DOS program runs in the DOSBox the IDE picks by itself (0.74-3 first) and its

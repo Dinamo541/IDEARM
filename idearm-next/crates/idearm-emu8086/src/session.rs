@@ -20,7 +20,8 @@ use std::time::{Duration, Instant};
 
 use idearm_domain::CodedError;
 use idearm_domain::debug::{
-    Breakpoint, CallFrame, DebugCapability, DebugEvent, DisasmLine, MemoryView, RegisterState, StackFrame,
+    Breakpoint, CallFrame, DebugCapability, DebugEvent, DisasmLine, MemoryAddressing, MemoryView, RegisterState,
+    StackFrame,
 };
 use idearm_domain::execution::{ExitInfo, SessionState};
 use idearm_domain::port::{DebugEventSink, DebugSession};
@@ -203,6 +204,11 @@ impl DebugSession for Emu8086DebugSession {
         self.inspect(Emu8086Debugger::registers).unwrap_or_default()
     }
 
+    /// A real-mode program addresses memory as `segment:offset`.
+    fn memory_addressing(&self) -> MemoryAddressing {
+        MemoryAddressing::Segmented
+    }
+
     fn read_memory(&self, segment: u16, offset: u16, length: usize) -> MemoryView {
         self.inspect(|engine| engine.read_memory(segment, offset, length))
             .unwrap_or_else(|| MemoryView::segmented(segment, offset, vec![0; length]))
@@ -218,6 +224,10 @@ impl DebugSession for Emu8086DebugSession {
 
     fn call_stack(&self, depth: usize) -> Vec<CallFrame> {
         self.inspect(|engine| engine.call_stack(depth)).unwrap_or_default()
+    }
+
+    fn evaluate_variable(&self, file_path: &str, line: u32, byte_size: usize) -> Option<u64> {
+        self.inspect(|engine| engine.evaluate_variable(file_path, line, byte_size)).flatten()
     }
 
     fn evaluate_expression(&self, expression: &str) -> Option<String> {
@@ -289,7 +299,14 @@ fn work(shared: &Shared, queue: Receiver<Command>) {
         if shared.has_ended() {
             continue;
         }
-        if matches!(command, Command::Resume | Command::StepInto | Command::StepOver | Command::StepOut) {
+        // A command that executes one instruction pauses again at once, so it reports no
+        // `Resumed`: Step Into, and a Step Over of anything but a call or an interrupt.
+        let runs_freely = match command {
+            Command::Resume | Command::StepOut => true,
+            Command::StepOver => shared.engine().is_at_call(),
+            _ => false,
+        };
+        if runs_freely {
             (shared.events)(DebugEvent::Resumed);
         }
 

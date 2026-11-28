@@ -55,6 +55,9 @@ pub enum RunEvent {
 #[ts(export)]
 pub enum DebugEvent {
     Started { project_root: String, debugger: String },
+    /// The session exists: from here on the `debug_*` commands answer for the task. A session reports
+    /// its first `Paused` while it is launched, so that one may arrive just before this.
+    Attached,
     Paused { file: String, line: u32, registers: RegisterState },
     Resumed,
     Output { text: String },

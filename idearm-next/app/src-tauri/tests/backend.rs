@@ -156,6 +156,54 @@ END main
     assert!(references.iter().any(|found| found.path == "src/main.asm" && found.line == Some(6)), "{references:?}");
 }
 
+/// The hover of a variable shows its value while the project is debugged: the build, the emulator
+/// session, its data offsets and the hover, end to end on `examples/hello`.
+#[test]
+#[ignore = "needs TASM, TLINK and DOSBox on this machine"]
+fn a_variable_shows_its_value_in_the_hover_while_its_project_is_debugged() {
+    use idearm_contract::MemoryAddressing;
+    use idearm_contract::events::DebugEvent;
+
+    let sandbox = Sandbox::new();
+    let backend = std::sync::Arc::new(sandbox.backend());
+    let source = fs::read_to_string(sandbox.0.join("project/src/main.asm")).unwrap();
+    let document = sandbox.document(&source);
+    let load = source.lines().position(|line| line.trim() == "mov dx, OFFSET message").unwrap();
+    let column = source.lines().nth(load).unwrap().find("message").unwrap() as u32 + 2;
+    let live = |backend: &Backend| {
+        let on_message = TextPosition { line: load as u32 + 1, column };
+        backend.hover(&document, on_message, "en").unwrap().symbol.unwrap().live_value
+    };
+    assert_eq!(live(&backend), None, "nothing is debugged yet");
+
+    let (sender, events) = std::sync::mpsc::channel();
+    let sender = std::sync::Mutex::new(sender);
+    let task = backend.debug_start(sandbox.project(), "debug".into(), move |event| {
+        let _ = sender.lock().unwrap().send(event.event);
+    });
+    let next = |wanted: fn(&DebugEvent) -> bool| loop {
+        match events.recv_timeout(Duration::from_secs(120)).expect("the session goes on") {
+            DebugEvent::Failed { message, diagnostics } => panic!("{message} {diagnostics:?}"),
+            event if wanted(&event) => break,
+            _ => {}
+        }
+    };
+    let next_pause = || next(|event| matches!(event, DebugEvent::Paused { .. }));
+    // The emulator stops on the first line while it is launched; the commands answer once it is attached.
+    next(|event| matches!(event, DebugEvent::Attached));
+
+    // The value is read through DS, as the program itself would read it, so it is the variable's
+    // once the program has loaded its data segment: after `mov ax, @DATA` and `mov ds, ax`.
+    for _ in 0..2 {
+        backend.debug_step_into(task).unwrap();
+        next_pause();
+    }
+    // `message` is a DB: its first byte, the H of "Hello".
+    assert_eq!(live(&backend).as_deref(), Some("48"));
+    assert_eq!(backend.debug_memory_addressing(task).unwrap(), MemoryAddressing::Segmented);
+    backend.stop_task(task).unwrap();
+}
+
 #[test]
 fn the_knowledge_base_is_searched_in_the_language_asked_for() {
     let backend = Sandbox::new().backend();

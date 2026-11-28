@@ -6,8 +6,9 @@
 //! (` 0000  B8 ---- R\t\t    mov ax, @DATA`). Given the source text, each listing line is matched
 //! to the source line it echoes, which is right for both; without it, TASM's own numbers are used.
 //!
-//! Only instructions of a code segment are mapped: data and code segments both start at offset
-//! 0000, and only code offsets are execution addresses.
+//! Instructions of a code segment and data definitions are kept apart: data and code segments
+//! both start at offset 0000, and only code offsets are execution addresses. The data offsets
+//! are where a variable's value is read while the program is stopped.
 
 use std::collections::BTreeMap;
 
@@ -27,9 +28,16 @@ impl SourceLocation {
 /// How far past a mapped instruction an offset still belongs to its line.
 const MAX_FLOOR_DISTANCE: u16 = 16;
 
+/// How many source lines ahead a listing line is looked for. Without a limit, a line the
+/// listing repeats (a macro expansion equal to a later source line) would skip everything in
+/// between.
+const ALIGNMENT_WINDOW: usize = 64;
+
 #[derive(Debug, Clone, Default)]
 pub struct SourceMap {
     by_offset: BTreeMap<u16, SourceLocation>,
+    /// Data definitions and the offset of their first byte in the data segment.
+    data: Vec<(SourceLocation, u16)>,
 }
 
 impl SourceMap {
@@ -43,6 +51,16 @@ impl SourceMap {
         self.by_offset.entry(offset).or_insert_with(|| SourceLocation::new(file, line));
     }
 
+    /// Maps the data defined on a source line to its offset in the data segment. The first
+    /// mapping of a line stays: a long definition continues on further listing lines.
+    pub fn add_data_mapping(&mut self, file: &str, line: u32, offset: u16) {
+        let location = SourceLocation::new(file, line);
+        if !self.data.iter().any(|(known, _)| *known == location) {
+            self.data.push((location, offset));
+        }
+    }
+
+    /// Whether no instruction is mapped.
     pub fn is_empty(&self) -> bool {
         self.by_offset.is_empty()
     }
@@ -54,6 +72,15 @@ impl SourceMap {
             .iter()
             .find(|(_, location)| location.line == line && same_file(&location.file, file))
             .map(|(&offset, _)| offset)
+    }
+
+    /// The data-segment offset of the variable defined on `line` of `file`, matched as
+    /// [`Self::find_offset`] matches files. A line that defines no data has none.
+    pub fn find_data_offset(&self, file: &str, line: u32) -> Option<u16> {
+        self.data
+            .iter()
+            .find(|(location, _)| location.line == line && same_file(&location.file, file))
+            .map(|&(_, offset)| offset)
     }
 
     /// The source line of the instruction at `offset`, or of the closest one before it: an
@@ -127,7 +154,8 @@ fn parse(file: &str, listing: &str, source: Option<&[String]>) -> SourceMap {
         let source_line = match source {
             Some(source) => {
                 let text = collapse_whitespace(line.text);
-                source[next_source_line..].iter().position(|candidate| *candidate == text).map(|found| {
+                let window = &source[next_source_line..source.len().min(next_source_line + ALIGNMENT_WINDOW)];
+                window.iter().position(|candidate| *candidate == text).map(|found| {
                     next_source_line += found + 1;
                     next_source_line as u32
                 })
@@ -139,8 +167,12 @@ fn parse(file: &str, listing: &str, source: Option<&[String]>) -> SourceMap {
             in_code = code;
             continue;
         }
-        if let (true, true, Some(offset), Some(source_line)) = (in_code, line.has_bytes, line.offset, source_line) {
-            map.add_mapping(file, source_line, offset);
+        if let (true, Some(offset), Some(source_line)) = (line.has_bytes, line.offset, source_line) {
+            if in_code {
+                map.add_mapping(file, source_line, offset);
+            } else {
+                map.add_data_mapping(file, source_line, offset);
+            }
         }
     }
     map
@@ -213,6 +245,10 @@ fn is_upper_hex(byte: u8) -> bool {
 ///
 /// Byte groups sit one space apart, one or two spaces after the offset. A wider gap ends the
 /// column, except in front of the group TASM marks with `+` when the bytes overflow it.
+///
+/// Repeated data has its own shapes. TASM writes `0A*(00)`, nested as `02*(03*(07))` and with
+/// spaces between several values, `02*(01 02)`. MASM writes the count and `[`, `000A [`, and
+/// the values on the lines below.
 fn bytes_and_text(rest: &str) -> (bool, &str) {
     let mut has_bytes = false;
     let mut position = 0;
@@ -220,7 +256,8 @@ fn bytes_and_text(rest: &str) -> (bool, &str) {
         let remaining = &rest[position..];
         let gap = remaining.len() - remaining.trim_start().len();
         let token_start = position + gap;
-        let token_length = rest[token_start..].find([' ', '\t']).unwrap_or(rest.len() - token_start);
+        let token_length = repeat_length(&rest[token_start..])
+            .unwrap_or_else(|| rest[token_start..].find([' ', '\t']).unwrap_or(rest.len() - token_start));
         if token_length == 0 {
             return (has_bytes, "");
         }
@@ -230,7 +267,7 @@ fn bytes_and_text(rest: &str) -> (bool, &str) {
         let accepted = if !has_bytes {
             (gap == " " || gap == "  ") && is_byte_group(token)
         } else if gap == " " {
-            is_byte_group(token) || matches!(token, "R" | "E")
+            is_byte_group(token) || matches!(token, "R" | "E" | "[")
         } else {
             token.ends_with('+') && is_byte_group(token)
         };
@@ -242,11 +279,39 @@ fn bytes_and_text(rest: &str) -> (bool, &str) {
     }
 }
 
-/// A group of the bytes column: hexadecimal digits, or `----` for a segment the linker fills
-/// in, with an optional relocation, continuation or segment-prefix marker.
+/// The length of the TASM repeat group `text` starts with, such as `02*(01 02)`: a count, `*`
+/// and the repeated groups in parentheses, which may nest and hold spaces.
+fn repeat_length(text: &str) -> Option<usize> {
+    let count = text.bytes().take_while(|&byte| is_upper_hex(byte)).count();
+    if count < 2 || !text[count..].starts_with("*(") {
+        return None;
+    }
+    let mut depth = 0;
+    for (index, byte) in text.bytes().enumerate().skip(count + 1) {
+        match byte {
+            b'(' => depth += 1,
+            b')' if depth == 1 => return Some(index + 1),
+            b')' => depth -= 1,
+            b' ' | b'*' | b'?' => {}
+            _ if is_upper_hex(byte) => {}
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// A group of the bytes column: hexadecimal digits, `??` for data without a value, `----` for
+/// a segment the linker fills in, or a TASM repeat group; with an optional relocation,
+/// continuation or segment-prefix marker.
 fn is_byte_group(token: &str) -> bool {
     let digits = token.strip_suffix(['s', 'r', 'e', '+', ':']).unwrap_or(token);
-    digits == "----" || (digits.len() >= 2 && digits.len().is_multiple_of(2) && digits.bytes().all(is_upper_hex))
+    let even_run_of = |accepted: fn(u8) -> bool| {
+        digits.len() >= 2 && digits.len().is_multiple_of(2) && digits.bytes().all(accepted)
+    };
+    digits == "----"
+        || even_run_of(is_upper_hex)
+        || even_run_of(|byte| byte == b'?')
+        || repeat_length(token) == Some(token.len())
 }
 
 /// Whether a statement opens or closes a segment: `Some(true)` when what follows is code,
