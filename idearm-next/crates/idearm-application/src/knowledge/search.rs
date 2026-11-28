@@ -1,5 +1,5 @@
 //! Search across every kind of entity of the knowledge corpus: instructions, registers and flags, syntax,
-//! interrupt services and concepts.
+//! interrupt services, CPU exceptions, concepts and learning paths.
 //!
 //! A query matches names, aliases and texts without regard to case or accents; punctuation such as `:` and `[`
 //! is searched as written, and a few everyday words (`carry`, `pila`, `dos puntos`) find what they mean.
@@ -8,7 +8,8 @@ use std::cmp::Reverse;
 
 use idearm_language::Language;
 use idearm_language::knowledge::{
-    ArchitectureBitness, ConceptEntry, Corpus, Dialect, InstructionEntry, RegisterEntry, ServiceEntry, SyntaxItem,
+    ArchitectureBitness, ConceptEntry, Corpus, Dialect, InstructionEntry, LearningPathEntry, RegisterEntry,
+    ServiceEntry, SyntaxItem, VectorStatus,
 };
 use unicode_normalization::UnicodeNormalization;
 
@@ -19,10 +20,28 @@ pub enum KnowledgeEntityKind {
     Register,
     Syntax,
     Service,
+    /// A service the CPU itself raises, such as the divide error.
+    Exception,
     Concept,
+    Path,
 }
 
 impl KnowledgeEntityKind {
+    pub const ALL: &'static [KnowledgeEntityKind] = &[
+        Self::Instruction,
+        Self::Register,
+        Self::Syntax,
+        Self::Service,
+        Self::Exception,
+        Self::Concept,
+        Self::Path,
+    ];
+
+    /// The kind with this [`id`](Self::id).
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|kind| kind.id() == id)
+    }
+
     /// A stable name of the kind, for a front end to tell kinds apart.
     pub fn id(self) -> &'static str {
         match self {
@@ -30,7 +49,9 @@ impl KnowledgeEntityKind {
             Self::Register => "register",
             Self::Syntax => "syntax",
             Self::Service => "service",
+            Self::Exception => "exception",
             Self::Concept => "concept",
+            Self::Path => "path",
         }
     }
 
@@ -40,7 +61,9 @@ impl KnowledgeEntityKind {
             Self::Register => language.pick("Register / Flag", "Registro / Bandera"),
             Self::Syntax => language.pick("Syntax & Punctuation", "Sintaxis y Signos"),
             Self::Service => language.pick("Interrupt Service", "Servicio de Interrupción"),
+            Self::Exception => language.pick("CPU Exception", "Excepción de CPU"),
             Self::Concept => language.pick("Concept", "Concepto"),
+            Self::Path => language.pick("Learning Path", "Ruta de aprendizaje"),
         }
     }
 }
@@ -53,6 +76,35 @@ pub enum KnowledgeEntity<'a> {
     Syntax(&'a SyntaxItem),
     Service(&'a ServiceEntry),
     Concept(&'a ConceptEntry),
+    Path(&'a LearningPathEntry),
+}
+
+impl<'a> KnowledgeEntity<'a> {
+    pub fn kind(self) -> KnowledgeEntityKind {
+        match self {
+            Self::Instruction(_) => KnowledgeEntityKind::Instruction,
+            Self::Register(_) => KnowledgeEntityKind::Register,
+            Self::Syntax(_) => KnowledgeEntityKind::Syntax,
+            Self::Service(service) if service.vector_status == VectorStatus::ArchitecturalCpu => {
+                KnowledgeEntityKind::Exception
+            }
+            Self::Service(_) => KnowledgeEntityKind::Service,
+            Self::Concept(_) => KnowledgeEntityKind::Concept,
+            Self::Path(_) => KnowledgeEntityKind::Path,
+        }
+    }
+
+    /// The id the corpus gives the entity.
+    pub fn id(self) -> &'a str {
+        match self {
+            Self::Instruction(instruction) => &instruction.id,
+            Self::Register(register) => &register.id,
+            Self::Syntax(item) => &item.id,
+            Self::Service(service) => &service.id,
+            Self::Concept(concept) => &concept.id,
+            Self::Path(path) => &path.id,
+        }
+    }
 }
 
 /// One matched entity. A higher score is a better match.
@@ -61,6 +113,9 @@ pub struct KnowledgeSearchResult<'a> {
     pub id: String,
     pub title: String,
     pub subtitle: String,
+    /// A code the front end titles after the subtitle, such as `vectorStatus.DOS_KERNEL` or `level.BASIC`:
+    /// what places the entity in its layer and has no text in the corpus.
+    pub subtitle_code: Option<String>,
     pub summary: String,
     pub entity: KnowledgeEntity<'a>,
     pub score: u32,
@@ -68,13 +123,7 @@ pub struct KnowledgeSearchResult<'a> {
 
 impl KnowledgeSearchResult<'_> {
     pub fn kind(&self) -> KnowledgeEntityKind {
-        match self.entity {
-            KnowledgeEntity::Instruction(_) => KnowledgeEntityKind::Instruction,
-            KnowledgeEntity::Register(_) => KnowledgeEntityKind::Register,
-            KnowledgeEntity::Syntax(_) => KnowledgeEntityKind::Syntax,
-            KnowledgeEntity::Service(_) => KnowledgeEntityKind::Service,
-            KnowledgeEntity::Concept(_) => KnowledgeEntityKind::Concept,
-        }
+        self.entity.kind()
     }
 }
 
@@ -106,6 +155,7 @@ pub fn search<'a>(
     search_syntax_items(corpus, &query, &mut items);
     search_services(corpus, &query, &mut items);
     search_concepts(corpus, &query, &mut items);
+    search_learning_paths(corpus, &query, &mut items);
     best_first(&mut items);
 
     // The items are in order, so splitting them by kind keeps each group in order.
@@ -215,7 +265,8 @@ fn search_syntax_items<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Ve
         found.push(KnowledgeSearchResult {
             id: item.id.clone(),
             title: item.token.clone(),
-            subtitle: item.syntax_class.name().to_owned(),
+            subtitle: item.syntax_class.display_name(query.language).to_owned(),
+            subtitle_code: None,
             summary: summary.to_owned(),
             entity: KnowledgeEntity::Syntax(item),
             score,
@@ -235,7 +286,7 @@ fn search_registers<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<K
         }
         let name = register.name.as_str();
         let summary = corpus.localize(&register.conventional_use, query.language);
-        let mut subtitle = register.group.description().to_owned();
+        let mut subtitle = register.group.display_name(query.language).to_owned();
         let mut score = if query.equals(name) {
             100
         } else if query.starts(name) {
@@ -248,14 +299,16 @@ fn search_registers<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<K
         for view in &register.views {
             if query.equals(&view.name) {
                 score = score.max(95);
-                subtitle = format!("{} ({}b sub-register of {name})", view.name, view.size_bits);
+                let part = query.language.pick("bits, part of", "bits, parte de");
+                subtitle = format!("{} ({} {part} {name})", view.name, view.size_bits);
             }
         }
         // A flag of the register, such as CF.
         for field in &register.fields {
             if query.equals(&field.name) || query.equals(&field.id) {
                 score = score.max(95);
-                subtitle = format!("Flag {} ({})", field.name, corpus.localize(&field.meaning, query.language));
+                let flag = query.language.pick("Flag", "Bandera");
+                subtitle = format!("{flag} {} ({})", field.name, corpus.localize(&field.meaning, query.language));
             }
             if carry && (field.name.eq_ignore_ascii_case("CF") || field.id.to_lowercase().contains("cf")) {
                 score = score.max(95);
@@ -282,6 +335,7 @@ fn search_registers<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<K
                 id: register.id.clone(),
                 title: register.name.clone(),
                 subtitle,
+                subtitle_code: None,
                 summary: summary.to_owned(),
                 entity: KnowledgeEntity::Register(register),
                 score,
@@ -346,6 +400,7 @@ fn search_instructions<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Ve
                 id: instruction.id.clone(),
                 title: instruction.mnemonic.clone(),
                 subtitle,
+                subtitle_code: None,
                 summary: summary.to_owned(),
                 entity: KnowledgeEntity::Instruction(instruction),
                 score,
@@ -355,14 +410,15 @@ fn search_instructions<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Ve
 }
 
 fn search_services<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<KnowledgeSearchResult<'a>>) {
-    if query.bitness == ArchitectureBitness::Bits64 {
-        // Real-mode DOS and BIOS interrupt services do not exist in 64-bit long mode.
-        return;
-    }
     let has = |text: &str| query.normalized.contains(text);
     let int_21h = has("21h") || has("int 21") || has("int21") || ((has("interrupcion") || has("interrupt")) && has("21"));
 
     for service in corpus.services() {
+        // Real-mode DOS and BIOS interrupt services do not exist in 64-bit long mode; the exceptions the CPU
+        // raises do. The Java search hides both.
+        if query.bitness == ArchitectureBitness::Bits64 && service.vector_status != VectorStatus::ArchitecturalCpu {
+            continue;
+        }
         let summary = query.language.pick(&service.summary_en, &service.summary_es);
         let description = query.language.pick(&service.description_en, &service.description_es);
         let selector = service.selector.value.as_str();
@@ -382,8 +438,9 @@ fn search_services<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<Kn
         };
         found.push(KnowledgeSearchResult {
             id: service.id.clone(),
-            title: super::entry::service_title(&service.vector, selector),
-            subtitle: format!("{} {}", service.environment, service.vector_status.description()),
+            title: super::entry::service_title(service),
+            subtitle: service.environment.clone(),
+            subtitle_code: Some(format!("vectorStatus.{}", service.vector_status.name())),
             summary: summary.to_owned(),
             entity: KnowledgeEntity::Service(service),
             score,
@@ -410,9 +467,36 @@ fn search_concepts<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<Kn
         found.push(KnowledgeSearchResult {
             id: concept.id.clone(),
             title: title.to_owned(),
-            subtitle: concept.category.clone(),
+            subtitle: String::new(),
+            subtitle_code: Some(format!("topic.{}", concept.category)),
             summary: summary.to_owned(),
             entity: KnowledgeEntity::Concept(concept),
+            score,
+        });
+    }
+}
+
+/// Learning paths are not searched by the Java product; a path is found by its title or its objective.
+fn search_learning_paths<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<KnowledgeSearchResult<'a>>) {
+    for path in corpus.learning_paths() {
+        let title = query.language.pick(&path.title_en, &path.title_es);
+        let objective = query.language.pick(&path.objective_en, &path.objective_es);
+        let score = if normalize(title) == query.normalized {
+            95
+        } else if query.appears_in(title) {
+            75
+        } else if query.appears_in(objective) {
+            50
+        } else {
+            continue;
+        };
+        found.push(KnowledgeSearchResult {
+            id: path.id.clone(),
+            title: title.to_owned(),
+            subtitle: String::new(),
+            subtitle_code: Some(format!("level.{}", path.level.name())),
+            summary: objective.to_owned(),
+            entity: KnowledgeEntity::Path(path),
             score,
         });
     }
@@ -503,6 +587,58 @@ mod tests {
         assert!(!flat.is_empty());
         assert!(flat.windows(2).all(|pair| pair[0].score >= pair[1].score));
         assert!(search(corpus, "  ", Language::English, ArchitectureBitness::All, Dialect::Common).is_empty());
+    }
+
+    #[test]
+    fn a_cpu_exception_is_found_as_an_exception_and_a_dos_function_as_a_service() {
+        let found = groups("divide error", Language::English);
+        assert!(of_kind(&found, KnowledgeEntityKind::Exception).iter().any(|item| item.id == "cpu.exc.00h"));
+
+        let dos = groups("interrupt 21h", Language::English);
+        assert!(of_kind(&dos, KnowledgeEntityKind::Exception).is_empty());
+        assert!(!of_kind(&dos, KnowledgeEntityKind::Service).is_empty());
+    }
+
+    // Not as Java: its search hides every interrupt service in 64 bits, CPU exceptions included.
+    #[test]
+    fn long_mode_hides_the_dos_and_bios_services_and_keeps_the_cpu_exceptions() {
+        let corpus = Corpus::get();
+        let long = |query| search_flat(corpus, query, Language::English, ArchitectureBitness::Bits64, Dialect::Common);
+
+        assert!(long("divide error").iter().any(|item| item.id == "cpu.exc.00h"));
+        assert!(long("interrupt 21h").iter().all(|item| item.kind() != KnowledgeEntityKind::Service));
+    }
+
+    #[test]
+    fn what_places_a_result_in_its_layer_is_a_text_in_the_language_asked_for_or_a_code() {
+        let corpus = Corpus::get();
+        let find = |query, language| search_flat(corpus, query, language, ArchitectureBitness::All, Dialect::Common);
+
+        let ah = find("ah", Language::Spanish).into_iter().find(|item| item.title == "AX").expect("AX");
+        assert!(ah.subtitle.contains("parte de AX"), "{}", ah.subtitle);
+        let offset = find("offset", Language::Spanish).into_iter().find(|item| item.title == "OFFSET").expect("OFFSET");
+        assert_eq!(offset.subtitle, "Operador");
+        let dos = find("interrupt 21h", Language::Spanish).into_iter().find(|item| item.id == "dos.int21.09h").unwrap();
+        assert_eq!((dos.subtitle.as_str(), dos.subtitle_code.as_deref()), ("DOS", Some("vectorStatus.DOS_KERNEL")));
+        let path = find("leer una instrucción", Language::Spanish).remove(0);
+        assert_eq!((path.subtitle.as_str(), path.subtitle_code.as_deref()), ("", Some("level.BASIC")));
+    }
+
+    #[test]
+    fn a_learning_path_is_found_by_its_title_in_the_language_asked_for() {
+        let english = groups("reading an instruction", Language::English);
+        assert_eq!(of_kind(&english, KnowledgeEntityKind::Path)[0].id, "path.r1.read_instruction");
+
+        let spanish = groups("leer una instrucción", Language::Spanish);
+        assert_eq!(of_kind(&spanish, KnowledgeEntityKind::Path)[0].title, "Leer una instrucción");
+    }
+
+    #[test]
+    fn every_kind_has_an_id_that_names_it_back() {
+        for kind in KnowledgeEntityKind::ALL {
+            assert_eq!(KnowledgeEntityKind::from_id(kind.id()), Some(*kind));
+            assert!(!kind.label(Language::Spanish).is_empty());
+        }
     }
 
     #[test]

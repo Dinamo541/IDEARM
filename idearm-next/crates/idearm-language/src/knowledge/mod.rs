@@ -8,6 +8,7 @@ mod corpus;
 mod coverage;
 mod diagrams;
 mod loader;
+mod sources;
 mod types;
 mod views;
 
@@ -20,5 +21,6 @@ pub use corpus::Corpus;
 pub use coverage::{CoverageSummary, FamilyStats, calculate_summary, determine_treatment_level, generate_markdown};
 pub use diagrams::{render_register_hierarchy, render_segmentation_20_bit, render_stack_frame};
 pub use loader::{CorpusError, embedded_resources};
+pub use sources::{ANNEX_WORKS, AnnexWork, Citation, ReferenceWork, SourceStatus, corpus_citations, reference_works};
 pub use types::*;
 pub use views::{AnalysisView, Candidate, CompletionView, DebugView, HoverResult, HoverView, ReferenceView};

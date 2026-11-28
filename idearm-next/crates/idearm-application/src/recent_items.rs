@@ -2,8 +2,9 @@
 //! and at most twenty of each kind so files never push projects out.
 
 use std::io;
+use std::path::Path;
 
-use idearm_domain::model::RecentItem;
+use idearm_domain::model::{RecentItem, RecentKind};
 use idearm_domain::port::RecentItemsStore;
 
 pub const LIMIT_PER_KIND: usize = 20;
@@ -28,6 +29,13 @@ impl<'a> ManageRecentItems<'a> {
         let items = remember(&self.store.load().unwrap_or_default(), opened);
         self.store.save(&items)?;
         Ok(items)
+    }
+
+    /// Remembers a file the editor opened: every one, inside a project or on its own, as the Java product does.
+    /// A file of a project is named relative to it, and is kept by its place on disk.
+    pub fn add_file(&self, project_root: Option<&Path>, path: &str) -> io::Result<Vec<RecentItem>> {
+        let place = project_root.map_or_else(|| Path::new(path).to_path_buf(), |root| root.join(path));
+        self.add(RecentItem::new(RecentKind::File, place))
     }
 
     pub fn clear(&self) -> io::Result<()> {
@@ -56,11 +64,9 @@ pub fn remember(items: &[RecentItem], opened: RecentItem) -> Vec<RecentItem> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
     use std::sync::Mutex;
 
     use super::*;
-    use idearm_domain::model::RecentKind;
 
     /// A store in memory; `None` stands for a history that cannot be read.
     struct MemoryStore(Mutex<Option<Vec<RecentItem>>>);
@@ -99,6 +105,24 @@ mod tests {
         assert!(recent.list().is_err());
         assert_eq!(recent.add(file("one.asm")).unwrap(), [file("one.asm")]);
         assert_eq!(recent.list().unwrap(), [file("one.asm")]);
+    }
+
+    #[test]
+    fn every_opened_file_is_remembered_whether_it_belongs_to_a_project_or_not() {
+        let store = MemoryStore(Mutex::new(Some(Vec::new())));
+        let recent = ManageRecentItems::new(&store);
+        let project = Path::new("course").join("hello");
+
+        recent.add(RecentItem::new(RecentKind::Project, &project)).unwrap();
+        recent.add_file(Some(&project), "src/main.asm").unwrap();
+        recent.add_file(Some(&project), "src/macros.inc").unwrap();
+        let after = recent.add_file(None, "loose.asm").unwrap();
+
+        let in_project = |name: &str| RecentItem::new(RecentKind::File, project.join("src").join(name));
+        assert_eq!(
+            after,
+            [file("loose.asm"), in_project("macros.inc"), in_project("main.asm"), RecentItem::new(RecentKind::Project, &project)]
+        );
     }
 
     fn file(name: &str) -> RecentItem {

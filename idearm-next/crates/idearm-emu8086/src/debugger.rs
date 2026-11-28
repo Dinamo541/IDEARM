@@ -363,6 +363,24 @@ impl Emu8086Debugger {
         watch::evaluate(expression, &self.cpu.registers, &self.cpu.memory)
     }
 
+    /// The value of the variable defined on a source line, read through DS as one or two
+    /// bytes. `None` for a line that defines no data and for any other size.
+    pub fn evaluate_variable(&self, file: &str, line: u32, byte_size: usize) -> Option<u64> {
+        let offset = self.source_map.find_data_offset(file, line)?;
+        let ds = self.cpu.registers.ds;
+        match byte_size {
+            1 => Some(u64::from(self.cpu.memory.read8(ds, offset))),
+            2 => Some(u64::from(self.cpu.memory.read16(ds, offset))),
+            _ => None,
+        }
+    }
+
+    /// Whether the instruction at `CS:IP` is a call or a software interrupt, which Step Over
+    /// runs to its return instead of executing one instruction.
+    pub fn is_at_call(&self) -> bool {
+        call_length(&self.cpu.memory, self.cpu.registers.cs, self.cpu.registers.ip).is_some()
+    }
+
     /// The tail of everything the program printed.
     pub fn captured_output(&self) -> &str {
         self.dos.captured_output()

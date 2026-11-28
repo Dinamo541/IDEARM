@@ -3,6 +3,7 @@
 // outside Tauri in development; it is never part of a production build.
 import type { UnlistenFn } from "@tauri-apps/api/event";
 
+import { MOCK_KNOWLEDGE, mockKnowledgeApi } from "../academic/mockKnowledge";
 import type { Api, Events } from "./api";
 import type { Breakpoint } from "./generated/Breakpoint";
 import type { BuildEvent } from "./generated/BuildEvent";
@@ -12,13 +13,14 @@ import type { DebugEvent } from "./generated/DebugEvent";
 import type { Diagnostic } from "./generated/Diagnostic";
 import type { DocumentRef } from "./generated/DocumentRef";
 import type { HoverInfo } from "./generated/HoverInfo";
-import type { KnowledgeEntry } from "./generated/KnowledgeEntry";
-import type { KnowledgeSearchResult } from "./generated/KnowledgeSearchResult";
 import type { OutlineItem } from "./generated/OutlineItem";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
 import type { RegisterState } from "./generated/RegisterState";
+import type { RunCandidate } from "./generated/RunCandidate";
+import type { RunChoice } from "./generated/RunChoice";
 import type { RunEvent } from "./generated/RunEvent";
+import type { RunTarget } from "./generated/RunTarget";
 import type { TaskEvent } from "./generated/TaskEvent";
 import type { TaskId } from "./generated/TaskId";
 import type { TerminalId } from "./generated/TerminalId";
@@ -50,6 +52,8 @@ END main
 
 const files = new Map<string, string>([
   [ENTRY, MAIN_ASM],
+  ["loose/unsure.asm", "; unsure.asm - nothing here tells 32 bits from 64\nglobal main\nsection .text\nmain:\n    xor eax, eax\n    ret\n"],
+  ["loose/hello.asm", MAIN_ASM],
   ["src/macros.inc", "; macros.inc - shared macros\nprint MACRO text\n    mov dx, OFFSET text\n    mov ah, 09h\n    int 21h\nENDM\n"],
   ["idearm.toml", '[project]\nname = "HELLO"\nversion = "0.1.0"\n\n[target]\nprofile = "dos-exe-16"\ncpu = "8086"\n\n[toolchain]\nid = "borland-tasm"\n'],
 ]);
@@ -60,6 +64,7 @@ const project = (root: string): ProjectSummary => ({
   version: "0.1.0",
   targetProfile: "dos-exe-16",
   cpu: "8086",
+  codeMode: 16,
   toolchain: "borland-tasm",
   entry: ENTRY,
   configurations: ["debug", "release"],
@@ -156,7 +161,7 @@ function complete(document: DocumentRef, position: TextPosition): CompletionItem
 function hover(document: DocumentRef, position: TextPosition): HoverInfo | null {
   const word = wordAt(document.text, position).toLowerCase();
   const base = { syntax: null, description: null, flagsTable: null, example: null, number: null, symbol: null, knowledgeId: null, secondary: null };
-  const knowledgeId = KNOWLEDGE.find((entry) => entry.title.toLowerCase() === word)?.id ?? null;
+  const knowledgeId = MOCK_KNOWLEDGE.find((entry) => entry.title.toLowerCase() === word)?.id ?? null;
   const note = INSTRUCTION_NOTES[word];
   if (note) return { ...base, title: word.toUpperCase(), syntax: note[0], description: note[1], kind: "instruction", knowledgeId };
   if (REGISTER_NAMES.includes(word)) return { ...base, title: word.toUpperCase(), description: "16-bit 8086 register.", kind: "register", knowledgeId };
@@ -181,33 +186,13 @@ function outline(document: DocumentRef): OutlineItem[] {
           : label
             ? [label[1], "label"]
             : null;
-    if (found) items.push({ name: found[0], kind: found[1], line: index + 1, column: line.search(/\S/) + 1, children: [] });
+    if (found) items.push({ name: found[0], kind: found[1], line: index + 1, column: line.search(/\S/) + 1, endLine: index + 1, children: [] });
+    // A procedure ends at its ENDP.
+    const end = line.match(/^\s*(\w+)\s+ENDP\b/i);
+    const opened = end && items.find((item) => item.kind === "procedure" && item.name === end[1]);
+    if (opened) opened.endLine = index + 1;
   });
   return items;
-}
-
-const KNOWLEDGE: KnowledgeSearchResult[] = [
-  { id: "instruction.mov", title: "MOV", subtitle: "Data transfer", kind: "instruction", summary: "Copies the source operand into the destination.", score: 1 },
-  { id: "instruction.int", title: "INT", subtitle: "Interrupts", kind: "instruction", summary: "Calls an interrupt handler.", score: 1 },
-  { id: "register.ax", title: "AX", subtitle: "General purpose", kind: "register", summary: "Accumulator; AH and AL are its halves.", score: 1 },
-  { id: "directive.model", title: ".MODEL", subtitle: "Simplified segments", kind: "directive", summary: "Selects the memory model of the program.", score: 1 },
-  { id: "concept.segmentation", title: "Segmentation", subtitle: "Real mode", kind: "concept", summary: "An address is a segment and an offset.", score: 1 },
-];
-
-function knowledgeEntry(reference: string): KnowledgeEntry | null {
-  const wanted = reference.trim().toLowerCase();
-  const found = KNOWLEDGE.find((entry) => entry.id === wanted || entry.title.toLowerCase() === wanted);
-  if (!found) return null;
-  const note = INSTRUCTION_NOTES[found.title.toLowerCase()];
-  return {
-    id: found.id,
-    title: found.title,
-    subtitle: found.subtitle,
-    kind: found.kind,
-    summary: found.summary,
-    sections: note ? [{ title: "Syntax", text: note[0], code: true }, { title: "Description", text: note[1], code: false }] : [],
-    related: KNOWLEDGE.filter((entry) => entry.kind === found.kind && entry.id !== found.id).map(({ id, title }) => ({ id, title })),
-  };
 }
 
 // ---- Recent items: most recent first, without repeats, at most twenty of each kind ----
@@ -288,11 +273,50 @@ function resume(next: (step: number) => number) {
   later(() => pauseAt(target), 150);
 }
 
+/** One instruction: the program pauses again at once, so no `resumed` is reported, as the real sessions do. */
+function step() {
+  if (session) pauseAt(session.step + 1);
+}
+
 function nextBreakpoint(step: number): number {
   const index = EXECUTABLE_LINES.findIndex(
     (line, at) => at > step && breakpoints.some((point) => point.enabled && point.path === ENTRY && point.line === line),
   );
   return index < 0 ? EXECUTABLE_LINES.length : index;
+}
+
+// ---- One-click Run of a file opened on its own: `loose/unsure.asm` does not say what it is for ----
+
+const LOOSE_CANDIDATES: RunCandidate[] = [
+  { toolchain: "nasm", targetProfile: "win-pe64-console", cpu: "x86-64", bits: 64, installed: true },
+  { toolchain: "nasm", targetProfile: "win-pe32-console", cpu: "80386", bits: 32, installed: true },
+];
+const DOS_CANDIDATE: RunCandidate = { toolchain: "borland-tasm", targetProfile: "dos-exe-16", cpu: "8086", bits: 16, installed: true };
+
+/** The answers the user gave, by file. */
+const rememberedChoices = new Map<string, RunCandidate>();
+
+const folderOf = (path: string) => path.split(/[\\/]/).slice(0, -1).join("/");
+
+function runTarget(path: string): RunTarget {
+  const folder = folderOf(path);
+  const entry = path.slice(folder.length).replace(/^[\\/]/, "");
+  const implicit = { kind: "implicit" as const, folder, entry, starts: true, modules: [], separatePrograms: [] };
+  if (/^\s*section\b/im.test(files.get(path) ?? "")) {
+    const chosen = rememberedChoices.get(path) ?? null;
+    const reasons = [{ code: "directives", arguments: ["nasm", "SECTION"] }, { code: "target-unknown", arguments: [] }];
+    return { ...implicit, chosen, remembered: chosen !== null, candidates: LOOSE_CANDIDATES, reasons };
+  }
+  const reasons = [{ code: "common-syntax", arguments: ["borland-tasm, microsoft-masm"] }];
+  return { ...implicit, chosen: DOS_CANDIDATE, remembered: false, candidates: [DOS_CANDIDATE], reasons };
+}
+
+/** Starts a task of a loose file, unless the user still has to say how to build it. */
+function looseTask(path: string, choice: RunChoice | null, start: (folder: string) => Promise<TaskId>): Promise<TaskId> {
+  const target = runTarget(path);
+  const undecided = target.kind === "implicit" && target.chosen === null && choice === null;
+  if (undecided) return reject("run.implicit.undecided", `Choose how to build ${path}.`);
+  return start(folderOf(path));
 }
 
 // ---- The API ----
@@ -305,6 +329,13 @@ export const mockApi: Api = {
   pickFile: () => reject("dialog.unavailable", "Native dialogs need the desktop app"),
   pickSavePath: () => reject("dialog.unavailable", "Native dialogs need the desktop app"),
   toggleFullScreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
+  // A browser tab has no window of its own to command.
+  windowMinimize: () => Promise.resolve(),
+  windowToggleMaximize: () => Promise.resolve(),
+  windowClose: () => Promise.resolve(),
+  windowIsMaximized: () => Promise.resolve(false),
+  windowIsFullScreen: () => Promise.resolve(document.fullscreenElement !== null),
+  setMaximizeButtonBounds: () => Promise.resolve(),
 
   openProject: (root) => Promise.resolve(project(root)),
   listDirectory: (_projectRoot, path) => {
@@ -323,9 +354,8 @@ export const mockApi: Api = {
   },
   readFile: (_projectRoot, path) => {
     const text = files.get(path);
-    return text === undefined
-      ? reject("file.notFound", `${path} does not exist in the sample project`)
-      : Promise.resolve({ path, text, encoding: "utf-8" });
+    if (text === undefined) return reject("file.notFound", `${path} does not exist in the sample project`);
+    return Promise.resolve({ path, text, encoding: "utf-8" });
   },
   writeFile: (_projectRoot, path, text) => {
     files.set(path, text);
@@ -379,16 +409,31 @@ export const mockApi: Api = {
     return Promise.resolve();
   },
 
+  describeRunTarget: (path) => Promise.resolve(runTarget(path)),
+  rememberRunChoice: (path, toolchain, targetProfile) => {
+    const chosen = LOOSE_CANDIDATES.find((candidate) => candidate.toolchain === toolchain && candidate.targetProfile === targetProfile);
+    if (!chosen) return reject("run.choice.invalid", `${toolchain} for ${targetProfile} is not a way to build ${path}.`);
+    rememberedChoices.set(path, chosen);
+    return Promise.resolve(runTarget(path));
+  },
+  buildFile: (path, configuration, choice) => looseTask(path, choice, (folder) => mockApi.buildProject(folder, configuration)),
+  runFile: (path, configuration, choice) => looseTask(path, choice, (folder) => mockApi.runProject(folder, configuration)),
+  debugFile: (path, configuration, choice) => looseTask(path, choice, (folder) => mockApi.debugStart(folder, configuration)),
+
   debugStart: (projectRoot) => {
     const task = nextTask++;
     session = { task, step: 0 };
     later(() => debug.emit(task, { type: "started", projectRoot, debugger: "emu8086" }), 0);
-    later(() => pauseAt(0), 200);
+    // The emulator stops on the first line while it is launched, so its first stop comes before the session.
+    later(() => {
+      pauseAt(0);
+      debug.emit(task, { type: "attached" });
+    }, 200);
     return Promise.resolve(task);
   },
   debugContinue: () => Promise.resolve(resume(nextBreakpoint)),
-  debugStepInto: () => Promise.resolve(resume((step) => step + 1)),
-  debugStepOver: () => Promise.resolve(resume((step) => step + 1)),
+  debugStepInto: () => Promise.resolve(step()),
+  debugStepOver: () => Promise.resolve(step()),
   // The sample has one procedure, so stepping out of it runs like Continue.
   debugStepOut: () => Promise.resolve(resume(nextBreakpoint)),
   debugPause: () => Promise.resolve(),
@@ -434,17 +479,15 @@ export const mockApi: Api = {
     return Promise.resolve(breakpoints);
   },
 
-  searchKnowledge: (query, limit) => {
-    const wanted = query.trim().toLowerCase();
-    return Promise.resolve(
-      KNOWLEDGE.filter((entry) => `${entry.title} ${entry.subtitle} ${entry.summary}`.toLowerCase().includes(wanted)).slice(0, limit),
-    );
-  },
-  knowledgeEntry: (reference) => Promise.resolve(knowledgeEntry(reference)),
+  ...mockKnowledgeApi,
 
   listRecentItems: () => Promise.resolve(recentItems),
   addRecentItem: (kind, path) => {
     recentItems = remember(recentItems, { kind, path, name: path.split(/[\\/]/).pop() ?? path });
+    return Promise.resolve(recentItems);
+  },
+  rememberOpenedFile: (_projectRoot, path) => {
+    recentItems = remember(recentItems, { kind: "file", path, name: path.split(/[\\/]/).pop() ?? path });
     return Promise.resolve(recentItems);
   },
   clearRecentItems: () => {
@@ -500,4 +543,21 @@ export const mockEvents: Events = {
     terminalHandlers.add(handler);
     return Promise.resolve(() => terminalHandlers.delete(handler));
   },
+  onWindowResized: (handler) => {
+    window.addEventListener("resize", handler);
+    return Promise.resolve(() => window.removeEventListener("resize", handler));
+  },
+  onWindowFocusChanged: (handler) => {
+    const focus = () => handler(true);
+    const blur = () => handler(false);
+    window.addEventListener("focus", focus);
+    window.addEventListener("blur", blur);
+    return Promise.resolve(() => {
+      window.removeEventListener("focus", focus);
+      window.removeEventListener("blur", blur);
+    });
+  },
+  onMaximizeButtonHover: () => Promise.resolve(() => undefined),
+  onWindowMoved: () => Promise.resolve(() => undefined),
+  onWindowScaleChanged: () => Promise.resolve(() => undefined),
 };

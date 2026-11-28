@@ -15,6 +15,8 @@ pub const RUN_EVENT: &str = "run-event";
 pub const DEBUG_EVENT: &str = "debug-event";
 /// Carries [`TerminalMessage`].
 pub const TERMINAL_EVENT: &str = "terminal-event";
+/// Carries a `bool`: whether the pointer is over the maximize button of the title bar (ADR-020).
+pub const MAXIMIZE_BUTTON_HOVER: &str = "maximize-button-hover";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -53,6 +55,9 @@ pub enum RunEvent {
 #[ts(export)]
 pub enum DebugEvent {
     Started { project_root: String, debugger: String },
+    /// The session exists: from here on the `debug_*` commands answer for the task. A session reports
+    /// its first `Paused` while it is launched, so that one may arrive just before this.
+    Attached,
     Paused { file: String, line: u32, registers: RegisterState },
     Resumed,
     Output { text: String },

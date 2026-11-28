@@ -1,4 +1,5 @@
 // The workbench's commands and their shortcuts (docs/user/workbench-shortcuts.md).
+import { debugActiveOrContinue, runActive } from "../run/runActions";
 import * as actions from "../state/actions";
 import { useWorkbench } from "../state/store";
 import { toggleTerminalPanel } from "../terminal/sessions";
@@ -10,6 +11,12 @@ const set = useWorkbench.setState;
 const editorAction = (actionId: string) => () => actions.editorHandle.current?.runAction(actionId);
 const toggleLayout = (field: "sideBarVisible" | "bottomVisible" | "debugBarVisible" | "wordWrap" | "minimap") => () =>
   get().setLayout({ [field]: !get().layout[field] });
+
+/**
+ * The F11 key steps into during a debug session and toggles full screen outside one, as in the Java product.
+ * The command Step Into itself, in the Run menu and the palette, only steps.
+ */
+const stepIntoOrFullScreen = () => (get().task?.kind === "debug" ? actions.debugStepInto() : actions.toggleFullScreen());
 
 export const commands: Command[] = [
   // File
@@ -54,22 +61,23 @@ export const commands: Command[] = [
   { id: "view.fullScreen", title: "menu.view.fullScreen", menu: "view", group: 6, keys: ["Ctrl+Alt+F11"], run: actions.toggleFullScreen },
 
   // Project
-  { id: "project.build", title: "menu.project.build", menu: "project", keys: ["F7", "Ctrl+Shift+B"], run: () => void actions.buildProject() },
+  { id: "project.build", title: "menu.project.build", menu: "project", keys: ["F7", "Ctrl+Shift+B"], run: () => void runActive("build", true) },
   { id: "project.cleanAndBuild", title: "menu.project.cleanAndBuild", menu: "project", keys: ["Shift+F7"], run: () => void actions.cleanAndBuild() },
   { id: "project.clean", title: "menu.project.clean", menu: "project", run: () => void actions.cleanProject() },
 
   // Run and debug
-  { id: "run.run", title: "menu.run.run", menu: "run", group: 1, keys: ["Ctrl+F5"], run: () => void actions.runProject() },
-  { id: "run.debug", title: "menu.run.debug", menu: "run", group: 1, keys: ["F5"], run: actions.debugStartOrContinue },
+  { id: "run.run", title: "menu.run.run", menu: "run", group: 1, keys: ["Ctrl+F5"], run: () => void runActive("run") },
+  { id: "run.debug", title: "menu.run.debug", menu: "run", group: 1, keys: ["F5"], run: () => void debugActiveOrContinue() },
   { id: "run.stop", title: "menu.run.stop", menu: "run", group: 1, keys: ["Shift+F5"], run: actions.stopTask },
   { id: "run.stepOver", title: "menu.run.stepOver", menu: "run", group: 2, keys: ["F10"], run: actions.debugStepOver },
-  { id: "run.stepInto", title: "menu.run.stepInto", menu: "run", group: 2, keys: ["F11"], run: actions.debugStepInto },
+  { id: "run.stepInto", title: "menu.run.stepInto", menu: "run", group: 2, keys: ["F11"], run: () => actions.debugStepInto(), runFromKeys: stepIntoOrFullScreen },
   { id: "run.stepOut", title: "menu.run.stepOut", menu: "run", group: 2, keys: ["Shift+F11"], run: actions.debugStepOut },
   { id: "run.pause", title: "menu.run.pause", menu: "run", group: 2, run: actions.debugPause },
   { id: "run.toggleBreakpoint", title: "menu.run.toggleBreakpoint", menu: "run", group: 3, keys: ["F9"], run: actions.toggleBreakpointAtCursor },
 
   // Help
   { id: "help.about", title: "menu.help.about", menu: "help", run: () => set({ dialog: { kind: "about" } }) },
+  { id: "help.sources", title: "menu.help.sources", menu: "help", run: actions.showSources },
 ];
 
 export function runCommand(id: string) {

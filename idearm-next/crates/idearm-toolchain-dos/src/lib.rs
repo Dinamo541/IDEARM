@@ -15,6 +15,7 @@ mod dialect;
 mod dosbox_runner;
 mod hybrid_runner;
 mod path_mapper;
+mod source_marks;
 mod staging;
 mod support;
 mod tools;

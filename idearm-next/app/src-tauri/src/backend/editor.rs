@@ -1,4 +1,4 @@
-//! The editor queries and the knowledge base. Each query sees the unsaved text of its document, and the
+//! The editor queries. Each query sees the unsaved text of its document, and the
 //! symbols of the project the document belongs to.
 
 use std::collections::HashMap;
@@ -6,16 +6,13 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use idearm_application::editor::{self as queries, DocumentQuery, LintSource, VariableEvaluator, index_project};
-use idearm_application::knowledge;
 use idearm_contract::{
-    CompletionItem, Diagnostic, DocumentRef, HoverInfo, KnowledgeEntry, KnowledgeSearchResult, Location, OutlineItem,
-    TextPosition,
+    CompletionItem, Diagnostic, DocumentRef, HoverInfo, Location, OutlineItem, TextPosition,
 };
 use idearm_domain::files::text_decoding::Charset;
 use idearm_domain::port::ProjectRepository;
 use idearm_language::Language;
 use idearm_language::index::ProjectSymbolIndex;
-use idearm_language::knowledge::{ArchitectureBitness, Corpus, Dialect};
 
 use super::{Backend, locked, wire};
 
@@ -106,17 +103,5 @@ impl Backend {
     pub fn references(&self, document: &DocumentRef, position: TextPosition) -> Vec<Location> {
         let found = self.query(document, "", |query| query.references(position.line, position.column));
         found.into_iter().map(wire::location).collect()
-    }
-
-    /// The best matches of the whole corpus, in the language of `locale`.
-    pub fn search_knowledge(&self, query: &str, limit: usize, locale: &str) -> Vec<KnowledgeSearchResult> {
-        let language = Language::from_code(locale);
-        let found = knowledge::search_flat(Corpus::get(), query, language, ArchitectureBitness::All, Dialect::Common);
-        found.into_iter().take(limit).map(wire::search_result).collect()
-    }
-
-    /// The entry an id or a word of a source names, in the language of `locale`.
-    pub fn knowledge_entry(&self, reference: &str, locale: &str) -> Option<KnowledgeEntry> {
-        knowledge::entry(Corpus::get(), reference, Language::from_code(locale)).map(wire::knowledge_entry)
     }
 }

@@ -10,6 +10,7 @@ import type { RunEvent } from "../contract/generated/RunEvent";
 import type { TaskEvent } from "../contract/generated/TaskEvent";
 import type { TaskId } from "../contract/generated/TaskId";
 import type { MessageKey } from "../i18n";
+import { NO_REGISTER_CHANGES, registerChanges, type RegisterChanges } from "../panels/debugFormat";
 import { fileName, samePath } from "./documents";
 
 export type TaskKind = "build" | "run" | "debug";
@@ -27,8 +28,33 @@ export type BuildOutcome = Pick<BuildResult, "status" | "configuration" | "artif
   warnings: number;
 };
 
+/** The program the IDE started last: that it runs, and how it ended. */
+export interface ProgramSession {
+  kind: "run" | "debug";
+  /** What the program runs in, such as `dosbox`; empty until it starts. */
+  environment: string;
+  /** `starting` covers the build that comes first. */
+  state: "starting" | "running" | "exited" | "stopped" | "failed";
+  exitCode: number | null;
+  durationMs: number | null;
+  /** Why it never started. */
+  message: string | null;
+}
+
+export const startingSession = (kind: ProgramSession["kind"]): ProgramSession => ({
+  kind,
+  environment: "",
+  state: "starting",
+  exitCode: null,
+  durationMs: null,
+  message: null,
+});
+
 export interface SessionState {
   task: { kind: TaskKind; id: TaskId } | null;
+  /** The newest task that ended, so a task that ends before its command answers is not taken as running. */
+  lastEndedTask: TaskId;
+  programSession: ProgramSession | null;
   buildLog: string;
   /** Null while a build runs and until the first one ends. */
   buildOutcome: BuildOutcome | null;
@@ -38,12 +64,16 @@ export interface SessionState {
   /** Where the debugger is stopped. */
   debugLocation: { file: string; line: number } | null;
   registers: RegisterState | null;
+  /** What the last stop changed in the registers, compared with the stop before it. */
+  registerChanges: RegisterChanges;
   waitingForInput: boolean;
   status: StatusMessage;
 }
 
 export const initialSession: SessionState = {
   task: null,
+  lastEndedTask: 0,
+  programSession: null,
   buildLog: "",
   buildOutcome: null,
   programOutput: "",
@@ -51,6 +81,7 @@ export const initialSession: SessionState = {
   debugPhase: "idle",
   debugLocation: null,
   registers: null,
+  registerChanges: NO_REGISTER_CHANGES,
   waitingForInput: false,
   status: { key: "status.ready", args: [] },
 };
@@ -85,6 +116,7 @@ export function applyBuildEvent<S extends SessionState>(state: S, { task, event 
       return {
         ...state,
         task: state.task?.id === task ? null : state.task,
+        lastEndedTask: Math.max(state.lastEndedTask, task),
         buildOutcome: {
           status: result.status,
           configuration: result.configuration,
@@ -105,6 +137,7 @@ export function applyRunEvent<S extends SessionState>(state: S, { task, event }:
       return {
         ...state,
         task: { kind: "run", id: task },
+        programSession: { ...startingSession("run"), environment: event.environment, state: "running" },
         programOutput: "",
         status: status("status.run.running", fileName(event.projectRoot)),
       };
@@ -117,12 +150,17 @@ export function applyRunEvent<S extends SessionState>(state: S, { task, event }:
       return {
         ...state,
         task: state.task?.id === task ? null : state.task,
+        lastEndedTask: Math.max(state.lastEndedTask, task),
+        programSession: endedSession(state.programSession, "run", event.exitInfo),
         status: exitStatus(event.exitInfo, "status.run.stopped", "status.run.finished"),
       };
     case "failed":
       return {
         ...state,
         task: state.task?.id === task ? null : state.task,
+        lastEndedTask: Math.max(state.lastEndedTask, task),
+        // Never the session before it: a run that fails before it starts has no environment and no exit code.
+        programSession: { ...startingSession("run"), state: "failed", message: event.message },
         buildDiagnostics: event.diagnostics,
         status: status("status.run.failed", event.message),
       };
@@ -132,8 +170,10 @@ export function applyRunEvent<S extends SessionState>(state: S, { task, event }:
 export function applyDebugEvent<S extends SessionState>(state: S, { task, event }: TaskEvent<DebugEvent>): S {
   const ended = {
     task: state.task?.id === task ? null : state.task,
+    lastEndedTask: Math.max(state.lastEndedTask, task),
     debugPhase: "idle" as const,
     debugLocation: null,
+    registerChanges: NO_REGISTER_CHANGES,
     waitingForInput: false,
   };
   switch (event.type) {
@@ -141,10 +181,12 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
       return {
         ...state,
         task: { kind: "debug", id: task },
+        programSession: { ...startingSession("debug"), environment: event.debugger, state: "running" },
         programOutput: "",
         debugPhase: "running",
         debugLocation: null,
         registers: null,
+        registerChanges: NO_REGISTER_CHANGES,
         status: status("status.debug.running", fileName(event.projectRoot)),
       };
     case "paused":
@@ -153,8 +195,11 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
         debugPhase: "paused",
         debugLocation: { file: event.file, line: event.line },
         registers: event.registers,
+        registerChanges: registerChanges(state.registers, event.registers),
         waitingForInput: false,
       };
+    case "attached":
+      return state;
     case "resumed":
       return { ...state, debugPhase: "running", debugLocation: null };
     case "output":
@@ -164,21 +209,37 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
     case "problem":
       return { ...state, buildDiagnostics: [...state.buildDiagnostics, event.diagnostic] };
     case "stopped":
-      return { ...state, ...ended, status: status("status.debug.stopped") };
+      return {
+        ...state,
+        ...ended,
+        programSession: { ...(state.programSession ?? startingSession("debug")), state: "stopped" },
+        status: status("status.debug.stopped"),
+      };
     case "exited":
       return {
         ...state,
         ...ended,
+        programSession: endedSession(state.programSession, "debug", event.exitInfo),
         status: exitStatus(event.exitInfo, "status.debug.stopped", "status.debug.finished"),
       };
     case "failed":
       return {
         ...state,
         ...ended,
+        programSession: { ...startingSession("debug"), state: "failed", message: event.message },
         buildDiagnostics: event.diagnostics,
         status: status("status.debug.failed", event.message),
       };
   }
+}
+
+function endedSession(session: ProgramSession | null, kind: ProgramSession["kind"], exit: ExitInfo): ProgramSession {
+  return {
+    ...(session ?? startingSession(kind)),
+    state: exit.wasStopped ? "stopped" : "exited",
+    exitCode: exit.wasStopped ? null : exit.exitCode,
+    durationMs: exit.durationMs,
+  };
 }
 
 function exitStatus(exit: ExitInfo, stopped: MessageKey, finished: MessageKey): StatusMessage {

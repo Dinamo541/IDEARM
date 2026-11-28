@@ -153,6 +153,9 @@ function About() {
         </div>
       </div>
       <div className="dialog-actions">
+        <button className="button" onClick={actions.showSources}>
+          {t("dialog.about.sources")}
+        </button>
         <button autoFocus className="button accent" onClick={close}>
           {t("dialog.close")}
         </button>

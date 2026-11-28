@@ -122,10 +122,14 @@ pub(super) fn copy_resources(
     Ok(copied)
 }
 
-/// Empties a folder the IDE generated; a folder without the marker is someone else's and is refused.
+/// Empties a folder the IDE generated. A folder that holds something and has no marker is
+/// someone else's and is refused; an empty one has nothing to lose and is taken.
 pub(super) fn reset_generated_directory(directory: &Path) -> Result<(), Failure> {
     if !directory.exists() {
         fs::create_dir_all(directory)?;
+        return Ok(());
+    }
+    if fs::read_dir(directory)?.next().is_none() {
         return Ok(());
     }
     if !directory.join(GENERATED_MARKER).exists() {
@@ -268,6 +272,19 @@ mod tests {
 
         packager.package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP).unwrap();
         assert!(!dist.join("stale").exists());
+    }
+
+    #[test]
+    fn an_empty_dist_folder_without_the_marker_is_accepted() {
+        let temp = TempDir::new();
+        let release = temp.write("proj/main.exe", "MZ");
+        let dist = temp.file("proj/dist");
+        fs::create_dir_all(&dist).unwrap();
+
+        NativeDistPackager::new().package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP).unwrap();
+
+        assert!(dist.join("main.exe").is_file());
+        assert!(dist.join(GENERATED_MARKER).is_file());
     }
 
     #[test]

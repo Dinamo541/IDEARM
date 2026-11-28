@@ -4,7 +4,6 @@ use std::path::Path;
 
 use idearm_application as application;
 use idearm_application::editor::{self, CompletionKind, HoverKind, OutlineKind};
-use idearm_application::knowledge;
 use idearm_contract as wire;
 use idearm_contract::events;
 use idearm_domain::build::BuildStatus;
@@ -157,6 +156,13 @@ pub fn capability(capability: debug::DebugCapability) -> wire::DebugCapability {
     }
 }
 
+pub fn memory_addressing(addressing: debug::MemoryAddressing) -> wire::MemoryAddressing {
+    match addressing {
+        debug::MemoryAddressing::Segmented => wire::MemoryAddressing::Segmented,
+        debug::MemoryAddressing::Flat => wire::MemoryAddressing::Flat,
+    }
+}
+
 pub fn memory(view: debug::MemoryView) -> wire::MemoryView {
     wire::MemoryView {
         segment: view.segment,
@@ -272,36 +278,8 @@ pub fn outline_item(item: editor::OutlineItem) -> wire::OutlineItem {
         .into(),
         line: item.line,
         column: item.column,
+        end_line: item.end_line,
         children: item.children.into_iter().map(outline_item).collect(),
-    }
-}
-
-// ---------------------------------------------------------------- knowledge
-
-pub fn search_result(result: knowledge::KnowledgeSearchResult<'_>) -> wire::KnowledgeSearchResult {
-    wire::KnowledgeSearchResult {
-        kind: result.kind().id().into(),
-        id: result.id,
-        title: result.title,
-        subtitle: result.subtitle,
-        summary: result.summary,
-        score: i32::try_from(result.score).unwrap_or(i32::MAX),
-    }
-}
-
-pub fn knowledge_entry(entry: knowledge::KnowledgeEntry) -> wire::KnowledgeEntry {
-    wire::KnowledgeEntry {
-        id: entry.id,
-        title: entry.title,
-        subtitle: entry.subtitle,
-        kind: entry.kind.id().into(),
-        summary: entry.summary,
-        sections: entry
-            .sections
-            .into_iter()
-            .map(|section| wire::KnowledgeSection { title: section.title, text: section.text, code: section.code })
-            .collect(),
-        related: entry.related.into_iter().map(|link| wire::KnowledgeLink { id: link.id, title: link.title }).collect(),
     }
 }
 

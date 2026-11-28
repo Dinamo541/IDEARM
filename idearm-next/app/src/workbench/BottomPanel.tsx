@@ -1,5 +1,5 @@
-import { Bug, Hammer, SquareChevronRight, SquareTerminal, TriangleAlert, X } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { Hammer, SquareTerminal, X } from "lucide-react";
+import { useMemo } from "react";
 
 import { api } from "../contract/api";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
@@ -8,6 +8,7 @@ import { DebugPanel } from "../panels/DebugPanel";
 import { ConsolePanel, OutputPanel } from "../panels/OutputPanel";
 import { ProblemsPanel } from "../panels/ProblemsPanel";
 import { TerminalPanel } from "../panels/TerminalPanel";
+import { useRunNote } from "../run/RunToolbar";
 import * as actions from "../state/actions";
 import { useWorkbench, type BottomTab, type WorkbenchState } from "../state/store";
 import { Tabs } from "./Tabs";
@@ -19,13 +20,22 @@ export function useAllDiagnostics(): Diagnostic[] {
   return useMemo(() => [...Object.values(lint).flat(), ...build], [lint, build]);
 }
 
-const TABS: Array<{ id: BottomTab; label: MessageKey; icon: ReactNode }> = [
-  { id: "problems", label: "panel.problems.title", icon: <TriangleAlert size={14} /> },
-  { id: "output", label: "panel.build.title", icon: <Hammer size={14} /> },
-  { id: "console", label: "panel.console.title", icon: <SquareTerminal size={14} /> },
-  { id: "terminal", label: "panel.terminal.title", icon: <SquareChevronRight size={14} /> },
-  { id: "debug", label: "panel.debug.title", icon: <Bug size={14} /> },
+/** Problems, Build Log, Debug Console and Terminal, as text tabs. */
+export const TABS: Array<{ id: BottomTab; label: MessageKey }> = [
+  { id: "problems", label: "panel.problems.title" },
+  { id: "output", label: "panel.build.title" },
+  { id: "console", label: "panel.console.title" },
+  { id: "terminal", label: "panel.terminal.title" },
+  { id: "debug", label: "panel.debug.title" },
 ];
+
+/**
+ * The tabs to show. The Debugger tab, with the breakpoints and the call stack, joins the four while a debug
+ * session is live or while it is the one selected.
+ */
+export function visibleTabs(active: BottomTab, debugging: boolean) {
+  return TABS.filter((tab) => tab.id !== "debug" || debugging || active === "debug");
+}
 
 export function BottomPanel() {
   const t = useT();
@@ -40,16 +50,20 @@ export function BottomPanel() {
   const callStack = useWorkbench((state) => state.debugViews.callStack);
   const projectRoot = useWorkbench((state) => state.project?.root);
   const diagnostics = useAllDiagnostics();
-  const tabs = TABS.map((entry) => (entry.id === "problems" ? { ...entry, count: diagnostics.length } : entry));
+  const runNote = useRunNote();
+  const debugging = useWorkbench((state) => state.debugPhase !== "idle");
+  const tabs = visibleTabs(tab, debugging).map((entry) => (entry.id === "problems" ? { ...entry, count: diagnostics.length } : entry));
   const programTask = task && task.kind !== "build" ? task : null;
 
   return (
-    <section className="bottom-panel">
+    <section className="bottom-panel" aria-label={t("panel.label")}>
       <div className="pane-header">
         <Tabs tabs={tabs} active={tab} onSelect={(bottomTab) => setLayout({ bottomTab })} />
-        <button className="icon-button" title={t("dialog.close")} aria-label={t("dialog.close")} onClick={() => setLayout({ bottomVisible: false })}>
-          <X size={14} />
-        </button>
+        <div className="pane-actions">
+          <button className="icon-button" title={t("dialog.close")} aria-label={t("dialog.close")} onClick={() => setLayout({ bottomVisible: false })}>
+            <X size={16} />
+          </button>
+        </div>
       </div>
       <div className="pane-body">
         {tab === "problems" && (
@@ -65,6 +79,7 @@ export function BottomPanel() {
         {tab === "console" && (
           <ConsolePanel
             text={programOutput}
+            note={runNote}
             icon={<SquareTerminal size={22} />}
             acceptsInput={programTask !== null}
             waitingForInput={waitingForInput}

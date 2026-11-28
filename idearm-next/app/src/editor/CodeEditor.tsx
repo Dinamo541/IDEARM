@@ -64,7 +64,7 @@ export function CodeEditor(props: CodeEditorProps) {
       automaticLayout: true,
       fontFamily: "'JetBrains Mono', Consolas, monospace",
       fontSize: 14,
-      lineHeight: 22,
+      lineHeight: 19,
       glyphMargin: true,
       tabSize: 4,
       insertSpaces: true,
@@ -72,7 +72,7 @@ export function CodeEditor(props: CodeEditorProps) {
       scrollBeyondLastLine: false,
       smoothScrolling: true,
       fixedOverflowWidgets: true,
-      padding: { top: 8 },
+
     });
     editorRef.current = editor;
     decorations.current = editor.createDecorationsCollection();

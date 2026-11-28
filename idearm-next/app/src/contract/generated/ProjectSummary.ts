@@ -10,6 +10,10 @@ root: string, name: string, version: string,
  */
 targetProfile: string, cpu: string, 
 /**
+ * The width of the code the target profile assembles: 16, 32 or 64; 0 for a profile IDEARM does not know.
+ */
+codeMode: number, 
+/**
  * Toolchain id, such as `borland-tasm`.
  */
 toolchain: string, 

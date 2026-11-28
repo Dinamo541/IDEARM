@@ -1,5 +1,6 @@
 // Workflows that span the store, the editor and the backend. Every backend call in the shell starts here
 // or in a panel, always through `api` and `events`.
+import { center, useAcademic } from "../academic/store";
 import { api, events } from "../contract/api";
 import type { CommandError } from "../contract/generated/CommandError";
 import type { Location } from "../contract/generated/Location";
@@ -7,6 +8,7 @@ import type { MemoryAddress } from "../contract/generated/MemoryAddress";
 import type { RecentItem } from "../contract/generated/RecentItem";
 import type { CodeEditorHandle } from "../editor/CodeEditor";
 import { disposeModel, documentText } from "../editor/models";
+import { THEMES } from "../editor/themes";
 import { translate, translateCode, type MessageKey } from "../i18n";
 import {
   closeDocument,
@@ -21,7 +23,14 @@ import {
   type DocumentId,
   type OpenDocument,
 } from "./documents";
-import { applyBuildEvent, applyDebugEvent, applyRunEvent, toggleBreakpoint } from "./session";
+import {
+  applyBuildEvent,
+  applyDebugEvent,
+  applyRunEvent,
+  startingSession,
+  toggleBreakpoint,
+  type TaskKind,
+} from "./session";
 import { activeDocument, emptyDebugViews, useWorkbench, type BottomTab, type Dialog, type SideView } from "./store";
 
 const get = useWorkbench.getState;
@@ -30,7 +39,7 @@ const set = useWorkbench.setState;
 /** The mounted editor, for commands that act on it. */
 export const editorHandle: { current: CodeEditorHandle | null } = { current: null };
 
-function setStatus(key: MessageKey, ...args: Array<string | number>) {
+export function setStatus(key: MessageKey, ...args: Array<string | number>) {
   set({ status: { key, args } });
 }
 
@@ -38,7 +47,7 @@ function setStatus(key: MessageKey, ...args: Array<string | number>) {
  * Commands reject with a `CommandError`, shown in the UI's language when the bundles have its code; a command
  * the backend does not have yet rejects with a string.
  */
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
   if (typeof error !== "object" || error === null || !("message" in error)) return String(error);
   const { code, message, arguments: args } = error as Partial<CommandError>;
   return code ? translateCode(get().locale, code, args ?? [], String(message)) : String(message);
@@ -61,7 +70,10 @@ export function showBottomTab(tab: BottomTab) {
 }
 
 export function toggleTheme() {
-  set((state) => ({ theme: state.theme === "dark" ? "light" : "dark" }));
+  const theme = THEMES[(THEMES.indexOf(get().theme) + 1) % THEMES.length];
+  set({ theme });
+  // Three themes follow one another, so the bar says which one is on.
+  setStatus("status.theme", translate(get().locale, `theme.${theme}`));
 }
 
 export function switchLanguage() {
@@ -83,7 +95,7 @@ export async function loadRecentItems() {
 }
 
 function rememberRecent(kind: RecentItem["kind"], path: string) {
-  void api.addRecentItem(kind, path).then((recentItems) => set({ recentItems }), () => undefined);
+  return api.addRecentItem(kind, path).then((recentItems) => set({ recentItems }), () => undefined);
 }
 
 export async function clearRecentItems() {
@@ -96,7 +108,8 @@ export async function clearRecentItems() {
 }
 
 export function openRecentItem(item: RecentItem) {
-  void (item.kind === "project" ? openProject(item.path) : openFile(null, item.path));
+  // A file of the open project opens as one of its documents.
+  void (item.kind === "project" ? openProject(item.path) : openPath(item.path));
 }
 
 /**
@@ -144,7 +157,7 @@ export async function openProject(root: string) {
     const project = await api.openProject(root);
     set({ project, configuration: project.configurations[0] ?? "debug", breakpoints: [] });
     setStatus("status.project.opened", project.name);
-    rememberRecent("project", project.root);
+    await rememberRecent("project", project.root);
     showSideView("explorer");
     void api.listBreakpoints(project.root).then((breakpoints) => set({ breakpoints }), () => undefined);
     await openFile(project.root, project.entry);
@@ -161,11 +174,14 @@ export async function openFile(projectRoot: string | null, path: string, positio
     try {
       const file = await api.readFile(projectRoot, path);
       set((state) => openDocument(state, { projectRoot, path, text: file.text, encoding: file.encoding }));
-      if (projectRoot === null) rememberRecent("file", path);
     } catch (error) {
       setStatus("status.openFailed", errorMessage(error));
       return;
     }
+  }
+  // Every file shown in the editor is a recent item, as in the Java product; a new document has no file yet.
+  if (!get().documents.find((document) => document.key === key)?.untitled) {
+    void api.rememberOpenedFile(projectRoot, path).then((recentItems) => set({ recentItems }), () => undefined);
   }
   if (position) {
     // The editor shows the document on the next render.
@@ -247,17 +263,37 @@ function isAbsolutePath(path: string): boolean {
   return /^([a-z]:|[\\/])/i.test(path);
 }
 
-export async function saveDocument(document: OpenDocument | null = activeDocument(get())) {
-  if (document?.untitled) return requestSaveAs(document);
+/** Resolves to whether the document is now on disk as the editor has it. */
+export async function saveDocument(document: OpenDocument | null = activeDocument(get())): Promise<boolean> {
+  if (document?.untitled) {
+    await requestSaveAs(document);
+    // Saved under a name, it is open under that name instead.
+    return !get().documents.some((candidate) => candidate.key === document.key);
+  }
   const text = document && documentText(document);
-  if (!document || text === null || text === undefined) return;
+  if (!document || text === null || text === undefined) return false;
   try {
     await api.writeFile(document.projectRoot, document.path, text, document.encoding);
     set((state) => documentSaved(state, document.key, text));
     setStatus("status.saved", document.name);
+    return true;
   } catch (error) {
     setStatus("status.saveFailed", document.name, errorMessage(error));
+    return false;
   }
+}
+
+/**
+ * Saves what a build reads: every changed document that has a file, and the active one even when it is
+ * new. Resolves to false when one could not be saved, and then nothing may be built or run.
+ */
+export async function saveBeforeTask(): Promise<boolean> {
+  const { documents, activeKey } = get();
+  const unsaved = documents.filter((candidate) => candidate.dirty && (!candidate.untitled || candidate.key === activeKey));
+  for (const document of unsaved) {
+    if (!(await saveDocument(document))) return false;
+  }
+  return true;
 }
 
 export async function saveAll() {
@@ -289,20 +325,31 @@ export function switchDocument(step: 1 | -1) {
 // ---- Build, run and debug ----
 
 /** Starts a task of the open project; a rejection becomes the status message. */
-async function startTask(start: (projectRoot: string, configuration: string) => Promise<unknown>, tab: BottomTab) {
+async function startTask(start: (projectRoot: string, configuration: string) => Promise<number>, tab: BottomTab, kind: TaskKind) {
   const { project, configuration } = get();
   if (!project) return setStatus("status.needsProject");
-  await saveAll();
+  if (!(await saveBeforeTask())) return;
   showBottomTab(tab);
   try {
-    await start(project.root, configuration);
+    taskStarted(kind, await start(project.root, configuration));
   } catch (error) {
     setStatus("status.task.failed", errorMessage(error));
   }
 }
 
-export const buildProject = () => startTask(api.buildProject, "output");
-export const runProject = () => startTask(api.runProject, "console");
+export const buildProject = () => startTask(api.buildProject, "output", "build");
+export const runProject = () => startTask(api.runProject, "console", "run");
+
+/**
+ * Takes a task as running from the moment its command answers: a run builds first, and until its program
+ * starts no event says that something is under way. A task that already ended is left alone.
+ */
+export function taskStarted(kind: TaskKind, id: number) {
+  set((state) => {
+    if (state.task !== null || id <= state.lastEndedTask) return {};
+    return { task: { kind, id }, ...(kind === "build" ? {} : { programSession: startingSession(kind) }) };
+  });
+}
 
 export async function cleanProject() {
   const { project } = get();
@@ -326,10 +373,11 @@ export function stopTask() {
 }
 
 /** F5: starts a debug session, or continues the paused one. */
-export function debugStartOrContinue() {
+export function debugStartOrContinue(): Promise<void> {
   const { task } = get();
-  if (task?.kind === "debug") debugCommand(api.debugContinue);
-  else void startTask(api.debugStart, "debug");
+  if (task?.kind !== "debug") return startTask(api.debugStart, "debug", "debug");
+  debugCommand(api.debugContinue);
+  return Promise.resolve();
 }
 
 function debugCommand(command: (task: number) => Promise<void>) {
@@ -376,13 +424,22 @@ async function refreshDebugViews(task: number) {
 
 // ---- Academic Center ----
 
-/** Shows the entry an id, a word of the source or an argument of a diagnostic refers to. */
+/** The architecture of the open project, which the Academic Center is narrowed to when the editor opens it. */
+const projectBitness = () => get().project?.codeMode ?? 0;
+
+/**
+ * Shows the entry an id, a word of the source or an argument of a diagnostic refers to. The filters of the
+ * Academic Center stay when they list the entry and are reset when they hide it (ADR-016). A word nothing
+ * documents is searched for instead, as the Java Academic Center does.
+ */
 export async function openKnowledgeEntry(reference: string) {
   try {
-    const knowledgeEntry = await api.knowledgeEntry(reference, get().locale);
-    if (!knowledgeEntry) return setStatus("academic.notFound", reference);
-    set({ knowledgeEntry });
     showSideView("academic");
+    if (await center.open(reference, projectBitness())) return;
+    // Another entry asked for meanwhile also ends this one; only a word nothing documents is searched for.
+    if (useAcademic.getState().notFound !== reference) return;
+    setStatus("academic.notFound", reference);
+    await center.searchFor(reference);
   } catch (error) {
     setStatus("status.openFailed", errorMessage(error));
   }
@@ -391,8 +448,16 @@ export async function openKnowledgeEntry(reference: string) {
 /** Shift+F1: the entry of the word at the cursor, or the Academic Center itself when there is no word. */
 export function showInAcademicCenter() {
   const word = editorHandle.current?.wordAtCursor();
-  if (word) void openKnowledgeEntry(word);
-  else showSideView("academic");
+  if (word) return void openKnowledgeEntry(word);
+  showSideView("academic");
+  if (projectBitness()) void center.setBitness(projectBitness());
+}
+
+/** About → Sources: the reference works behind the Academic Center. */
+export function showSources() {
+  set({ dialog: null });
+  showSideView("academic");
+  void center.showSources();
 }
 
 /** Subscribes the store to the backend's events. Returns the function that unsubscribes. */
@@ -410,6 +475,9 @@ export function connectBackendEvents(): () => void {
       if (event.type === "started") {
         set({ debugViews: emptyDebugViews });
         get().setLayout({ debugBarVisible: true });
+      } else if (event.type === "attached") {
+        // Only now does the backend answer for the session. Its first stop may have come before.
+        if (get().debugPhase === "paused") void refreshDebugViews(task);
         void api.debugCapabilities(task).then(
           (capabilities) => set((state) => ({ debugViews: { ...state.debugViews, capabilities } })),
           () => undefined,

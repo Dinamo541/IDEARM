@@ -6,11 +6,13 @@
 
 mod backend;
 mod commands;
+mod window_chrome;
 
 use std::sync::Arc;
 
 use backend::Backend;
 use backend::composition::Composition;
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -18,6 +20,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Backend::new(Composition::system())))
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                window_chrome::install(&window);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::open_project,
@@ -35,6 +43,11 @@ pub fn run() {
             commands::clean_project,
             commands::stop_task,
             commands::send_program_input,
+            commands::describe_run_target,
+            commands::remember_run_choice,
+            commands::build_file,
+            commands::run_file,
+            commands::debug_file,
             commands::debug_start,
             commands::debug_continue,
             commands::debug_step_into,
@@ -52,13 +65,17 @@ pub fn run() {
             commands::toggle_breakpoint,
             commands::search_knowledge,
             commands::knowledge_entry,
+            commands::browse_knowledge,
+            commands::knowledge_sources,
             commands::list_recent_items,
             commands::add_recent_item,
+            commands::remember_opened_file,
             commands::clear_recent_items,
             commands::terminal_start,
             commands::terminal_write,
             commands::terminal_resize,
             commands::terminal_close,
+            commands::set_maximize_button_bounds,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -18,7 +18,9 @@ import type { DocumentRef } from "./generated/DocumentRef";
 import type { FileContent } from "./generated/FileContent";
 import type { FileEntry } from "./generated/FileEntry";
 import type { HoverInfo } from "./generated/HoverInfo";
+import type { KnowledgeCatalog } from "./generated/KnowledgeCatalog";
 import type { KnowledgeEntry } from "./generated/KnowledgeEntry";
+import type { KnowledgeFilter } from "./generated/KnowledgeFilter";
 import type { KnowledgeSearchResult } from "./generated/KnowledgeSearchResult";
 import type { Location } from "./generated/Location";
 import type { MemoryAddress } from "./generated/MemoryAddress";
@@ -28,8 +30,11 @@ import type { OutlineItem } from "./generated/OutlineItem";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
 import type { RecentKind } from "./generated/RecentKind";
+import type { ReferenceWork } from "./generated/ReferenceWork";
 import type { RegisterState } from "./generated/RegisterState";
+import type { RunChoice } from "./generated/RunChoice";
 import type { RunEvent } from "./generated/RunEvent";
+import type { RunTarget } from "./generated/RunTarget";
 import type { StackFrame } from "./generated/StackFrame";
 import type { TaskEvent } from "./generated/TaskEvent";
 import type { TaskId } from "./generated/TaskId";
@@ -51,6 +56,18 @@ const tauriApi = {
     const window = getCurrentWindow();
     await window.setFullscreen(!(await window.isFullscreen()));
   },
+  // The window has no system title bar (ADR-020): the buttons of the app's own bar ask the window.
+  windowMinimize: () => getCurrentWindow().minimize(),
+  windowToggleMaximize: () => getCurrentWindow().toggleMaximize(),
+  windowClose: () => getCurrentWindow().close(),
+  windowIsMaximized: () => getCurrentWindow().isMaximized(),
+  windowIsFullScreen: () => getCurrentWindow().isFullscreen(),
+  /**
+   * Tells the shell where the page draws its maximize button, in physical pixels inside the window, so
+   * Windows 11 can offer its Snap Layouts there. A rectangle without area takes the button away.
+   */
+  setMaximizeButtonBounds: (x: number, y: number, width: number, height: number) =>
+    invoke<void>("set_maximize_button_bounds", { x, y, width, height }),
 
   // Project and files
   openProject: (root: string) => invoke<ProjectSummary>("open_project", { root }),
@@ -82,6 +99,22 @@ const tauriApi = {
   stopTask: (task: TaskId) => invoke<void>("stop_task", { task }),
   sendProgramInput: (task: TaskId, text: string) => invoke<void>("send_program_input", { task, text }),
 
+  // One-click Run of a file opened on its own; `path` is absolute. A file inside a project runs that
+  // project; any other one is built among the user's settings, and nothing is written into its folder.
+  // The three tasks report as the project ones do, and reject when the user still has to choose. `choice`
+  // is a pick of the user for this run only, for when it could not be remembered. A run or a debug
+  // session, of a file or of a project, rejects with `task.program-running` while another one is alive.
+  describeRunTarget: (path: string) => invoke<RunTarget>("describe_run_target", { path }),
+  /** Remembers how the file is built; returns the target after it. Rejects when the stored choices cannot be read. */
+  rememberRunChoice: (path: string, toolchain: string, targetProfile: string) =>
+    invoke<RunTarget>("remember_run_choice", { path, toolchain, targetProfile }),
+  buildFile: (path: string, configuration: string, choice: RunChoice | null) =>
+    invoke<TaskId>("build_file", { path, configuration, choice }),
+  runFile: (path: string, configuration: string, choice: RunChoice | null) =>
+    invoke<TaskId>("run_file", { path, configuration, choice }),
+  debugFile: (path: string, configuration: string, choice: RunChoice | null) =>
+    invoke<TaskId>("debug_file", { path, configuration, choice }),
+
   // Debugging
   debugStart: (projectRoot: string, configuration: string) =>
     invoke<TaskId>("debug_start", { projectRoot, configuration }),
@@ -104,19 +137,29 @@ const tauriApi = {
   toggleBreakpoint: (projectRoot: string, path: string, line: number) =>
     invoke<Breakpoint[]>("toggle_breakpoint", { projectRoot, path, line }),
 
-  // Knowledge base
-  searchKnowledge: (query: string, limit: number, locale: string) =>
-    invoke<KnowledgeSearchResult[]>("search_knowledge", { query, limit, locale }),
+  // Knowledge base. A filter is what the lists of the Academic Center are narrowed by.
+  /** The best matches of every layer; the search keeps the architecture and the dialect of the filter. */
+  searchKnowledge: (query: string, limit: number, locale: string, filter: KnowledgeFilter | null = null) =>
+    invoke<KnowledgeSearchResult[]>("search_knowledge", { query, limit, locale, filter }),
+  /** One layer under a filter. `kind` is an entity kind, such as `instruction` or `register`. */
+  browseKnowledge: (kind: string, filter: KnowledgeFilter, locale: string) =>
+    invoke<KnowledgeCatalog>("browse_knowledge", { kind, filter, locale }),
+  /** The reference works behind the knowledge base, for the Sources page. */
+  knowledgeSources: () => invoke<ReferenceWork[]>("knowledge_sources"),
   /**
    * An Academic Center entry in the given language. `reference` is the id a search result or a hover carries,
-   * or a word from the editor or from a diagnostic's arguments. Null when nothing documents it.
+   * or a word from the editor or from a diagnostic's arguments. Null when nothing documents it. With a
+   * filter, the entry says whether that filter lists it.
    */
-  knowledgeEntry: (reference: string, locale: string) =>
-    invoke<KnowledgeEntry | null>("knowledge_entry", { reference, locale }),
+  knowledgeEntry: (reference: string, locale: string, filter: KnowledgeFilter | null = null) =>
+    invoke<KnowledgeEntry | null>("knowledge_entry", { reference, locale, filter }),
 
   // Recent items, most recent first. Adding returns the list after the change.
   listRecentItems: () => invoke<RecentItem[]>("list_recent_items"),
   addRecentItem: (kind: RecentKind, path: string) => invoke<RecentItem[]>("add_recent_item", { kind, path }),
+  /** Remembers a file the user opened in the editor, named as for `readFile`. Returns the list after it. */
+  rememberOpenedFile: (projectRoot: Root, path: string) =>
+    invoke<RecentItem[]>("remember_opened_file", { projectRoot, path }),
   clearRecentItems: () => invoke<void>("clear_recent_items"),
 
   // Terminal: a shell in a pseudo-terminal, whose output arrives through `onTerminal`.
@@ -139,6 +182,17 @@ const tauriEvents = {
   onDebug: on<DebugEvent>("debug-event"),
   onTerminal: (handler: (message: TerminalMessage) => void): Promise<UnlistenFn> =>
     listen<TerminalMessage>("terminal-event", (message) => handler(message.payload)),
+  /** The window was resized, maximized or restored. */
+  onWindowResized: (handler: () => void): Promise<UnlistenFn> => getCurrentWindow().onResized(() => handler()),
+  /** The window moved, perhaps to a monitor with another scale. */
+  onWindowMoved: (handler: () => void): Promise<UnlistenFn> => getCurrentWindow().onMoved(() => handler()),
+  onWindowScaleChanged: (handler: () => void): Promise<UnlistenFn> =>
+    getCurrentWindow().onScaleChanged(() => handler()),
+  onWindowFocusChanged: (handler: (focused: boolean) => void): Promise<UnlistenFn> =>
+    getCurrentWindow().onFocusChanged((message) => handler(message.payload)),
+  /** The pointer entered or left the maximize button, which the shell covers to offer the Snap Layouts. */
+  onMaximizeButtonHover: (handler: (hovered: boolean) => void): Promise<UnlistenFn> =>
+    listen<boolean>("maximize-button-hover", (message) => handler(message.payload)),
 };
 
 export type Api = typeof tauriApi;

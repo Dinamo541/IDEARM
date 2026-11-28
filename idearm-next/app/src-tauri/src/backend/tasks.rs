@@ -35,6 +35,8 @@ struct Task {
     cancellation: CancellationToken,
     run: Option<Arc<dyn ExecutionSession>>,
     debug: Option<Arc<dyn DebugSession>>,
+    /// A run or a debug session, of which only one is alive at a time; a build is not one.
+    program: bool,
     finished: bool,
 }
 
@@ -66,10 +68,36 @@ impl Tasks {
             cancellation: cancellation.clone(),
             run: None,
             debug: None,
+            program: false,
             finished: false,
         };
         self.entries().tasks.insert(id, task);
         (id, cancellation)
+    }
+
+    /// Registers a run or a debug session that starts now. It is refused while another one is alive:
+    /// two programs would share the console, the debug views and the Stop button of one window.
+    fn start_program(&self, project_root: &str) -> Result<(u32, CancellationToken), CommandError> {
+        let mut entries = self.entries();
+        if entries.tasks.values().any(|task| task.program && !task.finished) {
+            return Err(CommandError {
+                code: "task.program-running".into(),
+                message: "A program is already running. Stop it before starting another one.".into(),
+                arguments: Vec::new(),
+            });
+        }
+        let id = self.last.fetch_add(1, Ordering::Relaxed) + 1;
+        let cancellation = CancellationToken::new();
+        let task = Task {
+            project_root: project_root.into(),
+            cancellation: cancellation.clone(),
+            run: None,
+            debug: None,
+            program: true,
+            finished: false,
+        };
+        entries.tasks.insert(id, task);
+        Ok((id, cancellation))
     }
 
     /// Marks a task as ended. It stays readable until enough later tasks have ended.
@@ -134,7 +162,25 @@ impl Backend {
         work: impl FnOnce(&Arc<Backend>, TaskId, &CancellationToken) + Send + 'static,
         crashed: impl FnOnce(TaskId, idearm_contract::Diagnostic) + Send + 'static,
     ) -> TaskId {
-        let (id, cancellation) = self.tasks.start(project_root);
+        self.launch(self.tasks.start(project_root), work, crashed)
+    }
+
+    /// As [`Backend::spawn`], for a run or a debug session: refused while another one is alive.
+    fn spawn_program(
+        self: &Arc<Self>,
+        project_root: &str,
+        work: impl FnOnce(&Arc<Backend>, TaskId, &CancellationToken) + Send + 'static,
+        crashed: impl FnOnce(TaskId, idearm_contract::Diagnostic) + Send + 'static,
+    ) -> Result<TaskId, CommandError> {
+        Ok(self.launch(self.tasks.start_program(project_root)?, work, crashed))
+    }
+
+    fn launch(
+        self: &Arc<Self>,
+        (id, cancellation): (u32, CancellationToken),
+        work: impl FnOnce(&Arc<Backend>, TaskId, &CancellationToken) + Send + 'static,
+        crashed: impl FnOnce(TaskId, idearm_contract::Diagnostic) + Send + 'static,
+    ) -> TaskId {
         let backend = Arc::clone(self);
         thread::spawn(move || {
             let outcome = panic::catch_unwind(AssertUnwindSafe(|| work(&backend, TaskId(id), &cancellation)));
@@ -187,7 +233,7 @@ impl Backend {
         project_root: String,
         configuration: String,
         emit: impl Fn(TaskEvent<events::RunEvent>) + Send + Sync + 'static,
-    ) -> TaskId {
+    ) -> Result<TaskId, CommandError> {
         let emit = Arc::new(emit);
         let (crashed, root) = (Arc::clone(&emit), project_root.clone());
         let work = move |backend: &Arc<Backend>, task: TaskId, cancellation: &CancellationToken| {
@@ -212,7 +258,7 @@ impl Backend {
                 emit(run_ending(result));
             }
         };
-        self.spawn(&root, work, move |task, problem| {
+        self.spawn_program(&root, work, move |task, problem| {
             let event = events::RunEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
             crashed(TaskEvent { task, event });
         })
@@ -252,7 +298,7 @@ impl Backend {
         project_root: String,
         configuration: String,
         emit: impl Fn(TaskEvent<events::DebugEvent>) + Send + Sync + 'static,
-    ) -> TaskId {
+    ) -> Result<TaskId, CommandError> {
         let emit = Arc::new(emit);
         let (crashed, root) = (Arc::clone(&emit), project_root.clone());
         let work = move |backend: &Arc<Backend>, task: TaskId, cancellation: &CancellationToken| {
@@ -275,7 +321,7 @@ impl Backend {
             let failed = result.state == SessionState::Failed;
             report.finish(failed, wire::diagnostics(result.diagnostics), result.output);
         };
-        self.spawn(&root, work, move |task, problem| {
+        self.spawn_program(&root, work, move |task, problem| {
             let event = events::DebugEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
             crashed(TaskEvent { task, event });
         })
@@ -305,10 +351,9 @@ impl Backend {
         Ok(self.tasks.debug_session(task)?.capabilities().into_iter().map(wire::capability).collect())
     }
 
-    /// A session whose registers have 32/64-bit names addresses memory flat, as the Java workbench decides it.
+    /// How the session says its program addresses memory.
     pub fn debug_memory_addressing(&self, task: TaskId) -> Result<MemoryAddressing, CommandError> {
-        let flat = !self.tasks.debug_session(task)?.registers().extended.is_empty();
-        Ok(if flat { MemoryAddressing::Flat } else { MemoryAddressing::Segmented })
+        Ok(wire::memory_addressing(self.tasks.debug_session(task)?.memory_addressing()))
     }
 
     pub fn debug_registers(&self, task: TaskId) -> Result<RegisterState, CommandError> {
@@ -343,7 +388,9 @@ impl Backend {
 
     pub fn debug_call_stack(&self, task: TaskId) -> Result<Vec<CallFrame>, CommandError> {
         const DEPTH: usize = 64;
-        Ok(self.tasks.debug_session(task)?.call_stack(DEPTH).into_iter().map(wire::call_frame).collect())
+        let frames = self.tasks.debug_session(task)?.call_stack(DEPTH).into_iter().map(wire::call_frame);
+        // A frame of an implicit project names the file of the user's folder, never its mirror.
+        Ok(frames.map(|frame| CallFrame { file: self.shown_path(task, &frame.file), ..frame }).collect())
     }
 
     pub fn debug_disassemble(&self, task: TaskId, count: usize) -> Result<Vec<DisasmLine>, CommandError> {
@@ -408,12 +455,15 @@ impl<F: Fn(events::DebugEvent)> DebugReport<F> {
         }
     }
 
+    /// The session is in the task's entry: the window is told, so it asks what the session can do
+    /// now and not before.
     fn attached(&self) {
-        let held = {
+        let mut held = {
             let mut state = self.state();
             state.attached = true;
             std::mem::take(&mut state.held)
         };
+        held.push(events::DebugEvent::Attached);
         self.send(held);
     }
 
@@ -451,15 +501,15 @@ mod tests {
     use std::time::Duration;
 
     use idearm_domain::CodedError;
-    use idearm_domain::debug::RegisterState as Registers;
+    use idearm_domain::debug::{MemoryAddressing as Addressing, RegisterState as Registers};
     use idearm_domain::diagnostic::{Diagnostic, Severity};
     use idearm_domain::execution::ExitInfo;
 
     use super::*;
     use crate::backend::composition::Composition;
 
-    /// A session that only knows its registers.
-    struct EndedSession;
+    /// A session that only knows its registers and how it addresses memory.
+    struct EndedSession(Addressing);
 
     impl DebugSession for EndedSession {
         fn wait_exit(&self, _timeout: Duration) -> Option<Result<ExitInfo, CodedError>> {
@@ -479,13 +529,32 @@ mod tests {
         fn registers(&self) -> Registers {
             Registers { ax: 0x4C00, ..Registers::default() }
         }
+
+        fn memory_addressing(&self) -> Addressing {
+            self.0
+        }
+    }
+
+    #[test]
+    fn the_memory_addressing_is_the_one_the_session_declares() {
+        let settings = std::env::temp_dir().join(format!("idearm-shell-addressing-{}", std::process::id()));
+        let backend = Backend::new(Composition::with(&settings, Duration::from_secs(60)));
+        let addressing_of = |declared| {
+            let (id, _) = backend.tasks.start("project");
+            backend.tasks.attach_debug(id, Arc::new(EndedSession(declared)));
+            backend.debug_memory_addressing(TaskId(id)).unwrap()
+        };
+
+        // Neither session has a 32/64-bit register to guess from.
+        assert_eq!(addressing_of(Addressing::Flat), MemoryAddressing::Flat);
+        assert_eq!(addressing_of(Addressing::Segmented), MemoryAddressing::Segmented);
     }
 
     #[test]
     fn a_finished_task_still_answers_with_its_last_state() {
         let tasks = Tasks::default();
         let (id, _) = tasks.start("project");
-        tasks.attach_debug(id, Arc::new(EndedSession));
+        tasks.attach_debug(id, Arc::new(EndedSession(Addressing::Segmented)));
 
         tasks.finish(id);
 
@@ -527,10 +596,28 @@ mod tests {
     }
 
     #[test]
+    fn only_one_program_runs_at_a_time_and_a_build_is_not_one() {
+        let tasks = Tasks::default();
+        let (run, _) = tasks.start_program("project").unwrap();
+
+        // A second Run, an F5 pressed twice, a Run of another folder: all refused while the first is alive.
+        assert_eq!(tasks.start_program("project").err().unwrap().code, "task.program-running");
+        assert_eq!(tasks.start_program("other").err().unwrap().code, "task.program-running");
+        let (build, _) = tasks.start("project");
+        tasks.finish(build);
+        assert_eq!(tasks.start_program("project").err().unwrap().code, "task.program-running");
+
+        tasks.finish(run);
+        // Run while a build is under way is not refused here: the project lock decides that.
+        tasks.start("project");
+        assert!(tasks.start_program("project").is_ok());
+    }
+
+    #[test]
     fn a_running_task_is_found_by_its_project() {
         let tasks = Tasks::default();
         let (id, _) = tasks.start("project");
-        tasks.attach_debug(id, Arc::new(EndedSession));
+        tasks.attach_debug(id, Arc::new(EndedSession(Addressing::Segmented)));
 
         assert_eq!(id, 1);
         assert_eq!(tasks.debug_sessions_of("project").len(), 1);
@@ -632,12 +719,12 @@ mod tests {
         report.attached();
         report.event(events::DebugEvent::Resumed);
         report.event(exited(0));
-        assert_eq!(*sent.lock().unwrap(), ["started", "problem", "resumed", "exited"]);
+        assert_eq!(*sent.lock().unwrap(), ["started", "problem", "attached", "resumed", "exited"]);
 
         // Even a session that broke after it started keeps its exit: it did start.
         report.finish(true, Vec::new(), String::new());
 
-        assert_eq!(sent.lock().unwrap().len(), 4);
+        assert_eq!(sent.lock().unwrap().len(), 5);
     }
 
     #[test]

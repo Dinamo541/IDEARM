@@ -6,17 +6,19 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use idearm_application::{BuildProject, DebugProject, RunProject};
+use idearm_application::{BuildProject, DebugProject, ImplicitProjects, RunProject, SourceClassifier};
 use idearm_domain::port::{DebugEnvironmentProvider, ExecutionEnvironmentProvider, ProcessLauncher, ToolchainProvider};
 use idearm_emu8086::Emu8086DebugEnvironmentProvider;
-use idearm_infrastructure::persistence::{FileBreakpointStore, FileRecentItemsStore, TomlProjectRepository};
+use idearm_infrastructure::persistence::{
+    FileBreakpointStore, FileImplicitChoiceStore, FileRecentItemsStore, TomlProjectRepository,
+};
 use idearm_infrastructure::process::{
     CompositeToolRunner, GdbDebugEnvironmentProvider, HostExecutionEnvironmentProvider, HostProcessToolRunner,
     HostTerminalRunner, JobProcessLauncher, ProcessService,
 };
 use idearm_infrastructure::tools::DefaultToolRegistry;
 use idearm_infrastructure::workspace::{
-    FileBuildWorkspace, LocalDocumentFiles, LocalProjectFiles, staging_location,
+    FileBuildWorkspace, FileSourceMirror, LocalDocumentFiles, LocalProjectFiles, staging_location,
 };
 use idearm_toolchain_dos::HybridToolRunner;
 use idearm_toolchain_dos::borland::BorlandToolchainProvider;
@@ -40,6 +42,11 @@ pub struct Composition {
     pub documents: LocalDocumentFiles,
     pub breakpoints: FileBreakpointStore,
     pub recent_items: FileRecentItemsStore,
+    /// How the user said to build the loose sources of a folder (ADR-019).
+    implicit_choices: FileImplicitChoiceStore,
+    /// Holds one mirror per folder whose sources run without a project.
+    implicit_mirrors: PathBuf,
+    source_mirror: FileSourceMirror,
     pub terminals: HostTerminalRunner,
     pub workspace: FileBuildWorkspace,
     tools: DefaultToolRegistry,
@@ -76,6 +83,9 @@ impl Composition {
             documents: LocalDocumentFiles::new(),
             breakpoints: FileBreakpointStore::new(),
             recent_items: FileRecentItemsStore::new(user_data.join("recent.json")),
+            implicit_choices: FileImplicitChoiceStore::new(user_data.join("implicit-projects.json")),
+            implicit_mirrors: user_data.join("implicit"),
+            source_mirror: FileSourceMirror::new(),
             terminals: HostTerminalRunner::new(),
             workspace: FileBuildWorkspace::new(),
             tools: DefaultToolRegistry::system(),
@@ -125,6 +135,19 @@ impl Composition {
             &self.workspace,
             builder,
             &self.staging_root,
+        )
+    }
+
+    /// The sources that run without a project: classified with the tools of this machine and mirrored
+    /// among the settings of the user.
+    pub fn implicit_projects(&self) -> ImplicitProjects<'_> {
+        let classifier = SourceClassifier::new(&self.tools, self.toolchains());
+        ImplicitProjects::new(
+            &self.implicit_choices,
+            &self.projects,
+            &self.source_mirror,
+            classifier,
+            &self.implicit_mirrors,
         )
     }
 
