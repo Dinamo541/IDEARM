@@ -129,6 +129,8 @@ fn dx_points_at_the_message_after_it_is_loaded_in_a_built_copy_of_hello() {
     while debugger.location().map(|location| location.line) != Some(load) {
         assert_eq!(debugger.step_into(), StopReason::Paused);
     }
+    // DX starts at 0, which is also the offset expected: a value of its own shows the write.
+    debugger.cpu_mut().registers.dx = 0xFFFF;
     assert_eq!(debugger.step_into(), StopReason::Paused);
 
     let registers = debugger.registers();

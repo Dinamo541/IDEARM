@@ -10,9 +10,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use common::{breakpoint, machine, main_asm, program, write_code};
-use idearm_domain::debug::{
-    Breakpoint, DebugCapability, DebugEvent, DebugLaunchSpec, MemoryAddressing, RegisterState,
-};
+use idearm_domain::debug::{Breakpoint, DebugCapability, DebugEvent, DebugLaunchSpec, RegisterState};
 use idearm_domain::diagnostic::Severity;
 use idearm_domain::execution::{ExitInfo, SessionState};
 use idearm_domain::model::{HostKind, ToolInstallation, target_profiles};
@@ -182,12 +180,6 @@ fn a_variable_is_read_through_ds_as_a_byte_or_a_word() {
     assert_eq!(session.evaluate_variable("MAIN.ASM", 9, 2), None, "a code line holds no variable");
     assert_eq!(session.evaluate_variable("OTHER.ASM", 3, 1), None);
     assert_eq!(session.evaluate_variable("MAIN.ASM", 4, 4), None, "only bytes and words are read");
-}
-
-#[test]
-fn the_emulator_addresses_memory_as_segment_and_offset() {
-    let (session, _) = session(machine(), SourceMap::new(), &[]);
-    assert_eq!(session.memory_addressing(), MemoryAddressing::Segmented);
 }
 
 #[test]

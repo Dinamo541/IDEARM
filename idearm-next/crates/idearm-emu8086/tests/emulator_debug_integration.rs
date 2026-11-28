@@ -136,7 +136,8 @@ const HELLO_LISTING: &str = concat!(
 /// `message` is the first thing in `.DATA`, and the linker starts `_DATA` on a paragraph
 /// boundary (00020H in the map), so the segment `@DATA` names begins exactly at `message` and
 /// its offset is 0. DOS programs also start with DX = 0 here, so the instruction writes the
-/// value DX already had: nothing changes on screen, and nothing is wrong.
+/// value DX already had: nothing changes on screen, and nothing is wrong. The test puts FFFFh
+/// in DX first, so it fails if the instruction does not write it.
 #[test]
 fn dx_holds_the_offset_of_message_in_the_hello_example() {
     let source: Vec<&str> = include_str!("../../../../examples/hello/src/main.asm").lines().collect();
@@ -148,8 +149,8 @@ fn dx_holds_the_offset_of_message_in_the_hello_example() {
     assert_eq!(session.step_into(), StopReason::Paused);
     assert_eq!(session.step_into(), StopReason::Paused);
     assert_eq!(line(&session), line_of("mov dx, OFFSET message"));
-    let before = session.registers();
-    assert_eq!(before.dx, 0x0000, "DX is 0 when the program starts");
+    assert_eq!(session.registers().dx, 0x0000, "DX is 0 when the program starts");
+    session.cpu_mut().registers.dx = 0xFFFF;
 
     assert_eq!(session.step_into(), StopReason::Paused);
 
