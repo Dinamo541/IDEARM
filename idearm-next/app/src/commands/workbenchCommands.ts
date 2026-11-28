@@ -1,6 +1,7 @@
 // The workbench's commands and their shortcuts (docs/user/workbench-shortcuts.md).
 import * as actions from "../state/actions";
 import { useWorkbench } from "../state/store";
+import { toggleTerminalPanel } from "../terminal/sessions";
 import type { Command } from "./registry";
 
 const get = useWorkbench.getState;
@@ -38,8 +39,8 @@ export const commands: Command[] = [
   { id: "view.academic", title: "menu.view.academic", menu: "view", group: 2, keys: ["Shift+F1"], run: actions.showInAcademicCenter },
   { id: "view.problems", title: "menu.view.problems", menu: "view", group: 3, keys: ["Ctrl+Shift+M"], run: () => actions.showBottomTab("problems") },
   { id: "view.output", title: "menu.view.output", menu: "view", group: 3, keys: ["Ctrl+Shift+U"], run: () => actions.showBottomTab("output") },
-  { id: "view.console", title: "menu.view.console", menu: "view", group: 3, keys: ["Ctrl+`"], run: () => actions.showBottomTab("console") },
-  { id: "view.terminal", title: "menu.view.terminal", menu: "view", group: 3, run: () => actions.showBottomTab("terminal") },
+  { id: "view.console", title: "menu.view.console", menu: "view", group: 3, run: () => actions.showBottomTab("console") },
+  { id: "view.terminal", title: "menu.view.terminal", menu: "view", group: 3, keys: ["Ctrl+`"], run: () => toggleTerminalPanel(() => actions.editorHandle.current?.focus()) },
   { id: "view.debugger", title: "menu.view.debugger", menu: "view", group: 3, keys: ["Ctrl+Shift+D"], run: () => { actions.showBottomTab("debug"); get().setLayout({ debugBarVisible: true }); } },
   { id: "view.toggleSideBar", title: "menu.view.toggleSideBar", menu: "view", group: 4, keys: ["Ctrl+B"], run: toggleLayout("sideBarVisible") },
   { id: "view.togglePanel", title: "menu.view.togglePanel", menu: "view", group: 4, keys: ["Ctrl+J"], run: toggleLayout("bottomVisible") },

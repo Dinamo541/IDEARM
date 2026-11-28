@@ -20,7 +20,7 @@ import type { TextPosition } from "../contract/generated/TextPosition";
 import type { ThemeName } from "../editor/themes";
 import type { Locale } from "../i18n";
 import type { DocumentsState } from "./documents";
-import { initialSession, initialTerminal, type SessionState, type TerminalState } from "./session";
+import { initialSession, type SessionState } from "./session";
 
 export type SideView = "explorer" | "outline" | "academic";
 export type BottomTab = "problems" | "output" | "console" | "terminal" | "debug";
@@ -99,7 +99,6 @@ export interface WorkbenchState extends DocumentsState, SessionState {
   /** The Academic Center entry being read, or null while the panel shows its search. */
   knowledgeEntry: KnowledgeEntry | null;
   recentItems: RecentItem[];
-  terminal: TerminalState;
   dialog: Dialog | null;
   paletteOpen: boolean;
   setLayout: (change: Partial<Layout>) => void;
@@ -124,7 +123,6 @@ export const useWorkbench = create<WorkbenchState>()(
       debugViews: emptyDebugViews,
       knowledgeEntry: null,
       recentItems: [],
-      terminal: initialTerminal,
       dialog: null,
       paletteOpen: false,
       setLayout: (change) => set((state) => ({ layout: { ...state.layout, ...change } })),

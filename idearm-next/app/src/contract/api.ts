@@ -119,11 +119,11 @@ const tauriApi = {
   addRecentItem: (kind: RecentKind, path: string) => invoke<RecentItem[]>("add_recent_item", { kind, path }),
   clearRecentItems: () => invoke<void>("clear_recent_items"),
 
-  // Terminal: a shell session whose output arrives through `onTerminal`.
-  /** Starts a shell in the directory, or in the user's home when it is null. */
+  // Terminal: a shell in a pseudo-terminal, whose output arrives through `onTerminal`.
+  /** Starts a shell in the directory, or in the user's home when it is null, in a terminal of that size. */
   terminalStart: (workingDirectory: string | null, columns: number, rows: number) =>
     invoke<TerminalId>("terminal_start", { workingDirectory, columns, rows }),
-  /** Writes the text to the shell as typed; a command ends with a line feed. The shell reads whole lines. */
+  /** Types the text into the terminal exactly as given: keystrokes, control characters and escape sequences. */
   terminalWrite: (terminal: TerminalId, text: string) => invoke<void>("terminal_write", { terminal, text }),
   terminalResize: (terminal: TerminalId, columns: number, rows: number) =>
     invoke<void>("terminal_resize", { terminal, columns, rows }),
