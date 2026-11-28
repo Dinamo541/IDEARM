@@ -2,6 +2,6 @@
 
 export type KnowledgeSearchResult = { id: string, title: string, subtitle: string, 
 /**
- * Entity kind, such as `instruction`, `directive` or `concept`.
+ * Entity kind: `instruction`, `register`, `syntax`, `service`, `exception`, `concept` or `path`.
  */
 kind: string, summary: string, score: number, };
