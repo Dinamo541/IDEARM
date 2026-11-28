@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 
 import { CodeEditor } from "../editor/CodeEditor";
 import { localizeDiagnostic } from "../editor/markers";
+import { RunToolbar } from "../run/RunToolbar";
 import * as actions from "../state/actions";
 import { samePath } from "../state/documents";
 import { breakpointLines } from "../state/session";
@@ -46,6 +47,12 @@ export function EditorArea() {
   if (!active) {
     return (
       <main className="editor-area">
+        {/* The same strip as with a document open, so Run is there, disabled, and says why. */}
+        <div className="editor-header">
+          <div className="editor-actions">
+            <RunToolbar />
+          </div>
+        </div>
         <Welcome />
       </main>
     );
@@ -60,8 +67,10 @@ export function EditorArea() {
           onSelect={(activeKey) => useWorkbench.setState({ activeKey })}
           onClose={actions.requestClose}
         />
-        {/* The Run group of the active file (roadmap package C) mounts here, at the right end of the strip. */}
-        <div className="editor-actions" />
+        {/* Run, Debug and Build of the active file, at the right end of the strip. */}
+        <div className="editor-actions">
+          <RunToolbar />
+        </div>
       </div>
       <Breadcrumbs
         document={active}

@@ -566,6 +566,28 @@ mod tests {
         );
     }
 
+    /// One-click Run saves, builds, then runs: when the build fails, the program of an earlier build
+    /// is still on disk, and running it would show the user something they no longer have.
+    #[test]
+    fn a_failed_build_launches_nothing_even_when_an_older_program_exists() {
+        let mut fixture = Fixture::new("run-build-failed", sample_project(), FakeEnvironment::exiting_at_once());
+        mark_edited(&fixture.root.file("src/main.asm"));
+        fixture.runner = FakeRunner::new(|_| {
+            Ok(ToolRunResult::new(BuildStatus::Failed, vec![], None, "**Error** main.asm(3) Undefined symbol: MESAGE"))
+        });
+        let (events, sink) = collecting();
+
+        let result = fixture.run(None, &CancellationToken::new(), &sink);
+
+        assert_eq!(fixture.runner.runs(), 1);
+        assert!(fixture.root.file("build/debug/bin/main.exe").is_file(), "the older program is still there");
+        assert!(fixture.environment.last_launch().is_none(), "nothing may be launched after a failed build");
+        assert_eq!((result.state, result.exit_info), (SessionState::Failed, None));
+        assert!(result.diagnostics.iter().any(Diagnostic::is_error), "{:?}", result.diagnostics);
+        let events = events.lock().unwrap();
+        assert!(!events.iter().any(|event| matches!(event, RunEvent::Started { .. } | RunEvent::Exited(_))), "{events:?}");
+    }
+
     #[test]
     fn runs_an_up_to_date_program_without_rebuilding() {
         let fixture = Fixture::new("run-fresh", sample_project(), FakeEnvironment::exiting_at_once());

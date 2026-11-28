@@ -158,6 +158,65 @@ impl RecentItem {
     }
 }
 
+/// How one loose source is built when its folder has no project description: what the user answered
+/// when the source alone did not say. Kept by folder, one answer per file (ADR-019).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImplicitChoice {
+    folder: PathBuf,
+    /// The source, relative to the folder, with forward slashes.
+    pub file: String,
+    pub toolchain: String,
+    pub target_profile: String,
+}
+
+impl ImplicitChoice {
+    /// The folder is made absolute and normalized, so two spellings of one place are equal.
+    pub fn new(
+        folder: impl AsRef<Path>,
+        file: impl Into<String>,
+        toolchain: impl Into<String>,
+        target_profile: impl Into<String>,
+    ) -> Self {
+        Self {
+            folder: absolute_normalized(folder.as_ref()),
+            file: file.into(),
+            toolchain: toolchain.into(),
+            target_profile: target_profile.into(),
+        }
+    }
+
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+}
+
+/// One thing in a source that tells which assembler it is written for. A mark is looked for only where a
+/// directive can stand, never in a symbol name, an operand, a comment or a string.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceMark {
+    /// A directive that opens a statement: `IDEAL`, `SECTION .text`.
+    Leading(&'static str),
+    /// A directive that follows the name it defines: `show PROTO`, `code SEGMENT`.
+    Named(&'static str),
+    /// A directive that opens a statement and the word after it: `OPTION CASEMAP`.
+    Pair(&'static str, &'static str),
+    /// A directive that opens a statement whose operands carry no `:type`: NASM's `extern printf`,
+    /// which MASM writes `EXTERN printf:PROC`.
+    Untyped(&'static str),
+}
+
+/// How the sources written for a toolchain are recognized (ADR-019). Each toolchain provider declares
+/// its own; a toolchain that declares nothing is only offered when the user is asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SourceDialect {
+    /// The version constraint a project written for the toolchain starts with.
+    pub default_version: &'static str,
+    /// What only this dialect has.
+    pub own: &'static [SourceMark],
+    /// The syntax it shares with other dialects; a source that only uses this is built by any of them.
+    pub shared: &'static [SourceMark],
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedToolchain {
     pub provider_id: String,

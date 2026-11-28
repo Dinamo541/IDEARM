@@ -9,6 +9,7 @@ pub mod composition;
 mod editor;
 mod knowledge;
 mod project;
+mod run_file;
 mod tasks;
 mod terminal;
 pub mod wire;
@@ -27,6 +28,8 @@ pub struct Backend {
     terminals: terminal::Terminals,
     /// The symbols of each project a document was asked about, by project root.
     symbols: Mutex<HashMap<String, Arc<Mutex<ProjectSymbolIndex>>>>,
+    /// The mirrors of the implicit projects used in this session, to tell their paths from the user's folders.
+    mirrors: run_file::Mirrors,
 }
 
 impl Backend {
@@ -36,6 +39,7 @@ impl Backend {
             tasks: tasks::Tasks::default(),
             terminals: terminal::Terminals::default(),
             symbols: Mutex::default(),
+            mirrors: run_file::Mirrors::default(),
         }
     }
 }

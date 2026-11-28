@@ -4,11 +4,13 @@ use std::collections::BTreeMap;
 
 use idearm_domain::CodedError;
 use idearm_domain::debug::ExternalDebugger;
-use idearm_domain::model::{HostKind, Project, ResolvedToolchain, TargetSupport};
+use idearm_domain::model::SourceMark::Leading;
+use idearm_domain::model::{HostKind, Project, ResolvedToolchain, SourceDialect, SourceMark, TargetSupport};
 use idearm_domain::port::{AssemblerAdapter, LinkerAdapter, ToolRegistry, ToolchainProvider};
 
 use super::{TasmAssemblerAdapter, TlinkLinkerAdapter};
 use crate::resolution;
+use crate::source_marks::MASM_FAMILY;
 use crate::tools::{check_version, required};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -74,7 +76,30 @@ impl ToolchainProvider for BorlandToolchainProvider {
             assembler: "TASM",
         })
     }
+
+    fn dialect(&self) -> SourceDialect {
+        SourceDialect { default_version: ">=3.2", own: TASM_ONLY, shared: MASM_FAMILY }
+    }
 }
+
+/// Directives TASM has and MASM does not: Ideal mode and its simplified segments, and TASM's own switches.
+const TASM_ONLY: &[SourceMark] = &[
+    Leading("IDEAL"),
+    Leading("LOCALS"),
+    Leading("QUIRKS"),
+    Leading("MASM51"),
+    Leading("JUMPS"),
+    Leading("P8086"),
+    Leading("P286"),
+    Leading("P386"),
+    Leading("P486"),
+    Leading("P586"),
+    Leading("STARTUPCODE"),
+    Leading("EXITCODE"),
+    Leading("DATASEG"),
+    Leading("CODESEG"),
+    Leading("UDATASEG"),
+];
 
 #[cfg(test)]
 mod tests {

@@ -10,7 +10,8 @@ use idearm_contract::{
     AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, DebugCapability, Diagnostic, DisasmLine,
     DocumentRef, FileContent, FileEntry, HoverInfo, KnowledgeCatalog, KnowledgeEntry, KnowledgeFilter,
     KnowledgeSearchResult, Location, MemoryAddress, MemoryAddressing, MemoryView, OutlineItem, ProjectSummary,
-    RecentItem, RecentKind, ReferenceWork, RegisterState, StackFrame, TaskId, TerminalId, TextPosition,
+    RecentItem, RecentKind, ReferenceWork, RegisterState, RunChoice, RunTarget, StackFrame, TaskId, TerminalId,
+    TextPosition,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -106,7 +107,12 @@ pub fn build_project(app: AppHandle, backend: Shared<'_>, project_root: String, 
 }
 
 #[tauri::command]
-pub fn run_project(app: AppHandle, backend: Shared<'_>, project_root: String, configuration: String) -> TaskId {
+pub fn run_project(
+    app: AppHandle,
+    backend: Shared<'_>,
+    project_root: String,
+    configuration: String,
+) -> Answer<TaskId> {
     backend.run_project(project_root, configuration, task_events(app, events::RUN_EVENT))
 }
 
@@ -125,10 +131,65 @@ pub fn send_program_input(backend: Shared<'_>, task: TaskId, text: String) -> An
     backend.send_program_input(task, &text)
 }
 
+// ---------------------------------------------------------------- one-click run of a file
+
+#[tauri::command(async)]
+pub fn describe_run_target(backend: Shared<'_>, path: String) -> Answer<RunTarget> {
+    backend.describe_run_target(&path)
+}
+
+#[tauri::command(async)]
+pub fn remember_run_choice(
+    backend: Shared<'_>,
+    path: String,
+    toolchain: String,
+    target_profile: String,
+) -> Answer<RunTarget> {
+    backend.remember_run_choice(&path, &toolchain, &target_profile)
+}
+
+#[tauri::command(async)]
+pub fn build_file(
+    app: AppHandle,
+    backend: Shared<'_>,
+    path: String,
+    configuration: String,
+    choice: Option<RunChoice>,
+) -> Answer<TaskId> {
+    backend.build_file(&path, configuration, choice.as_ref(), task_events(app, events::BUILD_EVENT))
+}
+
+#[tauri::command(async)]
+pub fn run_file(
+    app: AppHandle,
+    backend: Shared<'_>,
+    path: String,
+    configuration: String,
+    choice: Option<RunChoice>,
+) -> Answer<TaskId> {
+    backend.run_file(&path, configuration, choice.as_ref(), task_events(app, events::RUN_EVENT))
+}
+
+#[tauri::command(async)]
+pub fn debug_file(
+    app: AppHandle,
+    backend: Shared<'_>,
+    path: String,
+    configuration: String,
+    choice: Option<RunChoice>,
+) -> Answer<TaskId> {
+    backend.debug_file(&path, configuration, choice.as_ref(), task_events(app, events::DEBUG_EVENT))
+}
+
 // ---------------------------------------------------------------- debugging
 
 #[tauri::command]
-pub fn debug_start(app: AppHandle, backend: Shared<'_>, project_root: String, configuration: String) -> TaskId {
+pub fn debug_start(
+    app: AppHandle,
+    backend: Shared<'_>,
+    project_root: String,
+    configuration: String,
+) -> Answer<TaskId> {
     backend.debug_start(project_root, configuration, task_events(app, events::DEBUG_EVENT))
 }
 

@@ -58,6 +58,8 @@ export function OutputPanel({ text, icon, building, outcome }: OutputPanelProps)
 export interface ConsolePanelProps {
   /** What the running program printed. */
   text: string;
+  /** What the IDE says about the session: that it runs, and how it ended. */
+  note?: LogViewProps["note"];
   icon: ReactNode;
   /** A program is running and can take keyboard input. */
   acceptsInput: boolean;
@@ -66,13 +68,13 @@ export interface ConsolePanelProps {
   onSend: (text: string) => void;
 }
 
-export function ConsolePanel({ text, icon, acceptsInput, waitingForInput, onSend }: ConsolePanelProps) {
+export function ConsolePanel({ text, note, icon, acceptsInput, waitingForInput, onSend }: ConsolePanelProps) {
   const t = useT();
   const [line, setLine] = useState("");
   return (
     <div className="console">
-      {text || acceptsInput ? (
-        <LogView text={text} />
+      {text || acceptsInput || note ? (
+        <LogView text={text} note={note} />
       ) : (
         <EmptyState icon={icon} title={t("panel.output.empty")} hint={t("panel.output.emptyHint")} />
       )}

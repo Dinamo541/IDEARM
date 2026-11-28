@@ -11,11 +11,15 @@ use std::path::{Path, PathBuf};
 use idearm_domain::CodedError;
 use idearm_domain::debug::ExternalDebugger;
 use idearm_domain::files::absolute_normalized;
-use idearm_domain::model::{HostKind, Project, ResolvedToolchain, TargetSupport, ToolInstallation};
+use idearm_domain::model::SourceMark::{Leading, Named, Pair};
+use idearm_domain::model::{
+    HostKind, Project, ResolvedToolchain, SourceDialect, SourceMark, TargetSupport, ToolInstallation,
+};
 use idearm_domain::port::{AssemblerAdapter, LinkerAdapter, ToolRegistry, ToolchainProvider};
 
 use super::{MasmAssemblerAdapter, MasmLinkerAdapter};
 use crate::resolution;
+use crate::source_marks::MASM_FAMILY;
 use crate::tools::{check_version, required};
 
 #[derive(Debug, Clone, Copy)]
@@ -106,7 +110,28 @@ impl ToolchainProvider for Microsoft16ToolchainProvider {
             assembler: "MASM",
         })
     }
+
+    fn dialect(&self) -> SourceDialect {
+        SourceDialect { default_version: ">=6.11", own: MASM_ONLY, shared: MASM_FAMILY }
+    }
 }
+
+/// Directives MASM 6 has and TASM 3 does not: prototypes and INVOKE, OPTION, and the `.IF` family.
+const MASM_ONLY: &[SourceMark] = &[
+    Leading("INVOKE"),
+    Leading("EXTERNDEF"),
+    Leading("INCLUDELIB"),
+    Leading(".IF"),
+    Leading(".ENDIF"),
+    Leading(".WHILE"),
+    Leading(".ENDW"),
+    Named("PROTO"),
+    Named("TEXTEQU"),
+    Pair("OPTION", "SCOPED"),
+    Pair("OPTION", "CASEMAP"),
+    Pair("OPTION", "DOTNAME"),
+    Pair("OPTION", "NOKEYWORD"),
+];
 
 fn unsupported_host(rule: &str, program: &str, host_kind: HostKind) -> CodedError {
     let host = match host_kind {

@@ -8,6 +8,7 @@ import { DebugPanel } from "../panels/DebugPanel";
 import { ConsolePanel, OutputPanel } from "../panels/OutputPanel";
 import { ProblemsPanel } from "../panels/ProblemsPanel";
 import { TerminalPanel } from "../panels/TerminalPanel";
+import { useRunNote } from "../run/RunToolbar";
 import * as actions from "../state/actions";
 import { useWorkbench, type BottomTab, type WorkbenchState } from "../state/store";
 import { Tabs } from "./Tabs";
@@ -50,6 +51,7 @@ export function BottomPanel() {
   const projectRoot = useWorkbench((state) => state.project?.root);
   const terminal = useWorkbench((state) => state.terminal);
   const diagnostics = useAllDiagnostics();
+  const runNote = useRunNote();
   const debugging = useWorkbench((state) => state.debugPhase !== "idle");
   const tabs = visibleTabs(tab, debugging).map((entry) => (entry.id === "problems" ? { ...entry, count: diagnostics.length } : entry));
   const programTask = task && task.kind !== "build" ? task : null;
@@ -84,6 +86,7 @@ export function BottomPanel() {
         {tab === "console" && (
           <ConsolePanel
             text={programOutput}
+            note={runNote}
             icon={<SquareTerminal size={22} />}
             acceptsInput={programTask !== null}
             waitingForInput={waitingForInput}

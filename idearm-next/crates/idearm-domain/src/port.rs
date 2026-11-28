@@ -21,8 +21,8 @@ use crate::diagnostic::Diagnostic;
 use crate::dist::DistResult;
 use crate::execution::{EnvCapability, ExecutionSession, ExitInfo, IsolationLevel, LaunchSpec, SessionState};
 use crate::model::{
-    DistConfiguration, HostKind, Project, RecentItem, ResolvedToolchain, TargetProfile, TargetSupport,
-    ToolInstallation,
+    DistConfiguration, HostKind, ImplicitChoice, Project, RecentItem, ResolvedToolchain, SourceDialect,
+    TargetProfile, TargetSupport, ToolInstallation,
 };
 
 pub trait AssemblerAdapter: Send + Sync {
@@ -53,6 +53,12 @@ pub trait ToolchainProvider: Send + Sync {
     /// The DOS debugger that understands this toolchain's debug information (Turbo
     /// Debugger for TASM, CodeView for MASM); `None` when it has none, as NASM.
     fn external_debugger(&self) -> Option<ExternalDebugger>;
+
+    /// How sources written for this toolchain are recognized, and the version a project for it starts
+    /// with. The default declares nothing: such a toolchain is never guessed, only offered.
+    fn dialect(&self) -> SourceDialect {
+        SourceDialect::default()
+    }
 }
 
 /// The tool installations known on this machine.
@@ -183,6 +189,23 @@ pub trait BreakpointStore: Send + Sync {
 pub trait RecentItemsStore: Send + Sync {
     fn load(&self) -> io::Result<Vec<RecentItem>>;
     fn save(&self, items: &[RecentItem]) -> io::Result<()>;
+}
+
+/// Persistence of the choices remembered for folders that hold no project description. They live with the
+/// settings of the user, never in the folder they describe.
+pub trait ImplicitChoiceStore: Send + Sync {
+    /// Fails when what is stored cannot be read or was written by a newer version; a caller must then
+    /// leave it alone instead of saving over it.
+    fn load(&self) -> io::Result<Vec<ImplicitChoice>>;
+    fn save(&self, choices: &[ImplicitChoice]) -> io::Result<()>;
+}
+
+/// Keeps the copy of a program's sources that an implicit project is built from (ADR-019).
+pub trait SourceMirror: Send + Sync {
+    /// Makes `mirror` hold exactly `files` (relative paths) as they are in `folder`. A file that did not
+    /// change is left alone, so a build can tell that nothing changed; the project description and what a
+    /// build wrote are never touched. `folder` is only read.
+    fn synchronize(&self, folder: &Path, mirror: &Path, files: &[String]) -> io::Result<()>;
 }
 
 /// Creates standalone, portable distributions of assembled projects.

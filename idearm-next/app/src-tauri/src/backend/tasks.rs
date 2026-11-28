@@ -35,6 +35,8 @@ struct Task {
     cancellation: CancellationToken,
     run: Option<Arc<dyn ExecutionSession>>,
     debug: Option<Arc<dyn DebugSession>>,
+    /// A run or a debug session, of which only one is alive at a time; a build is not one.
+    program: bool,
     finished: bool,
 }
 
@@ -66,10 +68,36 @@ impl Tasks {
             cancellation: cancellation.clone(),
             run: None,
             debug: None,
+            program: false,
             finished: false,
         };
         self.entries().tasks.insert(id, task);
         (id, cancellation)
+    }
+
+    /// Registers a run or a debug session that starts now. It is refused while another one is alive:
+    /// two programs would share the console, the debug views and the Stop button of one window.
+    fn start_program(&self, project_root: &str) -> Result<(u32, CancellationToken), CommandError> {
+        let mut entries = self.entries();
+        if entries.tasks.values().any(|task| task.program && !task.finished) {
+            return Err(CommandError {
+                code: "task.program-running".into(),
+                message: "A program is already running. Stop it before starting another one.".into(),
+                arguments: Vec::new(),
+            });
+        }
+        let id = self.last.fetch_add(1, Ordering::Relaxed) + 1;
+        let cancellation = CancellationToken::new();
+        let task = Task {
+            project_root: project_root.into(),
+            cancellation: cancellation.clone(),
+            run: None,
+            debug: None,
+            program: true,
+            finished: false,
+        };
+        entries.tasks.insert(id, task);
+        Ok((id, cancellation))
     }
 
     /// Marks a task as ended. It stays readable until enough later tasks have ended.
@@ -134,7 +162,25 @@ impl Backend {
         work: impl FnOnce(&Arc<Backend>, TaskId, &CancellationToken) + Send + 'static,
         crashed: impl FnOnce(TaskId, idearm_contract::Diagnostic) + Send + 'static,
     ) -> TaskId {
-        let (id, cancellation) = self.tasks.start(project_root);
+        self.launch(self.tasks.start(project_root), work, crashed)
+    }
+
+    /// As [`Backend::spawn`], for a run or a debug session: refused while another one is alive.
+    fn spawn_program(
+        self: &Arc<Self>,
+        project_root: &str,
+        work: impl FnOnce(&Arc<Backend>, TaskId, &CancellationToken) + Send + 'static,
+        crashed: impl FnOnce(TaskId, idearm_contract::Diagnostic) + Send + 'static,
+    ) -> Result<TaskId, CommandError> {
+        Ok(self.launch(self.tasks.start_program(project_root)?, work, crashed))
+    }
+
+    fn launch(
+        self: &Arc<Self>,
+        (id, cancellation): (u32, CancellationToken),
+        work: impl FnOnce(&Arc<Backend>, TaskId, &CancellationToken) + Send + 'static,
+        crashed: impl FnOnce(TaskId, idearm_contract::Diagnostic) + Send + 'static,
+    ) -> TaskId {
         let backend = Arc::clone(self);
         thread::spawn(move || {
             let outcome = panic::catch_unwind(AssertUnwindSafe(|| work(&backend, TaskId(id), &cancellation)));
@@ -187,7 +233,7 @@ impl Backend {
         project_root: String,
         configuration: String,
         emit: impl Fn(TaskEvent<events::RunEvent>) + Send + Sync + 'static,
-    ) -> TaskId {
+    ) -> Result<TaskId, CommandError> {
         let emit = Arc::new(emit);
         let (crashed, root) = (Arc::clone(&emit), project_root.clone());
         let work = move |backend: &Arc<Backend>, task: TaskId, cancellation: &CancellationToken| {
@@ -212,7 +258,7 @@ impl Backend {
                 emit(run_ending(result));
             }
         };
-        self.spawn(&root, work, move |task, problem| {
+        self.spawn_program(&root, work, move |task, problem| {
             let event = events::RunEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
             crashed(TaskEvent { task, event });
         })
@@ -252,7 +298,7 @@ impl Backend {
         project_root: String,
         configuration: String,
         emit: impl Fn(TaskEvent<events::DebugEvent>) + Send + Sync + 'static,
-    ) -> TaskId {
+    ) -> Result<TaskId, CommandError> {
         let emit = Arc::new(emit);
         let (crashed, root) = (Arc::clone(&emit), project_root.clone());
         let work = move |backend: &Arc<Backend>, task: TaskId, cancellation: &CancellationToken| {
@@ -275,7 +321,7 @@ impl Backend {
             let failed = result.state == SessionState::Failed;
             report.finish(failed, wire::diagnostics(result.diagnostics), result.output);
         };
-        self.spawn(&root, work, move |task, problem| {
+        self.spawn_program(&root, work, move |task, problem| {
             let event = events::DebugEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
             crashed(TaskEvent { task, event });
         })
@@ -342,7 +388,9 @@ impl Backend {
 
     pub fn debug_call_stack(&self, task: TaskId) -> Result<Vec<CallFrame>, CommandError> {
         const DEPTH: usize = 64;
-        Ok(self.tasks.debug_session(task)?.call_stack(DEPTH).into_iter().map(wire::call_frame).collect())
+        let frames = self.tasks.debug_session(task)?.call_stack(DEPTH).into_iter().map(wire::call_frame);
+        // A frame of an implicit project names the file of the user's folder, never its mirror.
+        Ok(frames.map(|frame| CallFrame { file: self.shown_path(task, &frame.file), ..frame }).collect())
     }
 
     pub fn debug_disassemble(&self, task: TaskId, count: usize) -> Result<Vec<DisasmLine>, CommandError> {
@@ -545,6 +593,24 @@ mod tests {
 
         let events::RunEvent::Failed { diagnostics, message } = ended else { panic!("{ended:?}") };
         assert_eq!((diagnostics[0].code.as_str(), message.as_str()), ("task.crashed", CRASHED));
+    }
+
+    #[test]
+    fn only_one_program_runs_at_a_time_and_a_build_is_not_one() {
+        let tasks = Tasks::default();
+        let (run, _) = tasks.start_program("project").unwrap();
+
+        // A second Run, an F5 pressed twice, a Run of another folder: all refused while the first is alive.
+        assert_eq!(tasks.start_program("project").err().unwrap().code, "task.program-running");
+        assert_eq!(tasks.start_program("other").err().unwrap().code, "task.program-running");
+        let (build, _) = tasks.start("project");
+        tasks.finish(build);
+        assert_eq!(tasks.start_program("project").err().unwrap().code, "task.program-running");
+
+        tasks.finish(run);
+        // Run while a build is under way is not refused here: the project lock decides that.
+        tasks.start("project");
+        assert!(tasks.start_program("project").is_ok());
     }
 
     #[test]
