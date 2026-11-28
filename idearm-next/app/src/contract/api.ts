@@ -18,7 +18,9 @@ import type { DocumentRef } from "./generated/DocumentRef";
 import type { FileContent } from "./generated/FileContent";
 import type { FileEntry } from "./generated/FileEntry";
 import type { HoverInfo } from "./generated/HoverInfo";
+import type { KnowledgeCatalog } from "./generated/KnowledgeCatalog";
 import type { KnowledgeEntry } from "./generated/KnowledgeEntry";
+import type { KnowledgeFilter } from "./generated/KnowledgeFilter";
 import type { KnowledgeSearchResult } from "./generated/KnowledgeSearchResult";
 import type { Location } from "./generated/Location";
 import type { MemoryAddress } from "./generated/MemoryAddress";
@@ -28,6 +30,7 @@ import type { OutlineItem } from "./generated/OutlineItem";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
 import type { RecentKind } from "./generated/RecentKind";
+import type { ReferenceWork } from "./generated/ReferenceWork";
 import type { RegisterState } from "./generated/RegisterState";
 import type { RunEvent } from "./generated/RunEvent";
 import type { StackFrame } from "./generated/StackFrame";
@@ -104,15 +107,22 @@ const tauriApi = {
   toggleBreakpoint: (projectRoot: string, path: string, line: number) =>
     invoke<Breakpoint[]>("toggle_breakpoint", { projectRoot, path, line }),
 
-  // Knowledge base
-  searchKnowledge: (query: string, limit: number, locale: string) =>
-    invoke<KnowledgeSearchResult[]>("search_knowledge", { query, limit, locale }),
+  // Knowledge base. A filter is what the lists of the Academic Center are narrowed by.
+  /** The best matches of every layer; the search keeps the architecture and the dialect of the filter. */
+  searchKnowledge: (query: string, limit: number, locale: string, filter: KnowledgeFilter | null = null) =>
+    invoke<KnowledgeSearchResult[]>("search_knowledge", { query, limit, locale, filter }),
+  /** One layer under a filter. `kind` is an entity kind, such as `instruction` or `register`. */
+  browseKnowledge: (kind: string, filter: KnowledgeFilter, locale: string) =>
+    invoke<KnowledgeCatalog>("browse_knowledge", { kind, filter, locale }),
+  /** The reference works behind the knowledge base, for the Sources page. */
+  knowledgeSources: () => invoke<ReferenceWork[]>("knowledge_sources"),
   /**
    * An Academic Center entry in the given language. `reference` is the id a search result or a hover carries,
-   * or a word from the editor or from a diagnostic's arguments. Null when nothing documents it.
+   * or a word from the editor or from a diagnostic's arguments. Null when nothing documents it. With a
+   * filter, the entry says whether that filter lists it.
    */
-  knowledgeEntry: (reference: string, locale: string) =>
-    invoke<KnowledgeEntry | null>("knowledge_entry", { reference, locale }),
+  knowledgeEntry: (reference: string, locale: string, filter: KnowledgeFilter | null = null) =>
+    invoke<KnowledgeEntry | null>("knowledge_entry", { reference, locale, filter }),
 
   // Recent items, most recent first. Adding returns the list after the change.
   listRecentItems: () => invoke<RecentItem[]>("list_recent_items"),

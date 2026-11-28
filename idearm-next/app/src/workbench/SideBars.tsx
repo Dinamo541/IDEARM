@@ -47,20 +47,15 @@ export function ActivityBar() {
   );
 }
 
-const SEARCH_LIMIT = 30;
-
 export function SideBar() {
   const t = useT();
   const view = useWorkbench((state) => state.layout.sideView);
   const project = useWorkbench((state) => state.project);
   const outline = useWorkbench((state) => state.outline);
-  const knowledgeEntry = useWorkbench((state) => state.knowledgeEntry);
   const active = useWorkbench(activeDocument);
 
   const root = project?.root;
   const loadDirectory = useCallback((path: string) => (root ? api.listDirectory(root, path) : Promise.resolve([])), [root]);
-  const locale = useWorkbench((state) => state.locale);
-  const search = useCallback((query: string) => api.searchKnowledge(query, SEARCH_LIMIT, locale), [locale]);
 
   return (
     <aside className="side-bar">
@@ -81,14 +76,7 @@ export function SideBar() {
             onSelect={(item) => active && actions.openLocation({ path: active.path, line: item.line, column: item.column, length: null })}
           />
         )}
-        {view === "academic" && (
-          <AcademicPanel
-            search={search}
-            entry={knowledgeEntry}
-            onOpen={(id) => void actions.openKnowledgeEntry(id)}
-            onBack={() => useWorkbench.setState({ knowledgeEntry: null })}
-          />
-        )}
+        {view === "academic" && <AcademicPanel />}
       </div>
     </aside>
   );
