@@ -236,7 +236,8 @@ pub fn import(args: &[String], out: &Stream, err: &Stream) -> i32 {
     }
 
     let repository = TomlProjectRepository::new();
-    let project = match ImportProject::new(&repository).execute(&request) {
+    let services = Composition::system();
+    let project = match ImportProject::new(&repository, services.toolchains()).execute(&request) {
         Ok(project) => project,
         Err(failure) => {
             if json {

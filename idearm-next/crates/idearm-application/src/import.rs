@@ -7,7 +7,8 @@ use idearm_domain::model::{
     DebugConfiguration, DistConfiguration, Project, ProjectInfo, Resources, RunConfiguration, Sources,
     TargetSelection, ToolchainSelection, default_build_configurations,
 };
-use idearm_domain::port::{GENERATED_MARKER, GENERATED_MARKER_CONTENT, ProjectRepository};
+use idearm_domain::model::target_profiles;
+use idearm_domain::port::{GENERATED_MARKER, GENERATED_MARKER_CONTENT, ProjectRepository, ToolchainProvider};
 
 use crate::create::{GITIGNORE, chosen, require_valid_name};
 use crate::{classify, paths};
@@ -28,8 +29,6 @@ const IGNORED_DIRS: [&str; 12] = [
     "bin",
 ];
 
-/// The toolchains that build a DOS program, the preferred one first.
-const DOS_TOOLCHAINS: [&str; 2] = ["borland-tasm", "microsoft-masm"];
 const ENTRY_PROCEDURES: [&str; 3] = ["MAIN", "START", "INICIO"];
 
 /// What to import and the choices that override what the sources suggest. Blank values count as absent.
@@ -53,11 +52,13 @@ impl ImportRequest {
 /// project description and a `.gitignore`.
 pub struct ImportProject<'a> {
     repository: &'a dyn ProjectRepository,
+    toolchains: Vec<&'a dyn ToolchainProvider>,
 }
 
 impl<'a> ImportProject<'a> {
-    pub fn new(repository: &'a dyn ProjectRepository) -> Self {
-        Self { repository }
+    /// `toolchains` are in order of preference: sources that fit several equally go to the first one.
+    pub fn new(repository: &'a dyn ProjectRepository, toolchains: Vec<&'a dyn ToolchainProvider>) -> Self {
+        Self { repository, toolchains }
     }
 
     pub fn execute(&self, request: &ImportRequest) -> Result<Project, CodedError> {
@@ -86,8 +87,8 @@ impl<'a> ImportProject<'a> {
         let mut modules: Vec<String> = sources.iter().filter(|file| *file != entry).map(relative).collect();
         modules.sort();
 
-        let toolchain = chosen(&request.preferred_toolchain).unwrap_or_else(|| classify::dialect_of(&sources, &DOS_TOOLCHAINS));
-        let version = classify::default_version(toolchain);
+        let profile = chosen(&request.target_profile).unwrap_or("dos-exe-16");
+        let (toolchain, version) = self.toolchain(chosen(&request.preferred_toolchain), profile, &sources)?;
         let name = match chosen(&request.project_name) {
             Some(name) => require_valid_name(name)?,
             None => sanitized_name(&root),
@@ -103,7 +104,7 @@ impl<'a> ImportProject<'a> {
             schema: 1,
             info: ProjectInfo::new(name, "0.1.0"),
             target: TargetSelection::new(
-                chosen(&request.target_profile).unwrap_or("dos-exe-16"),
+                profile,
                 chosen(&request.cpu).unwrap_or("8086"),
             ),
             toolchain: ToolchainSelection::new(toolchain, version),
@@ -116,6 +117,30 @@ impl<'a> ImportProject<'a> {
         };
         self.repository.save(&root, &project)?;
         Ok(project)
+    }
+}
+
+impl ImportProject<'_> {
+    /// The toolchain of the project and the version constraint it starts with: the one asked for, else
+    /// the one most of the sources are written for among those that build the target.
+    fn toolchain(
+        &self,
+        preferred: Option<&str>,
+        profile: &str,
+        sources: &[PathBuf],
+    ) -> Result<(String, &'static str), CodedError> {
+        if let Some(preferred) = preferred {
+            let known = self.toolchains.iter().find(|provider| provider.id() == preferred);
+            return Ok((preferred.to_string(), known.map_or("", |provider| provider.dialect().default_version)));
+        }
+        let target = target_profiles::require(profile)?.support();
+        let able: Vec<&dyn ToolchainProvider> =
+            self.toolchains.iter().copied().filter(|provider| provider.supports().contains(&target)).collect();
+        let provider = classify::toolchain_of(sources, &able).ok_or_else(|| {
+            CodedError::new("toolchain.provider.unavailable", format!("No toolchain builds {profile} programs."))
+                .with_arguments([profile])
+        })?;
+        Ok((provider.id().to_string(), provider.dialect().default_version))
     }
 }
 
@@ -201,10 +226,18 @@ fn mark_generated_folders(root: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::classify::tests::Offered;
     use crate::testing::{FakeRepository, TempDir};
+    use idearm_domain::model::SourceDialect;
+
+    /// Imports with TASM, MASM and NASM known, in that order.
+    fn importing(repository: &FakeRepository, request: &ImportRequest) -> Result<Project, CodedError> {
+        let (tasm, masm, nasm) = (Offered::tasm(true), Offered::masm(true), Offered::nasm(true));
+        ImportProject::new(repository, vec![&tasm, &masm, &nasm]).execute(request)
+    }
 
     fn import(directory: &Path) -> Result<Project, CodedError> {
-        ImportProject::new(&FakeRepository::empty()).execute(&ImportRequest::new(directory))
+        importing(&FakeRepository::empty(), &ImportRequest::new(directory))
     }
 
     #[test]
@@ -214,7 +247,7 @@ mod tests {
         outer.write("MyGame/src/extras.asm", ".model small\n.code\ncalc proc\n    ret\ncalc endp\nend\n");
         let repository = FakeRepository::empty();
 
-        let project = ImportProject::new(&repository).execute(&ImportRequest::new(outer.file("MyGame"))).unwrap();
+        let project = importing(&repository, &ImportRequest::new(outer.file("MyGame"))).unwrap();
 
         assert_eq!(project.info.name, "MyGame");
         assert_eq!(project.sources.entry, "src/main.asm");
@@ -250,9 +283,28 @@ mod tests {
             preferred_toolchain: Some("microsoft-masm".into()),
             ..ImportRequest::new(folder.path())
         };
-        let project = ImportProject::new(&FakeRepository::empty()).execute(&request).unwrap();
+        let project = importing(&FakeRepository::empty(), &request).unwrap();
         assert_eq!(project.toolchain.id, "microsoft-masm");
         assert_eq!(project.info.name, "CustomApp");
+    }
+
+    /// The import knows no toolchain by name: it asks the providers which one builds the target.
+    #[test]
+    fn the_toolchain_is_one_that_builds_the_target_and_its_version_is_the_providers() {
+        let folder = TempDir::new("import-providers");
+        folder.write("MAIN.ASM", "; simple code");
+        let request = ImportRequest { target_profile: Some("win-pe64-console".into()), ..ImportRequest::new(folder.path()) };
+        let project = importing(&FakeRepository::empty(), &request).unwrap();
+        assert_eq!((project.toolchain.id.as_str(), project.toolchain.version.as_str()), ("nasm", ">=2.14"));
+
+        let dos = [idearm_domain::model::target_profiles::dos_exe_16()];
+        let other = Offered::new("other-assembler", dos.to_vec(), SourceDialect { default_version: ">=9", ..Default::default() }, true);
+        let project = ImportProject::new(&FakeRepository::empty(), vec![&other]).execute(&ImportRequest::new(folder.path()));
+        let project = project.unwrap();
+        assert_eq!((project.toolchain.id.as_str(), project.toolchain.version.as_str()), ("other-assembler", ">=9"));
+
+        let nobody = ImportProject::new(&FakeRepository::empty(), Vec::new()).execute(&ImportRequest::new(folder.path()));
+        assert_eq!(nobody.unwrap_err().code, "toolchain.provider.unavailable");
     }
 
     #[test]

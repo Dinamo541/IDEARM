@@ -5,7 +5,10 @@ use std::collections::BTreeMap;
 
 use idearm_domain::CodedError;
 use idearm_domain::debug::ExternalDebugger;
-use idearm_domain::model::{Project, ResolvedToolchain, TargetSupport, ToolInstallation, target_profiles};
+use idearm_domain::model::SourceMark::{Leading, Named, Pair, Untyped};
+use idearm_domain::model::{
+    Project, ResolvedToolchain, SourceDialect, SourceMark, TargetSupport, ToolInstallation, target_profiles,
+};
 use idearm_domain::port::{AssemblerAdapter, LinkerAdapter, ToolRegistry, ToolchainProvider};
 
 use crate::assembler::NasmAssemblerAdapter;
@@ -69,7 +72,38 @@ impl ToolchainProvider for NasmToolchainProvider {
     fn external_debugger(&self) -> Option<ExternalDebugger> {
         None
     }
+
+    fn dialect(&self) -> SourceDialect {
+        SourceDialect { default_version: ">=2.14", own: NASM_ONLY, shared: &[] }
+    }
 }
+
+/// What NASM writes and the MASM family does not: `section`, or `segment` before the name instead of
+/// after it; `bits` and `times`; the preprocessor; and `global` and `extern` without a `:type`.
+const NASM_ONLY: &[SourceMark] = &[
+    Leading("SECTION"),
+    Leading("SEGMENT"),
+    Leading("BITS"),
+    Leading("TIMES"),
+    Leading("%INCLUDE"),
+    Leading("%DEFINE"),
+    Leading("%MACRO"),
+    Leading("%ENDMACRO"),
+    Leading("%IF"),
+    Leading("%IFDEF"),
+    Leading("%ASSIGN"),
+    Leading("RESB"),
+    Leading("RESW"),
+    Leading("RESD"),
+    Leading("RESQ"),
+    Named("RESB"),
+    Named("RESW"),
+    Named("RESD"),
+    Named("RESQ"),
+    Pair("DEFAULT", "REL"),
+    Untyped("GLOBAL"),
+    Untyped("EXTERN"),
+];
 
 fn required(registry: &dyn ToolRegistry, id: &str) -> Result<ToolInstallation, CodedError> {
     let installation = registry.find(id).ok_or_else(|| {

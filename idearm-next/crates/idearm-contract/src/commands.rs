@@ -31,8 +31,11 @@ pub const SEND_PROGRAM_INPUT: &str = "send_program_input";
 // the channels of the project commands, with the paths of the file's folder.
 /// Returns the [`crate::RunTarget`] of the file; writes nothing.
 pub const DESCRIBE_RUN_TARGET: &str = "describe_run_target";
-/// Remembers how the sources of the file's folder are built, and returns the target after it.
+/// Remembers how the file is built, and returns the target after it. It fails, keeping what is stored,
+/// when the remembered choices cannot be read.
 pub const REMEMBER_RUN_CHOICE: &str = "remember_run_choice";
+// The tasks take an optional [`crate::RunChoice`]: a pick of the user for this run only. A run or a debug
+// session is refused with `task.program-running` while another one is alive, as the project ones are.
 pub const BUILD_FILE: &str = "build_file";
 pub const RUN_FILE: &str = "run_file";
 pub const DEBUG_FILE: &str = "debug_file";

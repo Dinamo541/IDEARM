@@ -280,7 +280,17 @@ pub struct RunCandidate {
     pub installed: bool,
 }
 
-/// Why a source was classified as it was. The UI words it from the key `run.reason.<code>`.
+/// How the user said to build a source, for one run: a pick that could not be remembered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RunChoice {
+    pub toolchain: String,
+    pub target_profile: String,
+}
+
+/// Why a source was classified as it was. The UI words it from the key `run.reason.<code>`; a toolchain
+/// or a target profile among the arguments is its id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -309,6 +319,9 @@ pub enum RunTarget {
         /// The ways to build it, the best first; empty when no toolchain here builds such a program.
         candidates: Vec<RunCandidate>,
         reasons: Vec<RunReason>,
+        /// Whether the file says where a program starts. One that does not is a module of another
+        /// program, and cannot be run by itself.
+        starts: bool,
         /// The other sources of the folder that are built with it, relative to the folder.
         modules: Vec<String>,
         /// Sources left out because they start a program of their own.

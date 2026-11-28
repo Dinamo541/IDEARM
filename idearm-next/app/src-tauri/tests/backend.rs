@@ -181,6 +181,7 @@ fn a_variable_shows_its_value_in_the_hover_while_its_project_is_debugged() {
     let task = backend.debug_start(sandbox.project(), "debug".into(), move |event| {
         let _ = sender.lock().unwrap().send(event.event);
     });
+    let task = task.expect("no other program runs");
     let next = |wanted: fn(&DebugEvent) -> bool| loop {
         match events.recv_timeout(Duration::from_secs(120)).expect("the session goes on") {
             DebugEvent::Failed { message, diagnostics } => panic!("{message} {diagnostics:?}"),

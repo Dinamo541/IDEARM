@@ -27,6 +27,11 @@ remembered: boolean,
  */
 candidates: Array<RunCandidate>, reasons: Array<RunReason>, 
 /**
+ * Whether the file says where a program starts. One that does not is a module of another
+ * program, and cannot be run by itself.
+ */
+starts: boolean, 
+/**
  * The other sources of the folder that are built with it, relative to the folder.
  */
 modules: Array<string>, 

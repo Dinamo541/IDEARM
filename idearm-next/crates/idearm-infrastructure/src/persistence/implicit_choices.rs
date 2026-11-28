@@ -1,5 +1,6 @@
 //! The choices remembered for folders without a project description, as a versioned UTF-8 JSON file
-//! beside the recent history (ADR-019). Nothing is ever written into the folders themselves.
+//! beside the recent history (ADR-019): one record per folder, holding one answer per file. Nothing is
+//! ever written into the folders themselves.
 
 use std::fs;
 use std::io::{self, Write};
@@ -28,11 +29,17 @@ fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
 
-fn entry(node: &Value) -> Option<ImplicitChoice> {
+/// The answers of one folder record; `None` when the record is not what this version writes.
+fn record(node: &Value) -> Option<Vec<ImplicitChoice>> {
     let folder = Path::new(node.get("folder")?.as_str()?);
-    let toolchain = node.get("toolchain")?.as_str()?;
-    let target_profile = node.get("targetProfile")?.as_str()?;
-    folder.is_absolute().then(|| ImplicitChoice::new(folder, toolchain, target_profile))
+    if !folder.is_absolute() {
+        return None;
+    }
+    let answer = |node: &Value| {
+        let text = |key: &str| node.get(key)?.as_str();
+        Some(ImplicitChoice::new(folder, text("file")?, text("toolchain")?, text("targetProfile")?))
+    };
+    node.get("files")?.as_array()?.iter().map(answer).collect()
 }
 
 impl ImplicitChoiceStore for FileImplicitChoiceStore {
@@ -51,21 +58,29 @@ impl ImplicitChoiceStore for FileImplicitChoiceStore {
             (Some(1), Some(folders)) => folders,
             _ => return Err(invalid("Unsupported or damaged remembered choices.")),
         };
-        folders.iter().map(|node| entry(node).ok_or_else(|| invalid("Invalid remembered choice."))).collect()
+        let mut choices = Vec::new();
+        for node in folders {
+            choices.extend(record(node).ok_or_else(|| invalid("Invalid remembered choice."))?);
+        }
+        Ok(choices)
     }
 
     fn save(&self, choices: &[ImplicitChoice]) -> io::Result<()> {
-        let entries: Vec<Value> = choices
-            .iter()
-            .map(|choice| {
-                json!({
-                    "folder": choice.folder().to_string_lossy(),
-                    "toolchain": choice.toolchain,
-                    "targetProfile": choice.target_profile,
-                })
-            })
+        // One record per folder, in the order each folder first appears, so the newest answers stay first.
+        let mut records: Vec<(PathBuf, Vec<Value>)> = Vec::new();
+        for choice in choices {
+            let answer =
+                json!({ "file": choice.file, "toolchain": choice.toolchain, "targetProfile": choice.target_profile });
+            match records.iter_mut().find(|(folder, _)| folder == choice.folder()) {
+                Some((_, answers)) => answers.push(answer),
+                None => records.push((choice.folder().to_path_buf(), vec![answer])),
+            }
+        }
+        let folders: Vec<Value> = records
+            .into_iter()
+            .map(|(folder, files)| json!({ "folder": folder.to_string_lossy(), "files": files }))
             .collect();
-        let root = json!({ "version": 1, "folders": entries });
+        let root = json!({ "version": 1, "folders": folders });
         let folder = self.file.parent().ok_or_else(|| invalid("The remembered choices need a folder."))?;
         fs::create_dir_all(folder)?;
         // Written beside the file and moved over it; the temporary file is removed if anything fails.
@@ -87,12 +102,22 @@ mod tests {
         let file = temp.file("settings/implicit-projects.json");
         let folder = temp.file("Tareas \u{e1}");
         fs::create_dir_all(&folder).unwrap();
-        let choices = [ImplicitChoice::new(&folder, "microsoft-masm", "dos-exe-16")];
+        let other = temp.file("Otra");
+        let choices = [
+            ImplicitChoice::new(&folder, "b.asm", "nasm", "win-pe32-console"),
+            ImplicitChoice::new(&other, "a.asm", "borland-tasm", "dos-exe-16"),
+            ImplicitChoice::new(&folder, "a.asm", "microsoft-masm", "dos-exe-16"),
+        ];
 
         assert!(FileImplicitChoiceStore::new(&file).load().unwrap().is_empty());
         FileImplicitChoiceStore::new(&file).save(&choices).unwrap();
 
-        assert_eq!(FileImplicitChoiceStore::new(&file).load().unwrap(), choices);
+        // Answers come back grouped by folder, each folder with the files answered for it.
+        let loaded = FileImplicitChoiceStore::new(&file).load().unwrap();
+        assert_eq!(loaded, [choices[0].clone(), choices[2].clone(), choices[1].clone()]);
+        let stored: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(stored["folders"].as_array().unwrap().len(), 2, "the store is keyed by the folder path");
+        assert_eq!(stored["folders"][0]["files"][1]["file"], "a.asm");
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 0, "nothing is written into the folder");
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
     }
@@ -103,7 +128,8 @@ mod tests {
         for content in [
             "broken json",
             "{\"version\":2,\"folders\":[]}",
-            "{\"version\":1,\"folders\":[{\"folder\":\"relative\",\"toolchain\":\"nasm\",\"targetProfile\":\"x\"}]}",
+            "{\"version\":1,\"folders\":[{\"folder\":\"relative\",\"files\":[]}]}",
+            "{\"version\":1,\"folders\":[{\"folder\":\"C:\\\\x\",\"files\":[{\"file\":\"a.asm\"}]}]}",
         ] {
             let file = temp.write("implicit-projects.json", content);
             assert!(FileImplicitChoiceStore::new(&file).load().is_err());

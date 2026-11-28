@@ -18,7 +18,7 @@ use idearm_infrastructure::process::{
 };
 use idearm_infrastructure::tools::DefaultToolRegistry;
 use idearm_infrastructure::workspace::{
-    FileBuildWorkspace, LocalDocumentFiles, LocalProjectFiles, staging_location,
+    FileBuildWorkspace, FileSourceMirror, LocalDocumentFiles, LocalProjectFiles, staging_location,
 };
 use idearm_toolchain_dos::HybridToolRunner;
 use idearm_toolchain_dos::borland::BorlandToolchainProvider;
@@ -46,6 +46,7 @@ pub struct Composition {
     implicit_choices: FileImplicitChoiceStore,
     /// Holds one mirror per folder whose sources run without a project.
     implicit_mirrors: PathBuf,
+    source_mirror: FileSourceMirror,
     pub terminals: HostTerminalRunner,
     pub workspace: FileBuildWorkspace,
     tools: DefaultToolRegistry,
@@ -84,6 +85,7 @@ impl Composition {
             recent_items: FileRecentItemsStore::new(user_data.join("recent.json")),
             implicit_choices: FileImplicitChoiceStore::new(user_data.join("implicit-projects.json")),
             implicit_mirrors: user_data.join("implicit"),
+            source_mirror: FileSourceMirror::new(),
             terminals: HostTerminalRunner::new(),
             workspace: FileBuildWorkspace::new(),
             tools: DefaultToolRegistry::system(),
@@ -140,7 +142,13 @@ impl Composition {
     /// among the settings of the user.
     pub fn implicit_projects(&self) -> ImplicitProjects<'_> {
         let classifier = SourceClassifier::new(&self.tools, self.toolchains());
-        ImplicitProjects::new(&self.implicit_choices, &self.projects, classifier, &self.implicit_mirrors)
+        ImplicitProjects::new(
+            &self.implicit_choices,
+            &self.projects,
+            &self.source_mirror,
+            classifier,
+            &self.implicit_mirrors,
+        )
     }
 
     pub fn debug_project<'a>(&'a self, builder: &'a BuildProject<'a>) -> DebugProject<'a> {
