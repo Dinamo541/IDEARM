@@ -310,7 +310,7 @@
   "academic.sources.revision": "Revision:",
   "academic.sources.url": "Address:",
   "academic.sources.annex": "Annex G section:",
-  "academic.sources.cited": "Cited {0} times by the knowledge base",
+  "academic.sources.cited": "Citations in the knowledge base: {0}",
   "academic.sources.notCited": "No entry cites this work by its identifier.",
   "academic.sources.status.consulted": "Consulted and verified",
   "academic.sources.status.reserved": "Consulted with a reservation: not authoritative",

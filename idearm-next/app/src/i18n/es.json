@@ -310,7 +310,7 @@
   "academic.sources.revision": "Revisión:",
   "academic.sources.url": "Dirección:",
   "academic.sources.annex": "Sección del anexo G:",
-  "academic.sources.cited": "Citada {0} veces por la base de conocimiento",
+  "academic.sources.cited": "Citas en la base de conocimiento: {0}",
   "academic.sources.notCited": "Ninguna entrada cita esta obra por su identificador.",
   "academic.sources.status.consulted": "Consultada y verificada",
   "academic.sources.status.reserved": "Consultada con reserva: no es autoritativa",

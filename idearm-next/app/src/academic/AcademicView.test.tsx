@@ -132,10 +132,10 @@ describe("the sources page", () => {
   it("lists a reference work with the data the reference list gives, in both languages", async () => {
     const english = await shown("en", (center) => center.showSources());
     expect(english.lines).toEqual(
-      expect.arrayContaining(["Sources", "Reference works", "Lenguaje ensamblador para computadoras basadas en Intel", "Consulted and verified", "Author:", "Kip R. Irvine", "Edition:", "5th ed.", "Copy consulted:", "756 PDF pages; PDF page = printed page + 32", "Annex G section:", "G.2.1", "Cited 4 times by the knowledge base"]),
+      expect.arrayContaining(["Sources", "Reference works", "Lenguaje ensamblador para computadoras basadas en Intel", "Consulted and verified", "Author:", "Kip R. Irvine", "Edition:", "5th ed.", "Copy consulted:", "756 PDF pages; PDF page = printed page + 32", "Annex G section:", "G.2.1", "Citations in the knowledge base: 4"]),
     );
     const spanish = await shown("es", (center) => center.showSources());
-    expect(spanish.lines).toEqual(expect.arrayContaining(["Fuentes", "Obras de referencia", "Consultada y verificada", "Autor:", "Edición:", "5th ed.", "Citada 4 veces por la base de conocimiento"]));
+    expect(spanish.lines).toEqual(expect.arrayContaining(["Fuentes", "Obras de referencia", "Consultada y verificada", "Autor:", "Edición:", "5th ed.", "Citas en la base de conocimiento: 4"]));
   });
 
   it("lists a work only the entries cite by its citations, without edition or page data", async () => {
