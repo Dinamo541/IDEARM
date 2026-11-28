@@ -1,6 +1,6 @@
 // The activity bar, the side bar it switches and the debug side bar on the right.
-import { ArrowDownToLine, ArrowUpFromLine, BookOpen, Bug, CornerDownRight, FolderTree, ListTree, Pause, Play, Square } from "lucide-react";
-import { useCallback, type ReactNode } from "react";
+import { ArrowDownToLine, ArrowUpFromLine, BookOpen, Bug, CornerDownRight, Files, Languages, Pause, Play, Square, SunMoon } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { api } from "../contract/api";
 import { useT, type MessageKey } from "../i18n";
@@ -11,23 +11,34 @@ import { OutlinePanel } from "../panels/OutlinePanel";
 import * as actions from "../state/actions";
 import { activeDocument, useWorkbench, type DebugTab, type SideView } from "../state/store";
 import { runCommand } from "../commands/workbenchCommands";
+import { SideSection } from "./SideSection";
 import { Tabs } from "./Tabs";
 
-const VIEWS: Array<{ view: SideView; label: MessageKey; title: MessageKey; icon: ReactNode }> = [
-  { view: "explorer", label: "activity.explorer", title: "explorer.title", icon: <FolderTree size={20} /> },
-  { view: "outline", label: "activity.outline", title: "outline.title", icon: <ListTree size={20} /> },
-  { view: "academic", label: "activity.academic", title: "academic.title", icon: <BookOpen size={20} /> },
+/** The outline is a section of the Explorer, as in VS Code, so the two share one place in the bar. */
+const VIEWS: Array<{ view: SideView; shows: SideView[]; label: MessageKey; icon: ReactNode }> = [
+  { view: "explorer", shows: ["explorer", "outline"], label: "activity.explorer", icon: <Files size={22} strokeWidth={1.5} /> },
+  { view: "academic", shows: ["academic"], label: "activity.academic", icon: <BookOpen size={22} strokeWidth={1.5} /> },
 ];
 
 export function ActivityBar() {
   const t = useT();
   const layout = useWorkbench((state) => state.layout);
+  const action = (command: string, label: MessageKey, icon: ReactNode, active = false) => (
+    <button
+      className={`activity-item${active ? " active" : ""}`}
+      title={t(label)}
+      aria-label={t(label)}
+      onClick={() => runCommand(command)}
+    >
+      {icon}
+    </button>
+  );
   return (
     <nav className="activity-bar">
-      {VIEWS.map(({ view, label, icon }) => (
+      {VIEWS.map(({ view, shows, label, icon }) => (
         <button
           key={view}
-          className={`activity-item${layout.sideBarVisible && layout.sideView === view ? " active" : ""}`}
+          className={`activity-item${layout.sideBarVisible && shows.includes(layout.sideView) ? " active" : ""}`}
           title={t(label)}
           aria-label={t(label)}
           onClick={() => actions.toggleSideView(view)}
@@ -35,14 +46,10 @@ export function ActivityBar() {
           {icon}
         </button>
       ))}
-      <button
-        className={`activity-item${layout.debugBarVisible ? " active" : ""}`}
-        title={t("panel.debug.title")}
-        aria-label={t("panel.debug.title")}
-        onClick={() => runCommand("view.toggleDebugBar")}
-      >
-        <Bug size={20} />
-      </button>
+      {action("view.toggleDebugBar", "panel.debug.title", <Bug size={22} strokeWidth={1.5} />, layout.debugBarVisible)}
+      <span className="activity-spacer" />
+      {action("view.toggleTheme", "action.toggleTheme", <SunMoon size={20} strokeWidth={1.5} />)}
+      {action("view.switchLanguage", "action.switchLanguage", <Languages size={20} strokeWidth={1.5} />)}
     </nav>
   );
 }
@@ -56,30 +63,38 @@ export function SideBar() {
   const outline = useWorkbench((state) => state.outline);
   const knowledgeEntry = useWorkbench((state) => state.knowledgeEntry);
   const active = useWorkbench(activeDocument);
+  const [outlineOpen, setOutlineOpen] = useState(false);
 
   const root = project?.root;
   const loadDirectory = useCallback((path: string) => (root ? api.listDirectory(root, path) : Promise.resolve([])), [root]);
   const locale = useWorkbench((state) => state.locale);
   const search = useCallback((query: string) => api.searchKnowledge(query, SEARCH_LIMIT, locale), [locale]);
 
+  // "Show Outline" opens the Explorer with its outline section unfolded.
+  useEffect(() => {
+    if (view === "outline") setOutlineOpen(true);
+  }, [view]);
+
   return (
     <aside className="side-bar">
-      <div className="side-title">{t(VIEWS.find((candidate) => candidate.view === view)!.title)}</div>
+      <div className="side-title">{t(view === "academic" ? "activity.academic" : "activity.explorer")}</div>
       <div className="side-body">
-        {view === "explorer" && (
-          <ExplorerPanel
-            project={project}
-            activePath={active && active.projectRoot === root ? active.path : null}
-            loadDirectory={loadDirectory}
-            onOpenFile={(path) => void actions.openFile(root ?? null, path)}
-            onOpenProject={() => runCommand("file.openProject")}
-          />
-        )}
-        {view === "outline" && (
-          <OutlinePanel
-            items={outline}
-            onSelect={(item) => active && actions.openLocation({ path: active.path, line: item.line, column: item.column, length: null })}
-          />
+        {view !== "academic" && (
+          <>
+            <ExplorerPanel
+              project={project}
+              activePath={active && active.projectRoot === root ? active.path : null}
+              loadDirectory={loadDirectory}
+              onOpenFile={(path) => void actions.openFile(root ?? null, path)}
+              onOpenProject={() => runCommand("file.openProject")}
+            />
+            <SideSection title={t("activity.outline")} open={outlineOpen} onToggle={() => setOutlineOpen(!outlineOpen)}>
+              <OutlinePanel
+                items={outline}
+                onSelect={(item) => active && actions.openLocation({ path: active.path, line: item.line, column: item.column, length: null })}
+              />
+            </SideSection>
+          </>
         )}
         {view === "academic" && (
           <AcademicPanel
@@ -112,12 +127,12 @@ function DebugControls() {
   );
   return (
     <div className="debug-controls">
-      {control("run.debug", phase === "idle" ? "menu.run.debug" : "menu.run.resume", <Play size={15} />, phase !== "running", "run-action")}
-      {control("run.pause", "menu.run.pause", <Pause size={15} />, phase === "running")}
-      {control("run.stepOver", "menu.run.stepOver", <CornerDownRight size={15} />, paused)}
-      {control("run.stepInto", "menu.run.stepInto", <ArrowDownToLine size={15} />, paused)}
-      {control("run.stepOut", "menu.run.stepOut", <ArrowUpFromLine size={15} />, paused)}
-      {control("run.stop", "menu.run.stop", <Square size={13} />, phase !== "idle", "stop-action")}
+      {control("run.debug", phase === "idle" ? "menu.run.debug" : "menu.run.resume", <Play size={16} />, phase !== "running", "run-action")}
+      {control("run.pause", "menu.run.pause", <Pause size={16} />, phase === "running")}
+      {control("run.stepOver", "menu.run.stepOver", <CornerDownRight size={16} />, paused)}
+      {control("run.stepInto", "menu.run.stepInto", <ArrowDownToLine size={16} />, paused)}
+      {control("run.stepOut", "menu.run.stepOut", <ArrowUpFromLine size={16} />, paused)}
+      {control("run.stop", "menu.run.stop", <Square size={14} />, phase !== "idle", "stop-action")}
     </div>
   );
 }

@@ -43,10 +43,10 @@ export interface Layout {
 export const defaultLayout: Layout = {
   sideBarVisible: true,
   sideView: "explorer",
-  sideBarWidth: 250,
+  sideBarWidth: 300,
   bottomVisible: true,
   bottomTab: "problems",
-  bottomHeight: 220,
+  bottomHeight: 290,
   debugBarVisible: false,
   debugTab: "registers",
   debugBarWidth: 380,

@@ -181,7 +181,11 @@ function outline(document: DocumentRef): OutlineItem[] {
           : label
             ? [label[1], "label"]
             : null;
-    if (found) items.push({ name: found[0], kind: found[1], line: index + 1, column: line.search(/\S/) + 1, children: [] });
+    if (found) items.push({ name: found[0], kind: found[1], line: index + 1, column: line.search(/\S/) + 1, endLine: index + 1, children: [] });
+    // A procedure ends at its ENDP.
+    const end = line.match(/^\s*(\w+)\s+ENDP\b/i);
+    const opened = end && items.find((item) => item.kind === "procedure" && item.name === end[1]);
+    if (opened) opened.endLine = index + 1;
   });
   return items;
 }
@@ -290,6 +294,12 @@ export const mockApi: Api = {
   pickFile: () => reject("dialog.unavailable", "Native dialogs need the desktop app"),
   pickSavePath: () => reject("dialog.unavailable", "Native dialogs need the desktop app"),
   toggleFullScreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
+  // A browser tab has no window of its own to command.
+  windowMinimize: () => Promise.resolve(),
+  windowToggleMaximize: () => Promise.resolve(),
+  windowClose: () => Promise.resolve(),
+  windowIsMaximized: () => Promise.resolve(false),
+  setMaximizeButtonBounds: () => Promise.resolve(),
 
   openProject: (root) => Promise.resolve(project(root)),
   listDirectory: (_projectRoot, path) => {
@@ -308,9 +318,10 @@ export const mockApi: Api = {
   },
   readFile: (_projectRoot, path) => {
     const text = files.get(path);
-    return text === undefined
-      ? reject("file.notFound", `${path} does not exist in the sample project`)
-      : Promise.resolve({ path, text, encoding: "utf-8" });
+    if (text === undefined) return reject("file.notFound", `${path} does not exist in the sample project`);
+    // Every opened file is a recent item, as in the real backend.
+    recentItems = remember(recentItems, { kind: "file", path, name: path.split(/[\\/]/).pop() ?? path });
+    return Promise.resolve({ path, text, encoding: "utf-8" });
   },
   writeFile: (_projectRoot, path, text) => {
     files.set(path, text);
@@ -464,4 +475,19 @@ export const mockEvents: Events = {
     terminalHandlers.add(handler);
     return Promise.resolve(() => terminalHandlers.delete(handler));
   },
+  onWindowResized: (handler) => {
+    window.addEventListener("resize", handler);
+    return Promise.resolve(() => window.removeEventListener("resize", handler));
+  },
+  onWindowFocusChanged: (handler) => {
+    const focus = () => handler(true);
+    const blur = () => handler(false);
+    window.addEventListener("focus", focus);
+    window.addEventListener("blur", blur);
+    return Promise.resolve(() => {
+      window.removeEventListener("focus", focus);
+      window.removeEventListener("blur", blur);
+    });
+  },
+  onMaximizeButtonHover: () => Promise.resolve(() => undefined),
 };

@@ -1,11 +1,16 @@
-// Monaco themes derived from the tokens of the JavaFX workbench.css: the light theme and the dark "Midnight" one.
+// Monaco themes that match the three themes of styles/tokens.css (ADR-021): dark and light follow VS Code's
+// Dark Modern and Light Modern, Midnight is IDEARM's own.
 import type { editor } from "monaco-editor/editor/editor.api";
 
-export type ThemeName = "dark" | "light";
+export type ThemeName = "dark" | "light" | "midnight";
+
+/** The order in which the theme command goes through them. */
+export const THEMES: readonly ThemeName[] = ["dark", "light", "midnight"];
 
 export const MONACO_THEME: Record<ThemeName, string> = {
-  dark: "idearm-midnight",
+  dark: "idearm-dark",
   light: "idearm-light",
+  midnight: "idearm-midnight",
 };
 
 interface SyntaxHues {
@@ -18,8 +23,19 @@ interface SyntaxHues {
   comment: string;
 }
 
-/** `-wb-token-*` of workbench.css. Dark is VS Code Dark+; light keeps one hue per family. */
+const DARK_PLUS: SyntaxHues = {
+  instruction: "569CD6",
+  register: "4EC9B0",
+  directive: "C586C0",
+  number: "B5CEA8",
+  string: "CE9178",
+  label: "DCDCAA",
+  comment: "6A9955",
+};
+
+/** The two dark themes use the hues of VS Code Dark+; light keeps one hue per family. */
 export const SYNTAX: Record<ThemeName, SyntaxHues> = {
+  midnight: DARK_PLUS,
   dark: {
     instruction: "569CD6",
     register: "4EC9B0",
@@ -56,10 +72,50 @@ function rules(theme: ThemeName, foreground: string): editor.ITokenThemeRule[] {
   ];
 }
 
+export const darkTheme: editor.IStandaloneThemeData = {
+  base: "vs-dark",
+  inherit: true,
+  rules: rules("dark", "CCCCCC"),
+  colors: {
+    "editor.background": "#1F1F1F",
+    "editor.foreground": "#CCCCCC",
+    "editorGutter.background": "#1F1F1F",
+    "editor.lineHighlightBackground": "#00000000",
+    "editor.lineHighlightBorder": "#282828",
+    "editorLineNumber.foreground": "#6E7681",
+    "editorLineNumber.activeForeground": "#CCCCCC",
+    "editorCursor.foreground": "#AEAFAD",
+    "editor.selectionBackground": "#264F78",
+    "editor.inactiveSelectionBackground": "#3A3D41",
+    "editorIndentGuide.background1": "#2B2B2B",
+    "editorWidget.background": "#252526",
+    "editorWidget.border": "#454545",
+    "editorSuggestWidget.background": "#252526",
+    "editorSuggestWidget.border": "#454545",
+    "editorSuggestWidget.selectedBackground": "#37373D",
+    "editorHoverWidget.background": "#252526",
+    "editorHoverWidget.border": "#454545",
+    "editorError.foreground": "#F48771",
+    "editorWarning.foreground": "#CCA700",
+    "editorInfo.foreground": "#6CB6FF",
+    "input.background": "#313131",
+    "input.border": "#454545",
+    focusBorder: "#3976F6",
+    "list.hoverBackground": "#2A2D2E",
+    "list.activeSelectionBackground": "#37373D",
+    "menu.background": "#252526",
+    "menu.selectionBackground": "#2F62D0",
+    "scrollbarSlider.background": "#79797966",
+    "scrollbarSlider.hoverBackground": "#646464B3",
+    "scrollbarSlider.activeBackground": "#BFBFBF66",
+    "minimap.background": "#1F1F1F",
+  },
+};
+
 export const midnightTheme: editor.IStandaloneThemeData = {
   base: "vs-dark",
   inherit: true,
-  rules: rules("dark", "D4D9E1"),
+  rules: rules("midnight", "D4D9E1"),
   colors: {
     "editor.background": "#0E1219",
     "editor.foreground": "#D4D9E1",
@@ -103,13 +159,13 @@ export const midnightTheme: editor.IStandaloneThemeData = {
 export const lightTheme: editor.IStandaloneThemeData = {
   base: "vs",
   inherit: true,
-  rules: rules("light", "1E2633"),
+  rules: rules("light", "3B3B3B"),
   colors: {
     "editor.background": "#FFFFFF",
-    "editor.foreground": "#1E2633",
+    "editor.foreground": "#3B3B3B",
     "editorGutter.background": "#FFFFFF",
-    "editor.lineHighlightBackground": "#F4F7FC",
-    "editor.lineHighlightBorder": "#EEF1F6",
+    "editor.lineHighlightBackground": "#00000000",
+    "editor.lineHighlightBorder": "#EEEEEE",
     "editorLineNumber.foreground": "#9AA3B2",
     "editorLineNumber.activeForeground": "#1E2633",
     "editorCursor.foreground": "#2F6FED",
@@ -133,6 +189,6 @@ export const lightTheme: editor.IStandaloneThemeData = {
     "list.activeSelectionBackground": "#D6E5FD",
     "scrollbarSlider.background": "#B9C3D380",
     "scrollbarSlider.hoverBackground": "#B9C3D3CC",
-    "minimap.background": "#F5F7FA",
+    "minimap.background": "#FFFFFF",
   },
 };
