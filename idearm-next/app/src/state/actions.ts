@@ -462,6 +462,9 @@ export function connectBackendEvents(): () => void {
       if (event.type === "started") {
         set({ debugViews: emptyDebugViews });
         get().setLayout({ debugBarVisible: true });
+      } else if (event.type === "attached") {
+        // Only now does the backend answer for the session. Its first stop may have come before.
+        if (get().debugPhase === "paused") void refreshDebugViews(task);
         void api.debugCapabilities(task).then(
           (capabilities) => set((state) => ({ debugViews: { ...state.debugViews, capabilities } })),
           () => undefined,

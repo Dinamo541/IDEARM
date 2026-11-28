@@ -1,0 +1,74 @@
+Turbo Assembler	 Version 3.2	    11/27/26 21:01:08	    Page 1
+S:\SRC\MAIN.ASM
+
+
+
+      1				     ; DATA.ASM	- data definitions of every listing shape
+      2	0000			     .MODEL small
+      3	0000			     .STACK 100h
+      4
+      5	0000			     .DATA
+      6	0000  0A*(00)		     buffer  DB	10 DUP(0)
+      7	000A  04*(????)		     words   DW	4 DUP(?)
+      8	0012  ??		     flag    DB	?
+      9	0013  1234		     count   DW	1234h
+     10	0015  02*(03*(07))	     grid    DB	2 DUP(3	DUP(7))
+     11	001B  02*(01 02)	     pair    DB	2 DUP(1, 2)
+     12	001F  03*(ABCD)		     wide    DW	3 DUP(0ABCDh)
+     13	0025  44 61 74 61 20 73	68+  text    DB	'Data shapes', 13, 10, '$'
+     14	      61 70 65 73 0D 0A	24
+     15
+     16	0033			     .CODE
+     17	0000			     main PROC
+     18	0000  B8 0000s			 mov ax, @DATA
+     19	0003  8E D8			 mov ds, ax
+     20	0005  A0 0012r			 mov al, flag
+     21	0008  8B 1E 0013r		 mov bx, count
+     22	000C  BA 0025r			 mov dx, OFFSET	text
+     23	000F  B4 09			 mov ah, 09h
+     24	0011  CD 21			 int 21h
+     25	0013  B8 4C00			 mov ax, 4C00h
+     26	0016  CD 21			 int 21h
+     27	0018			     main ENDP
+     28				     END main
+Turbo Assembler	 Version 3.2	    11/27/26 21:01:08	    Page 2
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "11/27/26"
+??FILENAME			  Text	 "MAIN	  "
+??TIME				  Text	 "21:01:08"
+??VERSION			  Number 0314
+@32BIT				  Text	 0
+@CODE				  Text	 _TEXT
+@CODESIZE			  Text	 0
+@CPU				  Text	 0101H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 MAIN
+@INTERFACE			  Text	 00H
+@MODEL				  Text	 2
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+BUFFER				  Byte	 DGROUP:0000
+COUNT				  Word	 DGROUP:0013
+FLAG				  Byte	 DGROUP:0012
+GRID				  Byte	 DGROUP:0015
+MAIN				  Near	 _TEXT:0000
+PAIR				  Byte	 DGROUP:001B
+TEXT				  Byte	 DGROUP:0025
+WIDE				  Word	 DGROUP:001F
+WORDS				  Word	 DGROUP:000A
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  STACK				  16  0100 Para	  Stack	  STACK
+  _DATA				  16  0033 Word	  Public  DATA
+_TEXT				  16  0018 Word	  Public  CODE
+

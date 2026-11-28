@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 
 use idearm_domain::CodedError;
 use idearm_domain::debug::{
-    Breakpoint, CallFrame, DebugCapability, DebugEvent, DebugLaunchSpec, DisasmLine, MemoryView, RegisterState,
+    Breakpoint, CallFrame, DebugCapability, DebugEvent, DebugLaunchSpec, DisasmLine, MemoryAddressing, MemoryView,
+    RegisterState,
 };
 use idearm_domain::execution::{ExitInfo, SessionState};
 use idearm_domain::files::absolute_normalized;
@@ -754,6 +755,11 @@ impl DebugSession for GdbProcessDebugSession {
         locked(&self.inner.registers).clone()
     }
 
+    /// A 32/64-bit program has one flat address space.
+    fn memory_addressing(&self) -> MemoryAddressing {
+        MemoryAddressing::Flat
+    }
+
     fn read_memory(&self, segment: u16, offset: u16, length: usize) -> MemoryView {
         self.read_flat_memory((u64::from(segment) << 32) | u64::from(offset), length)
     }
@@ -1127,6 +1133,13 @@ mod tests {
         assert_eq!(translate("$rsp", true), "$rsp");
         assert_eq!(translate("(char)$rax", true), "(char)$rax");
         assert_eq!(translate("[$rsp]", true), "*(unsigned long long *)($rsp)");
+    }
+
+    #[test]
+    fn memory_is_addressed_flat_before_any_register_is_known() {
+        let fixture = Fixture::new();
+        assert!(fixture.session.registers().extended.is_empty());
+        assert_eq!(fixture.session.memory_addressing(), MemoryAddressing::Flat);
     }
 
     #[test]

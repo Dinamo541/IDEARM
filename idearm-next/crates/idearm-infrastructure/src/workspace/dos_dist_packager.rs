@@ -356,6 +356,19 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_dist_folder_without_the_marker_is_accepted() {
+        let temp = TempDir::new();
+        let release = temp.write("game/build/release/main.exe", "MZ");
+        let dist = temp.file("game/dist");
+        fs::create_dir_all(&dist).unwrap();
+
+        DosDistPackager::new().package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP).unwrap();
+
+        assert!(dist.join(GENERATED_MARKER).is_file());
+        assert!(fs::read_dir(&dist).unwrap().count() > 1, "The program was packaged next to the marker");
+    }
+
+    #[test]
     fn a_dist_folder_the_user_owns_is_refused() {
         let temp = TempDir::new();
         let release = temp.write("game/build/release/main.exe", "MZ");
