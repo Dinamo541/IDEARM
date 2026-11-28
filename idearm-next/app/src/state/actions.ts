@@ -21,7 +21,15 @@ import {
   type DocumentId,
   type OpenDocument,
 } from "./documents";
-import { applyBuildEvent, applyDebugEvent, applyRunEvent, applyTerminalEvent, toggleBreakpoint } from "./session";
+import {
+  applyBuildEvent,
+  applyDebugEvent,
+  applyRunEvent,
+  applyTerminalEvent,
+  startingSession,
+  toggleBreakpoint,
+  type TaskKind,
+} from "./session";
 import { activeDocument, emptyDebugViews, useWorkbench, type BottomTab, type Dialog, type SideView } from "./store";
 
 const get = useWorkbench.getState;
@@ -30,7 +38,7 @@ const set = useWorkbench.setState;
 /** The mounted editor, for commands that act on it. */
 export const editorHandle: { current: CodeEditorHandle | null } = { current: null };
 
-function setStatus(key: MessageKey, ...args: Array<string | number>) {
+export function setStatus(key: MessageKey, ...args: Array<string | number>) {
   set({ status: { key, args } });
 }
 
@@ -38,7 +46,7 @@ function setStatus(key: MessageKey, ...args: Array<string | number>) {
  * Commands reject with a `CommandError`, shown in the UI's language when the bundles have its code; a command
  * the backend does not have yet rejects with a string.
  */
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
   if (typeof error !== "object" || error === null || !("message" in error)) return String(error);
   const { code, message, arguments: args } = error as Partial<CommandError>;
   return code ? translateCode(get().locale, code, args ?? [], String(message)) : String(message);
@@ -247,17 +255,37 @@ function isAbsolutePath(path: string): boolean {
   return /^([a-z]:|[\\/])/i.test(path);
 }
 
-export async function saveDocument(document: OpenDocument | null = activeDocument(get())) {
-  if (document?.untitled) return requestSaveAs(document);
+/** Resolves to whether the document is now on disk as the editor has it. */
+export async function saveDocument(document: OpenDocument | null = activeDocument(get())): Promise<boolean> {
+  if (document?.untitled) {
+    await requestSaveAs(document);
+    // Saved under a name, it is open under that name instead.
+    return !get().documents.some((candidate) => candidate.key === document.key);
+  }
   const text = document && documentText(document);
-  if (!document || text === null || text === undefined) return;
+  if (!document || text === null || text === undefined) return false;
   try {
     await api.writeFile(document.projectRoot, document.path, text, document.encoding);
     set((state) => documentSaved(state, document.key, text));
     setStatus("status.saved", document.name);
+    return true;
   } catch (error) {
     setStatus("status.saveFailed", document.name, errorMessage(error));
+    return false;
   }
+}
+
+/**
+ * Saves what a build reads: every changed document that has a file, and the active one even when it is
+ * new. Resolves to false when one could not be saved, and then nothing may be built or run.
+ */
+export async function saveBeforeTask(): Promise<boolean> {
+  const { documents, activeKey } = get();
+  const unsaved = documents.filter((candidate) => candidate.dirty && (!candidate.untitled || candidate.key === activeKey));
+  for (const document of unsaved) {
+    if (!(await saveDocument(document))) return false;
+  }
+  return true;
 }
 
 export async function saveAll() {
@@ -289,20 +317,31 @@ export function switchDocument(step: 1 | -1) {
 // ---- Build, run and debug ----
 
 /** Starts a task of the open project; a rejection becomes the status message. */
-async function startTask(start: (projectRoot: string, configuration: string) => Promise<unknown>, tab: BottomTab) {
+async function startTask(start: (projectRoot: string, configuration: string) => Promise<number>, tab: BottomTab, kind: TaskKind) {
   const { project, configuration } = get();
   if (!project) return setStatus("status.needsProject");
-  await saveAll();
+  if (!(await saveBeforeTask())) return;
   showBottomTab(tab);
   try {
-    await start(project.root, configuration);
+    taskStarted(kind, await start(project.root, configuration));
   } catch (error) {
     setStatus("status.task.failed", errorMessage(error));
   }
 }
 
-export const buildProject = () => startTask(api.buildProject, "output");
-export const runProject = () => startTask(api.runProject, "console");
+export const buildProject = () => startTask(api.buildProject, "output", "build");
+export const runProject = () => startTask(api.runProject, "console", "run");
+
+/**
+ * Takes a task as running from the moment its command answers: a run builds first, and until its program
+ * starts no event says that something is under way. A task that already ended is left alone.
+ */
+export function taskStarted(kind: TaskKind, id: number) {
+  set((state) => {
+    if (state.task !== null || id <= state.lastEndedTask) return {};
+    return { task: { kind, id }, ...(kind === "build" ? {} : { programSession: startingSession(kind) }) };
+  });
+}
 
 export async function cleanProject() {
   const { project } = get();
@@ -329,7 +368,7 @@ export function stopTask() {
 export function debugStartOrContinue() {
   const { task } = get();
   if (task?.kind === "debug") debugCommand(api.debugContinue);
-  else void startTask(api.debugStart, "debug");
+  else void startTask(api.debugStart, "debug", "debug");
 }
 
 function debugCommand(command: (task: number) => Promise<void>) {

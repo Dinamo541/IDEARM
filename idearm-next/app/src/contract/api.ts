@@ -30,6 +30,7 @@ import type { RecentItem } from "./generated/RecentItem";
 import type { RecentKind } from "./generated/RecentKind";
 import type { RegisterState } from "./generated/RegisterState";
 import type { RunEvent } from "./generated/RunEvent";
+import type { RunTarget } from "./generated/RunTarget";
 import type { StackFrame } from "./generated/StackFrame";
 import type { TaskEvent } from "./generated/TaskEvent";
 import type { TaskId } from "./generated/TaskId";
@@ -81,6 +82,17 @@ const tauriApi = {
   cleanProject: (projectRoot: string) => invoke<void>("clean_project", { projectRoot }),
   stopTask: (task: TaskId) => invoke<void>("stop_task", { task }),
   sendProgramInput: (task: TaskId, text: string) => invoke<void>("send_program_input", { task, text }),
+
+  // One-click Run of a file opened on its own; `path` is absolute. A file inside a project runs that
+  // project; any other one is built among the user's settings, and nothing is written into its folder.
+  // The three tasks report as the project ones do, and reject when the user still has to choose.
+  describeRunTarget: (path: string) => invoke<RunTarget>("describe_run_target", { path }),
+  /** Remembers how the sources of the file's folder are built; returns the target after it. */
+  rememberRunChoice: (path: string, toolchain: string, targetProfile: string) =>
+    invoke<RunTarget>("remember_run_choice", { path, toolchain, targetProfile }),
+  buildFile: (path: string, configuration: string) => invoke<TaskId>("build_file", { path, configuration }),
+  runFile: (path: string, configuration: string) => invoke<TaskId>("run_file", { path, configuration }),
+  debugFile: (path: string, configuration: string) => invoke<TaskId>("debug_file", { path, configuration }),
 
   // Debugging
   debugStart: (projectRoot: string, configuration: string) =>

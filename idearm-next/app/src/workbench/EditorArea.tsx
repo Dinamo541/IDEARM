@@ -6,6 +6,7 @@ import { commands, runCommand } from "../commands/workbenchCommands";
 import { ASM_EXTENSIONS } from "../editor/asmLanguage";
 import { CodeEditor } from "../editor/CodeEditor";
 import { useT, type MessageKey } from "../i18n";
+import { RunToolbar } from "../run/RunToolbar";
 import * as actions from "../state/actions";
 import { samePath } from "../state/documents";
 import { breakpointLines } from "../state/session";
@@ -114,6 +115,7 @@ export function EditorArea() {
             </div>
           );
         })}
+        <RunToolbar />
       </div>
       <div className="breadcrumbs">
         {active.path.split(/[\\/]/).map((segment, index, segments) => (

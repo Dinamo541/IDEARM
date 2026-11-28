@@ -1,4 +1,5 @@
 // The workbench's commands and their shortcuts (docs/user/workbench-shortcuts.md).
+import { debugActiveOrContinue, runActive } from "../run/runActions";
 import * as actions from "../state/actions";
 import { useWorkbench } from "../state/store";
 import type { Command } from "./registry";
@@ -53,13 +54,13 @@ export const commands: Command[] = [
   { id: "view.fullScreen", title: "menu.view.fullScreen", menu: "view", group: 6, keys: ["Ctrl+Alt+F11"], run: actions.toggleFullScreen },
 
   // Project
-  { id: "project.build", title: "menu.project.build", menu: "project", keys: ["F7", "Ctrl+Shift+B"], run: () => void actions.buildProject() },
+  { id: "project.build", title: "menu.project.build", menu: "project", keys: ["F7", "Ctrl+Shift+B"], run: () => void runActive("build") },
   { id: "project.cleanAndBuild", title: "menu.project.cleanAndBuild", menu: "project", keys: ["Shift+F7"], run: () => void actions.cleanAndBuild() },
   { id: "project.clean", title: "menu.project.clean", menu: "project", run: () => void actions.cleanProject() },
 
   // Run and debug
-  { id: "run.run", title: "menu.run.run", menu: "run", group: 1, keys: ["Ctrl+F5"], run: () => void actions.runProject() },
-  { id: "run.debug", title: "menu.run.debug", menu: "run", group: 1, keys: ["F5"], run: actions.debugStartOrContinue },
+  { id: "run.run", title: "menu.run.run", menu: "run", group: 1, keys: ["Ctrl+F5"], run: () => void runActive("run") },
+  { id: "run.debug", title: "menu.run.debug", menu: "run", group: 1, keys: ["F5"], run: debugActiveOrContinue },
   { id: "run.stop", title: "menu.run.stop", menu: "run", group: 1, keys: ["Shift+F5"], run: actions.stopTask },
   { id: "run.stepOver", title: "menu.run.stepOver", menu: "run", group: 2, keys: ["F10"], run: actions.debugStepOver },
   { id: "run.stepInto", title: "menu.run.stepInto", menu: "run", group: 2, keys: ["F11"], run: actions.debugStepInto },

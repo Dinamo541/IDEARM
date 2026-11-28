@@ -18,7 +18,9 @@ import type { OutlineItem } from "./generated/OutlineItem";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
 import type { RegisterState } from "./generated/RegisterState";
+import type { RunCandidate } from "./generated/RunCandidate";
 import type { RunEvent } from "./generated/RunEvent";
+import type { RunTarget } from "./generated/RunTarget";
 import type { TaskEvent } from "./generated/TaskEvent";
 import type { TaskId } from "./generated/TaskId";
 import type { TerminalId } from "./generated/TerminalId";
@@ -50,6 +52,8 @@ END main
 
 const files = new Map<string, string>([
   [ENTRY, MAIN_ASM],
+  ["loose/unsure.asm", "; unsure.asm - nothing here tells 32 bits from 64\nglobal main\nsection .text\nmain:\n    xor eax, eax\n    ret\n"],
+  ["loose/hello.asm", MAIN_ASM],
   ["src/macros.inc", "; macros.inc - shared macros\nprint MACRO text\n    mov dx, OFFSET text\n    mov ah, 09h\n    int 21h\nENDM\n"],
   ["idearm.toml", '[project]\nname = "HELLO"\nversion = "0.1.0"\n\n[target]\nprofile = "dos-exe-16"\ncpu = "8086"\n\n[toolchain]\nid = "borland-tasm"\n'],
 ]);
@@ -280,6 +284,38 @@ function nextBreakpoint(step: number): number {
   return index < 0 ? EXECUTABLE_LINES.length : index;
 }
 
+// ---- One-click Run of a file opened on its own: `loose/unsure.asm` does not say what it is for ----
+
+const LOOSE_CANDIDATES: RunCandidate[] = [
+  { toolchain: "nasm", targetProfile: "win-pe64-console", cpu: "x86-64", bits: 64, installed: true },
+  { toolchain: "nasm", targetProfile: "win-pe32-console", cpu: "80386", bits: 32, installed: true },
+];
+const DOS_CANDIDATE: RunCandidate = { toolchain: "borland-tasm", targetProfile: "dos-exe-16", cpu: "8086", bits: 16, installed: true };
+
+/** The answers the user gave, by folder. */
+const rememberedChoices = new Map<string, RunCandidate>();
+
+const folderOf = (path: string) => path.split(/[\\/]/).slice(0, -1).join("/");
+
+function runTarget(path: string): RunTarget {
+  const folder = folderOf(path);
+  const implicit = { kind: "implicit" as const, folder, entry: path.slice(folder.length).replace(/^[\\/]/, ""), modules: [], separatePrograms: [] };
+  if (/^\s*section\b/im.test(files.get(path) ?? "")) {
+    const chosen = rememberedChoices.get(folder) ?? null;
+    const reasons = [{ code: "directives", arguments: ["nasm", "SECTION"] }, { code: "target-unknown", arguments: [] }];
+    return { ...implicit, chosen, remembered: chosen !== null, candidates: LOOSE_CANDIDATES, reasons };
+  }
+  const reasons = [{ code: "common-syntax", arguments: ["borland-tasm, microsoft-masm"] }];
+  return { ...implicit, chosen: DOS_CANDIDATE, remembered: false, candidates: [DOS_CANDIDATE], reasons };
+}
+
+/** Starts a task of a loose file, unless the user still has to say how to build it. */
+function looseTask(path: string, start: (folder: string) => Promise<TaskId>): Promise<TaskId> {
+  const target = runTarget(path);
+  if (target.kind === "implicit" && target.chosen === null) return reject("run.implicit.undecided", `Choose how to build ${path}.`);
+  return start(folderOf(path));
+}
+
 // ---- The API ----
 
 export const mockApi: Api = {
@@ -363,6 +399,17 @@ export const mockApi: Api = {
     run.emit(task, { type: "programOutput", text });
     return Promise.resolve();
   },
+
+  describeRunTarget: (path) => Promise.resolve(runTarget(path)),
+  rememberRunChoice: (path, toolchain, targetProfile) => {
+    const chosen = LOOSE_CANDIDATES.find((candidate) => candidate.toolchain === toolchain && candidate.targetProfile === targetProfile);
+    if (!chosen) return reject("run.choice.invalid", `${toolchain} for ${targetProfile} is not a way to build ${path}.`);
+    rememberedChoices.set(folderOf(path), chosen);
+    return Promise.resolve(runTarget(path));
+  },
+  buildFile: (path, configuration) => looseTask(path, (folder) => mockApi.buildProject(folder, configuration)),
+  runFile: (path, configuration) => looseTask(path, (folder) => mockApi.runProject(folder, configuration)),
+  debugFile: (path, configuration) => looseTask(path, (folder) => mockApi.debugStart(folder, configuration)),
 
   debugStart: (projectRoot) => {
     const task = nextTask++;
