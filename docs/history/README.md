@@ -21,6 +21,7 @@ and marked as such.
 | [`idearm-debugger-visual-review.md`](idearm-debugger-visual-review.md) | Review of the visual debugger panel of the Java app and its layout improvements. | 2026-10-14 |
 | [`debug-lifecycle-review.md`](debug-lifecycle-review.md) | Review of the run and debug lifecycle in the application layer (task D): the duplicate debug exit line and its root cause analysis. | No date in the file; first commit 2026-10-14 |
 | [`plan-history.md`](plan-history.md) | Sections 7 (roadmap and status, every dated entry and phase checklist), 9 (next steps and handoff notes) and 11 (open questions) of `PLAN.md`, copied verbatim before `PLAN.md` was shortened. | Dates in the text run from 2026-09-14 to 2026-11-27; copied 2026-11-27 |
+| [`roadmap-to-phase-3.md`](roadmap-to-phase-3.md) | `docs/product/roadmap.md` as it stood when phases 0 to 3 were done or merged, with every item and tick of those phases. The current roadmap was restructured from it. | Written 2026-11-27; copied 2026-11-28 |
 
 Some of these files link to absolute `file:///` paths of the machine they were written on. Those links
 were left as they are.

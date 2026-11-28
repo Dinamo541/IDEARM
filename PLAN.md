@@ -145,7 +145,7 @@ IDEARM/
 | Item | Location / version |
 |---|---|
 | JDK / build | Temurin 25.0.3 · Maven 3.9.16 · jpackage 25.0.3 · WiX Toolset **not installed** |
-| Rust (ADR-017 evidence, 2026-11-20) | `stable-x86_64-pc-windows-gnu` 1.100.0 with MSYS2 UCRT64 gcc 16.1; `rustfmt` is not installed (roadmap phase 4) |
+| Rust (ADR-017 evidence, 2026-11-20) | `stable-x86_64-pc-windows-gnu` 1.100.0 with MSYS2 UCRT64 gcc 16.1; `rustfmt` is not installed (roadmap phase 7) |
 | DOSBox-X 2026.08.31 portable (SHA-256 verified) | `%LOCALAPPDATA%\IDEARM\tools\dosbox-x-2026.08.31\bin\x64\Release\dosbox-x.exe` |
 | DOSBox 0.74-3 | `C:\Program Files (x86)\DOSBox-0.74-3\dosbox.exe` |
 | DOSBox Staging 0.82.2 | `C:\Codigo\Asembly\Turtoria\tools\dosbox\dosbox-staging-v0.82.2\dosbox.exe` |
@@ -164,7 +164,9 @@ slice and leftovers (2026-11-20 to 2026-11-27), is in [`docs/history/plan-histor
 
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 2 are
-done, except the items of phase 1 that wait for the push. Phase 3 is under way.
+done, except the items of phase 1 that wait for the push. Phase 3 is merged except package B, and has no
+§7 entry yet. On 2026-11-28 the roadmap was restructured: phase 4 catches up, phase 5 is the owner's check,
+phases 6 to 8 finish the migration.
 
 ### Roadmap phase 3, package 3.0 — 2026-11-27 (Claude)
 
