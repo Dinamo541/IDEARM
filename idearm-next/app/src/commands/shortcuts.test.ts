@@ -1,0 +1,78 @@
+// The bindings docs/user/workbench-shortcuts.md marks as done in the Rust app: each one reaches its command.
+import { describe, expect, it, vi } from "vitest";
+
+// The editor's models load Monaco, which needs a browser.
+vi.mock("../editor/models", () => ({ disposeModel: vi.fn(), documentText: vi.fn(() => null) }));
+
+const { createKeyDispatcher } = await import("./registry");
+const { commands } = await import("./workbenchCommands");
+const actions = await import("../state/actions");
+const { useWorkbench } = await import("../state/store");
+
+const DONE: Record<string, string> = {
+  "Ctrl+O": "file.openFile",
+  "Ctrl+R": "file.openRecent",
+  "Ctrl+S": "file.save",
+  "Ctrl+Shift+S": "file.saveAs",
+  "Ctrl+K S": "file.saveAll",
+  "Ctrl+K Ctrl+O": "file.openProject",
+  "Ctrl+W": "file.close",
+  "Ctrl+F4": "file.close",
+  "Ctrl+Tab": "view.nextEditor",
+  "Ctrl+Shift+Tab": "view.previousEditor",
+  "Ctrl+1": "view.focusEditor",
+  "Ctrl+B": "view.toggleSideBar",
+  "Ctrl+J": "view.togglePanel",
+  "Ctrl+Shift+E": "view.explorer",
+  "Ctrl+Shift+M": "view.problems",
+  "Ctrl+Shift+U": "view.output",
+  "Ctrl+Shift+D": "view.debugger",
+  "Ctrl+Shift+P": "view.commandPalette",
+  F1: "view.commandPalette",
+  "Shift+F1": "view.academic",
+  "Ctrl+Shift+B": "project.build",
+  F7: "project.build",
+  "Shift+F7": "project.cleanAndBuild",
+  F11: "run.stepInto",
+  "Ctrl+Alt+F11": "view.fullScreen",
+  F5: "run.debug",
+  "Ctrl+F5": "run.run",
+  "Shift+F5": "run.stop",
+  F9: "run.toggleBreakpoint",
+  F10: "run.stepOver",
+  "Shift+F11": "run.stepOut",
+  "Alt+Z": "edit.wordWrap",
+};
+
+describe("documented shortcuts", () => {
+  it("reach their commands", () => {
+    for (const [keys, id] of Object.entries(DONE)) {
+      const dispatch = createKeyDispatcher(commands);
+      const match = keys.split(" ").map(dispatch).pop()!;
+      expect(match.kind === "command" ? match.command.id : match.kind, keys).toBe(id);
+    }
+  });
+
+  it("leave the editor's own keys to the editor", () => {
+    const dispatch = createKeyDispatcher(commands);
+    for (const keys of ["Ctrl+Z", "Ctrl+Y", "Ctrl+A", "Ctrl+F", "Ctrl+H", "Ctrl+G", "Ctrl+/"]) {
+      expect(dispatch(keys).kind, keys).toBe("none");
+      expect(commands.some((command) => command.editorOwned && command.keys?.includes(keys)), keys).toBe(true);
+    }
+  });
+
+  it("make F11 toggle full screen outside a debug session and step into during one", () => {
+    const fullScreen = vi.spyOn(actions, "toggleFullScreen").mockImplementation(() => undefined);
+    const stepInto = vi.spyOn(actions, "debugStepInto").mockImplementation(() => undefined);
+    const f11 = commands.find((command) => command.id === "run.stepInto")!;
+
+    useWorkbench.setState({ task: null });
+    f11.run();
+    expect([fullScreen.mock.calls.length, stepInto.mock.calls.length]).toEqual([1, 0]);
+
+    useWorkbench.setState({ task: { kind: "debug", id: 7 } });
+    f11.run();
+    expect([fullScreen.mock.calls.length, stepInto.mock.calls.length]).toEqual([1, 1]);
+    useWorkbench.setState({ task: null });
+  });
+});
