@@ -53,6 +53,13 @@
   cursor: default;
 }
 
+.run-change {
+  min-width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  padding: 0 3px;
+}
+
 .run-more {
   min-width: 20px;
   padding: 0 2px;

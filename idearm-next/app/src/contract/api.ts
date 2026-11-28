@@ -29,6 +29,7 @@ import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
 import type { RecentKind } from "./generated/RecentKind";
 import type { RegisterState } from "./generated/RegisterState";
+import type { RunChoice } from "./generated/RunChoice";
 import type { RunEvent } from "./generated/RunEvent";
 import type { RunTarget } from "./generated/RunTarget";
 import type { StackFrame } from "./generated/StackFrame";
@@ -85,14 +86,19 @@ const tauriApi = {
 
   // One-click Run of a file opened on its own; `path` is absolute. A file inside a project runs that
   // project; any other one is built among the user's settings, and nothing is written into its folder.
-  // The three tasks report as the project ones do, and reject when the user still has to choose.
+  // The three tasks report as the project ones do, and reject when the user still has to choose. `choice`
+  // is a pick of the user for this run only, for when it could not be remembered. A run or a debug
+  // session, of a file or of a project, rejects with `task.program-running` while another one is alive.
   describeRunTarget: (path: string) => invoke<RunTarget>("describe_run_target", { path }),
-  /** Remembers how the sources of the file's folder are built; returns the target after it. */
+  /** Remembers how the file is built; returns the target after it. Rejects when the stored choices cannot be read. */
   rememberRunChoice: (path: string, toolchain: string, targetProfile: string) =>
     invoke<RunTarget>("remember_run_choice", { path, toolchain, targetProfile }),
-  buildFile: (path: string, configuration: string) => invoke<TaskId>("build_file", { path, configuration }),
-  runFile: (path: string, configuration: string) => invoke<TaskId>("run_file", { path, configuration }),
-  debugFile: (path: string, configuration: string) => invoke<TaskId>("debug_file", { path, configuration }),
+  buildFile: (path: string, configuration: string, choice: RunChoice | null) =>
+    invoke<TaskId>("build_file", { path, configuration, choice }),
+  runFile: (path: string, configuration: string, choice: RunChoice | null) =>
+    invoke<TaskId>("run_file", { path, configuration, choice }),
+  debugFile: (path: string, configuration: string, choice: RunChoice | null) =>
+    invoke<TaskId>("debug_file", { path, configuration, choice }),
 
   // Debugging
   debugStart: (projectRoot: string, configuration: string) =>

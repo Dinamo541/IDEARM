@@ -161,7 +161,8 @@ export function applyRunEvent<S extends SessionState>(state: S, { task, event }:
         ...state,
         task: state.task?.id === task ? null : state.task,
         lastEndedTask: Math.max(state.lastEndedTask, task),
-        programSession: { ...(state.programSession ?? startingSession("run")), state: "failed", message: event.message },
+        // Never the session before it: a run that fails before it starts has no environment and no exit code.
+        programSession: { ...startingSession("run"), state: "failed", message: event.message },
         buildDiagnostics: event.diagnostics,
         status: status("status.run.failed", event.message),
       };
@@ -227,7 +228,7 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
       return {
         ...state,
         ...ended,
-        programSession: { ...(state.programSession ?? startingSession("debug")), state: "failed", message: event.message },
+        programSession: { ...startingSession("debug"), state: "failed", message: event.message },
         buildDiagnostics: event.diagnostics,
         status: status("status.debug.failed", event.message),
       };

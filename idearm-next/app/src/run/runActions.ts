@@ -4,11 +4,12 @@ import { create } from "zustand";
 
 import { api } from "../contract/api";
 import type { RunCandidate } from "../contract/generated/RunCandidate";
+import type { RunChoice } from "../contract/generated/RunChoice";
 import type { RunTarget } from "../contract/generated/RunTarget";
 import * as actions from "../state/actions";
 import type { OpenDocument } from "../state/documents";
 import { activeDocument, useWorkbench, type BottomTab } from "../state/store";
-import { isRunnable, resolveRunTarget, type ImplicitTarget, type RunAction } from "./runState";
+import { isRunnable, resolveRunTarget, type ImplicitTarget, type RunAction, type TargetQuestions } from "./runState";
 
 interface RunState {
   /** What the file at `targetPath` runs as; null for a document of a project or while it is not known. */
@@ -24,10 +25,12 @@ export const useRun = create<RunState>()(() => ({ target: null, targetPath: null
 
 const get = useWorkbench.getState;
 
-const TASK: Record<RunAction, { kind: "run" | "debug" | "build"; tab: BottomTab; file: (path: string, configuration: string) => Promise<number> }> = {
-  run: { kind: "run", tab: "console", file: api.runFile },
-  debug: { kind: "debug", tab: "debug", file: api.debugFile },
-  build: { kind: "build", tab: "output", file: api.buildFile },
+type FileTask = (path: string, configuration: string, choice: RunChoice | null) => Promise<number>;
+
+const TASK: Record<RunAction, { kind: "run" | "debug" | "build"; tab: BottomTab; file: FileTask }> = {
+  run: { kind: "run", tab: "console", file: (...task) => api.runFile(...task) },
+  debug: { kind: "debug", tab: "debug", file: (...task) => api.debugFile(...task) },
+  build: { kind: "build", tab: "output", file: (...task) => api.buildFile(...task) },
 };
 
 /** A file opened on its own has no configurations to choose from. */
@@ -44,41 +47,55 @@ function ask(target: ImplicitTarget): Promise<RunCandidate | null> {
   });
 }
 
-function projectTask(action: RunAction) {
+const questions: TargetQuestions = {
+  describe: (path) => api.describeRunTarget(path),
+  remember: (path, toolchain, targetProfile) => api.rememberRunChoice(path, toolchain, targetProfile),
+  ask,
+};
+
+/** Resolves once the task of the open project was started, or refused. */
+function projectTask(action: RunAction): Promise<void> {
   if (action === "build") return actions.buildProject();
   if (action === "run") return actions.runProject();
   return actions.debugStartOrContinue();
 }
 
-/**
- * Runs, debugs or builds the file the user is looking at. Nothing starts while a session runs, when a
- * document cannot be saved, or when the user closes the question without answering.
- */
-export async function runActive(action: RunAction) {
+async function start(action: RunAction, forProject: boolean) {
   const state = get();
-  if (state.task || useRun.getState().starting) return;
   const active = activeDocument(state);
   if (!active || !isRunnable(active.name)) {
     // The keyboard still works on the open project from any of its documents.
     if (state.project) return projectTask(action);
     return actions.setStatus(active ? "run.button.notRunnable" : "run.button.noFile");
   }
+  // "Build Project" builds the project that is open, also while a file from outside it is in the editor.
+  if (forProject && state.project && active.projectRoot === null) return projectTask(action);
+  if (!(await actions.saveBeforeTask())) return;
+  // Saving a new document reopens it under the name it was given.
+  const document = activeDocument(get());
+  if (!document || document.untitled || !isRunnable(document.name)) return;
+  if (document.projectRoot !== null) return projectTask(action);
+  const resolved = await resolveRunTarget(document.path, questions);
+  if (!resolved) return;
+  const { target, choice, problem } = resolved;
+  useRun.setState({ target, targetPath: document.path });
+  if (target.kind === "implicit" && !target.starts) return actions.setStatus("run.button.noStart");
+  actions.showBottomTab(TASK[action].tab);
+  actions.taskStarted(TASK[action].kind, await TASK[action].file(document.path, IMPLICIT_CONFIGURATION, choice));
+  // Said last, so the start of the task does not replace it: the pick was used, and not kept.
+  if (problem) actions.setStatus("status.task.failed", actions.errorMessage(problem));
+}
+
+/**
+ * Runs, debugs or builds the file the user is looking at. One session at a time: nothing starts while a
+ * task runs or another press is still being served, when a document cannot be saved, or when the user
+ * closes the question without answering. `forProject` is for the commands that name the project.
+ */
+export async function runActive(action: RunAction, forProject = false) {
+  if (get().task || useRun.getState().starting) return;
   useRun.setState({ starting: true });
   try {
-    if (!(await actions.saveBeforeTask())) return;
-    // Saving a new document reopens it under the name it was given.
-    const document = activeDocument(get());
-    if (!document || document.untitled || !isRunnable(document.name)) return;
-    if (document.projectRoot !== null) return await projectTask(action);
-    const target = await resolveRunTarget(document.path, {
-      describe: api.describeRunTarget,
-      remember: api.rememberRunChoice,
-      ask,
-    });
-    if (!target) return;
-    useRun.setState({ target, targetPath: document.path });
-    actions.showBottomTab(TASK[action].tab);
-    actions.taskStarted(TASK[action].kind, await TASK[action].file(document.path, IMPLICIT_CONFIGURATION));
+    await start(action, forProject);
   } catch (error) {
     actions.setStatus("status.task.failed", actions.errorMessage(error));
   } finally {
@@ -87,9 +104,22 @@ export async function runActive(action: RunAction) {
 }
 
 /** F5: continues the debug session that runs, or starts one for the active file. */
-export function debugActiveOrContinue() {
-  if (get().task?.kind === "debug") actions.debugStartOrContinue();
-  else void runActive("debug");
+export function debugActiveOrContinue(): Promise<void> {
+  return get().task?.kind === "debug" ? actions.debugStartOrContinue() : runActive("debug");
+}
+
+/** Asks again how the active file is built, and remembers the new answer. */
+export async function changeRunChoice() {
+  const { target, targetPath, pick } = useRun.getState();
+  if (target?.kind !== "implicit" || targetPath === null || pick) return;
+  const answer = await ask(target);
+  if (!answer) return;
+  try {
+    const remembered = await api.rememberRunChoice(targetPath, answer.toolchain, answer.targetProfile);
+    if (useRun.getState().targetPath === targetPath) useRun.setState({ target: remembered });
+  } catch (error) {
+    actions.setStatus("status.task.failed", actions.errorMessage(error));
+  }
 }
 
 /** Asks the backend what the document would run as, for the label beside the button. */

@@ -365,10 +365,11 @@ export function stopTask() {
 }
 
 /** F5: starts a debug session, or continues the paused one. */
-export function debugStartOrContinue() {
+export function debugStartOrContinue(): Promise<void> {
   const { task } = get();
-  if (task?.kind === "debug") debugCommand(api.debugContinue);
-  else void startTask(api.debugStart, "debug", "debug");
+  if (task?.kind !== "debug") return startTask(api.debugStart, "debug", "debug");
+  debugCommand(api.debugContinue);
+  return Promise.resolve();
 }
 
 function debugCommand(command: (task: number) => Promise<void>) {

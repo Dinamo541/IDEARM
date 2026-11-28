@@ -5,8 +5,10 @@ import type { RunTarget } from "../contract/generated/RunTarget";
 import { mockApi } from "../contract/mock";
 import { applyBuildEvent, applyRunEvent, initialSession, type SessionState } from "../state/session";
 import {
+  canChangeChoice,
   candidateLabel,
   isRunnable,
+  reasonText,
   resolveRunTarget,
   runButton,
   sessionNote,
@@ -17,10 +19,26 @@ import {
   type TargetQuestions,
 } from "./runState";
 
+const TASM: RunCandidate = { toolchain: "borland-tasm", targetProfile: "dos-exe-16", cpu: "8086", bits: 16, installed: true };
+const implicit = (change: Partial<ImplicitTarget>): ImplicitTarget => ({
+  kind: "implicit",
+  folder: "C:/tareas",
+  entry: "HELLO.ASM",
+  chosen: TASM,
+  remembered: false,
+  candidates: [TASM],
+  reasons: [{ code: "directives", arguments: ["borland-tasm", "IDEAL"] }, { code: "modules", arguments: ["screen.asm"] }],
+  starts: true,
+  modules: ["screen.asm"],
+  separatePrograms: [],
+  ...change,
+});
+
 describe("the Run button", () => {
   it("is enabled for an .asm file, whatever the case of its extension", () => {
     expect(runButton("hello.asm", false)).toEqual({ enabled: true, running: false, hint: "run.button.run" });
     expect(runButton("HELLO.ASM", false).enabled).toBe(true);
+    expect(runButton("HELLO.ASM", false, implicit({})).enabled).toBe(true);
   });
 
   it("is disabled for an include file and says why", () => {
@@ -31,6 +49,11 @@ describe("the Run button", () => {
 
   it("is disabled with no file open", () => {
     expect(runButton(null, false)).toEqual({ enabled: false, running: false, hint: "run.button.noFile" });
+  });
+
+  it("is disabled for a module, which does not say where a program starts", () => {
+    const module = implicit({ entry: "SHARED.ASM", starts: false });
+    expect(runButton("SHARED.ASM", false, module)).toEqual({ enabled: false, running: false, hint: "run.button.noStart" });
   });
 
   it("stops the session while one runs, whatever is in the editor", () => {
@@ -57,44 +80,53 @@ function questions(answer: (target: ImplicitTarget) => RunCandidate | null) {
 describe("the quick pick", () => {
   it("is never shown for a source the backend could classify", async () => {
     const { asked, all } = questions(() => null);
-    const target = await resolveRunTarget("loose/hello.asm", all);
-    expect(target).toMatchObject({ kind: "implicit", chosen: { toolchain: "borland-tasm" }, remembered: false });
+    const resolved = await resolveRunTarget("loose/hello.asm", all);
+    expect(resolved?.target).toMatchObject({ kind: "implicit", chosen: { toolchain: "borland-tasm" }, remembered: false });
+    expect(resolved?.choice).toBeNull();
     expect(asked).toHaveLength(0);
   });
 
   it("starts nothing when the user closes it, and asks again the next time", async () => {
     const { asked, all } = questions(() => null);
-    expect(await resolveRunTarget("closed/unsure.asm", { ...all, describe: () => mockApi.describeRunTarget("loose/unsure.asm") })).toBeNull();
-    expect(asked).toHaveLength(1);
-    await expect(mockApi.runFile("loose/unsure.asm", "debug")).rejects.toMatchObject({ code: "run.implicit.undecided" });
+    expect(await resolveRunTarget("loose/unsure.asm", all)).toBeNull();
+    expect(await resolveRunTarget("loose/unsure.asm", all)).toBeNull();
+    expect(asked).toHaveLength(2);
+    await expect(mockApi.runFile("loose/unsure.asm", "debug", null)).rejects.toMatchObject({ code: "run.implicit.undecided" });
   });
 
-  it("is shown once for an ambiguous source, and the answer is remembered for the folder", async () => {
+  it("is shown once for an ambiguous source, and the answer is remembered for that file", async () => {
     const { asked, all } = questions((target) => target.candidates[1]);
 
     const first = await resolveRunTarget("loose/unsure.asm", all);
     expect(asked).toHaveLength(1);
     expect(asked[0].candidates.map((candidate) => candidate.targetProfile)).toEqual(["win-pe64-console", "win-pe32-console"]);
-    expect(first).toMatchObject({ kind: "implicit", chosen: { targetProfile: "win-pe32-console" }, remembered: true });
+    expect(first?.target).toMatchObject({ kind: "implicit", chosen: { targetProfile: "win-pe32-console" }, remembered: true });
 
     const second = await resolveRunTarget("loose/unsure.asm", all);
     expect(asked).toHaveLength(1);
     expect(second).toEqual(first);
+    expect(canChangeChoice(second!.target)).toBe(true);
   });
-});
 
-const TASM: RunCandidate = { toolchain: "borland-tasm", targetProfile: "dos-exe-16", cpu: "8086", bits: 16, installed: true };
-const implicit = (change: Partial<ImplicitTarget>): RunTarget => ({
-  kind: "implicit",
-  folder: "C:/tareas",
-  entry: "HELLO.ASM",
-  chosen: TASM,
-  remembered: false,
-  candidates: [TASM],
-  reasons: [{ code: "directives", arguments: ["borland-tasm", "IDEAL"] }, { code: "modules", arguments: ["screen.asm"] }],
-  modules: ["screen.asm"],
-  separatePrograms: [],
-  ...change,
+  it("still runs the program with the answer when the answer cannot be remembered", async () => {
+    const { all } = questions((target) => target.candidates[0]);
+    const unreadable = { code: "run.choice.unreadable", message: "", arguments: ["damaged"] };
+    const undecided = () => Promise.resolve(implicit({ chosen: null, candidates: [TASM, { ...TASM, toolchain: "microsoft-masm" }] }));
+
+    const resolved = await resolveRunTarget("C:/tareas/HELLO.ASM", { ...all, describe: undecided, remember: () => Promise.reject(unreadable) });
+
+    expect(resolved?.choice).toEqual({ toolchain: "borland-tasm", targetProfile: "dos-exe-16" });
+    expect(resolved?.problem).toBe(unreadable);
+    expect(resolved?.target).toMatchObject({ chosen: TASM, remembered: false });
+  });
+
+  it("can be reopened only where the answer is the user's to give", () => {
+    expect(canChangeChoice(implicit({}))).toBe(false);
+    expect(canChangeChoice(implicit({ remembered: true }))).toBe(true);
+    expect(canChangeChoice(implicit({ chosen: null }))).toBe(true);
+    expect(canChangeChoice(implicit({ chosen: null, candidates: [] }))).toBe(false);
+    expect(canChangeChoice(null)).toBe(false);
+  });
 });
 
 describe("what IDEARM chose", () => {
@@ -106,15 +138,23 @@ describe("what IDEARM chose", () => {
 
   it("says when the choice is the user's, still open or impossible", () => {
     expect(targetLabel("en", implicit({}))).toBe("TASM · DOS, 16-bit");
-    expect(targetLabel("en", implicit({ remembered: true }))).toBe("TASM · DOS, 16-bit (your choice for this folder)");
+    expect(targetLabel("en", implicit({ remembered: true }))).toBe("TASM · DOS, 16-bit (your choice for this file)");
     expect(targetLabel("en", implicit({ chosen: null }))).toBe("IDEARM will ask how to build it");
-    expect(targetLabel("es", implicit({ chosen: null, candidates: [] }))).toBe("Ninguna herramienta instalada compila este programa");
+    expect(targetLabel("es", implicit({ chosen: null, candidates: [] }))).toBe("Ninguna herramienta compila este tipo de programa");
     const project: RunTarget = { kind: "project", root: "C:/hello", name: "HELLO", toolchain: "borland-tasm", targetProfile: "dos-exe-16", entry: "src/main.asm" };
     expect(targetLabel("en", project)).toBe("Project HELLO: TASM · DOS, 16-bit");
   });
 
-  it("gives its reasons, one per line", () => {
-    expect(targetReasons("en", implicit({}))).toBe("It uses IDEAL, which only borland-tasm has.\nBuilt together with screen.asm.");
+  it("gives its reasons one per line, naming toolchains and targets as the UI does", () => {
+    expect(targetReasons("en", implicit({}))).toBe("It uses IDEAL, which only TASM has.\nBuilt together with screen.asm.");
+    expect(reasonText("es", { code: "common-syntax", arguments: ["borland-tasm, microsoft-masm"] })).toBe(
+      "Su sintaxis la aceptan TASM, MASM; lo compila el primero que esté instalado.",
+    );
+    expect(reasonText("en", { code: "only-installed", arguments: ["nasm", "win-pe64-console"] })).toBe(
+      "On this machine NASM only builds Windows, 64-bit.",
+    );
+    // An id the UI has no name for, and a reason it does not know, are shown as they come.
+    expect(reasonText("en", { code: "not-installed", arguments: ["flat-assembler"] })).toBe("The tools of flat-assembler are not on this machine.");
     expect(targetReasons("en", implicit({ reasons: [{ code: "future-reason", arguments: [] }] }))).toBe("future-reason");
   });
 });
@@ -152,6 +192,11 @@ describe("the session of a program", () => {
     expect(failed.programSession).toMatchObject({ kind: "run", state: "failed", environment: "" });
     expect(sessionNote("en", failed.programSession)?.text).toBe("The program did not start: The build failed.");
     expect(failed.lastEndedTask).toBe(5);
+  });
+
+  it("does not show the exit code of the session before it when the next run fails to start", () => {
+    const failed = applyRunEvent(exit(3), { task: 6, event: { type: "failed", diagnostics: [], message: "The build failed." } });
+    expect(failed.programSession).toEqual({ kind: "run", environment: "", state: "failed", exitCode: null, durationMs: null, message: "The build failed." });
   });
 
   it("remembers the newest task that ended, so a late answer cannot bring it back", () => {

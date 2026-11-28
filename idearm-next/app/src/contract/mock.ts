@@ -19,6 +19,7 @@ import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
 import type { RegisterState } from "./generated/RegisterState";
 import type { RunCandidate } from "./generated/RunCandidate";
+import type { RunChoice } from "./generated/RunChoice";
 import type { RunEvent } from "./generated/RunEvent";
 import type { RunTarget } from "./generated/RunTarget";
 import type { TaskEvent } from "./generated/TaskEvent";
@@ -297,16 +298,17 @@ const LOOSE_CANDIDATES: RunCandidate[] = [
 ];
 const DOS_CANDIDATE: RunCandidate = { toolchain: "borland-tasm", targetProfile: "dos-exe-16", cpu: "8086", bits: 16, installed: true };
 
-/** The answers the user gave, by folder. */
+/** The answers the user gave, by file. */
 const rememberedChoices = new Map<string, RunCandidate>();
 
 const folderOf = (path: string) => path.split(/[\\/]/).slice(0, -1).join("/");
 
 function runTarget(path: string): RunTarget {
   const folder = folderOf(path);
-  const implicit = { kind: "implicit" as const, folder, entry: path.slice(folder.length).replace(/^[\\/]/, ""), modules: [], separatePrograms: [] };
+  const entry = path.slice(folder.length).replace(/^[\\/]/, "");
+  const implicit = { kind: "implicit" as const, folder, entry, starts: true, modules: [], separatePrograms: [] };
   if (/^\s*section\b/im.test(files.get(path) ?? "")) {
-    const chosen = rememberedChoices.get(folder) ?? null;
+    const chosen = rememberedChoices.get(path) ?? null;
     const reasons = [{ code: "directives", arguments: ["nasm", "SECTION"] }, { code: "target-unknown", arguments: [] }];
     return { ...implicit, chosen, remembered: chosen !== null, candidates: LOOSE_CANDIDATES, reasons };
   }
@@ -315,9 +317,10 @@ function runTarget(path: string): RunTarget {
 }
 
 /** Starts a task of a loose file, unless the user still has to say how to build it. */
-function looseTask(path: string, start: (folder: string) => Promise<TaskId>): Promise<TaskId> {
+function looseTask(path: string, choice: RunChoice | null, start: (folder: string) => Promise<TaskId>): Promise<TaskId> {
   const target = runTarget(path);
-  if (target.kind === "implicit" && target.chosen === null) return reject("run.implicit.undecided", `Choose how to build ${path}.`);
+  const undecided = target.kind === "implicit" && target.chosen === null && choice === null;
+  if (undecided) return reject("run.implicit.undecided", `Choose how to build ${path}.`);
   return start(folderOf(path));
 }
 
@@ -409,12 +412,12 @@ export const mockApi: Api = {
   rememberRunChoice: (path, toolchain, targetProfile) => {
     const chosen = LOOSE_CANDIDATES.find((candidate) => candidate.toolchain === toolchain && candidate.targetProfile === targetProfile);
     if (!chosen) return reject("run.choice.invalid", `${toolchain} for ${targetProfile} is not a way to build ${path}.`);
-    rememberedChoices.set(folderOf(path), chosen);
+    rememberedChoices.set(path, chosen);
     return Promise.resolve(runTarget(path));
   },
-  buildFile: (path, configuration) => looseTask(path, (folder) => mockApi.buildProject(folder, configuration)),
-  runFile: (path, configuration) => looseTask(path, (folder) => mockApi.runProject(folder, configuration)),
-  debugFile: (path, configuration) => looseTask(path, (folder) => mockApi.debugStart(folder, configuration)),
+  buildFile: (path, configuration, choice) => looseTask(path, choice, (folder) => mockApi.buildProject(folder, configuration)),
+  runFile: (path, configuration, choice) => looseTask(path, choice, (folder) => mockApi.runProject(folder, configuration)),
+  debugFile: (path, configuration, choice) => looseTask(path, choice, (folder) => mockApi.debugStart(folder, configuration)),
 
   debugStart: (projectRoot) => {
     const task = nextTask++;
