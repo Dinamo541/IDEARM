@@ -245,6 +245,10 @@ fn is_upper_hex(byte: u8) -> bool {
 ///
 /// Byte groups sit one space apart, one or two spaces after the offset. A wider gap ends the
 /// column, except in front of the group TASM marks with `+` when the bytes overflow it.
+///
+/// Repeated data has its own shapes. TASM writes `0A*(00)`, nested as `02*(03*(07))` and with
+/// spaces between several values, `02*(01 02)`. MASM writes the count and `[`, `000A [`, and
+/// the values on the lines below.
 fn bytes_and_text(rest: &str) -> (bool, &str) {
     let mut has_bytes = false;
     let mut position = 0;
@@ -252,7 +256,8 @@ fn bytes_and_text(rest: &str) -> (bool, &str) {
         let remaining = &rest[position..];
         let gap = remaining.len() - remaining.trim_start().len();
         let token_start = position + gap;
-        let token_length = rest[token_start..].find([' ', '\t']).unwrap_or(rest.len() - token_start);
+        let token_length = repeat_length(&rest[token_start..])
+            .unwrap_or_else(|| rest[token_start..].find([' ', '\t']).unwrap_or(rest.len() - token_start));
         if token_length == 0 {
             return (has_bytes, "");
         }
@@ -262,7 +267,7 @@ fn bytes_and_text(rest: &str) -> (bool, &str) {
         let accepted = if !has_bytes {
             (gap == " " || gap == "  ") && is_byte_group(token)
         } else if gap == " " {
-            is_byte_group(token) || matches!(token, "R" | "E")
+            is_byte_group(token) || matches!(token, "R" | "E" | "[")
         } else {
             token.ends_with('+') && is_byte_group(token)
         };
@@ -274,11 +279,39 @@ fn bytes_and_text(rest: &str) -> (bool, &str) {
     }
 }
 
-/// A group of the bytes column: hexadecimal digits, or `----` for a segment the linker fills
-/// in, with an optional relocation, continuation or segment-prefix marker.
+/// The length of the TASM repeat group `text` starts with, such as `02*(01 02)`: a count, `*`
+/// and the repeated groups in parentheses, which may nest and hold spaces.
+fn repeat_length(text: &str) -> Option<usize> {
+    let count = text.bytes().take_while(|&byte| is_upper_hex(byte)).count();
+    if count < 2 || !text[count..].starts_with("*(") {
+        return None;
+    }
+    let mut depth = 0;
+    for (index, byte) in text.bytes().enumerate().skip(count + 1) {
+        match byte {
+            b'(' => depth += 1,
+            b')' if depth == 1 => return Some(index + 1),
+            b')' => depth -= 1,
+            b' ' | b'*' | b'?' => {}
+            _ if is_upper_hex(byte) => {}
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// A group of the bytes column: hexadecimal digits, `??` for data without a value, `----` for
+/// a segment the linker fills in, or a TASM repeat group; with an optional relocation,
+/// continuation or segment-prefix marker.
 fn is_byte_group(token: &str) -> bool {
     let digits = token.strip_suffix(['s', 'r', 'e', '+', ':']).unwrap_or(token);
-    digits == "----" || (digits.len() >= 2 && digits.len().is_multiple_of(2) && digits.bytes().all(is_upper_hex))
+    let even_run_of = |accepted: fn(u8) -> bool| {
+        digits.len() >= 2 && digits.len().is_multiple_of(2) && digits.bytes().all(accepted)
+    };
+    digits == "----"
+        || even_run_of(is_upper_hex)
+        || even_run_of(|byte| byte == b'?')
+        || repeat_length(token) == Some(token.len())
 }
 
 /// Whether a statement opens or closes a segment: `Some(true)` when what follows is code,

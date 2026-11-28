@@ -108,6 +108,79 @@ fn a_listing_line_is_matched_at_most_64_source_lines_ahead() {
     assert_eq!(near.find_offset("main.asm", 3), None);
 }
 
+// Data of every shape a listing gives it (`fixtures/listings/*/DATA.LST`, assembled on 2026-11-27
+// with TASM 3.2 and MASM 6.11): repeated, nested, without a value, a word and a string.
+
+/// The source of `DATA.LST`.
+const DATA: [&str; 28] = [
+    "; DATA.ASM - data definitions of every listing shape",
+    ".MODEL small",
+    ".STACK 100h",
+    "",
+    ".DATA",
+    "buffer  DB 10 DUP(0)",
+    "words   DW 4 DUP(?)",
+    "flag    DB ?",
+    "count   DW 1234h",
+    "grid    DB 2 DUP(3 DUP(7))",
+    "pair    DB 2 DUP(1, 2)",
+    "wide    DW 3 DUP(0ABCDh)",
+    "text    DB 'Data shapes', 13, 10, '$'",
+    "",
+    ".CODE",
+    "main PROC",
+    "    mov ax, @DATA",
+    "    mov ds, ax",
+    "    mov al, flag",
+    "    mov bx, count",
+    "    mov dx, OFFSET text",
+    "    mov ah, 09h",
+    "    int 21h",
+    "    mov ax, 4C00h",
+    "    int 21h",
+    "main ENDP",
+    "END main",
+    "",
+];
+
+/// Source line to data offset. The instructions that load `flag`, `count` and `text` name the
+/// same offsets in both listings (`A0 0012`, `8B 1E 0013`, `BA 0025`).
+const DATA_OFFSETS: [(u32, u16); 8] =
+    [(6, 0x0000), (7, 0x000A), (8, 0x0012), (9, 0x0013), (10, 0x0015), (11, 0x001B), (12, 0x001F), (13, 0x0025)];
+
+const DATA_CODE: [(u32, u16); 9] = [
+    (17, 0x0000),
+    (18, 0x0003),
+    (19, 0x0005),
+    (20, 0x0008),
+    (21, 0x000C),
+    (22, 0x000F),
+    (23, 0x0011),
+    (24, 0x0013),
+    (25, 0x0016),
+];
+
+#[test]
+fn every_shape_of_data_definition_has_its_offset() {
+    for assembler in ["tasm-3.2", "ml-6.11"] {
+        let listing = read_latin1(&listing_fixture(assembler, "DATA.LST"));
+        let map = SourceMap::parse_listing_with_source("src/data.asm", &listing, &DATA);
+
+        for (line, offset) in DATA_OFFSETS {
+            assert_eq!(map.find_data_offset("src/data.asm", line), Some(offset), "{assembler} line {line}");
+            assert_eq!(map.find_offset("src/data.asm", line), None, "{assembler}: line {line} is not code");
+        }
+        // The instructions, and nothing else, are code: no directive and no data line among them.
+        for line in 1..=DATA.len() as u32 {
+            let expected = DATA_CODE.iter().find(|(code_line, _)| *code_line == line).map(|&(_, offset)| offset);
+            assert_eq!(map.find_offset("src/data.asm", line), expected, "{assembler} line {line}");
+            if expected.is_some() {
+                assert_eq!(map.find_data_offset("src/data.asm", line), None, "{assembler} line {line}");
+            }
+        }
+    }
+}
+
 // Source maps built from the listings real assemblers produced (`fixtures/listings`).
 //
 // TASM prints listing line numbers, which drift from the source once the string in `.DATA` wraps
