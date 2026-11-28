@@ -64,7 +64,7 @@ writes the briefs, merges the results and runs the checks. It writes little code
 
 ## Where we are (2026-11-28)
 
-Phases 0 to 2 are done. Phase 3 built the four pillars: every package is merged, B since
+Phases 0 to 4 are done; phase 5 starts with the owner's check. Phase 3 built the four pillars: every package is merged, B since
 phase 4. What none of them has had yet is the owner's hand check. The full text and ticks of phases 0 to 3
 are in [`docs/history/roadmap-to-phase-3.md`](../history/roadmap-to-phase-3.md).
 
@@ -77,7 +77,9 @@ are in [`docs/history/roadmap-to-phase-3.md`](../history/roadmap-to-phase-3.md).
 | D. VS Code-like editor | Merged (`9a23a5e`) | ADR-020 and ADR-021, automatic part (Proposed) | IDEARM screenshots, owner's check and approval |
 | E. Debugger parity | Merged (`5f05593`) | Tests, the DX test included | Owner's check of the registers |
 
-Checks on `feature/rust-react-migration` at `6e203f5`, 2026-11-28: Rust 1178 passed, 0 failed, 17 ignored (`local_tools`); `pnpm build` passed; `pnpm test` 190 passed. `mvn -q compile` was not run.
+Checks on `feature/rust-react-migration` at the end of phase 4, 2026-11-28: Rust 1181 passed, 0 failed, 17
+ignored (local tools; they pass with `--include-ignored`); `pnpm build` passed; `pnpm test` 208 passed;
+`mvn -q compile` passed.
 
 ## Phases 0 to 3: done
 
@@ -116,7 +118,7 @@ check ready to run. No new features.
 - [x] Capture IDEARM as `.reference/vscode/README.md` says: `examples/hello`, `main.asm`, the Explorer and
       the Terminal open, 1280x800, scale 1, in the light and dark themes and Midnight. Save the images in
       `.reference/idearm/`, which git also ignores, next to the VS Code ones.
-- [ ] Write `docs/dev/hand-check.md`: the owner's check for phase 5, one numbered step per line, each with
+- [x] Write `docs/dev/hand-check.md`: the owner's check for phase 5, one numbered step per line, each with
       what to do and what must be seen. It covers:
   - the title bar on Windows 11: drag, double click, Snap Layouts, edges, `Alt+Space`, dimming, 100 % and
     150 % scaling, two monitors, the faint "x" and the stray lines seen on 2026-11-27;
@@ -130,7 +132,7 @@ check ready to run. No new features.
     `--test-threads=1`;
   - the `lint.*` codes get EN and ES texts. Package D had already done it (`ae0f0de`): 13 codes, with a
     test that reads them from the Rust sources.
-- [ ] `idearm-next/README.md` describes the app as it is now, and links `docs/dev/build.md` and
+- [x] `idearm-next/README.md` describes the app as it is now, and links `docs/dev/build.md` and
       `docs/dev/architecture.md` instead of repeating them.
 
 Done when `git worktree list` shows only the main checkout, every check passes, and `docs/dev/hand-check.md`

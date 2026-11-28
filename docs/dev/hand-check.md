@@ -6,8 +6,8 @@ the window on Windows 11, the real terminal, DOSBox, and how the app looks. It t
 ## Before you start
 
 - Windows 11 with TASM, MASM, NASM and DOSBox registered, and a second monitor if you have one.
-- Start the app: `pnpm tauri dev` in `idearm-next/app/`. The UI starts in English; all labels below are the
-  English ones.
+- Start the app: `pnpm tauri dev` in `idearm-next/app/`. All labels below are the English ones: if the app
+  opens in Spanish, click Cambiar idioma at the bottom of the activity bar first.
 - Copy `examples/hello` to a folder outside the repository (for example `%TEMP%\hello`). Wherever a step
   says **hello**, it means that copy, so builds and edits never touch the repository. The samples under
   `examples/one-click/` are opened in place, on purpose: section C checks that nothing is written there.
@@ -103,7 +103,7 @@ answered for that file.
 | C18 | Press `Ctrl+F5` again. Then click the pencil beside the label. | No question the second time: it asked once. The label now ends in "(your choice for this file)". The pencil (Change how this file is built) opens the question again; close it with `Esc`. | [ ] | |
 | C19 | In the outside PowerShell, at the repository root, run `git status --short examples/one-click`. | It prints nothing: no file was written into the sample folders. (The answer of C17 is kept per file inside the folder's record in `%APPDATA%\IDEARM\implicit-projects.json`, as [ADR-019](../adr/ADR-019-implicit-projects.md) says.) | [ ] | |
 
-## 4. Debugger (E)
+## 4. Debugger (D)
 
 Open **hello** and `src/main.asm`. The registers are in the debug side bar (tabs Registers, Memory, Stack,
 Disassembly), which shows while a debug session is live.

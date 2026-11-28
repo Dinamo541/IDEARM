@@ -163,11 +163,28 @@ checklist of the Java product to its release 2.0.0 and the rewrite's phase 0, wa
 slice and leftovers (2026-11-20 to 2026-11-27), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
 
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
-its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 2 are
-done, except the items of phase 1 that wait for the push. Phase 3 is merged, package B
-included; its packages A, C, D and E have no
-§7 entry yet. On 2026-11-28 the roadmap was restructured: phase 4 catches up, phase 5 is the owner's check,
-phases 6 to 8 finish the migration.
+its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
+done, except the items of phase 1 that wait for the push. **Next: phase 5, which starts with the owner
+running [`docs/dev/hand-check.md`](docs/dev/hand-check.md).** Its failed steps become the items to fix.
+
+### Roadmap phase 4, catch-up, closed — 2026-11-28 (Claude)
+
+- Every box of phase 4 is ticked except the audit's box A (see below). `git worktree list` shows only the
+  main checkout.
+- Merges after package B: `c1105b0`, each `local_tools` test builds its own copy of `examples/hello` (5
+  passed twice with default threads); the hand-check script, `docs/dev/hand-check.md` (87 steps in
+  sections T, B, C, D, A, W and S); `idearm-next/README.md`, which now links the dev docs.
+- Audit: `ced0ad4`, [`docs/dev/phase-3-audit.md`](docs/dev/phase-3-audit.md). Box A stays open: two Java
+  scenarios are ported in part, and three links into the Academic Center have no test.
+- Screenshots: `.reference/idearm/idearm-{dark,light,midnight}-1280x800.png`, taken from a copy of
+  `examples/hello` with `capture.ps1`, in English, at scale 1, with the debug side bar hidden. The app was
+  driven through the WebView2 debugging port (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`), with
+  `IDEARM_USER_DATA_DIR` pointing at a scratch folder.
+- Differs from the plan: the `lint.*` texts already existed (package D, `ae0f0de`), so nothing changed
+  there. The tests of the Tauri shell that need local tools ran for the first time on record:
+  `cargo test -q -p idearm-app -- --include-ignored`, 57 passed.
+- Final checks at the end of the phase: `cargo test --workspace -q` 1181 passed, 0 failed, 17 ignored;
+  `pnpm build`; `pnpm test` 208 passed; `mvn -q compile`; link check 242 links, 0 missing.
 
 ### Roadmap phase 4, package B merged — 2026-11-28 (Claude)
 
