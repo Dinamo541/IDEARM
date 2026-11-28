@@ -6,7 +6,9 @@ mod entry;
 mod instantiate_example;
 mod search;
 
-pub use browse::{Facet, KnowledgeCatalog, KnowledgeFilter, browse, facets, layer};
+pub use browse::{
+    BACKENDS, CPU_LEVELS, Facet, KnowledgeCatalog, KnowledgeFilter, browse, cpu_level, facets, layer, search_in_context,
+};
 pub use entry::{
     BadgeFact, FLAG_EFFECT_CODES, ItemTag, KnowledgeEntry, KnowledgeItem, KnowledgeLink, KnowledgeSection,
     KnowledgeSource, SectionKind, entry, entry_id, entry_of, find, source, summary_of, title_of,

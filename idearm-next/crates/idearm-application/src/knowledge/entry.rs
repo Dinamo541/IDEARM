@@ -1,9 +1,12 @@
 //! One entity of the knowledge corpus as the Academic Center reads it: what it is, the parts that describe it,
 //! the entities it points to and the sources it cites.
 //!
-//! An entry carries the texts of the corpus in the language asked for, and codes for everything else: the kind
-//! of a section, the tag of an item, the value of a badge. The front end titles the codes, so no caption of the
-//! Academic Center is written here.
+//! An entry carries the texts of the corpus in the language asked for, and codes for what the corpus has no
+//! text for: the kind of a section, the tag of an item, the status of a vector, a level, a topic, how an operand
+//! is accessed. The front end titles those codes from its bundles. Three names are written in this crate and in
+//! `idearm-language`, in both languages: the category of an instruction, the group of a register and the class
+//! of a syntax item, which the lists also filter by. Names of products and of CPUs, mnemonics and the notation
+//! of operands (`REG_MEM`) are shown as they are.
 
 use idearm_language::Language;
 use idearm_language::catalog::{FlagEffect, FlagSummary};
@@ -97,9 +100,9 @@ pub enum ItemTag {
     Flag,
     /// A form of an instruction: `label` is what it does, `text` the CPU it needs, `items` its operands.
     Form,
-    /// An explicit operand of a form.
+    /// An explicit operand of a form: `label` is its place and its notation, `value` how it is accessed.
     Operand,
-    /// An operand a form uses without naming it.
+    /// An operand a form uses without naming it: `value` is how it is accessed and `text` a note about it.
     Implicit,
     /// An exercise of a learning path: `label` is its id, `items` its prompt, its starter code and its solution.
     Exercise,
@@ -145,7 +148,9 @@ pub enum BadgeFact {
     /// `value` is `code` for what an assembler accepts and `notation` for what only explains.
     Assemblable,
     Dialect,
+    /// `label` is the environment of a service, such as `DOS`, and `value` the status of its vector.
     Environment,
+    /// `value` is the category of a concept, which the front end titles.
     Topic,
 }
 
@@ -233,6 +238,11 @@ pub struct KnowledgeSource {
     pub work_key: String,
     /// The author, title and edition of the work when annex G records them; empty otherwise.
     pub work: String,
+    /// How far annex G says the work was consulted; absent when the annex does not describe it.
+    pub status: Option<&'static str>,
+    /// Whether the link between the citation and the work is inferred from the identifier of the source,
+    /// because annex G does not state it.
+    pub inferred: bool,
     pub section: Option<String>,
     /// The printed page, when the citation gives one.
     pub page: Option<String>,
@@ -347,7 +357,8 @@ pub(super) fn service_title(service: &ServiceEntry) -> String {
 /// A citation of the corpus with the work annex G records for it.
 pub fn source(citation: &str) -> KnowledgeSource {
     let parsed = Citation::parse(citation);
-    let work = parsed.work().map_or_else(String::new, |work| {
+    let annex = parsed.work();
+    let work = annex.map_or_else(String::new, |work| {
         [work.author, work.title, work.edition, work.revision]
             .into_iter()
             .filter(|part| !part.is_empty())
@@ -358,6 +369,8 @@ pub fn source(citation: &str) -> KnowledgeSource {
         citation: parsed.text.to_owned(),
         work_key: parsed.work_key().to_owned(),
         work,
+        status: annex.map(|work| work.status.id()),
+        inferred: annex.is_some_and(|work| work.inferred),
         section: parsed.section.map(str::to_owned),
         page: parsed.page.map(str::to_owned),
         detail: parsed.detail.map(str::to_owned),
@@ -482,15 +495,13 @@ impl Writer<'_> {
         let name = |operand: &Operand| operand.register.clone().unwrap_or_else(|| operand.kind.name().to_owned());
         let explicit = form.operands.iter().map(|operand| KnowledgeItem {
             label: format!("#{} {}", operand.position, name(operand)),
-            text: format!("{}, {}", operand.role.name(), operand.access.name()),
+            value: operand.access.name().to_owned(),
             ..KnowledgeItem::new(ItemTag::Operand)
         });
         let implicit = form.implicit_operands.iter().map(|operand| KnowledgeItem {
             label: name(operand),
-            text: match &operand.note {
-                Some(note) => format!("{}: {}", operand.access.name(), self.localized(note)),
-                None => operand.access.name().to_owned(),
-            },
+            value: operand.access.name().to_owned(),
+            text: operand.note.as_deref().map(|note| self.localized(note)).unwrap_or_default().to_owned(),
             ..KnowledgeItem::new(ItemTag::Implicit)
         });
         KnowledgeItem {
@@ -565,8 +576,8 @@ impl Writer<'_> {
     }
 
     fn service<'a>(&self, service: &'a ServiceEntry) -> Parts<'a> {
-        let environment = format!("{} ({})", service.environment, service.vector_status.description());
-        let badges = vec![KnowledgeItem::badge(BadgeFact::Environment, service.vector_status.name(), environment)];
+        let status = service.vector_status.name();
+        let badges = vec![KnowledgeItem::badge(BadgeFact::Environment, status, &service.environment)];
         let inputs = service.inputs.iter().map(|input| {
             let value = self.localized(&input.value);
             let register =
@@ -605,7 +616,7 @@ impl Writer<'_> {
 
     fn concept<'a>(&self, concept: &'a ConceptEntry) -> Parts<'a> {
         let badges = vec![
-            KnowledgeItem::badge(BadgeFact::Topic, &concept.category, &concept.category),
+            KnowledgeItem::badge(BadgeFact::Topic, &concept.category, ""),
             KnowledgeItem::badge(BadgeFact::Level, concept.level.name(), ""),
         ];
         let sections = vec![
@@ -770,6 +781,11 @@ mod tests {
 
         assert!(forms.iter().all(|form| form.tag == "form" && !form.label.is_empty() && !form.text.is_empty()));
         assert!(forms.iter().flat_map(|form| &form.items).any(|operand| operand.tag == "operand"));
+        // How an operand is accessed is a code the front end titles, never an upper-case word in the text.
+        for operand in forms.iter().flat_map(|form| &form.items) {
+            assert!(["READ", "WRITE", "READ_WRITE"].contains(&operand.value.as_str()), "{operand:?}");
+            assert!(!operand.text.contains("READ") && !operand.text.contains("EXPLICIT"), "{operand:?}");
+        }
         assert!(forms.iter().flat_map(|form| &form.items).any(|operand| operand.tag == "implicit"), "{forms:?}");
     }
 
@@ -834,6 +850,8 @@ mod tests {
 
         assert_eq!(print.kind, KnowledgeEntityKind::Service);
         assert_eq!(print.title, "INT 21h AH=09h");
+        let environment = badge(&print, BadgeFact::Environment, "");
+        assert_eq!((environment.label.as_str(), environment.value.as_str()), ("DOS", "DOS_KERNEL"));
         assert!(!section(&print, SectionKind::Inputs).is_empty());
         assert!(!section(&print, SectionKind::Availability).is_empty());
         assert!(section(&print, SectionKind::Availability).iter().any(|row| row.value == "AVAILABLE"));
@@ -951,10 +969,15 @@ mod tests {
 
         let named = source("src.intel-sdm.093#vol2:MOV");
         assert_eq!((named.page, named.detail.as_deref()), (None, Some("MOV")));
-        assert_eq!(named.work, "Intel SDM, document 767375, revision 093");
+        // The volume 2 of the Intel manual is the row annex G did not consult, linked by inference.
+        assert_eq!((named.work.as_str(), named.status, named.inferred), ("Intel SDM, volume 2 (PDF)", Some("pending"), true));
+        assert_eq!((paged.status, paged.inferred), (Some("consulted"), false));
+        let other_volume = source("src.intel-sdm.093#vol1:3.4.1");
+        assert_eq!((other_volume.work.as_str(), other_volume.status, other_volume.inferred), ("", None, false));
+        assert!(source("src.nasm.3.02#3.3").inferred);
 
         let free = source("Mano Digital Design §1.2: Binary Numbers");
-        assert_eq!((free.work.as_str(), free.section, free.page), ("", None, None));
+        assert_eq!((free.work.as_str(), free.section, free.page, free.status), ("", None, None, None));
         assert_eq!(free.citation, "Mano Digital Design §1.2: Binary Numbers");
     }
 

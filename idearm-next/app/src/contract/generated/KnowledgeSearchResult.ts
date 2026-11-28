@@ -2,6 +2,11 @@
 
 export type KnowledgeSearchResult = { id: string, title: string, subtitle: string, 
 /**
+ * A code the UI titles after the subtitle, such as `vectorStatus.DOS_KERNEL`, `topic.MEMORY` or
+ * `level.BASIC`: what places the entry in its layer when the knowledge base has no text for it.
+ */
+subtitleCode: string | null, 
+/**
  * Entity kind: `instruction`, `register`, `syntax`, `service`, `exception`, `concept` or `path`.
  */
 kind: string, summary: string, score: number, };

@@ -17,7 +17,8 @@ kind: string, summary: string,
  */
 badges: Array<KnowledgeItem>, sections: Array<KnowledgeSection>, related: Array<KnowledgeLink>, sources: Array<KnowledgeSource>, 
 /**
- * Whether the filter the command was given lists this entry. When it does not, the UI resets its filters so
- * the entry is visible in its layer; true when no filter was given.
+ * Whether the Academic Center shows this entry under the filter the command was given: in the list of its
+ * layer, or in the search results when the filter has a text. When it does not, the UI resets its filters
+ * so the entry is visible in its layer; true when no filter was given.
  */
 shownByFilter: boolean, };

@@ -16,7 +16,17 @@ workKey: string,
 /**
  * The author, title and edition of the work, when the reference list records them; empty otherwise.
  */
-work: string, section: string | null, 
+work: string, 
+/**
+ * How far the reference list says the work was consulted, as in [`ReferenceWork`]; absent when it does not
+ * describe the work.
+ */
+status: string | null, 
+/**
+ * Whether the link between the citation and the work is inferred from the identifier of the source,
+ * because the reference list does not state it. The UI says so.
+ */
+inferred: boolean, section: string | null, 
 /**
  * The printed page, when the citation gives one.
  */

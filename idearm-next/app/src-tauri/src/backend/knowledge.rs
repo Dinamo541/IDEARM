@@ -12,7 +12,8 @@ use idearm_language::knowledge::{
 use super::Backend;
 
 impl Backend {
-    /// The best matches of the whole corpus that the architecture and the dialect of the filter have.
+    /// The best matches of the whole corpus in the context of the filter: its architecture, CPU, dialect and
+    /// backend. The filter of a layer does not narrow a search.
     pub fn search_knowledge(
         &self,
         query: &str,
@@ -20,9 +21,8 @@ impl Backend {
         locale: &str,
         filter: Option<&wire::KnowledgeFilter>,
     ) -> Vec<wire::KnowledgeSearchResult> {
-        let filter = filter.map(self::filter).unwrap_or_default();
-        let language = Language::from_code(locale);
-        let found = knowledge::search_flat(Corpus::get(), query, language, filter.bitness, filter.dialect);
+        let filter = knowledge::KnowledgeFilter { query: query.to_owned(), ..filter.map(self::filter).unwrap_or_default() };
+        let found = knowledge::search_in_context(Corpus::get(), &filter, Language::from_code(locale));
         found.into_iter().take(limit).map(search_result).collect()
     }
 
@@ -43,7 +43,8 @@ impl Backend {
         }
     }
 
-    /// The entry an id or a word of a source names, and whether the filter of the lists shows it.
+    /// The entry an id or a word of a source names, and whether the Academic Center shows it under the filter:
+    /// in the list of its layer, or in the search results when the filter has a text.
     pub fn knowledge_entry(
         &self,
         reference: &str,
@@ -51,9 +52,10 @@ impl Backend {
         filter: Option<&wire::KnowledgeFilter>,
     ) -> Option<wire::KnowledgeEntry> {
         let corpus = Corpus::get();
+        let language = Language::from_code(locale);
         let entity = knowledge::find(corpus, reference)?;
-        let shown_by_filter = filter.is_none_or(|filter| self::filter(filter).admits(corpus, entity));
-        Some(entry(knowledge::entry_of(corpus, entity, Language::from_code(locale)), shown_by_filter))
+        let shown_by_filter = filter.is_none_or(|filter| self::filter(filter).shows(corpus, entity, language));
+        Some(entry(knowledge::entry_of(corpus, entity, language), shown_by_filter))
     }
 
     /// The reference works of annex G and the works the corpus cites.
@@ -72,6 +74,8 @@ fn filter(filter: &wire::KnowledgeFilter) -> knowledge::KnowledgeFilter {
     knowledge::KnowledgeFilter {
         query: filter.query.clone(),
         bitness: ArchitectureBitness::from_bits(filter.bitness),
+        cpu: filter.cpu.as_deref().and_then(knowledge::cpu_level),
+        backend: filter.backend.as_deref().map(str::trim).filter(|backend| !backend.is_empty()).map(str::to_lowercase),
         dialect: Dialect::from_name(filter.dialect.trim().to_uppercase().as_str()).unwrap_or(Dialect::Common),
         category: named(&filter.category).and_then(|name| InstructionCategory::parse(&name)),
         register_group: named(&filter.register_group).and_then(|name| RegisterGroup::from_name(&name)),
@@ -85,6 +89,7 @@ fn search_result(result: knowledge::KnowledgeSearchResult<'_>) -> wire::Knowledg
         id: result.id,
         title: result.title,
         subtitle: result.subtitle,
+        subtitle_code: result.subtitle_code,
         summary: result.summary,
         score: i32::try_from(result.score).unwrap_or(i32::MAX),
     }
@@ -124,6 +129,8 @@ fn entry(entry: knowledge::KnowledgeEntry, shown_by_filter: bool) -> wire::Knowl
                 citation: source.citation,
                 work_key: source.work_key,
                 work: source.work,
+                status: source.status.map(str::to_owned),
+                inferred: source.inferred,
                 section: source.section,
                 page: source.page,
                 detail: source.detail,
@@ -146,7 +153,9 @@ fn reference_work(work: ReferenceWork) -> wire::ReferenceWork {
         pages: datum(|annex| annex.pages),
         url: datum(|annex| annex.url),
         revision: datum(|annex| annex.revision),
+        note: datum(|annex| annex.note),
         status: annex.map(|annex| annex.status.id().to_owned()),
+        inferred: annex.is_some_and(|annex| annex.inferred),
         citation_count: count(work.citation_count),
         citations: work.citations,
     }
@@ -157,8 +166,10 @@ mod tests {
     use std::collections::BTreeSet;
     use std::time::Duration;
 
-    use idearm_application::knowledge::{FLAG_EFFECT_CODES, SectionKind};
-    use idearm_language::knowledge::{ANNEX_WORKS, Availability, PedagogicalLevel, SourceStatus, corpus_citations};
+    use idearm_application::knowledge::{BACKENDS, CPU_LEVELS, FLAG_EFFECT_CODES, SectionKind};
+    use idearm_language::knowledge::{
+        ANNEX_WORKS, Availability, OperandAccess, PedagogicalLevel, SourceStatus, VectorStatus, corpus_citations,
+    };
 
     use super::*;
     use crate::backend::composition::Composition;
@@ -172,7 +183,9 @@ mod tests {
         wire::KnowledgeFilter {
             query: String::new(),
             bitness: 0,
+            cpu: None,
             dialect: "COMMON".into(),
+            backend: None,
             category: None,
             register_group: None,
             syntax_class: None,
@@ -224,6 +237,65 @@ mod tests {
         assert!(found(Some(&sixteen)).iter().all(|result| result.title != "RAX"));
     }
 
+    // Review point 1: a search does not list one layer, and what it finds never resets the filters.
+    #[test]
+    fn a_search_ignores_the_filter_of_a_layer_and_every_hit_is_shown_by_its_filter() {
+        let backend = backend();
+        let strings = wire::KnowledgeFilter { category: Some("STRINGS".into()), bitness: 16, dialect: "MASM".into(), ..neutral() };
+        let found = backend.search_knowledge("mov", 60, "en", Some(&strings));
+        assert!(found.iter().any(|result| result.title == "MOV"), "MOV is not a string instruction, and is found");
+
+        for (query, filter) in [("mov", strings), ("CF", wire::KnowledgeFilter { bitness: 16, ..neutral() })] {
+            let typed = wire::KnowledgeFilter { query: query.into(), ..filter };
+            let hits = backend.search_knowledge(query, 60, "en", Some(&typed));
+            assert!(!hits.is_empty(), "{query}");
+            for hit in hits {
+                let entry = backend.knowledge_entry(&hit.id, "en", Some(&typed)).unwrap();
+                assert!(entry.shown_by_filter, "opening {} from the search for '{query}' would reset the filters", hit.id);
+            }
+        }
+        let flags = wire::KnowledgeFilter { query: "CF".into(), bitness: 16, ..neutral() };
+        assert!(backend.search_knowledge("CF", 60, "en", Some(&flags)).iter().any(|result| result.title == "FLAGS"));
+    }
+
+    #[test]
+    fn the_cpu_and_the_backend_of_the_filter_narrow_the_lists_and_the_search() {
+        let backend = backend();
+        let old = wire::KnowledgeFilter { cpu: Some("8086".into()), ..neutral() };
+        let instructions = backend.browse_knowledge("instruction", &old, "en");
+        assert!(titles(&instructions).contains(&"MOV") && !titles(&instructions).contains(&"BSF"));
+        assert!(backend.search_knowledge("push", 60, "en", Some(&old)).iter().all(|result| result.title != "PUSHA"));
+        assert!(!backend.knowledge_entry("BSF", "en", Some(&old)).unwrap().shown_by_filter);
+        assert!(backend.knowledge_entry("MOV", "en", Some(&old)).unwrap().shown_by_filter);
+
+        let emulator = wire::KnowledgeFilter { backend: Some("emu8086".into()), ..neutral() };
+        let all = backend.browse_knowledge("service", &neutral(), "en");
+        let run = backend.browse_knowledge("service", &emulator, "en");
+        assert!(!run.items.is_empty() && run.items.len() < all.items.len());
+        let hidden = all.items.iter().find(|item| !run.items.contains(item)).unwrap();
+        assert!(!backend.knowledge_entry(&hidden.id, "en", Some(&emulator)).unwrap().shown_by_filter);
+    }
+
+    /// The UI offers the CPUs and the backends by name: each one it offers is one the backend reads.
+    #[test]
+    fn the_ui_offers_the_cpus_and_the_backends_the_backend_reads() {
+        let center = include_str!("../../../src/academic/center.ts");
+        let listed = |name: &str| -> Vec<String> {
+            let list = center.split(&format!("export const {name} = [")).nth(1).and_then(|rest| rest.split(']').next());
+            let list = list.unwrap_or_else(|| panic!("center.ts has no {name}"));
+            list.split(',').map(|item| item.trim().trim_matches('"').to_owned()).filter(|item| !item.is_empty()).collect()
+        };
+        assert_eq!(listed("CPUS"), CPU_LEVELS.iter().map(|level| level.display_name()).collect::<Vec<_>>());
+        assert_eq!(listed("BACKENDS"), BACKENDS);
+    }
+
+    #[test]
+    fn a_project_tells_the_width_of_the_code_its_target_assembles() {
+        let example = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/hello");
+        let project = backend().open_project(example.to_string_lossy().into_owned()).unwrap();
+        assert_eq!((project.target_profile.as_str(), project.code_mode), ("dos-exe-16", 16));
+    }
+
     #[test]
     fn an_entry_says_whether_the_filter_of_the_lists_shows_it() {
         let backend = backend();
@@ -259,13 +331,27 @@ mod tests {
         let cited: BTreeSet<&str> = corpus_citations(Corpus::get()).into_iter().collect();
 
         for annex in ANNEX_WORKS {
-            let listed = works.iter().find(|work| work.annex_section.is_some() && work.title == annex.title);
+            let listed = works.iter().find(|work| work.annex_section.is_some() && work.key == annex.key());
             let listed = listed.unwrap_or_else(|| panic!("{} is not listed", annex.title));
             assert_eq!(
                 (listed.author.as_str(), listed.edition.as_str(), listed.pages.as_str(), listed.revision.as_str()),
                 (annex.author, annex.edition, annex.pages, annex.revision)
             );
             assert_eq!(listed.status.as_deref(), Some(annex.status.id()));
+            assert_eq!((listed.inferred, listed.note.as_str()), (annex.inferred, annex.note));
+        }
+        // Review point 4: the volume 2 of the Intel manual is the row the annex did not consult, the links the
+        // annex does not state are marked, and the citations of the other volumes carry no status.
+        let by_key = |key: &str| works.iter().find(|work| work.key == key).unwrap_or_else(|| panic!("{key} is not listed"));
+        let volume_2 = by_key("src.intel-sdm.093#vol2");
+        assert_eq!((volume_2.title.as_str(), volume_2.status.as_deref(), volume_2.inferred), ("Intel SDM, volume 2 (PDF)", Some("pending"), true));
+        assert!(volume_2.citation_count > 300 && volume_2.citations.iter().all(|citation| citation.contains("#vol2")));
+        assert_eq!((by_key("src.intel-sdm.093").status.as_deref(), by_key("src.intel-sdm.093").inferred), (None, false));
+        assert_eq!(by_key("Intel SDM (official page)").citation_count, 0);
+        assert!(by_key("src.stallings.7e-es").inferred && by_key("src.nasm.3.02").inferred);
+        assert!(!by_key("src.irvine.5e-es").inferred);
+        for work in works.iter().filter(|work| work.inferred) {
+            assert!(!work.citations.is_empty(), "{} marks a link it does not have", work.key);
         }
         for work in &works {
             assert!(work.annex_section.is_some() || !work.citations.is_empty(), "{} has no origin", work.key);
@@ -297,14 +383,13 @@ mod tests {
         add("flag.effect", &mut FLAG_EFFECT_CODES.iter().copied());
         add("flag.full", &mut ["O", "D", "I", "T", "S", "Z", "A", "P", "C"].into_iter());
         add("bitness", &mut ArchitectureBitness::ALL.iter().map(|bitness| bitness.code()));
-        let statuses = [
-            SourceStatus::Consulted,
-            SourceStatus::Reserved,
-            SourceStatus::Located,
-            SourceStatus::Pending,
-            SourceStatus::Unreadable,
-        ];
-        add("sources.status", &mut statuses.iter().map(|status| status.id()));
+        add("sources.status", &mut SourceStatus::ALL.iter().map(|status| status.id()));
+        add("vectorStatus", &mut VectorStatus::ALL.iter().map(|status| status.name()));
+        add("access", &mut OperandAccess::ALL.iter().map(|access| access.name()));
+        add("backend", &mut BACKENDS.iter().copied());
+        // The categories of the concepts are free codes of the corpus: each one in use needs its text.
+        let topics: BTreeSet<&str> = Corpus::get().concepts().iter().map(|concept| concept.category.as_str()).collect();
+        add("topic", &mut topics.into_iter());
 
         for (language, bundle) in bundles {
             let texts: serde_json::Value = serde_json::from_str(bundle).unwrap();

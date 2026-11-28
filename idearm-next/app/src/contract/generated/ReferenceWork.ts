@@ -23,10 +23,19 @@ originalTitle: string, edition: string,
  */
 pages: string, url: string, revision: string, 
 /**
- * How far the work was consulted: `consulted`, `reserved`, `located`, `pending` or `unreadable`. Absent for
- * a work only the corpus names.
+ * What the reference list says apart about this record, such as which copy it is.
+ */
+note: string, 
+/**
+ * How far the work was consulted: `consulted`, `reserved`, `located`, `pending`, `unreadable` or
+ * `outside`. Absent for a work only the corpus names.
  */
 status: string | null, 
+/**
+ * Whether the citations listed are linked to this work by inference from the identifier of the source,
+ * because the reference list does not state the link. The UI says so.
+ */
+inferred: boolean, 
 /**
  * The distinct citations of the corpus that belong to the work.
  */

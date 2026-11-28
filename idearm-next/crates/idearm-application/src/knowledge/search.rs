@@ -113,6 +113,9 @@ pub struct KnowledgeSearchResult<'a> {
     pub id: String,
     pub title: String,
     pub subtitle: String,
+    /// A code the front end titles after the subtitle, such as `vectorStatus.DOS_KERNEL` or `level.BASIC`:
+    /// what places the entity in its layer and has no text in the corpus.
+    pub subtitle_code: Option<String>,
     pub summary: String,
     pub entity: KnowledgeEntity<'a>,
     pub score: u32,
@@ -262,7 +265,8 @@ fn search_syntax_items<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Ve
         found.push(KnowledgeSearchResult {
             id: item.id.clone(),
             title: item.token.clone(),
-            subtitle: item.syntax_class.name().to_owned(),
+            subtitle: item.syntax_class.display_name(query.language).to_owned(),
+            subtitle_code: None,
             summary: summary.to_owned(),
             entity: KnowledgeEntity::Syntax(item),
             score,
@@ -282,7 +286,7 @@ fn search_registers<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<K
         }
         let name = register.name.as_str();
         let summary = corpus.localize(&register.conventional_use, query.language);
-        let mut subtitle = register.group.description().to_owned();
+        let mut subtitle = register.group.display_name(query.language).to_owned();
         let mut score = if query.equals(name) {
             100
         } else if query.starts(name) {
@@ -295,14 +299,16 @@ fn search_registers<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<K
         for view in &register.views {
             if query.equals(&view.name) {
                 score = score.max(95);
-                subtitle = format!("{} ({}b sub-register of {name})", view.name, view.size_bits);
+                let part = query.language.pick("bits, part of", "bits, parte de");
+                subtitle = format!("{} ({} {part} {name})", view.name, view.size_bits);
             }
         }
         // A flag of the register, such as CF.
         for field in &register.fields {
             if query.equals(&field.name) || query.equals(&field.id) {
                 score = score.max(95);
-                subtitle = format!("Flag {} ({})", field.name, corpus.localize(&field.meaning, query.language));
+                let flag = query.language.pick("Flag", "Bandera");
+                subtitle = format!("{flag} {} ({})", field.name, corpus.localize(&field.meaning, query.language));
             }
             if carry && (field.name.eq_ignore_ascii_case("CF") || field.id.to_lowercase().contains("cf")) {
                 score = score.max(95);
@@ -329,6 +335,7 @@ fn search_registers<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<K
                 id: register.id.clone(),
                 title: register.name.clone(),
                 subtitle,
+                subtitle_code: None,
                 summary: summary.to_owned(),
                 entity: KnowledgeEntity::Register(register),
                 score,
@@ -393,6 +400,7 @@ fn search_instructions<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Ve
                 id: instruction.id.clone(),
                 title: instruction.mnemonic.clone(),
                 subtitle,
+                subtitle_code: None,
                 summary: summary.to_owned(),
                 entity: KnowledgeEntity::Instruction(instruction),
                 score,
@@ -402,14 +410,15 @@ fn search_instructions<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Ve
 }
 
 fn search_services<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<KnowledgeSearchResult<'a>>) {
-    if query.bitness == ArchitectureBitness::Bits64 {
-        // Real-mode DOS and BIOS interrupt services do not exist in 64-bit long mode.
-        return;
-    }
     let has = |text: &str| query.normalized.contains(text);
     let int_21h = has("21h") || has("int 21") || has("int21") || ((has("interrupcion") || has("interrupt")) && has("21"));
 
     for service in corpus.services() {
+        // Real-mode DOS and BIOS interrupt services do not exist in 64-bit long mode; the exceptions the CPU
+        // raises do. The Java search hides both.
+        if query.bitness == ArchitectureBitness::Bits64 && service.vector_status != VectorStatus::ArchitecturalCpu {
+            continue;
+        }
         let summary = query.language.pick(&service.summary_en, &service.summary_es);
         let description = query.language.pick(&service.description_en, &service.description_es);
         let selector = service.selector.value.as_str();
@@ -430,7 +439,8 @@ fn search_services<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<Kn
         found.push(KnowledgeSearchResult {
             id: service.id.clone(),
             title: super::entry::service_title(service),
-            subtitle: format!("{} {}", service.environment, service.vector_status.description()),
+            subtitle: service.environment.clone(),
+            subtitle_code: Some(format!("vectorStatus.{}", service.vector_status.name())),
             summary: summary.to_owned(),
             entity: KnowledgeEntity::Service(service),
             score,
@@ -457,7 +467,8 @@ fn search_concepts<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<Kn
         found.push(KnowledgeSearchResult {
             id: concept.id.clone(),
             title: title.to_owned(),
-            subtitle: concept.category.clone(),
+            subtitle: String::new(),
+            subtitle_code: Some(format!("topic.{}", concept.category)),
             summary: summary.to_owned(),
             entity: KnowledgeEntity::Concept(concept),
             score,
@@ -482,7 +493,8 @@ fn search_learning_paths<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut 
         found.push(KnowledgeSearchResult {
             id: path.id.clone(),
             title: title.to_owned(),
-            subtitle: path.level.name().to_owned(),
+            subtitle: String::new(),
+            subtitle_code: Some(format!("level.{}", path.level.name())),
             summary: objective.to_owned(),
             entity: KnowledgeEntity::Path(path),
             score,
@@ -585,6 +597,31 @@ mod tests {
         let dos = groups("interrupt 21h", Language::English);
         assert!(of_kind(&dos, KnowledgeEntityKind::Exception).is_empty());
         assert!(!of_kind(&dos, KnowledgeEntityKind::Service).is_empty());
+    }
+
+    // Not as Java: its search hides every interrupt service in 64 bits, CPU exceptions included.
+    #[test]
+    fn long_mode_hides_the_dos_and_bios_services_and_keeps_the_cpu_exceptions() {
+        let corpus = Corpus::get();
+        let long = |query| search_flat(corpus, query, Language::English, ArchitectureBitness::Bits64, Dialect::Common);
+
+        assert!(long("divide error").iter().any(|item| item.id == "cpu.exc.00h"));
+        assert!(long("interrupt 21h").iter().all(|item| item.kind() != KnowledgeEntityKind::Service));
+    }
+
+    #[test]
+    fn what_places_a_result_in_its_layer_is_a_text_in_the_language_asked_for_or_a_code() {
+        let corpus = Corpus::get();
+        let find = |query, language| search_flat(corpus, query, language, ArchitectureBitness::All, Dialect::Common);
+
+        let ah = find("ah", Language::Spanish).into_iter().find(|item| item.title == "AX").expect("AX");
+        assert!(ah.subtitle.contains("parte de AX"), "{}", ah.subtitle);
+        let offset = find("offset", Language::Spanish).into_iter().find(|item| item.title == "OFFSET").expect("OFFSET");
+        assert_eq!(offset.subtitle, "Operador");
+        let dos = find("interrupt 21h", Language::Spanish).into_iter().find(|item| item.id == "dos.int21.09h").unwrap();
+        assert_eq!((dos.subtitle.as_str(), dos.subtitle_code.as_deref()), ("DOS", Some("vectorStatus.DOS_KERNEL")));
+        let path = find("leer una instrucción", Language::Spanish).remove(0);
+        assert_eq!((path.subtitle.as_str(), path.subtitle_code.as_deref()), ("", Some("level.BASIC")));
     }
 
     #[test]

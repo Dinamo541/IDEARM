@@ -20,6 +20,7 @@ impl Backend {
             root,
             name: project.info.name,
             version: project.info.version,
+            code_mode: model::target_profiles::require(&project.target.profile).map_or(0, |profile| profile.code_mode),
             target_profile: project.target.profile,
             cpu: project.target.cpu,
             toolchain: project.toolchain.id,

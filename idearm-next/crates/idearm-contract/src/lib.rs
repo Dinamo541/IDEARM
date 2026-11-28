@@ -88,6 +88,8 @@ pub struct ProjectSummary {
     /// Target profile id, such as `dos-exe-16`.
     pub target_profile: String,
     pub cpu: String,
+    /// The width of the code the target profile assembles: 16, 32 or 64; 0 for a profile IDEARM does not know.
+    pub code_mode: u32,
     /// Toolchain id, such as `borland-tasm`.
     pub toolchain: String,
     /// Project-relative path of the entry source.
@@ -394,13 +396,18 @@ pub struct KnowledgeSearchResult {
     pub id: String,
     pub title: String,
     pub subtitle: String,
+    /// A code the UI titles after the subtitle, such as `vectorStatus.DOS_KERNEL`, `topic.MEMORY` or
+    /// `level.BASIC`: what places the entry in its layer when the knowledge base has no text for it.
+    pub subtitle_code: Option<String>,
     /// Entity kind: `instruction`, `register`, `syntax`, `service`, `exception`, `concept` or `path`.
     pub kind: String,
     pub summary: String,
     pub score: i32,
 }
 
-/// What narrows the lists of the Academic Center. Each of the three filterable layers keeps a filter of its own.
+/// What narrows the lists of the Academic Center. The architecture, the CPU, the dialect and the backend apply
+/// to every list. Each of the three filterable layers keeps a filter of its own, which narrows the list of that
+/// layer and not the search. A text in the search box replaces the lists by the search results.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -409,8 +416,12 @@ pub struct KnowledgeFilter {
     pub query: String,
     /// 16, 32 or 64; 0 for every architecture.
     pub bitness: u32,
+    /// The CPU the instructions listed must run on, such as `8086`, `80386` or `x86-64`; none for every CPU.
+    pub cpu: Option<String>,
     /// `MASM`, `TASM` or `NASM`; `COMMON` for every dialect.
     pub dialect: String,
+    /// The execution backend, such as `emu8086`: what the knowledge base says it cannot run is not listed.
+    pub backend: Option<String>,
     /// The category of the instructions listed, such as `ARITHMETIC`.
     pub category: Option<String>,
     /// The group of the registers listed, such as `G3_SEGMENT`.
@@ -486,6 +497,12 @@ pub struct KnowledgeSource {
     pub work_key: String,
     /// The author, title and edition of the work, when the reference list records them; empty otherwise.
     pub work: String,
+    /// How far the reference list says the work was consulted, as in [`ReferenceWork`]; absent when it does not
+    /// describe the work.
+    pub status: Option<String>,
+    /// Whether the link between the citation and the work is inferred from the identifier of the source,
+    /// because the reference list does not state it. The UI says so.
+    pub inferred: bool,
     pub section: Option<String>,
     /// The printed page, when the citation gives one.
     pub page: Option<String>,
@@ -508,8 +525,9 @@ pub struct KnowledgeEntry {
     pub sections: Vec<KnowledgeSection>,
     pub related: Vec<KnowledgeLink>,
     pub sources: Vec<KnowledgeSource>,
-    /// Whether the filter the command was given lists this entry. When it does not, the UI resets its filters so
-    /// the entry is visible in its layer; true when no filter was given.
+    /// Whether the Academic Center shows this entry under the filter the command was given: in the list of its
+    /// layer, or in the search results when the filter has a text. When it does not, the UI resets its filters
+    /// so the entry is visible in its layer; true when no filter was given.
     pub shown_by_filter: bool,
 }
 
@@ -533,9 +551,14 @@ pub struct ReferenceWork {
     pub pages: String,
     pub url: String,
     pub revision: String,
-    /// How far the work was consulted: `consulted`, `reserved`, `located`, `pending` or `unreadable`. Absent for
-    /// a work only the corpus names.
+    /// What the reference list says apart about this record, such as which copy it is.
+    pub note: String,
+    /// How far the work was consulted: `consulted`, `reserved`, `located`, `pending`, `unreadable` or
+    /// `outside`. Absent for a work only the corpus names.
     pub status: Option<String>,
+    /// Whether the citations listed are linked to this work by inference from the identifier of the source,
+    /// because the reference list does not state the link. The UI says so.
+    pub inferred: bool,
     /// The distinct citations of the corpus that belong to the work.
     pub citations: Vec<String>,
     /// How many times entries of the corpus cite the work.

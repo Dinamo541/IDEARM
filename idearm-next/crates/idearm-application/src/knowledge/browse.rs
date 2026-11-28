@@ -1,16 +1,43 @@
 //! Browsing the knowledge corpus layer by layer, the way the Academic Center lists it (ADR-016): every kind of
 //! entity is a layer, and one set of filters narrows them all.
 //!
-//! The architecture and the dialect apply to every layer they mean something for. Each of the three layers of
-//! the Java product also has a filter of its own (the category of an instruction, the group of a register, the
-//! class of a syntax item), and the three are kept side by side, so changing layer does not lose them.
+//! A filter has three parts, and what the Academic Center lists decides which of them apply:
+//!
+//! - the **context** (architecture, CPU, dialect and execution backend, the compatibility context of ADR-014)
+//!   applies to every list, the layers and the search results alike;
+//! - the **layer filter** (the category of an instruction, the group of a register, the class of a syntax item)
+//!   narrows the list of its own layer only. The three are kept side by side, so changing layer does not lose
+//!   them, and none of them applies to the search, which crosses every layer;
+//! - the **text** of the search box replaces the lists by what the search finds for it.
 
 use idearm_language::Language;
-use idearm_language::catalog::InstructionCategory;
-use idearm_language::knowledge::{ArchitectureBitness, Corpus, Dialect, RegisterGroup, SyntaxClass};
+use idearm_language::catalog::{CpuLevel, InstructionCategory};
+use idearm_language::knowledge::{Availability, BackendAvailability, Corpus, Dialect, RegisterGroup, SyntaxClass};
+use idearm_language::knowledge::{ArchitectureBitness, VectorStatus};
 
 use super::entry::{summary_of, title_of};
-use super::search::{KnowledgeEntity, KnowledgeEntityKind, KnowledgeSearchResult, normalize};
+use super::search::{KnowledgeEntity, KnowledgeEntityKind, KnowledgeSearchResult, normalize, search_flat};
+
+/// The CPUs the filter offers, oldest first.
+pub const CPU_LEVELS: &[CpuLevel] = &[
+    CpuLevel::Cpu8086,
+    CpuLevel::Cpu80186,
+    CpuLevel::Cpu80286,
+    CpuLevel::Cpu80386,
+    CpuLevel::Cpu80486,
+    CpuLevel::Pentium,
+    CpuLevel::P6,
+    CpuLevel::X86_64,
+];
+
+/// The execution backends the filter offers: those the corpus says cannot run something. For any other backend
+/// the corpus only records what is available, and what is not recorded is unknown, never unavailable (ADR-014).
+pub const BACKENDS: &[&str] = &["emu8086"];
+
+/// The CPU level with this display name, such as `80386` or `x86-64`.
+pub fn cpu_level(name: &str) -> Option<CpuLevel> {
+    CPU_LEVELS.iter().copied().find(|level| level.display_name().eq_ignore_ascii_case(name.trim()))
+}
 
 /// What narrows the lists of the Academic Center. The default narrows nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,8 +45,12 @@ pub struct KnowledgeFilter {
     /// The text of the search box.
     pub query: String,
     pub bitness: ArchitectureBitness,
+    /// The CPU the instructions must run on: one that needs a later CPU is not listed.
+    pub cpu: Option<CpuLevel>,
     /// `Dialect::Common` for every dialect.
     pub dialect: Dialect,
+    /// The execution backend, such as `emu8086`: what the corpus says it cannot run is not listed.
+    pub backend: Option<String>,
     pub category: Option<InstructionCategory>,
     pub register_group: Option<RegisterGroup>,
     pub syntax_class: Option<SyntaxClass>,
@@ -30,12 +61,19 @@ impl Default for KnowledgeFilter {
         Self {
             query: String::new(),
             bitness: ArchitectureBitness::All,
+            cpu: None,
             dialect: Dialect::Common,
+            backend: None,
             category: None,
             register_group: None,
             syntax_class: None,
         }
     }
+}
+
+/// Whether the corpus says the backend cannot run what these availabilities belong to.
+fn unavailable_on(availability: &[BackendAvailability], backend: &str) -> bool {
+    availability.iter().any(|a| a.backend.eq_ignore_ascii_case(backend) && a.status == Availability::Unavailable)
 }
 
 impl KnowledgeFilter {
@@ -44,61 +82,108 @@ impl KnowledgeFilter {
         Self { query: self.query.trim().to_owned(), ..self.clone() } != Self::default()
     }
 
-    /// Whether the list of its layer shows the entity under this filter.
-    pub fn admits(&self, corpus: &Corpus, entity: KnowledgeEntity<'_>) -> bool {
+    fn is_searching(&self) -> bool {
+        !self.query.trim().is_empty()
+    }
+
+    /// Whether the entity exists in the context of the filter: its architecture, CPU, dialect and backend.
+    pub fn in_context(&self, entity: KnowledgeEntity<'_>) -> bool {
         let any_dialect = self.dialect == Dialect::Common;
-        let query = normalize(&self.query);
-        let mentions = |texts: &[&str]| query.is_empty() || texts.iter().any(|text| normalize(text).contains(&query));
+        let backend = self.backend.as_deref().filter(|backend| !backend.trim().is_empty());
         match entity {
             KnowledgeEntity::Instruction(instruction) => {
-                self.category.is_none_or(|category| instruction.category == category)
-                    && self.bitness.supports_instruction(instruction)
+                self.bitness.supports_instruction(instruction)
+                    && self.cpu.is_none_or(|cpu| instruction.min_cpu_gen.to_cpu_level() <= cpu)
                     && (any_dialect
                         || instruction.recognized_by.is_empty()
                         || instruction.recognized_by.contains(&self.dialect))
-                    && instruction.matches(&self.query)
+                    // An instruction is out when the backend runs none of its forms.
+                    && backend.is_none_or(|backend| {
+                        instruction.forms.is_empty()
+                            || !instruction.forms.iter().all(|form| unavailable_on(&form.availability, backend))
+                    })
             }
-            KnowledgeEntity::Register(register) => {
-                self.register_group.is_none_or(|group| register.group == group)
-                    && self.bitness.supports_register(register)
-                    && (mentions(&[
-                        &register.name,
-                        &register.id,
-                        corpus.localize(&register.conventional_use, Language::English),
-                        corpus.localize(&register.conventional_use, Language::Spanish),
-                    ]) || register.views.iter().any(|view| mentions(&[&view.name])))
-            }
+            KnowledgeEntity::Register(register) => self.bitness.supports_register(register),
             KnowledgeEntity::Syntax(item) => {
-                self.syntax_class.is_none_or(|class| item.syntax_class == class)
-                    && self.bitness.supports_syntax_item(item)
-                    && (any_dialect || item.supports_dialect(self.dialect))
-                    && mentions(&[&item.token, &item.id, &item.summary_es, &item.summary_en])
+                self.bitness.supports_syntax_item(item) && (any_dialect || item.supports_dialect(self.dialect))
             }
-            // Real-mode interrupt services are not offered for 64-bit long mode, as in the search.
+            // Real-mode DOS and BIOS services do not exist in 64-bit long mode; the exceptions of the CPU do.
             KnowledgeEntity::Service(service) => {
-                self.bitness != ArchitectureBitness::Bits64
-                    && mentions(&[
-                        &title_of(entity, Language::English),
-                        &service.id,
-                        &service.summary_en,
-                        &service.summary_es,
-                    ])
+                (self.bitness != ArchitectureBitness::Bits64 || service.vector_status == VectorStatus::ArchitecturalCpu)
+                    && backend.is_none_or(|backend| !unavailable_on(&service.availability, backend))
+            }
+            KnowledgeEntity::Concept(_) | KnowledgeEntity::Path(_) => true,
+        }
+    }
+
+    /// Whether the filter of the entity's own layer lets it through.
+    fn in_layer_filter(&self, entity: KnowledgeEntity<'_>) -> bool {
+        match entity {
+            KnowledgeEntity::Instruction(instruction) => {
+                self.category.is_none_or(|category| instruction.category == category)
+            }
+            KnowledgeEntity::Register(register) => self.register_group.is_none_or(|group| register.group == group),
+            KnowledgeEntity::Syntax(item) => self.syntax_class.is_none_or(|class| item.syntax_class == class),
+            _ => true,
+        }
+    }
+
+    /// Whether the text of the filter is found in what a list shows of the entity.
+    fn mentions(&self, corpus: &Corpus, entity: KnowledgeEntity<'_>) -> bool {
+        let query = normalize(&self.query);
+        let found = |texts: &[&str]| query.is_empty() || texts.iter().any(|text| normalize(text).contains(&query));
+        match entity {
+            KnowledgeEntity::Instruction(instruction) => instruction.matches(&self.query),
+            KnowledgeEntity::Register(register) => {
+                found(&[
+                    &register.name,
+                    &register.id,
+                    corpus.localize(&register.conventional_use, Language::English),
+                    corpus.localize(&register.conventional_use, Language::Spanish),
+                ]) || register.views.iter().any(|view| found(&[&view.name]))
+            }
+            KnowledgeEntity::Syntax(item) => found(&[&item.token, &item.id, &item.summary_es, &item.summary_en]),
+            KnowledgeEntity::Service(service) => {
+                found(&[&title_of(entity, Language::English), &service.id, &service.summary_en, &service.summary_es])
             }
             KnowledgeEntity::Concept(concept) => {
-                mentions(&[&concept.id, &concept.title_en, &concept.title_es, &concept.summary_en, &concept.summary_es])
+                found(&[&concept.id, &concept.title_en, &concept.title_es, &concept.summary_en, &concept.summary_es])
             }
             KnowledgeEntity::Path(path) => {
-                mentions(&[&path.id, &path.title_en, &path.title_es, &path.objective_en, &path.objective_es])
+                found(&[&path.id, &path.title_en, &path.title_es, &path.objective_en, &path.objective_es])
             }
         }
     }
 
-    /// Smart filter retention (ADR-016 §4): the filter to keep when an entity is opened from outside the lists,
-    /// by a link from the editor or from another entry. A filter that already shows the entity stays as it is;
-    /// one that hides it is reset, so the entity is visible in its layer.
-    pub fn retained_for(self, corpus: &Corpus, entity: KnowledgeEntity<'_>) -> Self {
-        if self.admits(corpus, entity) { self } else { Self::default() }
+    /// Whether the list of its layer has the entity under this filter: context, layer filter and text.
+    pub fn admits(&self, corpus: &Corpus, entity: KnowledgeEntity<'_>) -> bool {
+        self.in_context(entity) && self.in_layer_filter(entity) && self.mentions(corpus, entity)
     }
+
+    /// Whether the Academic Center is showing the entity under this filter. With an empty search box that is
+    /// the list of its layer; with a text it is the search results, which cross every layer, so the layer
+    /// filters do not count and the text is matched the way the search matches it.
+    pub fn shows(&self, corpus: &Corpus, entity: KnowledgeEntity<'_>, language: Language) -> bool {
+        if !self.is_searching() {
+            return self.admits(corpus, entity);
+        }
+        self.in_context(entity) && search_in_context(corpus, self, language).iter().any(|result| result.id == entity.id())
+    }
+
+    /// Smart filter retention (ADR-016 §4): the filter to keep when an entity is opened. A filter under which
+    /// the Academic Center already shows the entity stays as it is, text included; one that hides it is reset,
+    /// so the entity is visible in its layer.
+    pub fn retained_for(self, corpus: &Corpus, entity: KnowledgeEntity<'_>, language: Language) -> Self {
+        if self.shows(corpus, entity, language) { self } else { Self::default() }
+    }
+}
+
+/// What the text of the filter finds across every layer, best first, in the context of the filter. The layer
+/// filters do not apply: a search is not the list of one layer.
+pub fn search_in_context<'a>(corpus: &'a Corpus, filter: &KnowledgeFilter, language: Language) -> Vec<KnowledgeSearchResult<'a>> {
+    let mut found = search_flat(corpus, &filter.query, language, filter.bitness, filter.dialect);
+    found.retain(|result| filter.in_context(result.entity));
+    found
 }
 
 /// A value the filter of a layer can take, with its name in the language asked for.
@@ -188,22 +273,26 @@ pub fn browse<'a>(
     KnowledgeCatalog { items, facets: facets(kind, language), total }
 }
 
-/// An entity as a list shows it: its name, what places it in its layer and its one-line summary.
+/// An entity as a list shows it: its name, what places it in its layer and its one-line summary. What places
+/// it is a text of the corpus or of this crate in the language asked for, or a code the front end titles.
 fn listed<'a>(corpus: &'a Corpus, entity: KnowledgeEntity<'a>, language: Language) -> KnowledgeSearchResult<'a> {
-    let subtitle = match entity {
-        KnowledgeEntity::Instruction(instruction) => instruction.category.display_name(language).to_owned(),
+    let (subtitle, subtitle_code) = match entity {
+        KnowledgeEntity::Instruction(instruction) => (instruction.category.display_name(language).to_owned(), None),
         KnowledgeEntity::Register(register) => {
-            format!("{} · {} bits", register.group.display_name(language), register.size_bits)
+            (format!("{} · {} bits", register.group.display_name(language), register.size_bits), None)
         }
-        KnowledgeEntity::Syntax(item) => item.syntax_class.display_name(language).to_owned(),
-        KnowledgeEntity::Service(service) => format!("{} · {}", service.environment, service.vector_status.description()),
-        KnowledgeEntity::Concept(concept) => concept.category.clone(),
-        KnowledgeEntity::Path(path) => path.level.name().to_owned(),
+        KnowledgeEntity::Syntax(item) => (item.syntax_class.display_name(language).to_owned(), None),
+        KnowledgeEntity::Service(service) => {
+            (service.environment.clone(), Some(format!("vectorStatus.{}", service.vector_status.name())))
+        }
+        KnowledgeEntity::Concept(concept) => (String::new(), Some(format!("topic.{}", concept.category))),
+        KnowledgeEntity::Path(path) => (String::new(), Some(format!("level.{}", path.level.name()))),
     };
     KnowledgeSearchResult {
         id: entity.id().to_owned(),
         title: title_of(entity, language),
         subtitle,
+        subtitle_code,
         summary: summary_of(corpus, entity, language),
         entity,
         score: 0,
@@ -408,12 +497,151 @@ mod tests {
     }
 
     #[test]
-    fn interrupt_services_are_not_offered_for_64_bits() {
+    fn dos_and_bios_services_are_not_offered_for_64_bits_and_cpu_exceptions_are() {
         let long_mode = with_bitness(ArchitectureBitness::Bits64);
         assert!(listing(KnowledgeEntityKind::Service, &long_mode).is_empty());
-        assert!(listing(KnowledgeEntityKind::Exception, &long_mode).is_empty());
+        assert_eq!(
+            listing(KnowledgeEntityKind::Exception, &long_mode),
+            listing(KnowledgeEntityKind::Exception, &KnowledgeFilter::default())
+        );
         assert!(!listing(KnowledgeEntityKind::Service, &with_bitness(ArchitectureBitness::Bits16)).is_empty());
         assert!(!listing(KnowledgeEntityKind::Concept, &long_mode).is_empty());
+    }
+
+    // The CPU filter of the Java view: `info.minCpu().level() <= cpu.level()`.
+    #[test]
+    fn filters_instructions_by_the_cpu_they_need() {
+        let on = |cpu| listing(KnowledgeEntityKind::Instruction, &KnowledgeFilter { cpu: Some(cpu), ..KnowledgeFilter::default() });
+
+        let original = on(CpuLevel::Cpu8086);
+        assert!(has(&original, "MOV") && has(&original, "AAA"));
+        for later in ["PUSHA", "BSF", "CPUID", "SYSCALL"] {
+            assert!(!has(&original, later), "{later} needs a later CPU than the 8086");
+        }
+        assert!(has(&on(CpuLevel::Cpu80186), "PUSHA") && !has(&on(CpuLevel::Cpu80186), "BSF"));
+        assert!(has(&on(CpuLevel::Cpu80386), "BSF") && !has(&on(CpuLevel::Cpu80386), "SYSCALL"));
+        assert_eq!(on(CpuLevel::X86_64).len(), listing(KnowledgeEntityKind::Instruction, &KnowledgeFilter::default()).len());
+        // The CPU is about instructions: the other layers are as they were.
+        let old = KnowledgeFilter { cpu: Some(CpuLevel::Cpu8086), ..KnowledgeFilter::default() };
+        assert_eq!(listing(KnowledgeEntityKind::Concept, &old), listing(KnowledgeEntityKind::Concept, &KnowledgeFilter::default()));
+    }
+
+    #[test]
+    fn every_cpu_the_filter_offers_is_read_back_from_its_name() {
+        for level in CPU_LEVELS {
+            assert_eq!(cpu_level(level.display_name()), Some(*level));
+        }
+        assert_eq!(cpu_level(" X86-64 "), Some(CpuLevel::X86_64));
+        assert_eq!(cpu_level("Z80"), None);
+    }
+
+    // ADR-014: the execution backend is part of the compatibility context. The corpus says what the built-in
+    // emulator cannot run; what it does not say is unknown and stays listed.
+    #[test]
+    fn filters_by_what_the_execution_backend_cannot_run() {
+        let corpus = Corpus::get();
+        let emulator = KnowledgeFilter { backend: Some("emu8086".into()), ..KnowledgeFilter::default() };
+        let all = KnowledgeFilter::default();
+
+        let services = listing(KnowledgeEntityKind::Service, &emulator);
+        let hidden: Vec<_> = corpus
+            .services()
+            .iter()
+            .filter(|service| unavailable_on(&service.availability, "emu8086"))
+            .map(|service| title_of(KnowledgeEntity::Service(service), Language::English))
+            .collect();
+        assert!(!hidden.is_empty() && !services.is_empty());
+        assert_eq!(services.len() + hidden.len(), listing(KnowledgeEntityKind::Service, &all).len());
+        assert!(hidden.iter().all(|title| !services.contains(title)), "{hidden:?}");
+
+        let instructions = listing(KnowledgeEntityKind::Instruction, &emulator);
+        assert!(has(&instructions, "MOV"));
+        assert!(instructions.len() < listing(KnowledgeEntityKind::Instruction, &all).len());
+        // A backend the corpus says nothing against hides nothing: unknown is never unavailable.
+        let other = KnowledgeFilter { backend: Some("gdb".into()), ..KnowledgeFilter::default() };
+        for kind in KnowledgeEntityKind::ALL {
+            assert_eq!(listing(*kind, &other), listing(*kind, &all), "{}", kind.id());
+        }
+    }
+
+    #[test]
+    fn the_backends_the_filter_offers_are_the_ones_the_corpus_declares_something_unavailable_for() {
+        let corpus = Corpus::get();
+        let forms = corpus.instructions().iter().flat_map(|instruction| &instruction.forms).flat_map(|form| &form.availability);
+        let services = corpus.services().iter().flat_map(|service| &service.availability);
+        let mut declared: Vec<String> = forms
+            .chain(services)
+            .filter(|availability| availability.status == Availability::Unavailable)
+            .map(|availability| availability.backend.to_lowercase())
+            .collect();
+        declared.sort();
+        declared.dedup();
+
+        assert_eq!(declared, BACKENDS);
+    }
+
+    // Review point 1: while the search box has text the Academic Center shows the search results, so the
+    // filter of a layer does not hide what the search found, and the search text is matched as the search does.
+    #[test]
+    fn a_search_hit_is_shown_by_the_filter_that_found_it() {
+        let corpus = Corpus::get();
+        let strings_mov = KnowledgeFilter {
+            query: "mov".into(),
+            category: Some(InstructionCategory::Strings),
+            dialect: Dialect::Masm,
+            ..with_bitness(ArchitectureBitness::Bits16)
+        };
+        // MOV is not a string instruction, but the search does not list one layer.
+        assert!(strings_mov.shows(corpus, entity("MOV"), Language::English));
+        assert_eq!(strings_mov.clone().retained_for(corpus, entity("MOV"), Language::English), strings_mov);
+        // The list of the layer, with the search box empty, does apply its filter.
+        let strings = KnowledgeFilter { query: String::new(), ..strings_mov.clone() };
+        assert!(!strings.shows(corpus, entity("MOV"), Language::English));
+
+        // The search finds FLAGS by the name of one of its fields, which the list of registers does not match.
+        let flag = KnowledgeFilter { query: "CF".into(), ..with_bitness(ArchitectureBitness::Bits16) };
+        assert!(flag.shows(corpus, entity("FLAGS"), Language::English));
+        // The search is broader than the lists: it finds entities the list of their layer would not match.
+        let carry = KnowledgeFilter { query: "carry".into(), ..KnowledgeFilter::default() };
+        let found = search_in_context(corpus, &carry, Language::English);
+        assert!(found.iter().any(|result| !carry.admits(corpus, result.entity)), "the search matches as the lists do");
+        assert!(found.iter().all(|result| carry.shows(corpus, result.entity, Language::English)));
+        assert_eq!(flag.clone().retained_for(corpus, entity("FLAGS"), Language::English), flag);
+    }
+
+    #[test]
+    fn every_search_result_is_shown_by_its_filter_and_is_in_its_context() {
+        let corpus = Corpus::get();
+        let filters = [
+            KnowledgeFilter { query: "mov".into(), category: Some(InstructionCategory::Strings), ..KnowledgeFilter::default() },
+            KnowledgeFilter { query: "carry".into(), ..with_bitness(ArchitectureBitness::Bits16) },
+            KnowledgeFilter { query: "int".into(), backend: Some("emu8086".into()), ..KnowledgeFilter::default() },
+            KnowledgeFilter { query: "push".into(), cpu: Some(CpuLevel::Cpu8086), ..KnowledgeFilter::default() },
+            KnowledgeFilter { query: "segment".into(), dialect: Dialect::Nasm, ..with_bitness(ArchitectureBitness::Bits64) },
+        ];
+        for filter in filters {
+            let results = search_in_context(corpus, &filter, Language::English);
+            assert!(!results.is_empty(), "{filter:?}");
+            for result in results {
+                assert!(filter.in_context(result.entity), "{} is out of the context of {filter:?}", result.id);
+                assert!(filter.shows(corpus, result.entity, Language::English), "{} with {filter:?}", result.id);
+            }
+        }
+        let old = KnowledgeFilter { query: "push".into(), cpu: Some(CpuLevel::Cpu8086), ..KnowledgeFilter::default() };
+        let titles: Vec<_> = search_in_context(corpus, &old, Language::English).into_iter().map(|result| result.title).collect();
+        assert!(has(&titles, "PUSH") && !has(&titles, "PUSHA"), "{titles:?}");
+    }
+
+    #[test]
+    fn a_search_text_that_does_not_find_the_opened_entity_is_reset() {
+        let corpus = Corpus::get();
+        let typed = KnowledgeFilter { query: "xchg".into(), ..KnowledgeFilter::default() };
+
+        assert!(!typed.shows(corpus, entity("AAA"), Language::English));
+        assert_eq!(typed.retained_for(corpus, entity("AAA"), Language::English), KnowledgeFilter::default());
+        // Out of the context, even when the search text matches.
+        let long = KnowledgeFilter { query: "aaa".into(), ..with_bitness(ArchitectureBitness::Bits64) };
+        assert!(!long.shows(corpus, entity("AAA"), Language::English));
     }
 
     // KnowledgeViewModelTest: resetFiltersRestoresAllFilters. AcademicCenterViewTest:
@@ -427,6 +655,8 @@ mod tests {
             KnowledgeFilter { query: "test".into(), ..KnowledgeFilter::default() },
             with_bitness(ArchitectureBitness::Bits64),
             KnowledgeFilter { dialect: Dialect::Nasm, ..KnowledgeFilter::default() },
+            KnowledgeFilter { cpu: Some(CpuLevel::Cpu8086), ..KnowledgeFilter::default() },
+            KnowledgeFilter { backend: Some("emu8086".into()), ..KnowledgeFilter::default() },
             KnowledgeFilter { category: Some(InstructionCategory::Strings), ..KnowledgeFilter::default() },
             KnowledgeFilter { register_group: Some(RegisterGroup::General), ..KnowledgeFilter::default() },
             KnowledgeFilter { syntax_class: Some(SyntaxClass::Directive), ..KnowledgeFilter::default() },
@@ -446,11 +676,11 @@ mod tests {
             ..with_bitness(ArchitectureBitness::Bits16)
         };
 
-        assert_eq!(sixteen.clone().retained_for(corpus, entity("AX")), sixteen);
-        assert_eq!(sixteen.clone().retained_for(corpus, entity("ADD")), sixteen);
+        assert_eq!(sixteen.clone().retained_for(corpus, entity("AX"), Language::English), sixteen);
+        assert_eq!(sixteen.clone().retained_for(corpus, entity("ADD"), Language::English), sixteen);
         // The filters of the other layers do not hide an entity of this one.
-        assert_eq!(sixteen.clone().retained_for(corpus, entity("DB")), sixteen);
-        assert_eq!(sixteen.clone().retained_for(corpus, entity("concept.proc.stack_frame")), sixteen);
+        assert_eq!(sixteen.clone().retained_for(corpus, entity("DB"), Language::English), sixteen);
+        assert_eq!(sixteen.clone().retained_for(corpus, entity("concept.proc.stack_frame"), Language::English), sixteen);
     }
 
     #[test]
@@ -462,20 +692,25 @@ mod tests {
         let nasm = KnowledgeFilter { dialect: Dialect::Nasm, ..KnowledgeFilter::default() };
         let typed = KnowledgeFilter { query: "xchg".into(), ..KnowledgeFilter::default() };
 
-        assert_eq!(sixteen.clone().retained_for(corpus, entity("RAX")), neutral, "RAX is not a 16-bit register");
-        assert_eq!(sixteen.retained_for(corpus, entity("SYSCALL")), neutral);
-        assert_eq!(with_bitness(ArchitectureBitness::Bits64).retained_for(corpus, entity("AAA")), neutral);
-        assert_eq!(segments.clone().retained_for(corpus, entity("AX")), neutral, "AX is not a segment register");
-        assert_eq!(segments.clone().retained_for(corpus, entity("DS")), segments);
-        assert_eq!(nasm.clone().retained_for(corpus, entity("syntax.masm.op.offset")), neutral);
-        assert_eq!(nasm.clone().retained_for(corpus, entity("MOV")), nasm);
-        assert_eq!(typed.clone().retained_for(corpus, entity("XCHG")), typed);
-        assert_eq!(typed.retained_for(corpus, entity("MOV")), neutral, "the search text hides MOV");
-        assert_eq!(
-            with_bitness(ArchitectureBitness::Bits64).retained_for(corpus, entity("dos.int21.09h")),
-            neutral,
-            "DOS services are hidden in 64 bits"
-        );
+        assert_eq!(sixteen.clone().retained_for(corpus, entity("RAX"), Language::English), neutral, "RAX is not a 16-bit register");
+        assert_eq!(sixteen.retained_for(corpus, entity("SYSCALL"), Language::English), neutral);
+        assert_eq!(with_bitness(ArchitectureBitness::Bits64).retained_for(corpus, entity("AAA"), Language::English), neutral);
+        assert_eq!(segments.clone().retained_for(corpus, entity("AX"), Language::English), neutral, "AX is not a segment register");
+        assert_eq!(segments.clone().retained_for(corpus, entity("DS"), Language::English), segments);
+        assert_eq!(nasm.clone().retained_for(corpus, entity("syntax.masm.op.offset"), Language::English), neutral);
+        assert_eq!(nasm.clone().retained_for(corpus, entity("MOV"), Language::English), nasm);
+        let original = KnowledgeFilter { cpu: Some(CpuLevel::Cpu8086), ..KnowledgeFilter::default() };
+        assert_eq!(original.clone().retained_for(corpus, entity("BSF"), Language::English), neutral, "BSF needs a 386");
+        assert_eq!(original.clone().retained_for(corpus, entity("MOV"), Language::English), original);
+        let emulator = KnowledgeFilter { backend: Some("emu8086".into()), ..KnowledgeFilter::default() };
+        let unsupported = corpus.services().iter().find(|service| unavailable_on(&service.availability, "emu8086")).unwrap();
+        assert_eq!(emulator.clone().retained_for(corpus, entity(&unsupported.id), Language::English), neutral);
+        assert_eq!(emulator.clone().retained_for(corpus, entity("dos.int21.09h"), Language::English), emulator);
+        assert_eq!(typed.clone().retained_for(corpus, entity("XCHG"), Language::English), typed);
+        assert_eq!(typed.retained_for(corpus, entity("AAA"), Language::English), neutral, "the search does not find AAA");
+        let long = with_bitness(ArchitectureBitness::Bits64);
+        assert_eq!(long.clone().retained_for(corpus, entity("dos.int21.09h"), Language::English), neutral, "no DOS in 64 bits");
+        assert_eq!(long.clone().retained_for(corpus, entity("cpu.exc.00h"), Language::English), long);
     }
 
     // AcademicCenterViewTest: selectEntityNavigatesToRegister, selectEntityNavigatesToSyntaxItem and
