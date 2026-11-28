@@ -25,10 +25,10 @@ const token = (style: CSSStyleDeclaration, name: string) => style.getPropertyVal
 function themeFromTokens(): ITheme {
   const style = getComputedStyle(document.documentElement);
   return {
-    background: token(style, "--editor"),
+    background: token(style, "--panel"),
     foreground: token(style, "--fg"),
     cursor: token(style, "--fg"),
-    cursorAccent: token(style, "--editor"),
+    cursorAccent: token(style, "--panel"),
     selectionBackground: token(style, "--selection"),
     selectionInactiveBackground: token(style, "--selection-muted"),
   };

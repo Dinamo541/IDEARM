@@ -27,7 +27,7 @@
 
 /* xterm.js paints its own background; it must be the panel's. */
 .terminal-screen .xterm-viewport {
-  background-color: var(--editor) !important;
+  background-color: var(--panel) !important;
 }
 
 .terminal-note {
