@@ -373,8 +373,11 @@ export const mockApi: Api = {
     const task = nextTask++;
     session = { task, step: 0 };
     later(() => debug.emit(task, { type: "started", projectRoot, debugger: "emu8086" }), 0);
-    later(() => debug.emit(task, { type: "attached" }), 100);
-    later(() => pauseAt(0), 200);
+    // The emulator stops on the first line while it is launched, so its first stop comes before the session.
+    later(() => {
+      pauseAt(0);
+      debug.emit(task, { type: "attached" });
+    }, 200);
     return Promise.resolve(task);
   },
   debugContinue: () => Promise.resolve(resume(nextBreakpoint)),
