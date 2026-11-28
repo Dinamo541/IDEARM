@@ -9,6 +9,38 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 3, package 3.0 — 2026-11-27 (Claude)
+
+- Merged as `34344f8`. The Tauri shell serves the 40 commands of the contract (`terminal_start` included: its
+  absence was why the Terminal showed "Stopped"). `app/src-tauri/src/` is now `commands.rs` plus `backend/`;
+  the shell's tests live in `tests/backend.rs` because a test binary of the library cannot load the dialogs.
+- Contract: `RunEvent::Failed` and `DebugEvent::Failed`; `RegisterState.extended` is an ordered list;
+  `hover`, `complete` and `search_knowledge` take a locale. Documents go through the `DocumentFiles` port,
+  which resolves links and letter case; without a project any absolute path is allowed, as Open File needs.
+- Hand check 2: no build process opens a window (0 new top-level windows over 416 samples); the "console"
+  was the bottom panel showing raw output. The tab is "Build Log" and ends with a result line.
+- A read-only review ran before the merge; its three findings and nine minor ones were fixed first.
+- Checks after the merge: `cargo test --workspace -q` 1052 passed, 9 ignored; `pnpm build`; `pnpm test` 58;
+  `mvn -q compile`; link check 205 links, 0 missing.
+- Open: `lint.*` codes have no translation; the build timeout is only the environment variable
+  `IDEARM_BUILD_TIMEOUT_SECONDS`; `local_tools` tests race on `examples/hello` unless run with
+  `--test-threads=1`; the symbol index is not refreshed when files change outside the editor.
+
+### Owner's hand check of the app (roadmap phase 0) — 2026-11-27
+
+The owner ran `examples/hello` with `pnpm tauri dev`. Working: opening the project, syntax highlighting,
+and F5 (the debugger stops on the first line, F10 and F11 step, some registers change). Failing, each one
+now an item of roadmap phase 3:
+
+1. Title bar: the native Windows bar shows above the app's own. Package D, after a spike and an ADR.
+2. F7 opens something like a console and does not say what it did. Package 3.0.
+3. Ctrl+F5 opens DOSBox, but the IDE shows nothing: no running state, no end, no exit code, and it is
+   unknown whether the program printed its message. Package C.
+4. F5: after `MOV DX, OFFSET msg` it is unclear whether DX changed; changed registers are not
+   highlighted. Package E.
+5. The bottom Terminal shows "Stopped" and accepts no input, and neither does the console. Package 3.0
+   registers the command; package B makes it a real terminal.
+
 ### Roadmap phase 2, documentation reorganization — 2026-11-27 (Claude)
 
 - Docs live in `docs/user/`, `docs/dev/`, `docs/product/` and `docs/history/`; the 16 moves are pure renames.

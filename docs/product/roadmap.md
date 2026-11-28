@@ -92,22 +92,28 @@ check ready to run. No new features.
 - [x] Package B: a read-only review of its branch against its brief, `vision.md` pillar 2 and `CLAUDE.md`.
       Fix what it finds, merge, run every check, then remove the worktree `agent-abe46736a46927aa3` and its
       branch.
-- [ ] Audit what phase 3 left unticked. For each item, name the commit and the test that prove it, or say
-      that only the owner's check can. Tick here what is proven:
-  - [ ] A: entries for every kind of corpus entity; the panel's search, filters with smart retention, deep
-    links from hover and `Shift+F1`; sources on every entry and the Sources page; the Java
+- [x] Audit what phase 3 left unticked. For each item, name the commit and the test that prove it, or say
+      that only the owner's check can. Tick here what is proven. The result is in
+      [`docs/dev/phase-3-audit.md`](../dev/phase-3-audit.md). A box ticked here is proven by tests, apart
+      from what its note leaves to the owner's check:
+  - [ ] A (not ticked: two Java scenarios are ported in part; the click on the hover link, `Shift+F1` on
+    a word and the way to the Sources page have no test): entries for every kind of corpus entity; the
+    panel's search, filters with smart retention, deep links from hover and `Shift+F1`; sources on every entry and the Sources page; the Java
     `AcademicCenterViewTest` and `KnowledgeViewModelTest` scenarios ported.
-  - [ ] C: the Run, Debug and Build group (enabled, disabled, save then build then run, one session, Stop);
+  - [x] C (owner: Stop on a running session, and what DOSBox shows): the Run, Debug and Build group
+    (enabled, disabled, save then build then run, one session, Stop);
     the classifier (NASM, bitness, target, modules, reasons and confidence); implicit projects that write
     nothing into the student's folder; a run shows its session and exit code.
-  - [ ] D: the welcome page scrolls in a short window; every shortcut in `docs/user/workbench-shortcuts.md`
+  - [x] D (owner: the welcome page seen in a short window, Monaco's editing keys): the welcome page
+    scrolls in a short window; every shortcut in `docs/user/workbench-shortcuts.md`
     works or is marked as not done; EN/ES texts and editor markers; recent items.
-  - [ ] E: variable values, `Resumed`, the 64-line match, the empty `dist` folder, the addressing mode, the
+  - [x] E (owner: the highlight seen on screen; values show in the hover, there is no variables view):
+    variable values, `Resumed`, the 64-line match, the empty `dist` folder, the addressing mode, the
     DX test and the highlighted registers.
-- [ ] `PLAN.md` §7 gets one entry for phase 3, packages A to E: what each merge brought, the checks and their
+- [x] `PLAN.md` §7 gets one entry for phase 3, packages A to E: what each merge brought, the checks and their
       results, and what differs from the plan. Known differences: ADR-021 lays the areas out as cards, and
       the owner gave decision 3 in advance. `PLAN.md` stays within 250 lines.
-- [ ] Capture IDEARM as `.reference/vscode/README.md` says: `examples/hello`, `main.asm`, the Explorer and
+- [x] Capture IDEARM as `.reference/vscode/README.md` says: `examples/hello`, `main.asm`, the Explorer and
       the Terminal open, 1280x800, scale 1, in the light and dark themes and Midnight. Save the images in
       `.reference/idearm/`, which git also ignores, next to the VS Code ones.
 - [ ] Write `docs/dev/hand-check.md`: the owner's check for phase 5, one numbered step per line, each with
@@ -119,10 +125,11 @@ check ready to run. No new features.
   - F5 with the DX check and the highlighted registers;
   - the Academic Center: search, filters, `Shift+F1`, sources;
   - the hover link, the pickers and full screen, which wave 2 only compiled.
-- [ ] The rest that package 3.0 left open:
+- [x] The rest that package 3.0 left open:
   - the `local_tools` tests race on `examples/hello`: each test gets its own copy, so they pass without
     `--test-threads=1`;
-  - the `lint.*` codes get EN and ES texts.
+  - the `lint.*` codes get EN and ES texts. Package D had already done it (`ae0f0de`): 13 codes, with a
+    test that reads them from the Rust sources.
 - [ ] `idearm-next/README.md` describes the app as it is now, and links `docs/dev/build.md` and
       `docs/dev/architecture.md` instead of repeating them.
 
