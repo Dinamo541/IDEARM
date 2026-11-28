@@ -60,6 +60,8 @@ pub fn run() {
             commands::toggle_breakpoint,
             commands::search_knowledge,
             commands::knowledge_entry,
+            commands::browse_knowledge,
+            commands::knowledge_sources,
             commands::list_recent_items,
             commands::add_recent_item,
             commands::remember_opened_file,

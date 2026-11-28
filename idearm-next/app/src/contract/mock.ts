@@ -3,6 +3,7 @@
 // outside Tauri in development; it is never part of a production build.
 import type { UnlistenFn } from "@tauri-apps/api/event";
 
+import { MOCK_KNOWLEDGE, mockKnowledgeApi } from "../academic/mockKnowledge";
 import type { Api, Events } from "./api";
 import type { Breakpoint } from "./generated/Breakpoint";
 import type { BuildEvent } from "./generated/BuildEvent";
@@ -12,8 +13,6 @@ import type { DebugEvent } from "./generated/DebugEvent";
 import type { Diagnostic } from "./generated/Diagnostic";
 import type { DocumentRef } from "./generated/DocumentRef";
 import type { HoverInfo } from "./generated/HoverInfo";
-import type { KnowledgeEntry } from "./generated/KnowledgeEntry";
-import type { KnowledgeSearchResult } from "./generated/KnowledgeSearchResult";
 import type { OutlineItem } from "./generated/OutlineItem";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
@@ -60,6 +59,7 @@ const project = (root: string): ProjectSummary => ({
   version: "0.1.0",
   targetProfile: "dos-exe-16",
   cpu: "8086",
+  codeMode: 16,
   toolchain: "borland-tasm",
   entry: ENTRY,
   configurations: ["debug", "release"],
@@ -156,7 +156,7 @@ function complete(document: DocumentRef, position: TextPosition): CompletionItem
 function hover(document: DocumentRef, position: TextPosition): HoverInfo | null {
   const word = wordAt(document.text, position).toLowerCase();
   const base = { syntax: null, description: null, flagsTable: null, example: null, number: null, symbol: null, knowledgeId: null, secondary: null };
-  const knowledgeId = KNOWLEDGE.find((entry) => entry.title.toLowerCase() === word)?.id ?? null;
+  const knowledgeId = MOCK_KNOWLEDGE.find((entry) => entry.title.toLowerCase() === word)?.id ?? null;
   const note = INSTRUCTION_NOTES[word];
   if (note) return { ...base, title: word.toUpperCase(), syntax: note[0], description: note[1], kind: "instruction", knowledgeId };
   if (REGISTER_NAMES.includes(word)) return { ...base, title: word.toUpperCase(), description: "16-bit 8086 register.", kind: "register", knowledgeId };
@@ -188,30 +188,6 @@ function outline(document: DocumentRef): OutlineItem[] {
     if (opened) opened.endLine = index + 1;
   });
   return items;
-}
-
-const KNOWLEDGE: KnowledgeSearchResult[] = [
-  { id: "instruction.mov", title: "MOV", subtitle: "Data transfer", kind: "instruction", summary: "Copies the source operand into the destination.", score: 1 },
-  { id: "instruction.int", title: "INT", subtitle: "Interrupts", kind: "instruction", summary: "Calls an interrupt handler.", score: 1 },
-  { id: "register.ax", title: "AX", subtitle: "General purpose", kind: "register", summary: "Accumulator; AH and AL are its halves.", score: 1 },
-  { id: "directive.model", title: ".MODEL", subtitle: "Simplified segments", kind: "directive", summary: "Selects the memory model of the program.", score: 1 },
-  { id: "concept.segmentation", title: "Segmentation", subtitle: "Real mode", kind: "concept", summary: "An address is a segment and an offset.", score: 1 },
-];
-
-function knowledgeEntry(reference: string): KnowledgeEntry | null {
-  const wanted = reference.trim().toLowerCase();
-  const found = KNOWLEDGE.find((entry) => entry.id === wanted || entry.title.toLowerCase() === wanted);
-  if (!found) return null;
-  const note = INSTRUCTION_NOTES[found.title.toLowerCase()];
-  return {
-    id: found.id,
-    title: found.title,
-    subtitle: found.subtitle,
-    kind: found.kind,
-    summary: found.summary,
-    sections: note ? [{ title: "Syntax", text: note[0], code: true }, { title: "Description", text: note[1], code: false }] : [],
-    related: KNOWLEDGE.filter((entry) => entry.kind === found.kind && entry.id !== found.id).map(({ id, title }) => ({ id, title })),
-  };
 }
 
 // ---- Recent items: most recent first, without repeats, at most twenty of each kind ----
@@ -438,13 +414,7 @@ export const mockApi: Api = {
     return Promise.resolve(breakpoints);
   },
 
-  searchKnowledge: (query, limit) => {
-    const wanted = query.trim().toLowerCase();
-    return Promise.resolve(
-      KNOWLEDGE.filter((entry) => `${entry.title} ${entry.subtitle} ${entry.summary}`.toLowerCase().includes(wanted)).slice(0, limit),
-    );
-  },
-  knowledgeEntry: (reference) => Promise.resolve(knowledgeEntry(reference)),
+  ...mockKnowledgeApi,
 
   listRecentItems: () => Promise.resolve(recentItems),
   addRecentItem: (kind, path) => {

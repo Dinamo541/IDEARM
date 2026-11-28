@@ -48,6 +48,10 @@ pub const TOGGLE_BREAKPOINT: &str = "toggle_breakpoint";
 pub const SEARCH_KNOWLEDGE: &str = "search_knowledge";
 /// Returns an Academic Center entry by its id, or by a word from the editor or a diagnostic.
 pub const KNOWLEDGE_ENTRY: &str = "knowledge_entry";
+/// Lists one layer of the knowledge base under a filter.
+pub const BROWSE_KNOWLEDGE: &str = "browse_knowledge";
+/// Lists the reference works behind the knowledge base.
+pub const KNOWLEDGE_SOURCES: &str = "knowledge_sources";
 
 // Recent items
 pub const LIST_RECENT_ITEMS: &str = "list_recent_items";

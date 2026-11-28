@@ -8,9 +8,9 @@ use std::sync::Arc;
 use idearm_contract::events::{self, TaskEvent};
 use idearm_contract::{
     AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, DebugCapability, Diagnostic, DisasmLine,
-    DocumentRef, FileContent, FileEntry, HoverInfo, KnowledgeEntry, KnowledgeSearchResult, Location, MemoryAddress,
-    MemoryAddressing, MemoryView, OutlineItem, ProjectSummary, RecentItem, RecentKind, RegisterState, StackFrame,
-    TaskId, TerminalId, TextPosition,
+    DocumentRef, FileContent, FileEntry, HoverInfo, KnowledgeCatalog, KnowledgeEntry, KnowledgeFilter,
+    KnowledgeSearchResult, Location, MemoryAddress, MemoryAddressing, MemoryView, OutlineItem, ProjectSummary,
+    RecentItem, RecentKind, ReferenceWork, RegisterState, StackFrame, TaskId, TerminalId, TextPosition,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -220,13 +220,29 @@ pub fn search_knowledge(
     query: String,
     limit: usize,
     locale: String,
+    filter: Option<KnowledgeFilter>,
 ) -> Vec<KnowledgeSearchResult> {
-    backend.search_knowledge(&query, limit, &locale)
+    backend.search_knowledge(&query, limit, &locale, filter.as_ref())
 }
 
 #[tauri::command(async)]
-pub fn knowledge_entry(backend: Shared<'_>, reference: String, locale: String) -> Option<KnowledgeEntry> {
-    backend.knowledge_entry(&reference, &locale)
+pub fn knowledge_entry(
+    backend: Shared<'_>,
+    reference: String,
+    locale: String,
+    filter: Option<KnowledgeFilter>,
+) -> Option<KnowledgeEntry> {
+    backend.knowledge_entry(&reference, &locale, filter.as_ref())
+}
+
+#[tauri::command(async)]
+pub fn browse_knowledge(backend: Shared<'_>, kind: String, filter: KnowledgeFilter, locale: String) -> KnowledgeCatalog {
+    backend.browse_knowledge(&kind, &filter, &locale)
+}
+
+#[tauri::command(async)]
+pub fn knowledge_sources(backend: Shared<'_>) -> Vec<ReferenceWork> {
+    backend.knowledge_sources()
 }
 
 // ---------------------------------------------------------------- recent items

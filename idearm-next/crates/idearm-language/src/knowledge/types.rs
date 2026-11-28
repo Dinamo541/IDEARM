@@ -305,6 +305,18 @@ impl RegisterGroup {
             Self::System => "System & Control Registers",
         }
     }
+
+    /// The name of the group as the Academic Center lists it.
+    pub fn display_name(self, language: Language) -> &'static str {
+        match self {
+            Self::General => language.pick("General-purpose registers", "Registros de propósito general"),
+            Self::PointersIndexes => language.pick("Pointer and index registers", "Registros de puntero e índice"),
+            Self::Segment => language.pick("Segment registers", "Registros de segmento"),
+            Self::ExecutionControl => language.pick("Execution control and flags", "Control de ejecución y banderas"),
+            Self::X87Simd => language.pick("x87 and SIMD registers", "Registros x87 y SIMD"),
+            Self::System => language.pick("System and control registers", "Registros de sistema y control"),
+        }
+    }
 }
 
 named_enum! {
@@ -312,6 +324,20 @@ named_enum! {
         Punctuation = "PUNCTUATION", Operator = "OPERATOR", Directive = "DIRECTIVE",
         PredefinedSymbol = "PREDEFINED_SYMBOL", SegmentOverride = "SEGMENT_OVERRIDE",
         Preprocessor = "PREPROCESSOR",
+    }
+}
+
+impl SyntaxClass {
+    /// The name of the class as the Academic Center lists it.
+    pub fn display_name(self, language: Language) -> &'static str {
+        match self {
+            Self::Punctuation => language.pick("Punctuation", "Puntuación"),
+            Self::Operator => language.pick("Operator", "Operador"),
+            Self::Directive => language.pick("Directive", "Directiva"),
+            Self::PredefinedSymbol => language.pick("Predefined symbol", "Símbolo predefinido"),
+            Self::SegmentOverride => language.pick("Segment override", "Anulación de segmento"),
+            Self::Preprocessor => language.pick("Preprocessor", "Preprocesador"),
+        }
     }
 }
 

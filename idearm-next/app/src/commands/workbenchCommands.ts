@@ -75,6 +75,7 @@ export const commands: Command[] = [
 
   // Help
   { id: "help.about", title: "menu.help.about", menu: "help", run: () => set({ dialog: { kind: "about" } }) },
+  { id: "help.sources", title: "menu.help.sources", menu: "help", run: actions.showSources },
 ];
 
 export function runCommand(id: string) {

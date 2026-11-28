@@ -143,7 +143,7 @@ END main
     assert!(english.title.starts_with("MOV") && english.knowledge_id.is_some());
     assert_ne!(english.description, spanish.description);
     // The link of the hover opens the entry it names.
-    let entry = backend.knowledge_entry(english.knowledge_id.as_deref().unwrap(), "es").unwrap();
+    let entry = backend.knowledge_entry(english.knowledge_id.as_deref().unwrap(), "es", None).unwrap();
     assert_eq!((entry.title.as_str(), entry.kind.as_str()), ("MOV", "instruction"));
 
     // A symbol of another source of the project is known without that file being open.
@@ -208,12 +208,12 @@ fn a_variable_shows_its_value_in_the_hover_while_its_project_is_debugged() {
 fn the_knowledge_base_is_searched_in_the_language_asked_for() {
     let backend = Sandbox::new().backend();
 
-    let english = backend.search_knowledge("mov", 5, "en");
-    let spanish = backend.search_knowledge("mov", 5, "es");
+    let english = backend.search_knowledge("mov", 5, "en", None);
+    let spanish = backend.search_knowledge("mov", 5, "es", None);
 
     assert!(english.len() <= 5 && english[0].title == "MOV" && english[0].kind == "instruction", "{english:?}");
     assert_ne!(english[0].summary, spanish[0].summary);
-    assert!(backend.knowledge_entry("no_such_thing", "en").is_none());
+    assert!(backend.knowledge_entry("no_such_thing", "en", None).is_none());
 }
 
 #[test]
