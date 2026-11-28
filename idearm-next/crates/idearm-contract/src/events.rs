@@ -15,6 +15,8 @@ pub const RUN_EVENT: &str = "run-event";
 pub const DEBUG_EVENT: &str = "debug-event";
 /// Carries [`TerminalMessage`].
 pub const TERMINAL_EVENT: &str = "terminal-event";
+/// Carries a `bool`: whether the pointer is over the maximize button of the title bar (ADR-020).
+pub const MAXIMIZE_BUTTON_HOVER: &str = "maximize-button-hover";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

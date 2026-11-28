@@ -276,3 +276,11 @@ pub fn terminal_resize(backend: Shared<'_>, terminal: TerminalId, columns: u16, 
 pub fn terminal_close(backend: Shared<'_>, terminal: TerminalId) {
     backend.terminal_close(terminal);
 }
+
+// ---------------------------------------------------------------- window
+
+/// Where the page draws its maximize button: its rectangle inside the window, in physical pixels.
+#[tauri::command]
+pub fn set_maximize_button_bounds(x: i32, y: i32, width: i32, height: i32) {
+    crate::window_chrome::place_maximize_button(x, y, width, height);
+}

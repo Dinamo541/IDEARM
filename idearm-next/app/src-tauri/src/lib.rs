@@ -6,11 +6,13 @@
 
 mod backend;
 mod commands;
+mod window_chrome;
 
 use std::sync::Arc;
 
 use backend::Backend;
 use backend::composition::Composition;
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -18,6 +20,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Backend::new(Composition::system())))
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                window_chrome::install(&window);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::open_project,
@@ -59,6 +67,7 @@ pub fn run() {
             commands::terminal_write,
             commands::terminal_resize,
             commands::terminal_close,
+            commands::set_maximize_button_bounds,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -59,3 +59,7 @@ pub const TERMINAL_START: &str = "terminal_start";
 pub const TERMINAL_WRITE: &str = "terminal_write";
 pub const TERMINAL_RESIZE: &str = "terminal_resize";
 pub const TERMINAL_CLOSE: &str = "terminal_close";
+
+// Window: what the frameless window needs from the system (ADR-020).
+/// Tells where the page draws its maximize button, so Windows 11 can offer its Snap Layouts there.
+pub const SET_MAXIMIZE_BUTTON_BOUNDS: &str = "set_maximize_button_bounds";
