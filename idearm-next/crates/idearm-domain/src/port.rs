@@ -14,8 +14,8 @@ use crate::build::{
     ToolRunResult,
 };
 use crate::debug::{
-    Breakpoint, CallFrame, DebugCapability, DebugEvent, DebugLaunchSpec, DisasmLine, ExternalDebugger, MemoryView,
-    RegisterState, StackFrame,
+    Breakpoint, CallFrame, DebugCapability, DebugEvent, DebugLaunchSpec, DisasmLine, ExternalDebugger,
+    MemoryAddressing, MemoryView, RegisterState, StackFrame,
 };
 use crate::diagnostic::Diagnostic;
 use crate::dist::DistResult;
@@ -270,6 +270,12 @@ pub trait DebugSession: Send + Sync {
 
     fn registers(&self) -> RegisterState {
         RegisterState::default()
+    }
+
+    /// How the program's memory is addressed: which of [`Self::read_memory`] and
+    /// [`Self::read_flat_memory`] reads it, and how the memory view labels an address.
+    fn memory_addressing(&self) -> MemoryAddressing {
+        MemoryAddressing::Segmented
     }
 
     fn read_memory(&self, segment: u16, offset: u16, length: usize) -> MemoryView {

@@ -305,10 +305,9 @@ impl Backend {
         Ok(self.tasks.debug_session(task)?.capabilities().into_iter().map(wire::capability).collect())
     }
 
-    /// A session whose registers have 32/64-bit names addresses memory flat, as the Java workbench decides it.
+    /// How the session says its program addresses memory.
     pub fn debug_memory_addressing(&self, task: TaskId) -> Result<MemoryAddressing, CommandError> {
-        let flat = !self.tasks.debug_session(task)?.registers().extended.is_empty();
-        Ok(if flat { MemoryAddressing::Flat } else { MemoryAddressing::Segmented })
+        Ok(wire::memory_addressing(self.tasks.debug_session(task)?.memory_addressing()))
     }
 
     pub fn debug_registers(&self, task: TaskId) -> Result<RegisterState, CommandError> {
@@ -408,12 +407,15 @@ impl<F: Fn(events::DebugEvent)> DebugReport<F> {
         }
     }
 
+    /// The session is in the task's entry: the window is told, so it asks what the session can do
+    /// now and not before.
     fn attached(&self) {
-        let held = {
+        let mut held = {
             let mut state = self.state();
             state.attached = true;
             std::mem::take(&mut state.held)
         };
+        held.push(events::DebugEvent::Attached);
         self.send(held);
     }
 
@@ -451,15 +453,15 @@ mod tests {
     use std::time::Duration;
 
     use idearm_domain::CodedError;
-    use idearm_domain::debug::RegisterState as Registers;
+    use idearm_domain::debug::{MemoryAddressing as Addressing, RegisterState as Registers};
     use idearm_domain::diagnostic::{Diagnostic, Severity};
     use idearm_domain::execution::ExitInfo;
 
     use super::*;
     use crate::backend::composition::Composition;
 
-    /// A session that only knows its registers.
-    struct EndedSession;
+    /// A session that only knows its registers and how it addresses memory.
+    struct EndedSession(Addressing);
 
     impl DebugSession for EndedSession {
         fn wait_exit(&self, _timeout: Duration) -> Option<Result<ExitInfo, CodedError>> {
@@ -479,13 +481,32 @@ mod tests {
         fn registers(&self) -> Registers {
             Registers { ax: 0x4C00, ..Registers::default() }
         }
+
+        fn memory_addressing(&self) -> Addressing {
+            self.0
+        }
+    }
+
+    #[test]
+    fn the_memory_addressing_is_the_one_the_session_declares() {
+        let settings = std::env::temp_dir().join(format!("idearm-shell-addressing-{}", std::process::id()));
+        let backend = Backend::new(Composition::with(&settings, Duration::from_secs(60)));
+        let addressing_of = |declared| {
+            let (id, _) = backend.tasks.start("project");
+            backend.tasks.attach_debug(id, Arc::new(EndedSession(declared)));
+            backend.debug_memory_addressing(TaskId(id)).unwrap()
+        };
+
+        // Neither session has a 32/64-bit register to guess from.
+        assert_eq!(addressing_of(Addressing::Flat), MemoryAddressing::Flat);
+        assert_eq!(addressing_of(Addressing::Segmented), MemoryAddressing::Segmented);
     }
 
     #[test]
     fn a_finished_task_still_answers_with_its_last_state() {
         let tasks = Tasks::default();
         let (id, _) = tasks.start("project");
-        tasks.attach_debug(id, Arc::new(EndedSession));
+        tasks.attach_debug(id, Arc::new(EndedSession(Addressing::Segmented)));
 
         tasks.finish(id);
 
@@ -530,7 +551,7 @@ mod tests {
     fn a_running_task_is_found_by_its_project() {
         let tasks = Tasks::default();
         let (id, _) = tasks.start("project");
-        tasks.attach_debug(id, Arc::new(EndedSession));
+        tasks.attach_debug(id, Arc::new(EndedSession(Addressing::Segmented)));
 
         assert_eq!(id, 1);
         assert_eq!(tasks.debug_sessions_of("project").len(), 1);
@@ -632,12 +653,12 @@ mod tests {
         report.attached();
         report.event(events::DebugEvent::Resumed);
         report.event(exited(0));
-        assert_eq!(*sent.lock().unwrap(), ["started", "problem", "resumed", "exited"]);
+        assert_eq!(*sent.lock().unwrap(), ["started", "problem", "attached", "resumed", "exited"]);
 
         // Even a session that broke after it started keeps its exit: it did start.
         report.finish(true, Vec::new(), String::new());
 
-        assert_eq!(sent.lock().unwrap().len(), 4);
+        assert_eq!(sent.lock().unwrap().len(), 5);
     }
 
     #[test]

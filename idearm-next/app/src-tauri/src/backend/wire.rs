@@ -157,6 +157,13 @@ pub fn capability(capability: debug::DebugCapability) -> wire::DebugCapability {
     }
 }
 
+pub fn memory_addressing(addressing: debug::MemoryAddressing) -> wire::MemoryAddressing {
+    match addressing {
+        debug::MemoryAddressing::Segmented => wire::MemoryAddressing::Segmented,
+        debug::MemoryAddressing::Flat => wire::MemoryAddressing::Flat,
+    }
+}
+
 pub fn memory(view: debug::MemoryView) -> wire::MemoryView {
     wire::MemoryView {
         segment: view.segment,
