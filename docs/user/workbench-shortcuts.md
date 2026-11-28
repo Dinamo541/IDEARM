@@ -117,6 +117,45 @@ IDEARM retains project-specific Ctrl+N (create file in explorer), Ctrl+Shift+N (
 
 Reference: [VS Code's Windows shortcut sheet](https://code.visualstudio.com/shortcuts/keyboard-shortcuts-windows.pdf).
 
+## Status in the Rust app (`idearm-next/`)
+
+Updated 2026-11-27. Everything above describes the Java product. This section says which of those bindings
+work in the Rust and React app. "Done" bindings are checked by `app/src/commands/shortcuts.test.ts`, which
+fails when one stops reaching its command. "Editor" bindings are Monaco's own and were not each tried by
+hand.
+
+| Shortcut | Rust app |
+|---|---|
+| Ctrl+X / Ctrl+C / Ctrl+V, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z | Editor |
+| Alt+Up / Alt+Down, Shift+Alt+Up / Shift+Alt+Down, Ctrl+Shift+K | Editor |
+| Ctrl+Enter / Ctrl+Shift+Enter, Ctrl+L / Ctrl+A, Ctrl+/ | Editor |
+| Tab / Shift+Tab, Ctrl+] / Ctrl+[ | Editor |
+| Ctrl+F / Ctrl+H, F3 / Shift+F3, Ctrl+G, Ctrl+Space | Editor |
+| Alt+Z | Done |
+| F12 / Shift+F12 | Not done yet: the backend answers definition and references, the editor does not ask |
+| Ctrl+O, Ctrl+R, Ctrl+S / Ctrl+Shift+S, Ctrl+K then S, Ctrl+K then Ctrl+O | Done |
+| Ctrl+W / Ctrl+F4, Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+1 | Done |
+| Ctrl+B / Ctrl+J, Ctrl+Shift+E, Ctrl+Shift+M / Ctrl+Shift+U / Ctrl+Shift+D | Done |
+| Ctrl+Shift+P / F1, Shift+F1 | Done |
+| Ctrl+Shift+B / F7, Shift+F7 | Done |
+| F5, Ctrl+F5, Shift+F5, F9, F10, Shift+F11 | Done |
+| F11 | Done: the key toggles full screen outside a debug session and steps into during one; Run, Step Into only steps |
+| Ctrl+Alt+F11 | Done |
+| Esc to exit full screen | Not done yet: use F11 or Ctrl+Alt+F11 |
+| Ctrl+backtick | Shows the Debug Console today; the terminal takes this binding with roadmap package B |
+| Alt+Space | Windows' own: the system menu opened in the spike of ADR-020; with the caret in the editor it is still in that ADR's hand check |
+| Win+Z, Win+Left / Win+Right, Win+Up / Win+Down | Windows' own; the window keeps the styles they need (ADR-020), not tried by hand yet |
+| Alt+F4 | Closes the window, but does not ask about unsaved files yet |
+| Ctrl+N | Opens a new untitled file instead of creating one in the explorer |
+| Ctrl+Shift+N | Not done yet: there is no new project wizard |
+
+The title bar of the Rust app is described in
+[ADR-020](../adr/ADR-020-frameless-window-and-integrated-title-bar.md) and its look in
+[ADR-021](../adr/ADR-021-vs-code-look.md). Its window can shrink to 500 x 360; below 760 px wide the six menus
+fold into one. In a small window the side bar, the debug side bar and the bottom panel shrink so the editor
+keeps at least 240 x 120, and a pane that still does not fit is left out until the window grows; Ctrl+B and
+Ctrl+J keep working.
+
 ## Maintenance and verification
 
 - Styling: presentation resource `view/workbench.css`; theme colors are shared through JavaFX CSS lookup values.

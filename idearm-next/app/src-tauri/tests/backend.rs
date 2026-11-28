@@ -233,6 +233,26 @@ fn recent_items_are_kept_in_the_settings_folder_of_the_user() {
 }
 
 #[test]
+fn a_file_the_user_opens_becomes_a_recent_item_and_a_file_that_is_only_read_does_not() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend();
+    let root = sandbox.project();
+    fs::write(sandbox.0.join("loose.asm"), "; loose\n").unwrap();
+
+    backend.read_file(Some(&root), "idearm.toml".into()).unwrap();
+    assert_eq!(backend.list_recent_items().unwrap(), []);
+    backend.remember_opened_file(Some(&root), "src/main.asm").unwrap();
+    backend.remember_opened_file(None, &wire::path(&sandbox.0.join("loose.asm"))).unwrap();
+
+    let recent = backend.list_recent_items().unwrap();
+    let names: Vec<&str> = recent.iter().map(|item| item.name.as_str()).collect();
+    assert_eq!(names, ["loose.asm", "main.asm"]);
+    assert!(recent.iter().all(|item| item.kind == RecentKind::File));
+    // The file of the project is kept by its place on disk, so it opens again without the project.
+    assert!(Path::new(&recent[1].path).is_absolute() && recent[1].path.replace('\\', "/").ends_with("project/src/main.asm"));
+}
+
+#[test]
 fn cleaning_a_project_removes_what_a_build_generated() {
     let sandbox = Sandbox::new();
     let backend = sandbox.backend();

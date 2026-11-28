@@ -242,6 +242,11 @@ pub fn add_recent_item(backend: Shared<'_>, kind: RecentKind, path: String) -> A
 }
 
 #[tauri::command]
+pub fn remember_opened_file(backend: Shared<'_>, project_root: Option<String>, path: String) -> Answer<Vec<RecentItem>> {
+    backend.remember_opened_file(project_root.as_deref(), &path)
+}
+
+#[tauri::command]
 pub fn clear_recent_items(backend: Shared<'_>) -> Answer<()> {
     backend.clear_recent_items()
 }
@@ -275,4 +280,12 @@ pub fn terminal_resize(backend: Shared<'_>, terminal: TerminalId, columns: u16, 
 #[tauri::command]
 pub fn terminal_close(backend: Shared<'_>, terminal: TerminalId) {
     backend.terminal_close(terminal);
+}
+
+// ---------------------------------------------------------------- window
+
+/// Where the page draws its maximize button: its rectangle inside the window, in physical pixels.
+#[tauri::command]
+pub fn set_maximize_button_bounds(x: i32, y: i32, width: i32, height: i32) {
+    crate::window_chrome::place_maximize_button(x, y, width, height);
 }

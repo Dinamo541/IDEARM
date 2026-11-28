@@ -279,6 +279,7 @@ pub fn outline_item(item: editor::OutlineItem) -> wire::OutlineItem {
         .into(),
         line: item.line,
         column: item.column,
+        end_line: item.end_line,
         children: item.children.into_iter().map(outline_item).collect(),
     }
 }

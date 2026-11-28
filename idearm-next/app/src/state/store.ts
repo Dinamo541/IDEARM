@@ -43,10 +43,10 @@ export interface Layout {
 export const defaultLayout: Layout = {
   sideBarVisible: true,
   sideView: "explorer",
-  sideBarWidth: 250,
+  sideBarWidth: 300,
   bottomVisible: true,
   bottomTab: "problems",
-  bottomHeight: 220,
+  bottomHeight: 290,
   debugBarVisible: false,
   debugTab: "registers",
   debugBarWidth: 380,
@@ -105,6 +105,15 @@ export interface WorkbenchState extends DocumentsState, SessionState {
   setLayout: (change: Partial<Layout>) => void;
 }
 
+/**
+ * Brings what an older build saved up to date. Until version 2 the only dark theme was the one now called
+ * Midnight and it was saved as `dark`; whoever had it keeps that look.
+ */
+export function migratePersisted(saved: unknown, version: number): unknown {
+  const persisted = (saved ?? {}) as { theme?: string };
+  return version < 2 && persisted.theme === "dark" ? { ...persisted, theme: "midnight" } : saved;
+}
+
 export const useWorkbench = create<WorkbenchState>()(
   persist(
     (set) => ({
@@ -131,7 +140,8 @@ export const useWorkbench = create<WorkbenchState>()(
     }),
     {
       name: "idearm.workbench",
-      version: 1,
+      version: 2,
+      migrate: migratePersisted,
       partialize: ({ theme, locale, layout }) => ({ theme, locale, layout }),
       // A layout saved by an older build may lack fields added since.
       merge: (saved, current) => {

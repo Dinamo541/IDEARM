@@ -221,6 +221,8 @@ pub struct OutlineItem {
     pub kind: String,
     pub line: u32,
     pub column: u32,
+    /// The last line of the symbol: a procedure's `ENDP`, a classical segment's `ENDS`; otherwise its own line.
+    pub end_line: u32,
     pub children: Vec<OutlineItem>,
 }
 

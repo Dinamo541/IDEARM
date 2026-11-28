@@ -8,11 +8,11 @@ interface TabsProps<Id extends string> {
   onSelect: (id: Id) => void;
 }
 
-/** The segmented pills that switch the views of a panel. */
+/** The tabs that switch the views of a panel: text on the strip, the active one opening into the panel. */
 export function Tabs<Id extends string>({ tabs, active, onSelect }: TabsProps<Id>) {
   const t = useT();
   return (
-    <div className="pill-tabs" role="tablist">
+    <div className="panel-tabs" role="tablist">
       {tabs.map(({ id, label, icon, count }) => (
         <button key={id} role="tab" aria-selected={id === active} className={id === active ? "active" : ""} onClick={() => onSelect(id)}>
           {icon}
