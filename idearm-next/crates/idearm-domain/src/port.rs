@@ -424,12 +424,6 @@ impl TerminalSize {
     }
 }
 
-impl Default for TerminalSize {
-    fn default() -> Self {
-        Self { columns: 80, rows: 24 }
-    }
-}
-
 /// Launches interactive host terminal sessions.
 pub trait TerminalRunner: Send + Sync {
     /// The name of the shell a session runs, such as `powershell` or `bash`.

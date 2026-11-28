@@ -95,9 +95,9 @@ Two facts found by the spike, which the code now depends on:
 ## Consequences
 
 - `portable-pty` (MIT) brings `filedescriptor`, `serial2`, `shared_library`, `winreg` 0.10, `winapi`,
-  `downcast-rs`, `shell-words` and, on Unix, `nix` into the lock file. By `cargo tree --format "{p} {l}"`
-  all are MIT or MIT/Apache-2.0, except `serial2`, which is BSD-2-Clause or Apache-2.0. `@xterm/xterm` and
-  `@xterm/addon-fit` are MIT by `pnpm licenses list`. The notices file of phase 4 must list them.
+  `downcast-rs`, `shell-words`, `lazy_static` and, on Unix, `nix` with its `cfg_aliases` into the lock
+  file. By `cargo tree --format "{p} {l}"` all are MIT or MIT/Apache-2.0, except `serial2`, which is
+  BSD-2-Clause or Apache-2.0. `@xterm/xterm` and `@xterm/addon-fit` are MIT by `pnpm licenses list`. The notices file of phase 4 must list them.
 - `portable-pty` loads a `conpty.dll` found beside the executable in preference to the system one. IDEARM
   ships none, so the system ConPTY is used; the installer must not add one by accident.
 - A terminal that is closed or whose application dies takes everything it started with it.

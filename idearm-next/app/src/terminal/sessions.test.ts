@@ -181,6 +181,39 @@ describe("a terminal", () => {
       args: ["The terminal shell could not start: denied"],
     });
   });
+
+  it("learns that its shell ended before the window knew the terminal's number", async () => {
+    const start = api.terminalStart;
+    vi.spyOn(api, "terminalStart").mockImplementation(async (...size) => {
+      const id = await start(...size);
+      await api.terminalWrite(id, "exit\r");
+      return id;
+    });
+
+    await shown();
+
+    expect(tabs()).toEqual([]);
+  });
+
+  it("reports a subscription to the shells that fails, and subscribes again for the next terminal", async () => {
+    vi.resetModules();
+    const fresh = await import("./sessions");
+    const contract = await import("../contract/api");
+    const start = vi.spyOn(contract.api, "terminalStart");
+    vi.spyOn(contract.events, "onTerminal").mockRejectedValueOnce("no events");
+    fresh.setScreenFactory(() => new FakeScreen());
+    const freshTabs = () => fresh.useTerminals.getState().tabs;
+
+    fresh.mountTerminal(fresh.openTerminal(), host);
+    await settled();
+    expect(freshTabs()).toEqual([]);
+    expect(start).not.toHaveBeenCalled();
+
+    fresh.mountTerminal(fresh.openTerminal(), host);
+    await settled();
+    expect(freshTabs()[0]).toMatchObject({ shell: "mock", phase: "running" });
+    fresh.resetTerminals();
+  });
 });
 
 describe("terminal tabs", () => {
@@ -198,6 +231,18 @@ describe("terminal tabs", () => {
 
     selectTerminal(first);
     expect(activeKey()).toBe(first);
+  });
+
+  it("give the keyboard to the tab in front when it is chosen again", async () => {
+    const [key, screen] = await shown();
+    screen.focused = false;
+
+    selectTerminal(key);
+    expect(screen.focused).toBe(true);
+
+    // Nothing was left asking for the keyboard: a terminal that opens by itself does not take it.
+    mountTerminal(openTerminal(false), host);
+    expect(screens[1].focused).toBe(false);
   });
 
   it("end the shell of a closed tab and bring its neighbour to the front", async () => {
@@ -266,6 +311,19 @@ describe("Ctrl+`", () => {
 
     expect(screen.focused).toBe(true);
     expect(layout().bottomVisible).toBe(true);
+  });
+
+  it("opens a terminal when the panel is in front with none left", async () => {
+    const [key] = await shown();
+    useWorkbench.getState().setLayout({ bottomVisible: true, bottomTab: "terminal" });
+    closeTerminal(key);
+    expect(tabs()).toEqual([]);
+
+    toggleTerminalPanel(() => undefined);
+
+    expect(tabs()).toHaveLength(1);
+    mountTerminal(tabs()[0].key, host);
+    expect(screens[1].focused).toBe(true);
   });
 });
 

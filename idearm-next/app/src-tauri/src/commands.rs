@@ -331,7 +331,7 @@ pub fn clear_recent_items(backend: Shared<'_>) -> Answer<()> {
 // ---------------------------------------------------------------- terminal
 
 /// `columns` and `rows` are the size of the panel's terminal, which the shell's pseudo-terminal starts with.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn terminal_start(
     app: AppHandle,
     backend: Shared<'_>,
@@ -354,7 +354,7 @@ pub fn terminal_resize(backend: Shared<'_>, terminal: TerminalId, columns: u16, 
     backend.terminal_resize(terminal, columns, rows)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn terminal_close(backend: Shared<'_>, terminal: TerminalId) {
     backend.terminal_close(terminal);
 }

@@ -275,6 +275,8 @@ mod tests {
         }
     }
 
+    const CELLS: TerminalSize = TerminalSize { columns: 80, rows: 24 };
+
     fn open(folder: &Path, size: TerminalSize) -> (Box<dyn TerminalSession>, Screen) {
         let (sender, output) = mpsc::channel();
         let sender = Mutex::new(sender);
@@ -335,7 +337,7 @@ mod tests {
     #[test]
     fn a_pseudo_terminal_echoes_keystrokes_and_colors_its_output() {
         let temp = TempDir::new();
-        let (session, mut screen) = open(temp.path(), TerminalSize::default());
+        let (session, mut screen) = open(temp.path(), CELLS);
 
         // Typed without a line end: only a terminal echoes it back, a pipe would show nothing.
         session.send_input("idearm-typed");
@@ -356,7 +358,7 @@ mod tests {
     #[test]
     fn control_c_stops_a_command_that_never_ends() {
         let temp = TempDir::new();
-        let (session, mut screen) = open(temp.path(), TerminalSize::default());
+        let (session, mut screen) = open(temp.path(), CELLS);
 
         session.send_input(ENDLESS);
         screen.expect(&*session, "127.0.0.1");
@@ -375,7 +377,7 @@ mod tests {
     #[test]
     fn closing_a_terminal_leaves_no_process_behind() {
         let temp = TempDir::new();
-        let (session, mut screen) = open(temp.path(), TerminalSize::default());
+        let (session, mut screen) = open(temp.path(), CELLS);
 
         session.send_input(BACKGROUND);
         screen.expect(&*session, "child=");

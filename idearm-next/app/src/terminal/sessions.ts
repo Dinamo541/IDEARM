@@ -36,7 +36,10 @@ const set = useTerminals.setState;
 
 let createScreen: (() => Screen) | null = null;
 let nextKey = 1;
-let connected = false;
+/** The one subscription to the shells' events, which every terminal shares. */
+let listening: Promise<unknown> | null = null;
+/** How many shells are starting: only then can an event be of a session whose number is not known yet. */
+let starting = 0;
 /** The terminal should take the keyboard the next time it is shown. */
 let focusWanted = false;
 const screens = new Map<number, Screen>();
@@ -91,21 +94,23 @@ function apply(key: number, event: TerminalEvent) {
 function receive({ terminal, event }: TerminalMessage) {
   const key = keyOfId.get(terminal);
   if (key !== undefined) apply(key, event);
-  // Nothing follows the end of a session, so what was kept for one nobody claimed can go.
-  else if (event.type === "exited") unclaimed.delete(terminal);
-  else unclaimed.set(terminal, [...(unclaimed.get(terminal) ?? []), event]);
+  // The end is kept too: a shell may die before `terminal_start` answers, and its tab must learn it.
+  else if (starting > 0) unclaimed.set(terminal, [...(unclaimed.get(terminal) ?? []), event]);
 }
 
 /** Starts the shell of a tab in the project folder, with the size its screen has now. */
 async function launch(key: number) {
   const screen = screens.get(key);
   if (!screen) return;
-  if (!connected) {
-    connected = true;
-    await events.onTerminal(receive);
-  }
-  const started = screen.size();
+  starting++;
   try {
+    // A subscription that failed is tried again by the next terminal.
+    listening ??= events.onTerminal(receive).catch((error: unknown) => {
+      listening = null;
+      throw error;
+    });
+    await listening;
+    const started = screen.size();
     const id = await api.terminalStart(useWorkbench.getState().project?.root ?? null, started.columns, started.rows);
     if (!tabOf(key)) {
       // The tab was closed while its shell was starting.
@@ -125,6 +130,9 @@ async function launch(key: number) {
   } catch (error) {
     remove(key);
     reportFailure(error);
+  } finally {
+    // Every shell that was starting has its number now, so nobody is left to claim what remains.
+    if (--starting === 0) unclaimed.clear();
   }
 }
 
@@ -175,6 +183,11 @@ export function mountTerminal(key: number, host: HTMLElement): () => void {
 
 export function selectTerminal(key: number) {
   if (!tabOf(key)) return;
+  if (key === get().activeKey) {
+    // It is already shown, so nothing will mount it again to hand it the keyboard.
+    screens.get(key)?.focus();
+    return;
+  }
   focusWanted = true;
   set({ activeKey: key });
 }
@@ -201,6 +214,8 @@ export function toggleTerminalPanel(focusEditor: () => void) {
     return;
   }
   if (shown && active !== null) screens.get(active)?.focus();
+  // The panel opens a terminal only when it first appears; with its last one closed, this does.
+  else if (shown) openTerminal();
   else focusWanted = true;
   setLayout({ bottomVisible: true, bottomTab: "terminal" });
 }
