@@ -185,6 +185,25 @@ fn recent_items_are_kept_in_the_settings_folder_of_the_user() {
 }
 
 #[test]
+fn every_file_the_editor_opens_becomes_a_recent_item() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend();
+    let root = sandbox.project();
+    fs::write(sandbox.0.join("loose.asm"), "; loose\n").unwrap();
+
+    backend.read_file(Some(&root), "src/main.asm".into()).unwrap();
+    backend.read_file(None, wire::path(&sandbox.0.join("loose.asm"))).unwrap();
+    assert!(backend.read_file(Some(&root), "src/missing.asm".into()).is_err());
+
+    let recent = backend.list_recent_items().unwrap();
+    let names: Vec<&str> = recent.iter().map(|item| item.name.as_str()).collect();
+    assert_eq!(names, ["loose.asm", "main.asm"]);
+    assert!(recent.iter().all(|item| item.kind == RecentKind::File));
+    // The file of the project is kept by its place on disk, so it opens again without the project.
+    assert!(Path::new(&recent[1].path).is_absolute() && recent[1].path.replace('\\', "/").ends_with("project/src/main.asm"));
+}
+
+#[test]
 fn cleaning_a_project_removes_what_a_build_generated() {
     let sandbox = Sandbox::new();
     let backend = sandbox.backend();

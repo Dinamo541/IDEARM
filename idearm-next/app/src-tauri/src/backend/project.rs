@@ -42,11 +42,14 @@ impl Backend {
             .collect())
     }
 
-    /// `path` is relative to the project, or absolute when there is none; it never leaves the project.
+    /// Opens a file in the editor. `path` is relative to the project, or absolute when there is none; it never
+    /// leaves the project.
     pub fn read_file(&self, project_root: Option<&str>, path: String) -> Result<FileContent, CommandError> {
         let decoded = ManageDocuments::new(&self.services.documents)
             .read(project_root.map(Path::new), &path)
             .map_err(wire::error)?;
+        // Every file the editor opens is a recent item. A history that cannot be written does not stop it.
+        let _ = self.recent_items().add_file(project_root.map(Path::new), &path);
         Ok(FileContent { path, text: decoded.text, encoding: decoded.format.charset.display_name().into() })
     }
 
