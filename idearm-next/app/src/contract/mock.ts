@@ -273,6 +273,11 @@ function resume(next: (step: number) => number) {
   later(() => pauseAt(target), 150);
 }
 
+/** One instruction: the program pauses again at once, so no `resumed` is reported, as the real sessions do. */
+function step() {
+  if (session) pauseAt(session.step + 1);
+}
+
 function nextBreakpoint(step: number): number {
   const index = EXECUTABLE_LINES.findIndex(
     (line, at) => at > step && breakpoints.some((point) => point.enabled && point.path === ENTRY && point.line === line),
@@ -368,12 +373,16 @@ export const mockApi: Api = {
     const task = nextTask++;
     session = { task, step: 0 };
     later(() => debug.emit(task, { type: "started", projectRoot, debugger: "emu8086" }), 0);
-    later(() => pauseAt(0), 200);
+    // The emulator stops on the first line while it is launched, so its first stop comes before the session.
+    later(() => {
+      pauseAt(0);
+      debug.emit(task, { type: "attached" });
+    }, 200);
     return Promise.resolve(task);
   },
   debugContinue: () => Promise.resolve(resume(nextBreakpoint)),
-  debugStepInto: () => Promise.resolve(resume((step) => step + 1)),
-  debugStepOver: () => Promise.resolve(resume((step) => step + 1)),
+  debugStepInto: () => Promise.resolve(step()),
+  debugStepOver: () => Promise.resolve(step()),
   // The sample has one procedure, so stepping out of it runs like Continue.
   debugStepOut: () => Promise.resolve(resume(nextBreakpoint)),
   debugPause: () => Promise.resolve(),

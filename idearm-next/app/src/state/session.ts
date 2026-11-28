@@ -12,6 +12,7 @@ import type { TaskId } from "../contract/generated/TaskId";
 import type { TerminalId } from "../contract/generated/TerminalId";
 import type { TerminalMessage } from "../contract/generated/TerminalMessage";
 import type { MessageKey } from "../i18n";
+import { NO_REGISTER_CHANGES, registerChanges, type RegisterChanges } from "../panels/debugFormat";
 import { fileName, samePath } from "./documents";
 
 export type TaskKind = "build" | "run" | "debug";
@@ -40,6 +41,8 @@ export interface SessionState {
   /** Where the debugger is stopped. */
   debugLocation: { file: string; line: number } | null;
   registers: RegisterState | null;
+  /** What the last stop changed in the registers, compared with the stop before it. */
+  registerChanges: RegisterChanges;
   waitingForInput: boolean;
   status: StatusMessage;
 }
@@ -53,6 +56,7 @@ export const initialSession: SessionState = {
   debugPhase: "idle",
   debugLocation: null,
   registers: null,
+  registerChanges: NO_REGISTER_CHANGES,
   waitingForInput: false,
   status: { key: "status.ready", args: [] },
 };
@@ -136,6 +140,7 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
     task: state.task?.id === task ? null : state.task,
     debugPhase: "idle" as const,
     debugLocation: null,
+    registerChanges: NO_REGISTER_CHANGES,
     waitingForInput: false,
   };
   switch (event.type) {
@@ -147,6 +152,7 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
         debugPhase: "running",
         debugLocation: null,
         registers: null,
+        registerChanges: NO_REGISTER_CHANGES,
         status: status("status.debug.running", fileName(event.projectRoot)),
       };
     case "paused":
@@ -155,8 +161,11 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
         debugPhase: "paused",
         debugLocation: { file: event.file, line: event.line },
         registers: event.registers,
+        registerChanges: registerChanges(state.registers, event.registers),
         waitingForInput: false,
       };
+    case "attached":
+      return state;
     case "resumed":
       return { ...state, debugPhase: "running", debugLocation: null };
     case "output":

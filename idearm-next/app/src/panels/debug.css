@@ -1,0 +1,15 @@
+/* The debugger views' own rules. The shared table and flag styles are in styles/workbench.css. */
+
+/* A register or flag the last stop changed, marked as the Java debugger marks it. */
+.data-table tr.register-changed td {
+  background: var(--warning-subtle);
+  color: var(--warning-fg);
+  font-weight: 700;
+}
+
+.flag.register-changed {
+  border-color: var(--warning-muted);
+  background: var(--warning-subtle);
+  color: var(--warning-fg);
+  font-weight: 700;
+}

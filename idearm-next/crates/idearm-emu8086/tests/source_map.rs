@@ -40,6 +40,147 @@ fn parses_a_tasm_listing() {
     assert_eq!(map.find_location(0x001F), None);
 }
 
+#[test]
+fn data_definitions_keep_their_offset_in_the_data_segment() {
+    let listing = concat!(
+        "Turbo Assembler\t Version 3.2\t    11/27/26 18:02:07\t    Page 1\n",
+        "      1\t0000\t\t\t     .MODEL small\n",
+        "      2\t0000\t\t\t     .DATA\n",
+        "      3\t0000  48 65 6C 6C 6F 20\t66+  message DB\t'Hello from IDEARM!', 13, 10, '$'\n",
+        "      4\t      72 6F 6D 20 49 44\t45+\n",
+        "      5\t      41 52 4D 21 0D 0A\t24\n",
+        "      6\t0015  1234\t\t\t     total DW 1234h\n",
+        "      7\t0017\t\t\t     .CODE\n",
+        "      8\t0000  B8 0000s\t\t\t mov ax, @DATA\n",
+        "      9\t\t\t\t     END\n",
+    );
+    let source = [
+        ".MODEL small",
+        ".DATA",
+        "message DB 'Hello from IDEARM!', 13, 10, '$'",
+        "total DW 1234h",
+        ".CODE",
+        "mov ax, @DATA",
+        "END",
+    ];
+
+    let map = SourceMap::parse_listing_with_source("src/main.asm", listing, &source);
+
+    // The listing wraps the string over three lines; the source line keeps its first offset.
+    assert_eq!(map.find_data_offset("src/main.asm", 3), Some(0x0000));
+    assert_eq!(map.find_data_offset("src/main.asm", 4), Some(0x0015));
+    // Case, the kind of slash and a longer path do not matter, as for code.
+    assert_eq!(map.find_data_offset("C:\\work\\hello\\SRC\\MAIN.ASM", 4), Some(0x0015));
+    // An instruction is not data, and data is not an instruction.
+    assert_eq!(map.find_data_offset("src/main.asm", 6), None);
+    assert_eq!(map.find_offset("src/main.asm", 6), Some(0x0000));
+    assert_eq!(map.find_offset("src/main.asm", 3), None);
+    assert_eq!(map.find_data_offset("src/other.asm", 3), None);
+    // The numbers the listing prints are used when the source is not at hand.
+    assert_eq!(SourceMap::parse_listing("src/main.asm", listing).find_data_offset("src/main.asm", 6), Some(0x0015));
+}
+
+#[test]
+fn a_listing_line_is_matched_at_most_64_source_lines_ahead() {
+    // A macro expands to `inc ax` on line 2; the source itself says `inc ax` far below.
+    let listing = concat!(
+        "Turbo Assembler\t Version 3.2\t    11/27/26 18:02:07\t    Page 1\n",
+        "      1\t0000\t\t\t     .CODE\n",
+        "      2\t0000  40\t\t\t     inc ax\n",
+        "      3\t0001  43\t\t\t     inc bx\n",
+    );
+    let source_with = |gap: usize| {
+        let mut source = vec![".CODE".to_string(), "bump".to_string(), "inc bx".to_string()];
+        source.extend(std::iter::repeat_n("nop".to_string(), gap));
+        source.push("inc ax".to_string());
+        source
+    };
+
+    // `inc ax` is source line 66, the 65th line after `.CODE`: out of reach, so the expansion
+    // has no line and `inc bx` keeps line 3.
+    let far = SourceMap::parse_listing_with_source("main.asm", listing, &source_with(62));
+    assert_eq!(far.find_offset("main.asm", 66), None);
+    assert_eq!(far.find_offset("main.asm", 3), Some(0x0001));
+
+    // One line closer it is the 64th line ahead, the last one looked at.
+    let near = SourceMap::parse_listing_with_source("main.asm", listing, &source_with(61));
+    assert_eq!(near.find_offset("main.asm", 65), Some(0x0000));
+    assert_eq!(near.find_offset("main.asm", 3), None);
+}
+
+// Data of every shape a listing gives it (`fixtures/listings/*/DATA.LST`, assembled on 2026-11-27
+// with TASM 3.2 and MASM 6.11): repeated, nested, without a value, a word and a string.
+
+/// The source of `DATA.LST`.
+const DATA: [&str; 28] = [
+    "; DATA.ASM - data definitions of every listing shape",
+    ".MODEL small",
+    ".STACK 100h",
+    "",
+    ".DATA",
+    "buffer  DB 10 DUP(0)",
+    "words   DW 4 DUP(?)",
+    "flag    DB ?",
+    "count   DW 1234h",
+    "grid    DB 2 DUP(3 DUP(7))",
+    "pair    DB 2 DUP(1, 2)",
+    "wide    DW 3 DUP(0ABCDh)",
+    "text    DB 'Data shapes', 13, 10, '$'",
+    "",
+    ".CODE",
+    "main PROC",
+    "    mov ax, @DATA",
+    "    mov ds, ax",
+    "    mov al, flag",
+    "    mov bx, count",
+    "    mov dx, OFFSET text",
+    "    mov ah, 09h",
+    "    int 21h",
+    "    mov ax, 4C00h",
+    "    int 21h",
+    "main ENDP",
+    "END main",
+    "",
+];
+
+/// Source line to data offset. The instructions that load `flag`, `count` and `text` name the
+/// same offsets in both listings (`A0 0012`, `8B 1E 0013`, `BA 0025`).
+const DATA_OFFSETS: [(u32, u16); 8] =
+    [(6, 0x0000), (7, 0x000A), (8, 0x0012), (9, 0x0013), (10, 0x0015), (11, 0x001B), (12, 0x001F), (13, 0x0025)];
+
+const DATA_CODE: [(u32, u16); 9] = [
+    (17, 0x0000),
+    (18, 0x0003),
+    (19, 0x0005),
+    (20, 0x0008),
+    (21, 0x000C),
+    (22, 0x000F),
+    (23, 0x0011),
+    (24, 0x0013),
+    (25, 0x0016),
+];
+
+#[test]
+fn every_shape_of_data_definition_has_its_offset() {
+    for assembler in ["tasm-3.2", "ml-6.11"] {
+        let listing = read_latin1(&listing_fixture(assembler, "DATA.LST"));
+        let map = SourceMap::parse_listing_with_source("src/data.asm", &listing, &DATA);
+
+        for (line, offset) in DATA_OFFSETS {
+            assert_eq!(map.find_data_offset("src/data.asm", line), Some(offset), "{assembler} line {line}");
+            assert_eq!(map.find_offset("src/data.asm", line), None, "{assembler}: line {line} is not code");
+        }
+        // The instructions, and nothing else, are code: no directive and no data line among them.
+        for line in 1..=DATA.len() as u32 {
+            let expected = DATA_CODE.iter().find(|(code_line, _)| *code_line == line).map(|&(_, offset)| offset);
+            assert_eq!(map.find_offset("src/data.asm", line), expected, "{assembler} line {line}");
+            if expected.is_some() {
+                assert_eq!(map.find_data_offset("src/data.asm", line), None, "{assembler} line {line}");
+            }
+        }
+    }
+}
+
 // Source maps built from the listings real assemblers produced (`fixtures/listings`).
 //
 // TASM prints listing line numbers, which drift from the source once the string in `.DATA` wraps
