@@ -1,5 +1,9 @@
 // Formatting and parsing shared by the debugger views.
 import type { MemoryAddress } from "../contract/generated/MemoryAddress";
+import type { RegisterState } from "../contract/generated/RegisterState";
+
+/** The 16-bit registers the Registers view lists, as the fields of a register state. */
+export const GENERAL_REGISTERS = ["ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "ip", "cs", "ds", "es", "ss"] as const;
 
 /** Bits of the 8086 FLAGS register, in the order students read them. */
 export const FLAG_BITS: ReadonlyArray<readonly [name: string, bit: number]> = [
@@ -12,6 +16,30 @@ export const FLAG_BITS: ReadonlyArray<readonly [name: string, bit: number]> = [
   ["PF", 2],
   ["CF", 0],
 ];
+
+/** What a stop changed: the names of the registers (as the view lists them) and of the flags. */
+export interface RegisterChanges {
+  registers: string[];
+  flags: string[];
+}
+
+export const NO_REGISTER_CHANGES: RegisterChanges = { registers: [], flags: [] };
+
+/**
+ * The registers and flags whose value differs between two stops of a program. The first stop of a session
+ * has nothing to be compared with, so it changes nothing.
+ */
+export function registerChanges(previous: RegisterState | null, current: RegisterState): RegisterChanges {
+  if (!previous) return NO_REGISTER_CHANGES;
+  const before = new Map(previous.extended.map(({ name, value }) => [name, value]));
+  return {
+    registers: [
+      ...GENERAL_REGISTERS.filter((name) => previous[name] !== current[name]),
+      ...current.extended.filter(({ name, value }) => before.get(name) !== value).map(({ name }) => name),
+    ],
+    flags: FLAG_BITS.filter(([, bit]) => ((previous.flags ^ current.flags) >> bit) & 1).map(([name]) => name),
+  };
+}
 
 export function hex(value: number, width: number): string {
   return value.toString(16).toUpperCase().padStart(width, "0");

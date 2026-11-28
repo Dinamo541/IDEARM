@@ -127,6 +127,7 @@ export function DebugBar() {
   const tab = useWorkbench((state) => state.layout.debugTab);
   const setLayout = useWorkbench((state) => state.setLayout);
   const registers = useWorkbench((state) => state.registers);
+  const registerChanges = useWorkbench((state) => state.registerChanges);
   const views = useWorkbench((state) => state.debugViews);
   const paused = useWorkbench((state) => state.debugPhase === "paused");
 
@@ -137,7 +138,7 @@ export function DebugBar() {
       </div>
       <DebugControls />
       <div className="side-body">
-        {tab === "registers" && <RegistersView registers={registers} />}
+        {tab === "registers" && <RegistersView registers={registers} changes={registerChanges} />}
         {tab === "memory" && (
           <MemoryView memory={views.memory} segmented={views.memoryAddressing === "segmented"} canRead={paused} onRead={(address, length) => void actions.readMemory(address, length)} />
         )}

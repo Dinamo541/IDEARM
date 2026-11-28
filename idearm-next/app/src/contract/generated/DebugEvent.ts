@@ -3,4 +3,4 @@ import type { Diagnostic } from "./Diagnostic";
 import type { ExitInfo } from "./ExitInfo";
 import type { RegisterState } from "./RegisterState";
 
-export type DebugEvent = { "type": "started", projectRoot: string, debugger: string, } | { "type": "paused", file: string, line: number, registers: RegisterState, } | { "type": "resumed" } | { "type": "output", text: string, } | { "type": "waitingForInput" } | { "type": "problem", diagnostic: Diagnostic, } | { "type": "stopped" } | { "type": "exited", exitInfo: ExitInfo, } | { "type": "failed", diagnostics: Array<Diagnostic>, message: string, };
+export type DebugEvent = { "type": "started", projectRoot: string, debugger: string, } | { "type": "attached" } | { "type": "paused", file: string, line: number, registers: RegisterState, } | { "type": "resumed" } | { "type": "output", text: string, } | { "type": "waitingForInput" } | { "type": "problem", diagnostic: Diagnostic, } | { "type": "stopped" } | { "type": "exited", exitInfo: ExitInfo, } | { "type": "failed", diagnostics: Array<Diagnostic>, message: string, };
