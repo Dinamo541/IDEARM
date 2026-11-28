@@ -1,6 +1,13 @@
 // Maps contract diagnostics to Monaco marker data. Kept free of Monaco imports so it runs in plain unit tests.
 import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { Severity } from "../contract/generated/Severity";
+import { translateCode, type Locale } from "../i18n";
+
+/** The diagnostic with its message in the language of the UI, when the bundles have a text for its code. */
+export function localizeDiagnostic(locale: Locale, diagnostic: Diagnostic): Diagnostic {
+  const message = translateCode(locale, diagnostic.code, diagnostic.arguments, diagnostic.message);
+  return message === diagnostic.message ? diagnostic : { ...diagnostic, message };
+}
 
 /** The numeric values of `monaco.MarkerSeverity`. */
 export const MARKER_SEVERITY: Record<Severity, number> = {
