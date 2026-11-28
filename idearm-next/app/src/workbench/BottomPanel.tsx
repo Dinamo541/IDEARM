@@ -1,5 +1,5 @@
 import { Hammer, SquareTerminal, X } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 
 import { api } from "../contract/api";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
@@ -49,18 +49,11 @@ export function BottomPanel() {
   const breakpoints = useWorkbench((state) => state.breakpoints);
   const callStack = useWorkbench((state) => state.debugViews.callStack);
   const projectRoot = useWorkbench((state) => state.project?.root);
-  const terminal = useWorkbench((state) => state.terminal);
   const diagnostics = useAllDiagnostics();
   const runNote = useRunNote();
   const debugging = useWorkbench((state) => state.debugPhase !== "idle");
   const tabs = visibleTabs(tab, debugging).map((entry) => (entry.id === "problems" ? { ...entry, count: diagnostics.length } : entry));
   const programTask = task && task.kind !== "build" ? task : null;
-
-  // The shell starts the first time its tab is shown.
-  const terminalWanted = tab === "terminal" && terminal.id === null;
-  useEffect(() => {
-    if (terminalWanted) void actions.startTerminal();
-  }, [terminalWanted]);
 
   return (
     <section className="bottom-panel" aria-label={t("panel.label")}>
@@ -93,16 +86,7 @@ export function BottomPanel() {
             onSend={(text) => programTask && void api.sendProgramInput(programTask.id, text).catch(() => undefined)}
           />
         )}
-        {tab === "terminal" && (
-          <TerminalPanel
-            text={terminal.output}
-            running={terminal.running}
-            onWrite={actions.writeTerminal}
-            onResize={actions.resizeTerminal}
-            onRestart={() => void actions.startTerminal()}
-            onClear={actions.clearTerminal}
-          />
-        )}
+        {tab === "terminal" && <TerminalPanel />}
         {tab === "debug" && (
           <DebugPanel
             breakpoints={breakpoints}

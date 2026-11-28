@@ -4,6 +4,7 @@ import { createKeyDispatcher, runFromKeyboard, strokeOf } from "../commands/regi
 import { commands } from "../commands/workbenchCommands";
 import * as actions from "../state/actions";
 import { useWorkbench } from "../state/store";
+import { terminalKeepsKey } from "../terminal/keys";
 import { BottomPanel } from "./BottomPanel";
 import { CommandPalette } from "./CommandPalette";
 import { DialogHost } from "./Dialogs";
@@ -21,7 +22,7 @@ function useKeyBindings() {
     const dispatch = createKeyDispatcher(commands);
     const onKeyDown = (event: KeyboardEvent) => {
       const stroke = strokeOf(event);
-      if (!stroke) return;
+      if (!stroke || terminalKeepsKey(event.target, stroke)) return;
       const match = dispatch(stroke);
       if (match.kind === "none") return;
       event.preventDefault();

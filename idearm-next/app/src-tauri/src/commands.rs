@@ -330,8 +330,8 @@ pub fn clear_recent_items(backend: Shared<'_>) -> Answer<()> {
 
 // ---------------------------------------------------------------- terminal
 
-/// `columns` and `rows` are part of the contract; a shell that talks through pipes has no size to set.
-#[tauri::command]
+/// `columns` and `rows` are the size of the panel's terminal, which the shell's pseudo-terminal starts with.
+#[tauri::command(async)]
 pub fn terminal_start(
     app: AppHandle,
     backend: Shared<'_>,
@@ -339,9 +339,9 @@ pub fn terminal_start(
     columns: u16,
     rows: u16,
 ) -> Answer<TerminalId> {
-    let _ = (columns, rows);
     // A window that is closing cannot receive it, and nothing is left to tell.
-    backend.terminal_start(working_directory, Arc::new(move |message| drop(app.emit(events::TERMINAL_EVENT, message))))
+    let emit = Arc::new(move |message| drop(app.emit(events::TERMINAL_EVENT, message)));
+    backend.terminal_start(working_directory, columns, rows, emit)
 }
 
 #[tauri::command]
@@ -354,7 +354,7 @@ pub fn terminal_resize(backend: Shared<'_>, terminal: TerminalId, columns: u16, 
     backend.terminal_resize(terminal, columns, rows)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn terminal_close(backend: Shared<'_>, terminal: TerminalId) {
     backend.terminal_close(terminal);
 }

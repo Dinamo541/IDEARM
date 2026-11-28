@@ -19,7 +19,7 @@ import type { TextPosition } from "../contract/generated/TextPosition";
 import type { ThemeName } from "../editor/themes";
 import type { Locale } from "../i18n";
 import type { DocumentsState } from "./documents";
-import { initialSession, initialTerminal, type SessionState, type TerminalState } from "./session";
+import { initialSession, type SessionState } from "./session";
 
 export type SideView = "explorer" | "outline" | "academic";
 export type BottomTab = "problems" | "output" | "console" | "terminal" | "debug";
@@ -96,7 +96,6 @@ export interface WorkbenchState extends DocumentsState, SessionState {
   cursor: TextPosition;
   debugViews: DebugViews;
   recentItems: RecentItem[];
-  terminal: TerminalState;
   dialog: Dialog | null;
   paletteOpen: boolean;
   setLayout: (change: Partial<Layout>) => void;
@@ -129,7 +128,6 @@ export const useWorkbench = create<WorkbenchState>()(
       cursor: { line: 1, column: 1 },
       debugViews: emptyDebugViews,
       recentItems: [],
-      terminal: initialTerminal,
       dialog: null,
       paletteOpen: false,
       setLayout: (change) => set((state) => ({ layout: { ...state.layout, ...change } })),

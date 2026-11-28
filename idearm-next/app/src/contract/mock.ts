@@ -206,11 +206,26 @@ function remember(items: RecentItem[], opened: RecentItem): RecentItem[] {
   return all.filter((item) => ++count[item.kind] <= RECENT_LIMIT_PER_KIND);
 }
 
-// ---- Terminal: a stand-in shell that only echoes ----
+// ---- Terminal: a stand-in shell that echoes keystrokes as a pseudo-terminal does ----
 
 let nextTerminal = 1;
-const openTerminals = new Set<TerminalId>();
+/** The size and the unfinished line of each open terminal. */
+const openTerminals = new Map<TerminalId, { columns: number; rows: number; line: string }>();
 const PROMPT = "mock> ";
+
+/** What the stand-in shell answers to a finished line: `size` prints the terminal's size, `exit` ends it. */
+function runMockLine(terminal: TerminalId, line: string) {
+  const shell = openTerminals.get(terminal);
+  if (!shell) return;
+  if (line.trim() === "exit") {
+    openTerminals.delete(terminal);
+    emitTerminal(terminal, { type: "output", text: "\r\n" });
+    emitTerminal(terminal, { type: "exited", exitCode: 0 });
+    return;
+  }
+  const answer = line.trim() === "size" ? `${shell.columns}x${shell.rows}\r\n` : "";
+  emitTerminal(terminal, { type: "output", text: `\r\n${answer}${PROMPT}` });
+}
 
 // ---- Debug session: walks the instructions of the sample entry file ----
 
@@ -480,19 +495,40 @@ export const mockApi: Api = {
     return Promise.resolve();
   },
 
-  terminalStart: (workingDirectory) => {
+  terminalStart: (workingDirectory, columns, rows) => {
     const terminal = nextTerminal++;
-    openTerminals.add(terminal);
-    later(() => emitTerminal(terminal, { type: "started", shell: "mock", workingDirectory: workingDirectory ?? "~" }), 0);
-    later(() => emitTerminal(terminal, { type: "output", text: `Mock shell: it echoes what you type.\n${PROMPT}` }), 50);
+    openTerminals.set(terminal, { columns, rows, line: "" });
+    // As the real backend does, the first events leave before the caller learns the terminal's number.
+    emitTerminal(terminal, { type: "started", shell: "mock", workingDirectory: workingDirectory ?? "~" });
+    emitTerminal(terminal, { type: "output", text: `Mock shell: it echoes what you type.\r\n${PROMPT}` });
     return Promise.resolve(terminal);
   },
   terminalWrite: (terminal, text) => {
     if (!openTerminals.has(terminal)) return reject("terminal.closed", "The terminal is closed");
-    emitTerminal(terminal, { type: "output", text: `${text}${PROMPT}` });
+    for (const key of text) {
+      const shell = openTerminals.get(terminal);
+      if (!shell) break;
+      if (key === "\r") {
+        const line = shell.line;
+        shell.line = "";
+        runMockLine(terminal, line);
+      } else if (key === "\u007f") {
+        if (shell.line === "") continue;
+        shell.line = shell.line.slice(0, -1);
+        emitTerminal(terminal, { type: "output", text: "\b \b" });
+      } else if (key >= " ") {
+        shell.line += key;
+        emitTerminal(terminal, { type: "output", text: key });
+      }
+    }
     return Promise.resolve();
   },
-  terminalResize: () => Promise.resolve(),
+  terminalResize: (terminal, columns, rows) => {
+    const shell = openTerminals.get(terminal);
+    if (!shell) return reject("terminal.closed", "The terminal is closed");
+    Object.assign(shell, { columns, rows });
+    return Promise.resolve();
+  },
   terminalClose: (terminal) => {
     if (openTerminals.delete(terminal)) emitTerminal(terminal, { type: "exited", exitCode: null });
     return Promise.resolve();

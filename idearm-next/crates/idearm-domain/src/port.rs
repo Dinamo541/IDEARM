@@ -410,15 +410,31 @@ pub trait DocumentFiles: Send + Sync {
     fn write(&self, file: &Path, bytes: &[u8]) -> Result<(), CodedError>;
 }
 
+/// How many character cells a terminal shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TerminalSize {
+    pub columns: u16,
+    pub rows: u16,
+}
+
+impl TerminalSize {
+    pub fn new(columns: u16, rows: u16) -> Self {
+        // A terminal without cells cannot be drawn; a panel that is still hidden may report one.
+        Self { columns: columns.max(1), rows: rows.max(1) }
+    }
+}
+
 /// Launches interactive host terminal sessions.
 pub trait TerminalRunner: Send + Sync {
     /// The name of the shell a session runs, such as `powershell` or `bash`.
     fn shell_name(&self) -> String;
 
-    /// Starts a shell in `working_directory`; `output` receives its text as it is written.
+    /// Starts a shell in `working_directory`, in a pseudo-terminal of `size`; `output` receives what the
+    /// shell writes as it is written, escape sequences included.
     fn start_session(
         &self,
         working_directory: &Path,
+        size: TerminalSize,
         output: Box<dyn Fn(String) + Send + Sync>,
     ) -> Result<Box<dyn TerminalSession>, CodedError>;
 }
@@ -426,8 +442,12 @@ pub trait TerminalRunner: Send + Sync {
 /// An interactive host terminal session (PowerShell, CMD or bash). Dropping it
 /// terminates the shell.
 pub trait TerminalSession: Send {
-    /// Sends a line of text or a command into the terminal's standard input.
+    /// Types the text into the terminal exactly as given: keystrokes and control characters, with no line
+    /// end added.
     fn send_input(&self, input: &str);
+
+    /// Tells the pseudo-terminal how many cells the terminal shows now.
+    fn resize(&self, size: TerminalSize);
 
     /// Adds a listener for the terminal's output.
     fn on_output(&self, listener: Box<dyn Fn(String) + Send + Sync>);

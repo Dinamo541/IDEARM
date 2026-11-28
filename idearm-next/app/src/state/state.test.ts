@@ -7,10 +7,8 @@ import {
   applyBuildEvent,
   applyDebugEvent,
   applyRunEvent,
-  applyTerminalEvent,
   breakpointLines,
   initialSession,
-  initialTerminal,
   toggleBreakpoint,
 } from "./session";
 
@@ -167,16 +165,6 @@ describe("session events", () => {
     const running = { ...initialSession, task: { kind: "debug" as const, id: 9 } };
     const state = applyRunEvent(running, { task: 2, event: { type: "exited", exitInfo: exit(0, true) } });
     expect(state.task).toEqual({ kind: "debug", id: 9 });
-  });
-
-  it("shows the terminal session that started last and ignores what an older one reports", () => {
-    let state = applyTerminalEvent(initialTerminal, { terminal: 1, event: { type: "started", shell: "cmd", workingDirectory: "C:/work" } });
-    state = applyTerminalEvent(state, { terminal: 1, event: { type: "output", text: "old" } });
-    state = applyTerminalEvent(state, { terminal: 2, event: { type: "started", shell: "cmd", workingDirectory: "C:/work" } });
-    state = applyTerminalEvent(state, { terminal: 1, event: { type: "exited", exitCode: null } });
-    state = applyTerminalEvent(state, { terminal: 2, event: { type: "output", text: "C:\\work>" } });
-    expect(state).toEqual({ id: 2, shell: "cmd", output: "C:\\work>", running: true });
-    expect(applyTerminalEvent(state, { terminal: 2, event: { type: "exited", exitCode: 0 } }).running).toBe(false);
   });
 });
 

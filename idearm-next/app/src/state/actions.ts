@@ -27,7 +27,6 @@ import {
   applyBuildEvent,
   applyDebugEvent,
   applyRunEvent,
-  applyTerminalEvent,
   startingSession,
   toggleBreakpoint,
   type TaskKind,
@@ -461,44 +460,6 @@ export function showSources() {
   void center.showSources();
 }
 
-// ---- Terminal ----
-
-let terminalSize = { columns: 80, rows: 24 };
-let terminalStarting = false;
-
-/** Starts a shell in the project folder, closing the one that was running. */
-export async function startTerminal() {
-  if (terminalStarting) return;
-  terminalStarting = true;
-  const { terminal, project } = get();
-  try {
-    if (terminal.id !== null && terminal.running) await api.terminalClose(terminal.id).catch(() => undefined);
-    await api.terminalStart(project?.root ?? null, terminalSize.columns, terminalSize.rows);
-  } catch (error) {
-    setStatus("status.task.failed", errorMessage(error));
-  } finally {
-    terminalStarting = false;
-  }
-}
-
-export function writeTerminal(text: string) {
-  const { terminal } = get();
-  if (terminal.id === null || !terminal.running) return;
-  void api.terminalWrite(terminal.id, text).catch((error) => setStatus("status.task.failed", errorMessage(error)));
-}
-
-/** Tells the shell how many characters fit in the panel. */
-export function resizeTerminal(columns: number, rows: number) {
-  if (columns === terminalSize.columns && rows === terminalSize.rows) return;
-  terminalSize = { columns, rows };
-  const { terminal } = get();
-  if (terminal.id !== null && terminal.running) void api.terminalResize(terminal.id, columns, rows).catch(() => undefined);
-}
-
-export function clearTerminal() {
-  set((state) => ({ terminal: { ...state.terminal, output: "" } }));
-}
-
 /** Subscribes the store to the backend's events. Returns the function that unsubscribes. */
 export function connectBackendEvents(): () => void {
   const subscriptions = [
@@ -534,7 +495,6 @@ export function connectBackendEvents(): () => void {
         showBottomTab("problems");
       }
     }),
-    events.onTerminal((message) => set((state) => ({ terminal: applyTerminalEvent(state.terminal, message) }))),
   ];
   return () => subscriptions.forEach((subscription) => void subscription.then((unlisten) => unlisten(), () => undefined));
 }

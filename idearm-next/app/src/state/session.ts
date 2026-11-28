@@ -1,4 +1,4 @@
-// What the backend's build, run, debug and terminal events do to the workbench state, as pure reducers.
+// What the backend's build, run and debug events do to the workbench state, as pure reducers.
 import type { Breakpoint } from "../contract/generated/Breakpoint";
 import type { BuildEvent } from "../contract/generated/BuildEvent";
 import type { BuildResult } from "../contract/generated/BuildResult";
@@ -9,8 +9,6 @@ import type { RegisterState } from "../contract/generated/RegisterState";
 import type { RunEvent } from "../contract/generated/RunEvent";
 import type { TaskEvent } from "../contract/generated/TaskEvent";
 import type { TaskId } from "../contract/generated/TaskId";
-import type { TerminalId } from "../contract/generated/TerminalId";
-import type { TerminalMessage } from "../contract/generated/TerminalMessage";
 import type { MessageKey } from "../i18n";
 import { NO_REGISTER_CHANGES, registerChanges, type RegisterChanges } from "../panels/debugFormat";
 import { fileName, samePath } from "./documents";
@@ -246,28 +244,6 @@ function endedSession(session: ProgramSession | null, kind: ProgramSession["kind
 
 function exitStatus(exit: ExitInfo, stopped: MessageKey, finished: MessageKey): StatusMessage {
   return exit.wasStopped ? status(stopped) : status(finished, exit.exitCode);
-}
-
-export interface TerminalState {
-  /** The shell session shown; null before the first one starts. */
-  id: TerminalId | null;
-  shell: string;
-  output: string;
-  running: boolean;
-}
-
-export const initialTerminal: TerminalState = { id: null, shell: "", output: "", running: false };
-
-/** How much of the shell's output the panel keeps, in characters. */
-const TERMINAL_BUFFER = 200_000;
-
-/** A session that starts replaces the one shown; what an older session still reports is dropped. */
-export function applyTerminalEvent(state: TerminalState, { terminal, event }: TerminalMessage): TerminalState {
-  if (event.type === "started") return { id: terminal, shell: event.shell, output: "", running: true };
-  if (terminal !== state.id) return state;
-  return event.type === "output"
-    ? { ...state, output: (state.output + event.text).slice(-TERMINAL_BUFFER) }
-    : { ...state, running: false };
 }
 
 /** Adds a breakpoint on the line, or removes the one that is there. */

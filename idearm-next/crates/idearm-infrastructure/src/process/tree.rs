@@ -35,10 +35,24 @@ impl ProcessTree {
         }
     }
 
+    /// Owns a process that was not started through `Command`, such as the shell of a pseudo-terminal.
+    #[cfg(windows)]
+    pub(crate) fn owning(process: std::os::windows::io::RawHandle) -> io::Result<Self> {
+        let job = job::Job::create()?;
+        job.assign(process)?;
+        Ok(Self { job })
+    }
+
+    /// Terminates every process of the tree, however it was started.
+    #[cfg(windows)]
+    pub(crate) fn terminate_all(&self) {
+        self.job.terminate();
+    }
+
     /// Takes ownership of the started process. A command that already finished needs none.
     pub(crate) fn adopt(&self, child: &mut Child) -> io::Result<()> {
         #[cfg(windows)]
-        if let Err(failure) = self.job.assign(child)
+        if let Err(failure) = self.job.assign(std::os::windows::io::AsRawHandle::as_raw_handle(child))
             && matches!(child.try_wait(), Ok(None))
         {
             return Err(failure);
@@ -114,8 +128,7 @@ pub(crate) fn exit_code(status: ExitStatus) -> i32 {
 mod job {
     use std::ffi::c_void;
     use std::io;
-    use std::os::windows::io::AsRawHandle;
-    use std::process::Child;
+    use std::os::windows::io::RawHandle;
     use std::ptr;
 
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
@@ -159,9 +172,9 @@ mod job {
             Ok(job)
         }
 
-        pub(super) fn assign(&self, child: &Child) -> io::Result<()> {
+        pub(super) fn assign(&self, process: RawHandle) -> io::Result<()> {
             // SAFETY: both handles are open for as long as their owners live.
-            let assigned = unsafe { AssignProcessToJobObject(self.0, child.as_raw_handle() as HANDLE) };
+            let assigned = unsafe { AssignProcessToJobObject(self.0, process as HANDLE) };
             if assigned == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
         }
 

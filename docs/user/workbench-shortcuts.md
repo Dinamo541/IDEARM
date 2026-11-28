@@ -142,7 +142,7 @@ hand.
 | F11 | Done: the key toggles full screen outside a debug session and steps into during one; Run, Step Into only steps |
 | Ctrl+Alt+F11 | Done |
 | Esc to exit full screen | Not done yet: use F11 or Ctrl+Alt+F11 |
-| Ctrl+backtick | Shows the Debug Console today; the terminal takes this binding with roadmap package B |
+| Ctrl+backtick | Shows the Terminal panel and gives it the keyboard; pressed in the terminal, hides the panel. While a terminal has the keyboard, Ctrl with one letter goes to its shell, except Ctrl+B and Ctrl+J |
 | Alt+Space | Windows' own: the system menu opened in the spike of ADR-020; with the caret in the editor it is still in that ADR's hand check |
 | Win+Z, Win+Left / Win+Right, Win+Up / Win+Down | Windows' own; the window keeps the styles they need (ADR-020), not tried by hand yet |
 | Alt+F4 | Closes the window, but does not ask about unsaved files yet |
