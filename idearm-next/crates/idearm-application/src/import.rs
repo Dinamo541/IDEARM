@@ -10,7 +10,7 @@ use idearm_domain::model::{
 use idearm_domain::port::{GENERATED_MARKER, GENERATED_MARKER_CONTENT, ProjectRepository};
 
 use crate::create::{GITIGNORE, chosen, require_valid_name};
-use crate::paths;
+use crate::{classify, paths};
 
 /// Folders that hold tools, outputs or editor state, never the sources of the program.
 const IGNORED_DIRS: [&str; 12] = [
@@ -28,9 +28,8 @@ const IGNORED_DIRS: [&str; 12] = [
     "bin",
 ];
 
-const TASM_DIRECTIVES: [&str; 6] = ["IDEAL", "LOCALS", "QUIRKS", "P386", "P486", "P586"];
-const MASM_DIRECTIVES: [&str; 2] = ["INVOKE", "PROTO"];
-const MASM_OPTIONS: [&str; 4] = ["SCOPED", "CASEMAP", "DOTNAME", "NOKEYWORD"];
+/// The toolchains that build a DOS program, the preferred one first.
+const DOS_TOOLCHAINS: [&str; 2] = ["borland-tasm", "microsoft-masm"];
 const ENTRY_PROCEDURES: [&str; 3] = ["MAIN", "START", "INICIO"];
 
 /// What to import and the choices that override what the sources suggest. Blank values count as absent.
@@ -87,8 +86,8 @@ impl<'a> ImportProject<'a> {
         let mut modules: Vec<String> = sources.iter().filter(|file| *file != entry).map(relative).collect();
         modules.sort();
 
-        let toolchain = chosen(&request.preferred_toolchain).unwrap_or_else(|| infer_toolchain(&sources));
-        let version = if toolchain == "microsoft-masm" { ">=6.11" } else { ">=3.2" };
+        let toolchain = chosen(&request.preferred_toolchain).unwrap_or_else(|| classify::dialect_of(&sources, &DOS_TOOLCHAINS));
+        let version = classify::default_version(toolchain);
         let name = match chosen(&request.project_name) {
             Some(name) => require_valid_name(name)?,
             None => sanitized_name(&root),
@@ -149,24 +148,6 @@ fn entry_point(sources: &[PathBuf]) -> Option<&PathBuf> {
     sources.iter().find(named_main).or_else(|| sources.iter().find(declares_start)).or(sources.first())
 }
 
-/// TASM unless the sources use more directives only MASM has.
-fn infer_toolchain(sources: &[PathBuf]) -> &'static str {
-    let (mut tasm, mut masm) = (0, 0);
-    for content in sources.iter().filter_map(|file| paths::read_source(file).ok()) {
-        let words = words(&content);
-        if words.iter().any(|word| TASM_DIRECTIVES.contains(&word.text.as_str())) {
-            tasm += 1;
-        }
-        let masm_option = |pair: &[Word]| {
-            pair[0].text == "OPTION" && pair[1].spaced && MASM_OPTIONS.contains(&pair[1].text.as_str())
-        };
-        if words.iter().any(|word| MASM_DIRECTIVES.contains(&word.text.as_str())) || words.windows(2).any(masm_option) {
-            masm += 1;
-        }
-    }
-    if masm > tasm { "microsoft-masm" } else { "borland-tasm" }
-}
-
 /// One identifier of a source, in upper case.
 struct Word {
     text: String,
@@ -199,7 +180,7 @@ fn words(content: &str) -> Vec<Word> {
     words
 }
 
-fn sanitized_name(root: &Path) -> String {
+pub(crate) fn sanitized_name(root: &Path) -> String {
     let folder = root.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let cleaned: String =
         folder.chars().map(|c| if c.is_ascii_alphanumeric() || "_.-".contains(c) { c } else { '_' }).collect();

@@ -5,6 +5,7 @@
 
 mod breakpoints;
 mod build;
+mod classify;
 mod clean;
 mod compatibility;
 mod create;
@@ -14,6 +15,7 @@ pub mod editor;
 mod entry_selection;
 mod fresh_build;
 mod glob;
+mod implicit_project;
 mod import;
 mod include_resolver;
 pub mod knowledge;
@@ -31,12 +33,14 @@ mod testing;
 
 pub use breakpoints::ManageBreakpoints;
 pub use build::{BuildEvent, BuildProject, BuildResult};
+pub use classify::{Candidate, Classification, Confidence, Reason, SourceClassifier};
 pub use clean::CleanProject;
 pub use compatibility::compatibility_context;
 pub use create::{CreateProject, ProjectOptions};
 pub use debug_project::{DebugProject, DebugResult};
 pub use documents::ManageDocuments;
 pub use entry_selection::{builds_only_the_entry, choose_entry};
+pub use implicit_project::{ImplicitProject, ImplicitProjects, PreparedProject};
 pub use import::{ImportProject, ImportRequest};
 pub use lint_project::LintProject;
 pub use package::PackageProject;

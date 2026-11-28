@@ -21,8 +21,8 @@ use crate::diagnostic::Diagnostic;
 use crate::dist::DistResult;
 use crate::execution::{EnvCapability, ExecutionSession, ExitInfo, IsolationLevel, LaunchSpec, SessionState};
 use crate::model::{
-    DistConfiguration, HostKind, Project, RecentItem, ResolvedToolchain, TargetProfile, TargetSupport,
-    ToolInstallation,
+    DistConfiguration, HostKind, ImplicitChoice, Project, RecentItem, ResolvedToolchain, TargetProfile,
+    TargetSupport, ToolInstallation,
 };
 
 pub trait AssemblerAdapter: Send + Sync {
@@ -183,6 +183,13 @@ pub trait BreakpointStore: Send + Sync {
 pub trait RecentItemsStore: Send + Sync {
     fn load(&self) -> io::Result<Vec<RecentItem>>;
     fn save(&self, items: &[RecentItem]) -> io::Result<()>;
+}
+
+/// Persistence of the choices remembered for folders that hold no project description. They live with the
+/// settings of the user, never in the folder they describe.
+pub trait ImplicitChoiceStore: Send + Sync {
+    fn load(&self) -> io::Result<Vec<ImplicitChoice>>;
+    fn save(&self, choices: &[ImplicitChoice]) -> io::Result<()>;
 }
 
 /// Creates standalone, portable distributions of assembled projects.

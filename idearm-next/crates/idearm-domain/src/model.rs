@@ -158,6 +158,30 @@ impl RecentItem {
     }
 }
 
+/// How the loose sources of a folder are built when the folder has no project description: what the
+/// user answered when the sources alone did not say. One per folder (ADR-019).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImplicitChoice {
+    folder: PathBuf,
+    pub toolchain: String,
+    pub target_profile: String,
+}
+
+impl ImplicitChoice {
+    /// The folder is made absolute and normalized, so two spellings of one place are equal.
+    pub fn new(folder: impl AsRef<Path>, toolchain: impl Into<String>, target_profile: impl Into<String>) -> Self {
+        Self {
+            folder: absolute_normalized(folder.as_ref()),
+            toolchain: toolchain.into(),
+            target_profile: target_profile.into(),
+        }
+    }
+
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedToolchain {
     pub provider_id: String,
