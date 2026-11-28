@@ -164,9 +164,28 @@ slice and leftovers (2026-11-20 to 2026-11-27), is in [`docs/history/plan-histor
 
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 2 are
-done, except the items of phase 1 that wait for the push. Phase 3 is merged except package B, and has no
+done, except the items of phase 1 that wait for the push. Phase 3 is merged, package B
+included; its packages A, C, D and E have no
 §7 entry yet. On 2026-11-28 the roadmap was restructured: phase 4 catches up, phase 5 is the owner's check,
 phases 6 to 8 finish the migration.
+
+### Roadmap phase 4, package B merged — 2026-11-28 (Claude)
+
+- Merged as `07355ec`: the integrated terminal. A pseudo-terminal (`portable-pty`, ConPTY on Windows) behind
+  the `TerminalRunner` port, with size at start and resize; xterm.js in tabs, started in the project folder;
+  `` Ctrl+` `` now toggles the Terminal instead of the Debug Console. ADR-018 stays Proposed until the
+  owner's check.
+- A read-only review ran first and found no blocker. Its seven minor findings are fixed in `c3e1ab4`: an
+  early `exited` was lost, the event subscription raced with a second terminal, `` Ctrl+` `` did nothing
+  with no tab left, choosing the active tab did not focus it, `terminal_start` and `terminal_close` blocked
+  the window thread, an unused `Default`, and two crates missing from ADR-018.
+- Left as found, both stated in the review: on Unix `kill(-pgid)` does not reach background jobs (the
+  `cfg(unix)` code has never been compiled, phase 7), and a start folder that does not exist is ignored
+  silently.
+- Checks after the merge: `cargo test --workspace -q` 1181 passed, 0 failed, 17 ignored; `pnpm build`;
+  `pnpm test` 208 passed; `mvn -q compile`.
+- The worktree `agent-abe46736a46927aa3` and its branch are removed. `git worktree remove` failed with
+  "Filename too long", so the folder was deleted with a long-path prefix and `git worktree prune`.
 
 ### Roadmap phase 3, package 3.0 — 2026-11-27 (Claude)
 
@@ -199,36 +218,6 @@ now an item of roadmap phase 3:
    highlighted. Package E.
 5. The bottom Terminal shows "Stopped" and accepts no input, and neither does the console. Package 3.0
    registers the command; package B makes it a real terminal.
-
-### Roadmap phase 2, documentation reorganization — 2026-11-27 (Claude)
-
-- Docs live in `docs/user/`, `docs/dev/`, `docs/product/` and `docs/history/`; the 16 moves are pure renames.
-  `PLAN.md` went from 1,509 lines to an entry point; its older entries, §9 and §11 are verbatim in
-  `docs/history/plan-history.md`, and §8 is `docs/dev/verified-facts.md`.
-- From the old §9 the roadmap gained a phase 4 item (four known limits of the Java product) and open
-  decisions 7 and 8.
-- Checks, all passing: `node scripts/check-doc-links.cjs` (205 local links, 0 missing), `mvn -q compile`,
-  `cargo test --workspace -q`, `pnpm build`, `pnpm test` (53 tests).
-- Differs from the roadmap: the link check reads only files git tracks, because the ignored `scratch/`
-  folder holds old copies of `PLAN.md`. Plain-text mentions of moved files inside
-  `docs/academic-assistant/` were left as written; only link targets changed there.
-- Open: `idearm-next/README.md` still says the DOS packager is missing and that only `app_info` answers.
-
-### Roadmap phase 1, repository housekeeping — 2026-11-27 (Claude)
-
-Shortened; the full entry is in the history file.
-
-- Worktrees: `.claude/worktrees/` is empty and `git worktree list` shows only the repository. The
-  worktrees of waves 1 and 2 and their merged branches are gone.
-- Decision 1: `Develop` is deleted locally and on `origin`. Its only unmerged commit, `d53989d` (the VS Code
-  2026 look of the Java editing view), is kept under the tag `archive/develop-vscode-2026-look` and serves
-  as a reference for phase 3, package D.
-- Decision 2: the uncommitted cold-start fix of the Java visual smoke was committed (`0959dcb`) and tagged
-  `archive/java-visual-smoke-fixture`. It is not merged. Both tags are on `origin`, signed and annotated.
-- Differs from the roadmap: `feature/midnight-dark-theme` is merged into `feature/rust-react-migration` but
-  not into `origin/main`, so its remote branch was kept until the feature branch is pushed; the local one is
-  deleted. The push and the draft pull request wait for the owner's `gh auth login`.
-- Checks: none of the code changed in this phase, so no test ran.
 
 ## 8. Verified facts
 

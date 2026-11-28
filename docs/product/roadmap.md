@@ -64,15 +64,15 @@ writes the briefs, merges the results and runs the checks. It writes little code
 
 ## Where we are (2026-11-28)
 
-Phases 0 to 2 are done. Phase 3 built the four pillars: every package is merged except B, which is finished
-on its branch. What none of them has had yet is the owner's hand check. The full text and ticks of phases 0
-to 3 are in [`docs/history/roadmap-to-phase-3.md`](../history/roadmap-to-phase-3.md).
+Phases 0 to 2 are done. Phase 3 built the four pillars: every package is merged, B since
+phase 4. What none of them has had yet is the owner's hand check. The full text and ticks of phases 0 to 3
+are in [`docs/history/roadmap-to-phase-3.md`](../history/roadmap-to-phase-3.md).
 
 | Package | Code | Proof so far | Waiting for |
 |---|---|---|---|
 | 3.0 Commands | Merged (`34344f8`) | Tests; review before the merge | Nothing |
 | A. Academic Center | Merged (`f9853a8`) | Tests | Audit of its boxes, owner's check |
-| B. Terminal | On branch `worktree-agent-abe46736a46927aa3`, not merged | ADR-018 spike, automatic (Proposed) | Review and merge, owner's check |
+| B. Terminal | Merged (`07355ec`) | ADR-018 spike, automatic (Proposed); review before the merge | Owner's check |
 | C. One-click Run | Merged (`6e203f5`), ADR-019 accepted | Tests | Owner's six checks |
 | D. VS Code-like editor | Merged (`9a23a5e`) | ADR-020 and ADR-021, automatic part (Proposed) | IDEARM screenshots, owner's check and approval |
 | E. Debugger parity | Merged (`5f05593`) | Tests, the DX test included | Owner's check of the registers |
@@ -89,7 +89,7 @@ draft pull request, and deleting `origin/feature/midnight-dark-theme` after it.
 Bring the branch to a state anyone can pick up: everything merged, everything recorded, and the owner's
 check ready to run. No new features.
 
-- [ ] Package B: a read-only review of its branch against its brief, `vision.md` pillar 2 and `CLAUDE.md`.
+- [x] Package B: a read-only review of its branch against its brief, `vision.md` pillar 2 and `CLAUDE.md`.
       Fix what it finds, merge, run every check, then remove the worktree `agent-abe46736a46927aa3` and its
       branch.
 - [ ] Audit what phase 3 left unticked. For each item, name the commit and the test that prove it, or say

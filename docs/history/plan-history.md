@@ -9,6 +9,20 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 2, documentation reorganization — 2026-11-27 (Claude)
+
+- Docs live in `docs/user/`, `docs/dev/`, `docs/product/` and `docs/history/`; the 16 moves are pure renames.
+  `PLAN.md` went from 1,509 lines to an entry point; its older entries, §9 and §11 are verbatim in
+  `docs/history/plan-history.md`, and §8 is `docs/dev/verified-facts.md`.
+- From the old §9 the roadmap gained a phase 4 item (four known limits of the Java product) and open
+  decisions 7 and 8.
+- Checks, all passing: `node scripts/check-doc-links.cjs` (205 local links, 0 missing), `mvn -q compile`,
+  `cargo test --workspace -q`, `pnpm build`, `pnpm test` (53 tests).
+- Differs from the roadmap: the link check reads only files git tracks, because the ignored `scratch/`
+  folder holds old copies of `PLAN.md`. Plain-text mentions of moved files inside
+  `docs/academic-assistant/` were left as written; only link targets changed there.
+- Open: `idearm-next/README.md` still says the DOS packager is missing and that only `app_info` answers.
+
 ### Roadmap phase 1, repository housekeeping — 2026-11-27 (Claude)
 
 - Worktrees: `.claude/worktrees/` is empty and `git worktree list` shows only the repository. The ten
