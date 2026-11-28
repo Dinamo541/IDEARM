@@ -1,51 +1,54 @@
 # idearm-next
 
-The Rust and React rewrite of IDEARM (ADR-017). The Java modules in the repository root remain the shipped
-product and the reference for behaviour until this reaches parity.
+The Rust and React rewrite of IDEARM, decided in
+[ADR-017](../docs/adr/ADR-017-rust-and-react-rewrite.md): a Tauri 2 shell, a React and TypeScript frontend
+with the Monaco editor, and the logic in Rust crates. The Java modules in the repository root remain the
+shipped product and the reference for behaviour until this reaches parity.
 
-## Layout
+What the product must be is in [`docs/product/vision.md`](../docs/product/vision.md), and the order of the
+work in [`docs/product/roadmap.md`](../docs/product/roadmap.md).
 
-```
-idearm-next/
-├── Cargo.toml                 workspace; every folder under crates/ joins automatically
-├── crates/
-│   ├── idearm-contract/       wire types, command names and event channels shared with the frontend
-│   ├── idearm-domain/         domain model, rules and ports; no I/O
-│   ├── idearm-language/       lexer, parser, symbol index, instruction catalog, linter, knowledge base
-│   ├── idearm-application/    use cases: build, run, debug, clean, create, import, package, editor, knowledge
-│   ├── idearm-infrastructure/ adapters: persistence, workspace, tool registry, processes, terminal, GDB
-│   ├── idearm-toolchain-dos/  TASM and MASM through DOSBox, with Turbo Debugger and CodeView
-│   ├── idearm-toolchain-nasm/ NASM with the GNU linker
-│   ├── idearm-emu8086/        8086 emulator, loaders, DOS/BIOS services, source map, debug session
-│   └── idearm-cli/            the headless `idearm` binary; `src/composition.rs` wires every provider
-└── app/
-    ├── src/                   React and TypeScript frontend
-    │   └── contract/          api.ts (typed commands and events) and generated/ (from idearm-contract)
-    └── src-tauri/             Tauri shell: registers the commands and maps domain types to wire types
-```
+## What the app does today
 
-Every Java module except `idearm-app` has its crate, and the Tauri shell serves every command of the
-contract.
+- **Workbench.** A frameless window with an integrated title bar
+  ([ADR-020](../docs/adr/ADR-020-frameless-window-and-integrated-title-bar.md)) and a VS Code-like layout
+  ([ADR-021](../docs/adr/ADR-021-vs-code-look.md)): explorer, outline, editor tabs, breadcrumbs, command
+  palette, bottom panel and status bar (`app/src/workbench/`, `app/src/panels/`).
+- **Editor.** Monaco with an assembly language definition, completion, hover, document symbols and
+  diagnostics shown as markers (`app/src/editor/`).
+- **Build and one-click Run.** Run (`Ctrl+F5`), Debug (`F5`) and Build (`F7`) act on the active file. A file
+  opened on its own runs as an implicit project
+  ([ADR-019](../docs/adr/ADR-019-implicit-projects.md)); when IDEARM cannot classify it, it asks how to
+  build it (`app/src/run/`).
+- **Debugger.** Breakpoints, stepping, pause and continue, with views for registers and flags, memory, the stack, the
+  call stack and the disassembly; registers that changed are highlighted (`app/src/panels/DebugPanel.tsx`,
+  `DebugViews.tsx`).
+- **Integrated terminal.** A real shell on a pseudo-terminal (`portable-pty`: ConPTY on Windows), drawn by
+  xterm.js ([ADR-018](../docs/adr/ADR-018-pseudo-terminal-and-xterm.md); `app/src/terminal/`).
+- **Academic Center.** Search and browsing of the knowledge base, with the reference works behind each
+  entry (`app/src/academic/`).
+- **Themes and languages.** Dark, light and Midnight themes (`app/src/styles/tokens.css`), and every UI
+  text in English and Spanish (`app/src/i18n/`).
+- **Command line.** The headless `idearm` binary in `crates/idearm-cli/`.
 
-## Commands
+## What is proven and what is not
 
-Run from `idearm-next/` unless noted.
+The automatic checks pass: the Rust tests, `pnpm build` and `pnpm test`. The roadmap's "Where we are" table
+has the latest counts.
 
-- Test one crate: `cargo test -q -p <crate>`
-- Tests that need local tools (TASM, MASM, NASM, DOSBox, gcc, GDB): add `-- --ignored`
-- Run the command line: `cargo run -q -p idearm-cli -- --help`
-- Regenerate the TypeScript contract: `cargo test -q -p idearm-contract`
-- Type-check and build the frontend: `pnpm build` (in `app/`)
-- Test the frontend: `pnpm test` (in `app/`)
-- Try the workbench in a browser against the mock backend: `pnpm dev` (in `app/`)
-- Run the app: `pnpm tauri dev` (in `app/`)
-- Build the executable without an installer: `pnpm tauri build --debug --no-bundle` (in `app/`)
+No one has checked the app by hand yet. ADR-018, ADR-020 and ADR-021 are still **Proposed**: only the
+automatic part of their proofs passed. They become accepted once the owner runs
+[`docs/dev/hand-check.md`](../docs/dev/hand-check.md) and its steps pass (roadmap phase 5).
 
-## Rules
+## What is not there yet
 
-- Domain crates have no I/O, no Tauri and no dependency on `idearm-contract`.
-- The frontend reaches the backend only through `app/src/contract/api.ts`.
-- Never edit `app/src/contract/generated/`. Change the Rust type and regenerate.
-- A crate declares its own dependencies; only what several crates share goes in the workspace table.
-- A crate is done when the Java tests of the module it replaces are ported and pass.
-- Every UI string exists in English and Spanish.
+See the [roadmap](../docs/product/roadmap.md), phases 5 to 8: the owner's check and its fixes, parity with
+the Java product, CI with packaging and Linux, and the move of this folder to the repository root as 3.0.0.
+
+## Where things are
+
+- [`docs/dev/architecture.md`](../docs/dev/architecture.md): the crates, the layers, the contract between
+  the frontend and the backend, the Tauri shell, and the rules that go with them.
+- [`docs/dev/build.md`](../docs/dev/build.md): the commands to test, build and run.
+- [`docs/dev/verified-facts.md`](../docs/dev/verified-facts.md): facts already proven.
+- [`docs/adr/`](../docs/adr/): the decisions.
