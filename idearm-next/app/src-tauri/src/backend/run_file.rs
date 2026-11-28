@@ -371,7 +371,7 @@ mod tests {
 
     #[test]
     fn an_answer_is_kept_in_the_settings_and_the_mirror_is_only_rewritten_when_something_changed() {
-        let desk = Desk::new().with(&[(samples().join("ambiguous/UNSURE.ASM"), "UNSURE.ASM")]);
+        let desk = Desk::new().with(&[(samples().join("nasm-ambiguous/UNSURE.ASM"), "UNSURE.ASM")]);
         let file = desk.file("UNSURE.ASM");
 
         let RunTarget::Implicit { chosen, candidates, .. } = desk.backend().describe_run_target(&file).unwrap() else {
@@ -517,7 +517,7 @@ mod tests {
     fn the_nasm_samples_run_as_windows_programs() {
         let desk = Desk::new().with(&[
             (samples().join("nasm64/hello64.asm"), "hello64.asm"),
-            (samples().join("ambiguous/UNSURE.ASM"), "UNSURE.ASM"),
+            (samples().join("nasm-ambiguous/UNSURE.ASM"), "UNSURE.ASM"),
         ]);
         let backend = desk.backend();
 
