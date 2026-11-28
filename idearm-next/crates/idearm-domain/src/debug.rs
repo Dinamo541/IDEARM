@@ -231,6 +231,15 @@ fn lookup(extended: &[(String, u64)], name: &str) -> Option<u64> {
     extended.iter().find(|(known, _)| known == name).map(|(_, value)| *value)
 }
 
+/// How a debug session addresses the memory of its program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MemoryAddressing {
+    /// `segment:offset`, as a 16-bit real-mode program does.
+    Segmented,
+    /// One flat address, as a 32/64-bit program does.
+    Flat,
+}
+
 /// A block of memory read from the debuggee.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryView {

@@ -10,7 +10,9 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use common::{breakpoint, machine, main_asm, program, write_code};
-use idearm_domain::debug::{Breakpoint, DebugCapability, DebugEvent, DebugLaunchSpec, RegisterState};
+use idearm_domain::debug::{
+    Breakpoint, DebugCapability, DebugEvent, DebugLaunchSpec, MemoryAddressing, RegisterState,
+};
 use idearm_domain::diagnostic::Severity;
 use idearm_domain::execution::{ExitInfo, SessionState};
 use idearm_domain::model::{HostKind, ToolInstallation, target_profiles};
@@ -108,8 +110,84 @@ fn initial_pause_and_step_into() {
     let (line, registers) = events.wait_for_pause(1);
     assert_eq!(line, 2);
     assert_eq!((registers.ax, registers.ip), (0x1234, 0x0003));
-    assert!(matches!(events.all()[1], DebugEvent::Resumed), "{:?}", events.all());
+    assert_eq!(kinds(&events.all()), ["paused", "paused"], "a step into reports no Resumed");
     assert_eq!(session.registers(), registers, "the session reads the machine the event described");
+}
+
+/// What each event is, without what it carries.
+fn kinds(events: &[DebugEvent]) -> Vec<&'static str> {
+    events
+        .iter()
+        .map(|event| match event {
+            DebugEvent::Paused { .. } => "paused",
+            DebugEvent::Resumed => "resumed",
+            DebugEvent::Exited(_) => "exited",
+            _ => "other",
+        })
+        .collect()
+}
+
+/// `Resumed` announces a program that runs freely. A command that executes one instruction
+/// pauses again at once and reports none, as in the Java session.
+#[test]
+fn resumed_is_reported_only_by_the_commands_that_run_freely() {
+    let mut cpu = machine();
+    // 0000: MOV AX, 1 / 0003: CALL 000A / 0006: NOP / 0007: CALL 000A / 000A: MOV BX, 2 / 000D: RET
+    // After the second CALL returns to 000A the procedure's code runs once more as plain code,
+    // and its RET, with nothing to return to, is where Resume is left to go.
+    write_code(&mut cpu, &[0xB8, 0x01, 0x00, 0xE8, 0x04, 0x00, 0x90, 0xE8, 0x00, 0x00, 0xBB, 0x02, 0x00, 0xC3]);
+    let (session, events) = session(cpu, SourceMap::new(), &[]);
+    let after = |command: &dyn Fn(), ip: u16| {
+        let from = events.count();
+        command();
+        let stop = events.wait_for(from, |event| match event {
+            DebugEvent::Paused { registers, .. } => Some(registers.ip),
+            _ => None,
+        });
+        assert_eq!(stop, ip);
+        kinds(&events.all()[from..])
+    };
+
+    assert_eq!(after(&|| session.step_into(), 0x0003), ["paused"]);
+    // A Step Over of a CALL runs the procedure.
+    assert_eq!(after(&|| session.step_over(), 0x0006), ["resumed", "paused"]);
+    // A Step Over of one instruction is a step.
+    assert_eq!(after(&|| session.step_over(), 0x0007), ["paused"]);
+    assert_eq!(after(&|| session.step_into(), 0x000A), ["paused"]);
+    // The procedure returns to 000A, the instruction after the second CALL.
+    assert_eq!(after(&|| session.step_out(), 0x000A), ["resumed", "paused"]);
+
+    let from = events.count();
+    session.resume();
+    session.stop();
+    session.wait_exit(PATIENCE).expect("the session ended").expect("the emulator did not break");
+    assert_eq!(kinds(&events.all()[from..])[0], "resumed");
+}
+
+#[test]
+fn a_variable_is_read_through_ds_as_a_byte_or_a_word() {
+    let mut cpu = machine();
+    write_code(&mut cpu, &[0x90]);
+    cpu.memory.write8(0x2000, 0x0000, 0x48);
+    cpu.memory.write8(0x2000, 0x0015, 0x34);
+    cpu.memory.write8(0x2000, 0x0016, 0x12);
+    let mut map = main_asm(&[(9, 0x0000)]);
+    map.add_data_mapping("MAIN.ASM", 3, 0x0000);
+    map.add_data_mapping("MAIN.ASM", 4, 0x0015);
+    let (session, _) = session(cpu, map, &[]);
+
+    assert_eq!(session.evaluate_variable("MAIN.ASM", 3, 1), Some(0x48));
+    assert_eq!(session.evaluate_variable("src/main.asm", 4, 2), Some(0x1234));
+    assert_eq!(session.evaluate_variable("MAIN.ASM", 4, 1), Some(0x34));
+    assert_eq!(session.evaluate_variable("MAIN.ASM", 9, 2), None, "a code line holds no variable");
+    assert_eq!(session.evaluate_variable("OTHER.ASM", 3, 1), None);
+    assert_eq!(session.evaluate_variable("MAIN.ASM", 4, 4), None, "only bytes and words are read");
+}
+
+#[test]
+fn the_emulator_addresses_memory_as_segment_and_offset() {
+    let (session, _) = session(machine(), SourceMap::new(), &[]);
+    assert_eq!(session.memory_addressing(), MemoryAddressing::Segmented);
 }
 
 #[test]
