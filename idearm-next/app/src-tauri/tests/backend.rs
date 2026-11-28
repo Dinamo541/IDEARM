@@ -233,15 +233,16 @@ fn recent_items_are_kept_in_the_settings_folder_of_the_user() {
 }
 
 #[test]
-fn every_file_the_editor_opens_becomes_a_recent_item() {
+fn a_file_the_user_opens_becomes_a_recent_item_and_a_file_that_is_only_read_does_not() {
     let sandbox = Sandbox::new();
     let backend = sandbox.backend();
     let root = sandbox.project();
     fs::write(sandbox.0.join("loose.asm"), "; loose\n").unwrap();
 
-    backend.read_file(Some(&root), "src/main.asm".into()).unwrap();
-    backend.read_file(None, wire::path(&sandbox.0.join("loose.asm"))).unwrap();
-    assert!(backend.read_file(Some(&root), "src/missing.asm".into()).is_err());
+    backend.read_file(Some(&root), "idearm.toml".into()).unwrap();
+    assert_eq!(backend.list_recent_items().unwrap(), []);
+    backend.remember_opened_file(Some(&root), "src/main.asm").unwrap();
+    backend.remember_opened_file(None, &wire::path(&sandbox.0.join("loose.asm"))).unwrap();
 
     let recent = backend.list_recent_items().unwrap();
     let names: Vec<&str> = recent.iter().map(|item| item.name.as_str()).collect();

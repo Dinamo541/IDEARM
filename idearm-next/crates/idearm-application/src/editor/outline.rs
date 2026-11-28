@@ -117,6 +117,18 @@ end main
     }
 
     #[test]
+    fn a_procedure_without_endp_ends_at_the_last_line() {
+        let ends = |code: &str| {
+            let items = outline(code);
+            let main = items.iter().find(|item| item.name == "main").expect("main is in the outline");
+            (main.line, main.end_line)
+        };
+        assert_eq!(ends(".code\nmain proc\n    nop\n    ret"), (2, 4));
+        // After a final line break the last line is the empty one, as an editor counts it.
+        assert_eq!(ends(".code\nmain proc\n    nop\n    ret\n"), (2, 5));
+    }
+
+    #[test]
     fn a_blank_source_has_no_outline() {
         assert_eq!(outline(" \n"), []);
     }

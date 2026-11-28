@@ -1,6 +1,7 @@
 //! Opening a project, reading and writing its files, and the recent items.
 
 use std::path::Path;
+use std::sync::Mutex;
 
 use idearm_application::recent_items::ManageRecentItems;
 use idearm_application::{ManageDocuments, ManageProjectFiles};
@@ -10,6 +11,9 @@ use idearm_domain::model;
 use idearm_domain::port::ProjectRepository;
 
 use super::{Backend, wire};
+
+/// One change of the recent items at a time: each one reads the list, changes it and writes it back.
+static RECENT_ITEMS: Mutex<()> = Mutex::new(());
 
 impl Backend {
     pub fn open_project(&self, root: String) -> Result<ProjectSummary, CommandError> {
@@ -42,14 +46,11 @@ impl Backend {
             .collect())
     }
 
-    /// Opens a file in the editor. `path` is relative to the project, or absolute when there is none; it never
-    /// leaves the project.
+    /// `path` is relative to the project, or absolute when there is none; it never leaves the project.
     pub fn read_file(&self, project_root: Option<&str>, path: String) -> Result<FileContent, CommandError> {
         let decoded = ManageDocuments::new(&self.services.documents)
             .read(project_root.map(Path::new), &path)
             .map_err(wire::error)?;
-        // Every file the editor opens is a recent item. A history that cannot be written does not stop it.
-        let _ = self.recent_items().add_file(project_root.map(Path::new), &path);
         Ok(FileContent { path, text: decoded.text, encoding: decoded.format.charset.display_name().into() })
     }
 
@@ -79,7 +80,19 @@ impl Backend {
     /// Returns the list after the change.
     pub fn add_recent_item(&self, kind: RecentKind, path: &str) -> Result<Vec<RecentItem>, CommandError> {
         let opened = model::RecentItem::new(wire::recent_kind(kind), path);
+        let _one_at_a_time = RECENT_ITEMS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let items = self.recent_items().add(opened).map_err(|cause| recent_failure("recent.save.failed", cause))?;
+        Ok(items.iter().map(wire::recent_item).collect())
+    }
+
+    /// Remembers a file the user opened in the editor; `path` is as in [`Self::read_file`]. Reading a file
+    /// for any other reason does not make it a recent item. Returns the list after the change.
+    pub fn remember_opened_file(&self, project_root: Option<&str>, path: &str) -> Result<Vec<RecentItem>, CommandError> {
+        let _one_at_a_time = RECENT_ITEMS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let items = self
+            .recent_items()
+            .add_file(project_root.map(Path::new), path)
+            .map_err(|cause| recent_failure("recent.save.failed", cause))?;
         Ok(items.iter().map(wire::recent_item).collect())
     }
 

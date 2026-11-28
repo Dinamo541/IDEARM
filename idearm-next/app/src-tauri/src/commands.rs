@@ -242,6 +242,11 @@ pub fn add_recent_item(backend: Shared<'_>, kind: RecentKind, path: String) -> A
 }
 
 #[tauri::command]
+pub fn remember_opened_file(backend: Shared<'_>, project_root: Option<String>, path: String) -> Answer<Vec<RecentItem>> {
+    backend.remember_opened_file(project_root.as_deref(), &path)
+}
+
+#[tauri::command]
 pub fn clear_recent_items(backend: Shared<'_>) -> Answer<()> {
     backend.clear_recent_items()
 }

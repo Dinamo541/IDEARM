@@ -62,6 +62,7 @@ pub fn run() {
             commands::knowledge_entry,
             commands::list_recent_items,
             commands::add_recent_item,
+            commands::remember_opened_file,
             commands::clear_recent_items,
             commands::terminal_start,
             commands::terminal_write,
