@@ -8,9 +8,10 @@ use std::sync::Arc;
 use idearm_contract::events::{self, TaskEvent};
 use idearm_contract::{
     AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, DebugCapability, Diagnostic, DisasmLine,
-    DocumentRef, FileContent, FileEntry, HoverInfo, KnowledgeEntry, KnowledgeSearchResult, Location, MemoryAddress,
-    MemoryAddressing, MemoryView, OutlineItem, ProjectSummary, RecentItem, RecentKind, RegisterState, RunChoice, RunTarget,
-    StackFrame, TaskId, TerminalId, TextPosition,
+    DocumentRef, FileContent, FileEntry, HoverInfo, KnowledgeCatalog, KnowledgeEntry, KnowledgeFilter,
+    KnowledgeSearchResult, Location, MemoryAddress, MemoryAddressing, MemoryView, OutlineItem, ProjectSummary,
+    RecentItem, RecentKind, ReferenceWork, RegisterState, RunChoice, RunTarget, StackFrame, TaskId, TerminalId,
+    TextPosition,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -280,13 +281,29 @@ pub fn search_knowledge(
     query: String,
     limit: usize,
     locale: String,
+    filter: Option<KnowledgeFilter>,
 ) -> Vec<KnowledgeSearchResult> {
-    backend.search_knowledge(&query, limit, &locale)
+    backend.search_knowledge(&query, limit, &locale, filter.as_ref())
 }
 
 #[tauri::command(async)]
-pub fn knowledge_entry(backend: Shared<'_>, reference: String, locale: String) -> Option<KnowledgeEntry> {
-    backend.knowledge_entry(&reference, &locale)
+pub fn knowledge_entry(
+    backend: Shared<'_>,
+    reference: String,
+    locale: String,
+    filter: Option<KnowledgeFilter>,
+) -> Option<KnowledgeEntry> {
+    backend.knowledge_entry(&reference, &locale, filter.as_ref())
+}
+
+#[tauri::command(async)]
+pub fn browse_knowledge(backend: Shared<'_>, kind: String, filter: KnowledgeFilter, locale: String) -> KnowledgeCatalog {
+    backend.browse_knowledge(&kind, &filter, &locale)
+}
+
+#[tauri::command(async)]
+pub fn knowledge_sources(backend: Shared<'_>) -> Vec<ReferenceWork> {
+    backend.knowledge_sources()
 }
 
 // ---------------------------------------------------------------- recent items
@@ -299,6 +316,11 @@ pub fn list_recent_items(backend: Shared<'_>) -> Answer<Vec<RecentItem>> {
 #[tauri::command]
 pub fn add_recent_item(backend: Shared<'_>, kind: RecentKind, path: String) -> Answer<Vec<RecentItem>> {
     backend.add_recent_item(kind, &path)
+}
+
+#[tauri::command]
+pub fn remember_opened_file(backend: Shared<'_>, project_root: Option<String>, path: String) -> Answer<Vec<RecentItem>> {
+    backend.remember_opened_file(project_root.as_deref(), &path)
 }
 
 #[tauri::command]
@@ -335,4 +357,12 @@ pub fn terminal_resize(backend: Shared<'_>, terminal: TerminalId, columns: u16, 
 #[tauri::command]
 pub fn terminal_close(backend: Shared<'_>, terminal: TerminalId) {
     backend.terminal_close(terminal);
+}
+
+// ---------------------------------------------------------------- window
+
+/// Where the page draws its maximize button: its rectangle inside the window, in physical pixels.
+#[tauri::command]
+pub fn set_maximize_button_bounds(x: i32, y: i32, width: i32, height: i32) {
+    crate::window_chrome::place_maximize_button(x, y, width, height);
 }

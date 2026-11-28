@@ -19,7 +19,7 @@ export function OutlinePanel({ items, onSelect }: OutlinePanelProps) {
   const renderItems = (list: OutlineItem[], depth: number) =>
     list.map((item) => (
       <li key={`${item.line}:${item.name}`}>
-        <button className="tree-row" style={{ paddingLeft: 12 + depth * 14 }} onClick={() => onSelect(item)}>
+        <button className="tree-row" style={{ paddingLeft: 12 + depth * 8 }} onClick={() => onSelect(item)}>
           <span className={`badge kind-${item.kind.toLowerCase()}`}>{badge(item.kind)}</span>
           <span className="tree-label mono">{item.name}</span>
           <span className="tree-detail">{t("status.caret", item.line, item.column)}</span>

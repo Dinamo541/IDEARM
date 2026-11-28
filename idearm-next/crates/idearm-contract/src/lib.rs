@@ -88,6 +88,8 @@ pub struct ProjectSummary {
     /// Target profile id, such as `dos-exe-16`.
     pub target_profile: String,
     pub cpu: String,
+    /// The width of the code the target profile assembles: 16, 32 or 64; 0 for a profile IDEARM does not know.
+    pub code_mode: u32,
     /// Toolchain id, such as `borland-tasm`.
     pub toolchain: String,
     /// Project-relative path of the entry source.
@@ -221,6 +223,8 @@ pub struct OutlineItem {
     pub kind: String,
     pub line: u32,
     pub column: u32,
+    /// The last line of the symbol: a procedure's `ENDP`, a classical segment's `ENDS`; otherwise its own line.
+    pub end_line: u32,
     pub children: Vec<OutlineItem>,
 }
 
@@ -461,21 +465,85 @@ pub struct KnowledgeSearchResult {
     pub id: String,
     pub title: String,
     pub subtitle: String,
-    /// Entity kind, such as `instruction`, `directive` or `concept`.
+    /// A code the UI titles after the subtitle, such as `vectorStatus.DOS_KERNEL`, `topic.MEMORY` or
+    /// `level.BASIC`: what places the entry in its layer when the knowledge base has no text for it.
+    pub subtitle_code: Option<String>,
+    /// Entity kind: `instruction`, `register`, `syntax`, `service`, `exception`, `concept` or `path`.
     pub kind: String,
     pub summary: String,
     pub score: i32,
 }
 
-/// A titled part of an Academic Center entry, such as its syntax, its flags or an example.
+/// What narrows the lists of the Academic Center. The architecture, the CPU, the dialect and the backend apply
+/// to every list. Each of the three filterable layers keeps a filter of its own, which narrows the list of that
+/// layer and not the search. A text in the search box replaces the lists by the search results.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnowledgeFilter {
+    /// The text of the search box.
+    pub query: String,
+    /// 16, 32 or 64; 0 for every architecture.
+    pub bitness: u32,
+    /// The CPU the instructions listed must run on, such as `8086`, `80386` or `x86-64`; none for every CPU.
+    pub cpu: Option<String>,
+    /// `MASM`, `TASM` or `NASM`; `COMMON` for every dialect.
+    pub dialect: String,
+    /// The execution backend, such as `emu8086`: what the knowledge base says it cannot run is not listed.
+    pub backend: Option<String>,
+    /// The category of the instructions listed, such as `ARITHMETIC`.
+    pub category: Option<String>,
+    /// The group of the registers listed, such as `G3_SEGMENT`.
+    pub register_group: Option<String>,
+    /// The class of the syntax items listed, such as `DIRECTIVE`.
+    pub syntax_class: Option<String>,
+}
+
+/// A value the filter of a layer can take, with its name in the language the command asked for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnowledgeFacet {
+    pub value: String,
+    pub label: String,
+}
+
+/// A layer of the knowledge base under a filter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnowledgeCatalog {
+    pub items: Vec<KnowledgeSearchResult>,
+    /// The values of the filter of the layer; empty for a layer that has none.
+    pub facets: Vec<KnowledgeFacet>,
+    /// How many entries the layer has without any filter.
+    pub total: u32,
+}
+
+/// A piece of an Academic Center entry. `tag` says how to show it: `text`, `code`, `row`, `flag`, `form`,
+/// `operand`, `implicit`, `exercise`, `solution` or `caveat`; for a badge of the entry it names the fact
+/// instead, such as `category` or `bitness`. The texts come in the language the command asked for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnowledgeItem {
+    pub tag: String,
+    pub label: String,
+    pub text: String,
+    /// A code for the UI to read, never a text to show.
+    pub value: String,
+    /// The id of the entry the item opens.
+    pub link: Option<String>,
+    pub items: Vec<KnowledgeItem>,
+}
+
+/// A part of an Academic Center entry. The UI titles it by its kind, such as `syntax`, `flags` or `example`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct KnowledgeSection {
-    pub title: String,
-    pub text: String,
-    /// The text is Assembly source or a table to show in a fixed-width face.
-    pub code: bool,
+    pub kind: String,
+    pub items: Vec<KnowledgeItem>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -486,6 +554,31 @@ pub struct KnowledgeLink {
     pub title: String,
 }
 
+/// A source an entry cites. Nothing here is made up: what the citation and the reference list do not say is
+/// empty.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnowledgeSource {
+    /// The citation as the corpus writes it.
+    pub citation: String,
+    /// The key of the work in the list of [`commands::KNOWLEDGE_SOURCES`].
+    pub work_key: String,
+    /// The author, title and edition of the work, when the reference list records them; empty otherwise.
+    pub work: String,
+    /// How far the reference list says the work was consulted, as in [`ReferenceWork`]; absent when it does not
+    /// describe the work.
+    pub status: Option<String>,
+    /// Whether the link between the citation and the work is inferred from the identifier of the source,
+    /// because the reference list does not state it. The UI says so.
+    pub inferred: bool,
+    pub section: Option<String>,
+    /// The printed page, when the citation gives one.
+    pub page: Option<String>,
+    /// What the citation names inside the section when it is not a page, such as a mnemonic.
+    pub detail: Option<String>,
+}
+
 /// An Academic Center entry, in the language the command asked for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -493,12 +586,52 @@ pub struct KnowledgeLink {
 pub struct KnowledgeEntry {
     pub id: String,
     pub title: String,
-    pub subtitle: String,
-    /// Entity kind, such as `instruction`, `directive` or `concept`.
+    /// Entity kind, as in [`KnowledgeSearchResult`].
     pub kind: String,
     pub summary: String,
+    /// Facts shown next to the title.
+    pub badges: Vec<KnowledgeItem>,
     pub sections: Vec<KnowledgeSection>,
     pub related: Vec<KnowledgeLink>,
+    pub sources: Vec<KnowledgeSource>,
+    /// Whether the Academic Center shows this entry under the filter the command was given: in the list of its
+    /// layer, or in the search results when the filter has a text. When it does not, the UI resets its filters
+    /// so the entry is visible in its layer; true when no filter was given.
+    pub shown_by_filter: bool,
+}
+
+/// A reference work of the knowledge base, for the Sources page. A work the reference list of the project
+/// describes carries its data; a work only the corpus names carries the citations that name it. An empty field
+/// is a datum neither of them gives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReferenceWork {
+    /// The identifier the corpus cites the work by, its title, or the text it is cited by.
+    pub key: String,
+    /// The section of annex G of the academic assistant documents that describes the work.
+    pub annex_section: Option<String>,
+    pub author: String,
+    pub title: String,
+    /// The title of the original work, for a translation.
+    pub original_title: String,
+    pub edition: String,
+    /// The extent of the copy consulted and how its pages map to the printed ones.
+    pub pages: String,
+    pub url: String,
+    pub revision: String,
+    /// What the reference list says apart about this record, such as which copy it is.
+    pub note: String,
+    /// How far the work was consulted: `consulted`, `reserved`, `located`, `pending`, `unreadable` or
+    /// `outside`. Absent for a work only the corpus names.
+    pub status: Option<String>,
+    /// Whether the citations listed are linked to this work by inference from the identifier of the source,
+    /// because the reference list does not state the link. The UI says so.
+    pub inferred: bool,
+    /// The distinct citations of the corpus that belong to the work.
+    pub citations: Vec<String>,
+    /// How many times entries of the corpus cite the work.
+    pub citation_count: u32,
 }
 
 // ---------------------------------------------------------------- recent items

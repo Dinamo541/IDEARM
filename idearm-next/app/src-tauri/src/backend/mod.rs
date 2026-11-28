@@ -7,6 +7,7 @@
 
 pub mod composition;
 mod editor;
+mod knowledge;
 mod project;
 mod run_file;
 mod tasks;

@@ -1,0 +1,200 @@
+// The workbench's own pieces, without a browser: components that only translate are called as functions and
+// their element trees searched and clicked; the ones that read the store are rendered to markup.
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { OutlineItem } from "../contract/generated/OutlineItem";
+import type { DebugEvent } from "../contract/generated/DebugEvent";
+import type { OpenDocument } from "../state/documents";
+import type { DebugPhase } from "../state/session";
+
+vi.mock("../i18n", async (original) => {
+  const actual = await original<typeof import("../i18n")>();
+  const useT = (): typeof actual.translate extends (locale: never, ...rest: infer Rest) => string ? (...rest: Rest) => string : never =>
+    (key, ...args) => actual.translate("en", key, ...args);
+  return { ...actual, useT };
+});
+
+// The editor's models load Monaco, which needs a browser.
+vi.mock("../editor/models", () => ({ disposeModel: vi.fn(), documentText: vi.fn(() => null) }));
+
+const { api } = await import("../contract/api");
+const { useWorkbench } = await import("../state/store");
+const { Breadcrumbs, pathCrumbs, symbolsAt } = await import("./Breadcrumbs");
+const { TABS, visibleTabs } = await import("./BottomPanel");
+const { Welcome } = await import("./Welcome");
+const { EditorTabs, fullPath } = await import("./EditorTabs");
+const { StatusBar, statusBarClass } = await import("./StatusBar");
+const { applyDebugEvent } = await import("../state/session");
+const { CommandCenter, WINDOW_CONTROLS, WindowControls } = await import("./TitleBar");
+
+type Props = Record<string, unknown> & { children?: ReactNode };
+
+/** Every element of a tree, components that use no hooks unfolded. */
+function elements(node: ReactNode): ReactElement<Props>[] {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!isValidElement<Props>(node)) return [];
+  if (typeof node.type === "function") return elements((node.type as (props: Props) => ReactNode)(node.props));
+  return [node, ...elements(node.props.children)];
+}
+
+const withClass = (tree: ReactNode, name: string) =>
+  elements(tree).filter((element) => String(element.props.className ?? "").split(" ").includes(name));
+
+const click = (element: ReactElement<Props>) =>
+  (element.props.onClick as (event: unknown) => void)({ stopPropagation: () => undefined });
+
+const document = (name: string, changes: Partial<OpenDocument> = {}): OpenDocument => ({
+  key: `C:\\course\\hello|src/${name}`,
+  projectRoot: "C:\\course\\hello",
+  path: `src/${name}`,
+  name,
+  encoding: "utf-8",
+  untitled: false,
+  savedText: "",
+  dirty: false,
+  ...changes,
+});
+
+const item = (name: string, kind: string, line: number, endLine = line): OutlineItem => ({ name, kind, line, column: 1, endLine, children: [] });
+
+const HELLO = [item("STACK", "segment", 4), item("DATA", "segment", 6), item("CODE", "segment", 9), item("main", "procedure", 10, 18)];
+
+beforeEach(() => {
+  useWorkbench.setState({ paletteOpen: false, debugPhase: "idle", documents: [], activeKey: null });
+});
+
+describe("editor tabs", () => {
+  const saved = document("main.asm");
+  const edited = document("macros.inc", { dirty: true });
+  const render = (onSelect = vi.fn(), onClose = vi.fn()) =>
+    EditorTabs({ documents: [saved, edited], activeKey: saved.key, onSelect, onClose });
+
+  it("mark the active file and show a dot only on a document with unsaved changes", () => {
+    const tabs = withClass(render(), "editor-tab");
+    expect(tabs.map((tab) => tab.props.className)).toEqual(["editor-tab active", "editor-tab"]);
+    expect(withClass(render(), "tab-close").map((close) => close.props.className)).toEqual(["tab-close", "tab-close dirty"]);
+  });
+
+  it("name the full path in the tooltip, and the unsaved changes with it", () => {
+    const [first, second] = withClass(render(), "editor-tab");
+    expect(first.props.title).toBe("C:\\course\\hello\\src\\main.asm");
+    expect(second.props.title).toBe("C:\\course\\hello\\src\\macros.inc\nUnsaved changes");
+    expect(fullPath({ projectRoot: null, path: "/home/ana/loose.asm", untitled: false })).toBe("/home/ana/loose.asm");
+    expect(fullPath({ projectRoot: "/home/ana/hello", path: "src/main.asm", untitled: false })).toBe("/home/ana/hello/src/main.asm");
+  });
+
+  it("select on a click and close from the close button without selecting", () => {
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    const tree = render(onSelect, onClose);
+    click(withClass(tree, "editor-tab")[1]);
+    expect(onSelect).toHaveBeenCalledWith(edited.key);
+    click(withClass(tree, "tab-close")[1]);
+    expect(onClose).toHaveBeenCalledWith(edited.key);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("breadcrumbs", () => {
+  const names = (items: OutlineItem[], line: number) => symbolsAt(items, line).map((symbol) => symbol.name);
+
+  it("follow the caret: a simplified segment runs until the next one, a procedure until its ENDP", () => {
+    expect(names(HELLO, 2)).toEqual([]);
+    expect(names(HELLO, 7)).toEqual(["DATA"]);
+    expect(names(HELLO, 9)).toEqual(["CODE"]);
+    expect(names(HELLO, 10)).toEqual(["CODE", "main"]);
+    expect(names(HELLO, 18)).toEqual(["CODE", "main"]);
+    expect(names(HELLO, 19)).toEqual(["CODE"]);
+  });
+
+  it("end a classical segment at its ENDS", () => {
+    const items = [item("CSEG", "segment", 3, 20), item("start", "procedure", 5, 10)];
+    expect(names(items, 7)).toEqual(["CSEG", "start"]);
+    expect(names(items, 12)).toEqual(["CSEG"]);
+    expect(names(items, 22)).toEqual([]);
+  });
+
+  it("read folder, file, segment, procedure", () => {
+    const crumbs = (line: number) =>
+      withClass(Breadcrumbs({ document: document("main.asm"), outline: HELLO, line, onJump: vi.fn() }), "breadcrumb").map((crumb) =>
+        [crumb.props.children].flat().filter((child) => typeof child === "string").join(""),
+      );
+    expect(crumbs(12)).toEqual(["src", "main.asm", "CODE", "main"]);
+    expect(crumbs(7)).toEqual(["src", "main.asm", "DATA"]);
+    expect(pathCrumbs({ projectRoot: null, path: "C:\\course\\loose\\one.asm" })).toEqual(["loose", "one.asm"]);
+  });
+
+  it("jump to the symbol that is clicked", () => {
+    const onJump = vi.fn();
+    const symbols = withClass(Breadcrumbs({ document: document("main.asm"), outline: HELLO, line: 12, onJump }), "symbol");
+    click(symbols[1]);
+    expect(onJump).toHaveBeenCalledWith(HELLO[3]);
+  });
+});
+
+describe("title bar", () => {
+  it("opens the command palette from the Command Center", () => {
+    const [center] = withClass(CommandCenter({ label: "hello" }), "command-center");
+    expect(center.props["aria-label"]).toBe("Search commands");
+    expect(useWorkbench.getState().paletteOpen).toBe(false);
+    click(center);
+    expect(useWorkbench.getState().paletteOpen).toBe(true);
+  });
+
+  it("asks the window to minimize, maximize and close from its own buttons", () => {
+    const minimize = vi.spyOn(api, "windowMinimize").mockResolvedValue();
+    const maximize = vi.spyOn(api, "windowToggleMaximize").mockResolvedValue();
+    const close = vi.spyOn(api, "windowClose").mockResolvedValue();
+    const controls = withClass(WindowControls({ maximized: false }), "window-control");
+    expect(controls.map((control) => control.props["aria-label"])).toEqual(["Minimize", "Maximize", "Close"]);
+
+    click(controls[0]);
+    expect([minimize, maximize, close].map((spy) => spy.mock.calls.length)).toEqual([1, 0, 0]);
+    click(controls[1]);
+    click(controls[2]);
+    expect([minimize, maximize, close].map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(Object.keys(WINDOW_CONTROLS)).toEqual(["minimize", "maximize", "close"]);
+  });
+
+  it("offers to restore a maximized window, and shows the hover the shell reports", () => {
+    const [, restore] = withClass(WindowControls({ maximized: true, maximizeHovered: true }), "window-control");
+    expect(restore.props["aria-label"]).toBe("Restore Down");
+    expect(restore.props.className).toContain(" hover");
+  });
+});
+
+describe("status bar", () => {
+  it("changes colour while a debug session is live", () => {
+    expect(renderToStaticMarkup(<StatusBar />)).toContain('<footer class="status-bar">');
+    expect(["idle", "running", "paused"].map((phase) => statusBarClass(phase as DebugPhase))).toEqual([
+      "status-bar",
+      "status-bar debugging",
+      "status-bar debugging",
+    ]);
+    // A debug session that starts is what moves the phase.
+    const started = applyDebugEvent(useWorkbench.getState(), { task: 1, event: { type: "started", projectRoot: "hello" } as DebugEvent });
+    expect(statusBarClass(started.debugPhase)).toBe("status-bar debugging");
+  });
+
+  it("leaves a place for the status of the Run session", () => {
+    expect(renderToStaticMarkup(<StatusBar />)).toContain('class="status-session"');
+  });
+});
+
+describe("bottom panel", () => {
+  it("has the tabs Problems, Build Log, Debug Console and Terminal", () => {
+    const labels = (active: Parameters<typeof visibleTabs>[0], debugging: boolean) => visibleTabs(active, debugging).map((tab) => tab.label);
+    expect(labels("problems", false)).toEqual(["panel.problems.title", "panel.build.title", "panel.console.title", "panel.terminal.title"]);
+    expect(labels("terminal", true)).toHaveLength(TABS.length);
+    expect(labels("debug", false)).toContain("panel.debug.title");
+  });
+});
+
+describe("welcome page", () => {
+  it("wraps its content in the block that scrolls from the logo down", () => {
+    const markup = renderToStaticMarkup(<Welcome />);
+    expect(markup).toMatch(/^<div class="welcome"><div class="welcome-content"><img class="welcome-logo"/);
+  });
+});

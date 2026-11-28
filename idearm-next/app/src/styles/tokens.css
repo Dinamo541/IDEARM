@@ -1,32 +1,15 @@
 /*
- * Design tokens. The values are the `-wb-*` and `-color-*` tokens of the JavaFX workbench.css: the dark
- * "Midnight" palette is the default and `[data-theme="light"]` repeats the brand hues on cool white.
- * Inter and JetBrains Mono are bundled under the SIL OFL 1.1; their license files sit beside the fonts.
+ * Design tokens (ADR-021). The first block holds what no theme changes: fonts, brand hues and the sizes
+ * measured from VS Code at 100 % scaling. Then one block per theme, each defining the same colour tokens
+ * (tokens.test.ts fails when a theme misses one):
+ *
+ *   dark      the default, close to VS Code's Dark Modern
+ *   light     close to VS Code's Light Modern
+ *   midnight  IDEARM's own deep blue-black
+ *
+ * The three keep IDEARM's accent. JetBrains Mono is bundled under the SIL OFL 1.1; its license file sits
+ * beside the font.
  */
-@font-face {
-  font-family: "Inter";
-  font-weight: 400;
-  font-display: block;
-  src: url("../assets/fonts/Inter-Regular.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Inter";
-  font-weight: 500;
-  font-display: block;
-  src: url("../assets/fonts/Inter-Medium.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Inter";
-  font-weight: 600;
-  font-display: block;
-  src: url("../assets/fonts/Inter-SemiBold.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Inter";
-  font-weight: 700;
-  font-display: block;
-  src: url("../assets/fonts/Inter-Bold.ttf") format("truetype");
-}
 @font-face {
   font-family: "JetBrains Mono";
   font-weight: 400;
@@ -48,17 +31,196 @@
 }
 
 :root {
-  --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-code: "JetBrains Mono", Consolas, monospace;
+  /* Segoe UI on Windows, the system font elsewhere. */
+  --font-ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  --font-size-ui: 13px;
+  --font-size-small: 12px;
+  --font-size-code: 14px;
 
   --brand-cyan: #52d6ef;
   --brand-blue: #3976f6;
   --brand-mint: #79efd2;
   --brand-gradient: linear-gradient(to right, #52d6ef 0%, #3976f6 100%);
 
-  --rail: #07090d;
+  /* Sizes, in CSS pixels. */
+  --size-title-bar: 35px;
+  --size-window-button: 46px;
+  --size-command-center: 22px;
+  --size-activity-bar: 42px;
+  --size-activity-item: 44px;
+  --size-side-title: 35px;
+  --size-section-header: 22px;
+  --size-tree-row: 22px;
+  --size-tab: 32px;
+  --size-breadcrumbs: 22px;
+  --size-panel-header: 32px;
+  --size-status-bar: 32px;
+  --size-gap: 4px;
+  --size-icon: 16px;
+  --radius-card: 8px;
+  --radius-control: 4px;
+}
+
+:root,
+:root[data-theme="dark"] {
+  --shell: #1f1f1f;
+  --rail: #181818;
+  --sidebar: #181818;
+  --editor: #1f1f1f;
+  --panel: #181818;
+  --raised: #252526;
+  --input: #313131;
+  --hover: #2a2d2e;
+  --pressed: #37373d;
+  --selection: #37373d;
+  --selection-muted: #2a2d2e;
+  --strong: #ffffff;
+  --border-strong: #454545;
+  --shadow: rgba(0, 0, 0, 0.5);
+  --overlay-dim: rgba(0, 0, 0, 0.3);
+  --menu-focus: #2f62d0;
+  --menu-focus-fg: #ffffff;
+  --focus-border: #3976f6;
+
+  --title-bar: #1f1f1f;
+  --title-bar-fg: #cccccc;
+  --title-bar-inactive-fg: #7d7d7d;
+  --command-center: #262626;
+  --command-center-border: #373737;
+  --window-close-hover: #e81123;
+  --window-close-hover-fg: #ffffff;
+
+  --activity-fg: #868686;
+  --activity-active-fg: #d7d7d7;
+  --activity-active: #363636;
+
+  --tab-strip: #2b2b2b;
+  --tab-fg: #9d9d9d;
+  --tab-active: #1f1f1f;
+  --tab-active-fg: #ffffff;
+  --tab-accent: #3976f6;
+  --sash-hover: #3976f6;
+  --scrollbar: rgba(121, 121, 121, 0.4);
+  --scrollbar-hover: rgba(100, 100, 100, 0.7);
+
+  --status: #1f1f1f;
+  --status-fg: #cccccc;
+  --status-hover: rgba(255, 255, 255, 0.12);
+  --status-debug: #c8641e;
+  --status-debug-fg: #ffffff;
+
+  --token-keyword: #569cd6;
+  --token-register: #4ec9b0;
+  --token-directive: #c586c0;
+  --token-number: #b5cea8;
+  --token-label: #dcdcaa;
+  --icon-folder: #dcb67a;
+  --icon-assembly: #52c6ff;
+
+  --fg: #cccccc;
+  --fg-muted: #9d9d9d;
+  --fg-subtle: #6e7681;
+  --border: #2b2b2b;
+  --border-muted: #2b2b2b;
+  --button-fg: #ffffff;
+  --accent-emphasis: #3976f6;
+  --accent-fg: #6cb6ff;
+  --accent-muted: #264780;
+  --accent-subtle: #1b2a44;
+  --success-fg: #89d185;
+  --success-subtle: #1e3320;
+  --warning-fg: #cca700;
+  --warning-muted: #5c4b00;
+  --warning-subtle: #332b00;
+  --danger-fg: #f48771;
+  --danger-emphasis: #e5484d;
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --shell: #f8f8f8;
+  --rail: #f8f8f8;
+  --sidebar: #f8f8f8;
+  --editor: #ffffff;
+  --panel: #f8f8f8;
+  --raised: #ffffff;
+  --input: #ffffff;
+  --hover: #f2f2f2;
+  --pressed: #e4e6f1;
+  --selection: #e4e6f1;
+  --selection-muted: #f2f2f2;
+  --strong: #1f1f1f;
+  --border-strong: #cecece;
+  --shadow: rgba(0, 0, 0, 0.16);
+  --overlay-dim: rgba(0, 0, 0, 0.12);
+  --menu-focus: #2f6fed;
+  --menu-focus-fg: #ffffff;
+  --focus-border: #2f6fed;
+
+  --title-bar: #f8f8f8;
+  --title-bar-fg: #1e1e1e;
+  --title-bar-inactive-fg: #8b949e;
+  --command-center: #f0f0f0;
+  --command-center-border: #d4d4d4;
+  --window-close-hover: #e81123;
+  --window-close-hover-fg: #ffffff;
+
+  --activity-fg: #616161;
+  --activity-active-fg: #1f1f1f;
+  --activity-active: #e4e4e4;
+
+  --tab-strip: #e5e5e5;
+  --tab-fg: #616161;
+  --tab-active: #ffffff;
+  --tab-active-fg: #1f1f1f;
+  --tab-accent: #2f6fed;
+  --sash-hover: #2f6fed;
+  --scrollbar: rgba(100, 100, 100, 0.4);
+  --scrollbar-hover: rgba(100, 100, 100, 0.7);
+
+  --status: #f8f8f8;
+  --status-fg: #3b3b3b;
+  --status-hover: rgba(0, 0, 0, 0.08);
+  --status-debug: #d9731f;
+  --status-debug-fg: #ffffff;
+
+  --token-keyword: #1d5fd6;
+  --token-register: #0b7f72;
+  --token-directive: #8a3fd1;
+  --token-number: #c2511b;
+  --token-label: #9a5f00;
+  --icon-folder: #c08a1e;
+  --icon-assembly: #1f7ae0;
+
+  --fg: #3b3b3b;
+  --fg-muted: #616161;
+  --fg-subtle: #8b949e;
+  --border: #e5e5e5;
+  --border-muted: #e5e5e5;
+  --button-fg: #ffffff;
+  --accent-emphasis: #2f6fed;
+  --accent-fg: #1d5fd6;
+  --accent-muted: #b7cefb;
+  --accent-subtle: #e3ecfe;
+  --success-fg: #17803d;
+  --success-subtle: #e3f6ea;
+  --warning-fg: #9a6200;
+  --warning-muted: #f2d496;
+  --warning-subtle: #fdf3dc;
+  --danger-fg: #c8283a;
+  --danger-emphasis: #dc3545;
+
+  color-scheme: light;
+}
+
+:root[data-theme="midnight"] {
+  --shell: #07090d;
+  --rail: #0b0e14;
   --sidebar: #0b0e14;
   --editor: #0e1219;
+  --panel: #0b0e14;
   --raised: #141a23;
   --input: #11161e;
   --hover: #18202b;
@@ -68,11 +230,35 @@
   --strong: #f4f7fc;
   --border-strong: #2a3444;
   --shadow: rgba(0, 0, 0, 0.65);
+  --overlay-dim: rgba(0, 0, 0, 0.3);
   --menu-focus: #1d3a5f;
   --menu-focus-fg: #f4f7fc;
+  --focus-border: #3976f6;
+
+  --title-bar: #07090d;
+  --title-bar-fg: #d4d9e1;
+  --title-bar-inactive-fg: #5c687b;
+  --command-center: #11161e;
+  --command-center-border: #1f2733;
+  --window-close-hover: #e81123;
+  --window-close-hover-fg: #ffffff;
+
+  --activity-fg: #5c687b;
+  --activity-active-fg: #6cb6ff;
+  --activity-active: #121f33;
+
+  --tab-strip: #141a23;
+  --tab-fg: #8590a2;
+  --tab-active: #0e1219;
+  --tab-active-fg: #f4f7fc;
+  --tab-accent: #3976f6;
+  --sash-hover: #3976f6;
+  --scrollbar: rgba(42, 52, 68, 0.8);
+  --scrollbar-hover: #5c687b;
 
   --status: #07090d;
   --status-fg: #8590a2;
+  --status-hover: rgba(255, 255, 255, 0.1);
   --status-debug: #c8641e;
   --status-debug-fg: #ffffff;
 
@@ -89,6 +275,7 @@
   --fg-subtle: #5c687b;
   --border: #1f2733;
   --border-muted: #161c26;
+  --button-fg: #ffffff;
   --accent-emphasis: #3976f6;
   --accent-fg: #6cb6ff;
   --accent-muted: #1f3d6b;
@@ -102,53 +289,4 @@
   --danger-emphasis: #ec4a5a;
 
   color-scheme: dark;
-}
-
-:root[data-theme="light"] {
-  --rail: #edf0f5;
-  --sidebar: #f5f7fa;
-  --editor: #ffffff;
-  --raised: #ffffff;
-  --input: #ffffff;
-  --hover: #e8edf4;
-  --pressed: #dce3ee;
-  --selection: #d6e5fd;
-  --selection-muted: #e6eefc;
-  --strong: #0b1220;
-  --border-strong: #b9c3d3;
-  --shadow: rgba(23, 35, 60, 0.18);
-  --menu-focus: #2f6fed;
-  --menu-focus-fg: #ffffff;
-
-  --status: #edf0f5;
-  --status-fg: #576275;
-  --status-debug: #d9731f;
-  --status-debug-fg: #ffffff;
-
-  --token-keyword: #1d5fd6;
-  --token-register: #0b7f72;
-  --token-directive: #8a3fd1;
-  --token-number: #c2511b;
-  --token-label: #9a5f00;
-  --icon-folder: #c08a1e;
-  --icon-assembly: #1f7ae0;
-
-  --fg: #1e2633;
-  --fg-muted: #576275;
-  --fg-subtle: #8a94a6;
-  --border: #d3dae5;
-  --border-muted: #e4e8ef;
-  --accent-emphasis: #2f6fed;
-  --accent-fg: #1d5fd6;
-  --accent-muted: #b7cefb;
-  --accent-subtle: #e3ecfe;
-  --success-fg: #17803d;
-  --success-subtle: #e3f6ea;
-  --warning-fg: #9a6200;
-  --warning-muted: #f2d496;
-  --warning-subtle: #fdf3dc;
-  --danger-fg: #c8283a;
-  --danger-emphasis: #dc3545;
-
-  color-scheme: light;
 }

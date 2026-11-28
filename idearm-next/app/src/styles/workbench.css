@@ -1,4 +1,7 @@
-/* The workbench shell. Colours come only from the tokens in tokens.css, so both themes share these rules. */
+/*
+ * The workbench shell (ADR-021). Every colour is a token of tokens.css, so the three themes share these
+ * rules; the sizes are the ones measured from VS Code at 100 % scaling.
+ */
 *,
 *::before,
 *::after {
@@ -14,10 +17,9 @@ body,
 }
 
 body {
-  background: var(--editor);
+  background: var(--shell);
   color: var(--fg);
-  font: 13px/1.4 var(--font-ui);
-  -webkit-font-smoothing: antialiased;
+  font: var(--font-size-ui) / 1.4 var(--font-ui);
   user-select: none;
 }
 
@@ -43,8 +45,9 @@ button:disabled {
   outline: none;
 }
 
+/* The focus border: visible on whatever the keyboard reaches. */
 :focus-visible {
-  outline: 1px solid var(--accent-emphasis);
+  outline: 1px solid var(--focus-border);
   outline-offset: -1px;
 }
 
@@ -58,6 +61,10 @@ kbd {
   font: 11px var(--font-ui);
   color: var(--fg-subtle);
   white-space: nowrap;
+}
+
+svg {
+  flex: none;
 }
 
 .mono {
@@ -75,24 +82,31 @@ kbd {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 5px;
-  border: 2px solid transparent;
-  background-clip: content-box;
+  background: var(--scrollbar);
 }
 
-/* ---- Frame ---- */
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-hover);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ---- Frame: the title bar, then the cards over the shell colour, then the status bar ---- */
 
 .workbench {
   display: flex;
   flex-direction: column;
   height: 100%;
+  background: var(--shell);
 }
 
 .workbench-body {
   display: flex;
   flex: 1;
   min-height: 0;
+  padding: 0 var(--size-gap);
 }
 
 .workbench-center {
@@ -100,6 +114,36 @@ kbd {
   flex-direction: column;
   flex: 1;
   min-width: 0;
+}
+
+/* A flat surface with a 1 px border; the areas of the workbench are cards a gap apart. */
+.card {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.card > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.side-card {
+  flex: none;
+  background: var(--sidebar);
+}
+
+.side-card > .activity-bar,
+.side-card > .pane {
+  flex: none;
+}
+
+.editor-card {
+  flex: 1;
 }
 
 .pane {
@@ -115,35 +159,39 @@ kbd {
   min-height: 0;
 }
 
-.splitter {
+/* The sash between two areas is the gap itself; it lights up when it can be dragged. */
+.splitter,
+.gap {
   flex: none;
-  background: var(--border-muted);
   position: relative;
   z-index: 5;
   touch-action: none;
 }
 
+.splitter.vertical,
+.gap {
+  width: var(--size-gap);
+}
+
 .splitter.vertical {
-  width: 1px;
   cursor: col-resize;
 }
 
 .splitter.horizontal {
-  height: 1px;
+  height: var(--size-gap);
   cursor: row-resize;
 }
 
-/* A wider invisible grip around the hairline. */
 .splitter::after {
   content: "";
   position: absolute;
-  inset: -3px;
+  inset: 0;
+  transition: background 0.1s ease-out 0.25s;
 }
 
-.splitter:hover,
-.splitter:active {
-  background: var(--accent-emphasis);
-  box-shadow: 0 0 0 1px var(--accent-emphasis);
+.splitter:hover::after,
+.splitter:active::after {
+  background: var(--sash-hover);
 }
 
 /* ---- Controls ---- */
@@ -152,11 +200,11 @@ kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  border-radius: 7px;
-  color: var(--fg-muted);
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border-radius: var(--radius-control);
+  color: var(--fg);
 }
 
 .icon-button:hover:not(:disabled) {
@@ -184,11 +232,10 @@ kbd {
 }
 
 .button {
-  padding: 6px 14px;
+  padding: 4px 14px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: var(--raised);
-  font-weight: 500;
 }
 
 .button:hover:not(:disabled) {
@@ -198,7 +245,7 @@ kbd {
 .button.accent {
   background: var(--accent-emphasis);
   border-color: var(--accent-emphasis);
-  color: #ffffff;
+  color: var(--button-fg);
 }
 
 .button.accent:hover:not(:disabled) {
@@ -206,15 +253,15 @@ kbd {
 }
 
 input {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
   background: var(--input);
   user-select: text;
 }
 
 input:focus {
-  border-color: var(--accent-emphasis);
+  border-color: var(--focus-border);
   outline: none;
 }
 
@@ -225,7 +272,7 @@ input::placeholder {
 .badge {
   flex: none;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: var(--accent-subtle);
   color: var(--accent-fg);
   font: 600 10px var(--font-code);
@@ -253,26 +300,51 @@ input::placeholder {
   color: var(--success-fg);
 }
 
-/* ---- Title bar ---- */
+/* ---- Title bar (ADR-020): the window's own bar, so it drags the window except on its controls ---- */
 
 .title-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  height: var(--size-title-bar);
+  background: var(--title-bar);
+  color: var(--title-bar-fg);
+  app-region: drag;
+}
+
+/* Nothing that opens over the bar may drag the window: not a menu, the palette, a dialog or their backdrop. */
+.title-bar button,
+.menu-popup,
+.overlay,
+.palette,
+.dialog {
+  app-region: no-drag;
+}
+
+.title-left,
+.title-right {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 42px;
-  padding: 0 10px;
-  background: var(--rail);
-  border-bottom: 1px solid var(--border-muted);
+  min-width: 0;
+  height: 100%;
+}
+
+.title-right {
+  justify-content: flex-end;
 }
 
 .brand-mark {
-  width: 24px;
-  height: 24px;
-  margin: 0 6px 0 4px;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 10px;
 }
 
 .menu-bar {
   display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .menu {
@@ -280,9 +352,11 @@ input::placeholder {
 }
 
 .menu-title {
-  padding: 5px 10px;
-  border-radius: 7px;
-  color: var(--fg-muted);
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
 }
 
 .menu-title:hover,
@@ -293,87 +367,127 @@ input::placeholder {
 
 .menu-popup {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 2px);
   left: 0;
   z-index: 40;
   min-width: 250px;
-  padding: 5px;
+  max-height: calc(100vh - 48px);
+  padding: 4px;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--raised);
-  box-shadow: 0 12px 32px var(--shadow);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--fg);
+  overflow-y: auto;
 }
 
 .menu-popup button {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 28px;
   width: 100%;
-  padding: 6px 10px;
-  border-radius: 6px;
+  height: 26px;
+  padding: 0 12px 0 24px;
+  border-radius: var(--radius-control);
   text-align: left;
   white-space: nowrap;
 }
 
-.menu-popup button:hover {
+.menu-popup button:hover,
+.menu-popup button:focus-visible {
   background: var(--menu-focus);
   color: var(--menu-focus-fg);
 }
 
-.menu-popup button:hover kbd {
+.menu-popup button:hover kbd,
+.menu-popup button:focus-visible kbd {
   color: inherit;
 }
 
 .menu-popup hr {
-  margin: 5px 6px;
+  margin: 4px 0;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-strong);
+}
+
+.menu-popup h3 {
+  margin: 0;
+  padding: 6px 12px 2px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .command-center {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex: 0 1 340px;
+  justify-content: center;
+  gap: 6px;
+  width: min(38vw, 600px);
   min-width: 0;
-  height: 28px;
-  margin: 0 auto;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--input);
-  color: var(--fg-muted);
+  height: var(--size-command-center);
+  padding: 0 8px;
+  border: 1px solid var(--command-center-border);
+  border-radius: 6px;
+  background: var(--command-center);
+  color: inherit;
+  font-size: var(--font-size-small);
 }
 
 .command-center span {
-  flex: 1;
   overflow: hidden;
-  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .command-center:hover {
-  border-color: var(--border-strong);
-  color: var(--fg);
+  background: var(--hover);
 }
 
-.title-actions {
+.title-layout {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  margin-right: 10px;
 }
 
-.title-separator {
-  width: 1px;
-  height: 18px;
-  margin: 0 6px;
-  background: var(--border);
+.title-layout .icon-button {
+  color: inherit;
 }
 
-.locale-button {
-  border: 1px solid var(--border);
-  font: 600 11px var(--font-ui);
+.window-controls {
+  display: flex;
+  flex: none;
+  height: 100%;
+}
+
+.window-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-window-button);
+  height: 100%;
+  color: inherit;
+}
+
+.window-control:hover,
+.window-control.hover {
+  background: var(--status-hover);
+}
+
+.window-control.close:hover {
+  background: var(--window-close-hover);
+  color: var(--window-close-hover-fg);
+}
+
+/* The bar dims while another window has the focus. */
+.workbench.unfocused .title-bar {
+  color: var(--title-bar-inactive-fg);
+}
+
+.workbench.unfocused .brand-mark {
+  opacity: 0.6;
 }
 
 /* ---- Activity bar and side bars ---- */
@@ -382,32 +496,47 @@ input::placeholder {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  flex: none;
-  width: 48px;
-  padding-top: 8px;
+  width: calc(var(--size-activity-bar) + 1px);
+  border-right: 1px solid var(--border);
   background: var(--rail);
-  border-right: 1px solid var(--border-muted);
 }
 
 .activity-item {
+  position: relative;
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
-  color: var(--fg-subtle);
+  width: var(--size-activity-bar);
+  height: var(--size-activity-item);
+  color: var(--activity-fg);
+}
+
+.activity-item::before {
+  content: "";
+  position: absolute;
+  inset: 6px 5px;
+  border-radius: 6px;
+}
+
+.activity-item svg {
+  position: relative;
 }
 
 .activity-item:hover {
-  color: var(--strong);
+  color: var(--activity-active-fg);
 }
 
-/* The active view carries a tinted pill, not a thin edge. */
 .activity-item.active {
-  background: var(--accent-subtle);
-  color: var(--accent-fg);
+  color: var(--activity-active-fg);
+}
+
+.activity-item.active::before {
+  background: var(--activity-active);
+}
+
+.activity-spacer {
+  flex: 1;
 }
 
 .side-bar,
@@ -417,32 +546,98 @@ input::placeholder {
   background: var(--sidebar);
 }
 
-.side-title,
+.side-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--size-side-title);
+  padding: 0 8px 0 13px;
+  color: var(--fg);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .section-title {
-  padding: 12px 14px 8px;
+  padding: 10px 13px 4px;
   color: var(--fg-muted);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
 }
 
 .side-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* A collapsible section of the side bar: a header that folds the body under it. */
+.side-section {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+}
+
+.side-section.open.grow {
+  flex: 1;
+}
+
+.side-section + .side-section {
+  border-top: 1px solid var(--border-strong);
+  margin: 0 10px;
+}
+
+.side-section + .side-section > .side-section-header {
+  padding-left: 0;
+}
+
+.side-section-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 26px;
+  padding: 0 4px 0 10px;
+}
+
+.side-section-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+  font-weight: 700;
+  text-align: left;
+}
+
+.side-section-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-section-actions {
+  display: none;
+}
+
+.side-section:hover .side-section-actions,
+.side-section:focus-within .side-section-actions {
+  display: flex;
+}
+
+.side-section-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
 }
 
-.side-section {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 8px 4px 14px;
-}
-
-.side-project {
-  color: var(--strong);
-  font-size: 12px;
-  font-weight: 600;
+.side-section + .side-section > .side-section-body {
+  max-height: 40vh;
+  margin: 0 -10px;
 }
 
 .tree ul {
@@ -452,12 +647,12 @@ input::placeholder {
 .tree-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: calc(100% - 12px);
-  height: 26px;
-  margin: 0 6px;
+  gap: 2px;
+  width: calc(100% - 9px);
+  height: var(--size-tree-row);
+  margin: 0 4px 0 5px;
   padding-right: 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   text-align: left;
 }
 
@@ -472,7 +667,7 @@ input::placeholder {
 
 .tree-indent {
   flex: none;
-  width: 14px;
+  width: 16px;
 }
 
 .tree-label {
@@ -480,6 +675,11 @@ input::placeholder {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.tree-row > svg + .tree-label,
+.tree-row > .badge + .tree-label {
+  margin-left: 2px;
 }
 
 .tree-detail {
@@ -515,21 +715,21 @@ input::placeholder {
   align-items: center;
   gap: 8px;
   margin: 0 10px 8px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
   background: var(--input);
   color: var(--fg-muted);
 }
 
 .search-field:focus-within {
-  border-color: var(--accent-emphasis);
+  border-color: var(--focus-border);
 }
 
 .search-field input {
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
+  padding: 3px 0;
   border: 0;
   background: none;
 }
@@ -538,10 +738,10 @@ input::placeholder {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: calc(100% - 12px);
-  margin: 0 6px 2px;
-  padding: 8px;
-  border-radius: 7px;
+  width: calc(100% - 9px);
+  margin: 0 4px 2px 5px;
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
   text-align: left;
 }
 
@@ -564,11 +764,11 @@ input::placeholder {
 
 .result-summary {
   color: var(--fg-muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 
 .knowledge-entry {
-  padding: 0 14px 14px;
+  padding: 0 13px 14px;
 }
 
 .knowledge-entry h2 {
@@ -628,7 +828,7 @@ input::placeholder {
   color: var(--fg-subtle);
 }
 
-/* ---- Editor area ---- */
+/* ---- Editor area: the tab strip, the breadcrumbs under it, then the code ---- */
 
 .editor-area {
   display: flex;
@@ -636,41 +836,72 @@ input::placeholder {
   flex: 1;
   min-height: 0;
   background: var(--editor);
+  container: editor / size;
+}
+
+.editor-header {
+  display: flex;
+  flex: none;
+  height: var(--size-tab);
+  background: var(--tab-strip);
 }
 
 .editor-tabs {
   display: flex;
-  flex: none;
-  height: 36px;
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
-  background: var(--sidebar);
 }
 
 .editor-tabs::-webkit-scrollbar {
   height: 3px;
 }
 
-.editor-tab {
+/* Where the Run group of the active file sits, at the right end of the tab strip. */
+.editor-actions {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 7px;
-  padding: 0 8px 0 12px;
-  border-top: 2px solid transparent;
-  border-right: 1px solid var(--border-muted);
-  color: var(--fg-muted);
+  gap: 2px;
+  padding: 0 8px;
+}
+
+.editor-actions:empty {
+  display: none;
+}
+
+/* A flat strip: the active file opens into the code under an accent line. */
+.editor-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 6px 0 9px;
+  border-right: 1px solid var(--border);
+  color: var(--tab-fg);
   white-space: nowrap;
   cursor: pointer;
 }
 
 .editor-tab:hover {
-  color: var(--fg);
+  color: var(--tab-active-fg);
 }
 
-/* The active tab opens into the canvas under a brand stripe. */
 .editor-tab.active {
-  border-top-color: var(--accent-emphasis);
-  background: var(--editor);
-  color: var(--strong);
+  background: var(--tab-active);
+  color: var(--tab-active-fg);
+}
+
+.editor-tab.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--tab-accent);
 }
 
 .tab-close {
@@ -679,8 +910,9 @@ input::placeholder {
   justify-content: center;
   width: 20px;
   height: 20px;
-  border-radius: 5px;
-  color: var(--fg-muted);
+  margin-left: 2px;
+  border-radius: var(--radius-control);
+  color: inherit;
   visibility: hidden;
 }
 
@@ -692,7 +924,6 @@ input::placeholder {
 
 .tab-close:hover {
   background: var(--hover);
-  color: var(--strong);
 }
 
 /* A dot marks unsaved changes until the pointer reaches the tab. */
@@ -705,26 +936,37 @@ input::placeholder {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--fg);
+  background: currentColor;
 }
 
 .breadcrumbs {
   display: flex;
   flex: none;
   align-items: center;
-  height: 26px;
+  height: var(--size-breadcrumbs);
   padding: 0 16px;
   color: var(--fg-muted);
-  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-.breadcrumbs span {
+.breadcrumb {
   display: flex;
+  flex: none;
   align-items: center;
+  gap: 4px;
+  height: 100%;
+  color: inherit;
 }
 
-.breadcrumbs svg {
-  margin: 0 4px;
+.breadcrumb.symbol:hover,
+.breadcrumb.symbol:focus-visible {
+  color: var(--strong);
+}
+
+.breadcrumb-separator {
+  margin: 0 1px;
+  color: var(--fg-subtle);
 }
 
 .editor-host {
@@ -732,15 +974,29 @@ input::placeholder {
   min-height: 0;
 }
 
+/*
+ * The welcome page. Its content is centred by its own margins, not by the container: a centred flex item
+ * that is taller than its container loses its top, a margin lets the page scroll from the logo down.
+ */
 .welcome {
+  display: flex;
+  height: 100%;
+  padding: 16px 24px;
+  overflow: auto;
+}
+
+.welcome-content {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 4px;
-  height: 100%;
-  padding: 24px;
-  overflow: auto;
+  margin: auto;
+}
+
+.welcome-logo {
+  flex: none;
+  width: 72px;
+  height: 72px;
 }
 
 .welcome h1 {
@@ -787,9 +1043,9 @@ input::placeholder {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
   background: var(--raised);
   text-align: left;
 }
@@ -804,9 +1060,9 @@ input::placeholder {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
   background: var(--accent-subtle);
   color: var(--accent-fg);
 }
@@ -825,19 +1081,40 @@ input::placeholder {
 
 .welcome-text span {
   color: var(--fg-muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 
 .welcome-card kbd {
   padding: 2px 6px;
   border: 1px solid var(--border-strong);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
 }
 
 .welcome-footer {
-  margin: 26px 0 0;
+  margin: 22px 0 0;
   color: var(--fg-subtle);
-  font-size: 12px;
+  font-size: var(--font-size-small);
+}
+
+/* A short window: the brand shrinks so the actions stay in view. */
+@container editor (max-height: 560px) {
+  .welcome-logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  .welcome h1 {
+    margin-top: 4px;
+    font-size: 22px;
+  }
+
+  .welcome-subtitle {
+    margin-bottom: 12px;
+  }
+
+  .welcome-footer {
+    margin-top: 12px;
+  }
 }
 
 /* ---- Bottom panel and debug bar ---- */
@@ -845,7 +1122,7 @@ input::placeholder {
 .bottom-panel {
   display: flex;
   flex-direction: column;
-  background: var(--editor);
+  background: var(--panel);
 }
 
 .pane-header {
@@ -854,8 +1131,16 @@ input::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 38px;
-  padding: 0 8px;
+  height: var(--size-panel-header);
+  padding-right: 8px;
+  background: var(--tab-strip);
+}
+
+.pane-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
 }
 
 .pane-body {
@@ -864,40 +1149,44 @@ input::placeholder {
   overflow: auto;
 }
 
-.pill-tabs {
+/* The tabs of a panel: text on the strip, the active one opening into the panel. */
+.panel-tabs {
   display: flex;
-  gap: 2px;
+  align-self: stretch;
   min-width: 0;
   overflow: hidden;
 }
 
-.pill-tabs button {
+.panel-tabs button {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  color: var(--fg-muted);
+  padding: 0 16px;
+  color: var(--tab-fg);
   white-space: nowrap;
 }
 
-.pill-tabs button:hover {
-  color: var(--strong);
+.debug-bar .panel-tabs button {
+  padding: 0 10px;
 }
 
-.pill-tabs button.active {
-  border-color: var(--accent-muted);
-  background: var(--accent-subtle);
-  color: var(--accent-fg);
+.panel-tabs button:hover {
+  color: var(--tab-active-fg);
+}
+
+.panel-tabs button.active {
+  background: var(--panel);
+  color: var(--tab-active-fg);
 }
 
 .count {
-  padding: 0 6px;
-  border-radius: 8px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
   background: var(--accent-muted);
   color: var(--strong);
   font-size: 11px;
+  text-align: center;
 }
 
 .data-table {
@@ -909,19 +1198,15 @@ input::placeholder {
 .data-table th {
   position: sticky;
   top: 0;
-  padding: 6px 12px;
-  background: var(--editor);
+  padding: 4px 12px;
+  background: var(--panel);
   color: var(--fg-muted);
-  font: 600 12px var(--font-ui);
+  font: 600 var(--font-size-small) var(--font-ui);
   text-align: left;
 }
 
-.debug-bar .data-table th {
-  background: var(--sidebar);
-}
-
 .data-table td {
-  padding: 4px 12px;
+  padding: 3px 12px;
   border-top: 1px solid var(--border-muted);
   white-space: nowrap;
 }
@@ -968,7 +1253,7 @@ input::placeholder {
 .log {
   min-height: 100%;
   margin: 0;
-  padding: 8px 14px;
+  padding: 8px 20px;
   font: 12.5px/1.5 var(--font-code);
   white-space: pre-wrap;
   user-select: text;
@@ -1007,7 +1292,7 @@ input::placeholder {
   align-items: center;
   gap: 8px;
   flex: none;
-  padding: 4px 12px;
+  padding: 3px 12px;
   border-top: 1px solid var(--border-muted);
   color: var(--fg-muted);
 }
@@ -1041,7 +1326,7 @@ input::placeholder {
   display: flex;
   flex: none;
   gap: 2px;
-  padding: 2px 8px 6px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--border-muted);
 }
 
@@ -1049,13 +1334,13 @@ input::placeholder {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 0 14px 12px;
+  padding: 0 13px 12px;
 }
 
 .flag {
   padding: 2px 7px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
   color: var(--fg-subtle);
   font: 11.5px var(--font-code);
 }
@@ -1083,17 +1368,16 @@ input::placeholder {
   display: flex;
   align-items: center;
   flex: none;
-  height: 26px;
-  padding: 0 6px;
+  height: var(--size-status-bar);
+  padding: 3px 8px 0;
   background: var(--status);
-  border-top: 1px solid var(--border-muted);
   color: var(--status-fg);
-  font-size: 12px;
+  font-size: var(--font-size-small);
 }
 
-/* A warm bar makes a live debug session visible at a glance. */
+/* The whole bar changes colour while a debug session is live. */
 .status-bar.debugging {
-  background: linear-gradient(to right, var(--status-debug), #a8412a);
+  background: var(--status-debug);
   color: var(--status-debug-fg);
 }
 
@@ -1104,25 +1388,30 @@ input::placeholder {
   white-space: nowrap;
 }
 
+/* Where the one line of the Run session's status goes. */
+.status-session {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.status-session:empty {
+  display: none;
+}
+
 .status-item {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex: none;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-control);
   white-space: nowrap;
 }
 
 button.status-item:hover {
-  background: var(--hover);
-  color: var(--strong);
-}
-
-.status-bar.debugging button.status-item:hover {
-  background: rgba(255, 255, 255, 0.18);
-  color: inherit;
+  background: var(--status-hover);
 }
 
 .status-spacer {
@@ -1138,39 +1427,41 @@ button.status-item:hover {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 64px;
-  background: rgba(0, 0, 0, 0.3);
+  padding-top: 6px;
+  background: var(--overlay-dim);
 }
 
 .palette,
 .dialog {
-  width: min(560px, calc(100vw - 32px));
+  width: min(600px, calc(100vw - 32px));
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--raised);
-  box-shadow: 0 18px 48px var(--shadow);
+  box-shadow: 0 0 12px var(--shadow);
 }
 
 .palette {
-  padding: 8px;
+  padding: 6px;
 }
 
 .palette input {
   width: 100%;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .palette ul {
-  max-height: 340px;
+  max-height: min(440px, calc(100vh - 80px));
   overflow: auto;
 }
 
 .palette li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 6px 10px;
-  border-radius: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
   cursor: pointer;
 }
 
@@ -1185,7 +1476,7 @@ button.status-item:hover {
 }
 
 .dialog {
-  margin-top: 60px;
+  margin-top: 80px;
   padding: 20px 24px;
 }
 
@@ -1217,4 +1508,8 @@ button.status-item:hover {
 
 .about p {
   margin: 0 0 6px;
+}
+
+.debug-bar .data-table th {
+  background: var(--sidebar);
 }

@@ -18,6 +18,13 @@ export interface Command {
   /** The editor handles these keys itself while it has focus; the workbench only displays them. */
   editorOwned?: boolean;
   run: () => void;
+  /** What its keys do when that is more than the command itself, such as a key shared with another action. */
+  runFromKeys?: () => void;
+}
+
+/** Runs a command the keyboard reached. Menus and the palette call `run`. */
+export function runFromKeyboard(command: Command) {
+  (command.runFromKeys ?? command.run)();
 }
 
 /** How long the first stroke of a chord waits for the second one. */

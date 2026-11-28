@@ -91,7 +91,7 @@ const document = (path: string, projectRoot: string | null, dirty = false): Open
   dirty,
 });
 
-const PROJECT = { root: "C:/hello", name: "HELLO", version: "0.1.0", targetProfile: "dos-exe-16", cpu: "8086", toolchain: "borland-tasm", entry: "src/main.asm", configurations: ["debug"] };
+const PROJECT = { root: "C:/hello", name: "HELLO", version: "0.1.0", targetProfile: "dos-exe-16", cpu: "8086", codeMode: 16, toolchain: "borland-tasm", entry: "src/main.asm", configurations: ["debug"] };
 
 /** Opens the documents, the first one active. */
 function open(documents: OpenDocument[], project: typeof PROJECT | null = null) {

@@ -1,15 +1,22 @@
-/* One-click Run: the button group at the right end of the tab row, its menu and its one question. */
+/* One-click Run: the button group at the right end of the tab strip, its menu and its one question. */
 
 .run-toolbar {
-  position: sticky;
-  right: 0;
   display: flex;
   flex: none;
   align-items: center;
   gap: 2px;
+}
+
+/* With nothing open the strip only holds the group, which stays at its right end. */
+.editor-header > .editor-actions:first-child {
   margin-left: auto;
-  padding: 0 8px 0 12px;
-  background: var(--sidebar);
+}
+
+/* The welcome page shares the editor area with the strip above it, and still scrolls by itself. */
+.editor-header + .welcome {
+  flex: 1;
+  height: auto;
+  min-height: 0;
 }
 
 .run-target,

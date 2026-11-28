@@ -1,5 +1,6 @@
 // Workflows that span the store, the editor and the backend. Every backend call in the shell starts here
 // or in a panel, always through `api` and `events`.
+import { center, useAcademic } from "../academic/store";
 import { api, events } from "../contract/api";
 import type { CommandError } from "../contract/generated/CommandError";
 import type { Location } from "../contract/generated/Location";
@@ -7,6 +8,7 @@ import type { MemoryAddress } from "../contract/generated/MemoryAddress";
 import type { RecentItem } from "../contract/generated/RecentItem";
 import type { CodeEditorHandle } from "../editor/CodeEditor";
 import { disposeModel, documentText } from "../editor/models";
+import { THEMES } from "../editor/themes";
 import { translate, translateCode, type MessageKey } from "../i18n";
 import {
   closeDocument,
@@ -69,7 +71,10 @@ export function showBottomTab(tab: BottomTab) {
 }
 
 export function toggleTheme() {
-  set((state) => ({ theme: state.theme === "dark" ? "light" : "dark" }));
+  const theme = THEMES[(THEMES.indexOf(get().theme) + 1) % THEMES.length];
+  set({ theme });
+  // Three themes follow one another, so the bar says which one is on.
+  setStatus("status.theme", translate(get().locale, `theme.${theme}`));
 }
 
 export function switchLanguage() {
@@ -91,7 +96,7 @@ export async function loadRecentItems() {
 }
 
 function rememberRecent(kind: RecentItem["kind"], path: string) {
-  void api.addRecentItem(kind, path).then((recentItems) => set({ recentItems }), () => undefined);
+  return api.addRecentItem(kind, path).then((recentItems) => set({ recentItems }), () => undefined);
 }
 
 export async function clearRecentItems() {
@@ -104,7 +109,8 @@ export async function clearRecentItems() {
 }
 
 export function openRecentItem(item: RecentItem) {
-  void (item.kind === "project" ? openProject(item.path) : openFile(null, item.path));
+  // A file of the open project opens as one of its documents.
+  void (item.kind === "project" ? openProject(item.path) : openPath(item.path));
 }
 
 /**
@@ -152,7 +158,7 @@ export async function openProject(root: string) {
     const project = await api.openProject(root);
     set({ project, configuration: project.configurations[0] ?? "debug", breakpoints: [] });
     setStatus("status.project.opened", project.name);
-    rememberRecent("project", project.root);
+    await rememberRecent("project", project.root);
     showSideView("explorer");
     void api.listBreakpoints(project.root).then((breakpoints) => set({ breakpoints }), () => undefined);
     await openFile(project.root, project.entry);
@@ -169,11 +175,14 @@ export async function openFile(projectRoot: string | null, path: string, positio
     try {
       const file = await api.readFile(projectRoot, path);
       set((state) => openDocument(state, { projectRoot, path, text: file.text, encoding: file.encoding }));
-      if (projectRoot === null) rememberRecent("file", path);
     } catch (error) {
       setStatus("status.openFailed", errorMessage(error));
       return;
     }
+  }
+  // Every file shown in the editor is a recent item, as in the Java product; a new document has no file yet.
+  if (!get().documents.find((document) => document.key === key)?.untitled) {
+    void api.rememberOpenedFile(projectRoot, path).then((recentItems) => set({ recentItems }), () => undefined);
   }
   if (position) {
     // The editor shows the document on the next render.
@@ -416,13 +425,22 @@ async function refreshDebugViews(task: number) {
 
 // ---- Academic Center ----
 
-/** Shows the entry an id, a word of the source or an argument of a diagnostic refers to. */
+/** The architecture of the open project, which the Academic Center is narrowed to when the editor opens it. */
+const projectBitness = () => get().project?.codeMode ?? 0;
+
+/**
+ * Shows the entry an id, a word of the source or an argument of a diagnostic refers to. The filters of the
+ * Academic Center stay when they list the entry and are reset when they hide it (ADR-016). A word nothing
+ * documents is searched for instead, as the Java Academic Center does.
+ */
 export async function openKnowledgeEntry(reference: string) {
   try {
-    const knowledgeEntry = await api.knowledgeEntry(reference, get().locale);
-    if (!knowledgeEntry) return setStatus("academic.notFound", reference);
-    set({ knowledgeEntry });
     showSideView("academic");
+    if (await center.open(reference, projectBitness())) return;
+    // Another entry asked for meanwhile also ends this one; only a word nothing documents is searched for.
+    if (useAcademic.getState().notFound !== reference) return;
+    setStatus("academic.notFound", reference);
+    await center.searchFor(reference);
   } catch (error) {
     setStatus("status.openFailed", errorMessage(error));
   }
@@ -431,8 +449,16 @@ export async function openKnowledgeEntry(reference: string) {
 /** Shift+F1: the entry of the word at the cursor, or the Academic Center itself when there is no word. */
 export function showInAcademicCenter() {
   const word = editorHandle.current?.wordAtCursor();
-  if (word) void openKnowledgeEntry(word);
-  else showSideView("academic");
+  if (word) return void openKnowledgeEntry(word);
+  showSideView("academic");
+  if (projectBitness()) void center.setBitness(projectBitness());
+}
+
+/** About → Sources: the reference works behind the Academic Center. */
+export function showSources() {
+  set({ dialog: null });
+  showSideView("academic");
+  void center.showSources();
 }
 
 // ---- Terminal ----

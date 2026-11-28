@@ -2,8 +2,14 @@ import { CircleX, Cpu, TriangleAlert } from "lucide-react";
 
 import { runCommand } from "../commands/workbenchCommands";
 import { useT } from "../i18n";
+import type { DebugPhase } from "../state/session";
 import { activeDocument, useWorkbench } from "../state/store";
 import { useAllDiagnostics } from "./BottomPanel";
+
+/** The bar takes the debugging colour from the moment a debug session starts until it ends. */
+export function statusBarClass(debugPhase: DebugPhase): string {
+  return debugPhase === "idle" ? "status-bar" : "status-bar debugging";
+}
 
 /** Session status on the left; target profile, toolchain, cursor, encoding and language on the right. */
 export function StatusBar() {
@@ -13,22 +19,24 @@ export function StatusBar() {
   const cursor = useWorkbench((state) => state.cursor);
   const active = useWorkbench(activeDocument);
   const locale = useWorkbench((state) => state.locale);
-  const debugging = useWorkbench((state) => state.debugPhase !== "idle");
+  const debugPhase = useWorkbench((state) => state.debugPhase);
   const appInfo = useWorkbench((state) => state.appInfo);
   const diagnostics = useAllDiagnostics();
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error" || diagnostic.severity === "fatal").length;
   const warnings = diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length;
 
   return (
-    <footer className={`status-bar${debugging ? " debugging" : ""}`}>
+    <footer className={statusBarClass(debugPhase)}>
       <span className="status-message">{t(status.key, ...status.args)}</span>
       <button className="status-item" title={t("status.problems", errors, warnings)} onClick={() => runCommand("view.problems")}>
-        <CircleX size={13} /> {errors}
-        <TriangleAlert size={13} /> {warnings}
+        <CircleX size={14} /> {errors}
+        <TriangleAlert size={14} /> {warnings}
       </button>
+      {/* The one line of the Run session's status (roadmap package C) mounts here. */}
+      <span className="status-session" />
       <span className="status-spacer" />
       <span className="status-item" title={t("status.targetProfile")}>
-        <Cpu size={13} />
+        <Cpu size={14} />
         {project ? `${project.targetProfile} · ${project.cpu}` : t("status.noProject")}
       </span>
       {project && (

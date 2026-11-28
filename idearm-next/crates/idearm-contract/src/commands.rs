@@ -61,10 +61,16 @@ pub const TOGGLE_BREAKPOINT: &str = "toggle_breakpoint";
 pub const SEARCH_KNOWLEDGE: &str = "search_knowledge";
 /// Returns an Academic Center entry by its id, or by a word from the editor or a diagnostic.
 pub const KNOWLEDGE_ENTRY: &str = "knowledge_entry";
+/// Lists one layer of the knowledge base under a filter.
+pub const BROWSE_KNOWLEDGE: &str = "browse_knowledge";
+/// Lists the reference works behind the knowledge base.
+pub const KNOWLEDGE_SOURCES: &str = "knowledge_sources";
 
 // Recent items
 pub const LIST_RECENT_ITEMS: &str = "list_recent_items";
 pub const ADD_RECENT_ITEM: &str = "add_recent_item";
+/// Remembers a file the user opened in the editor, named as for [`READ_FILE`].
+pub const REMEMBER_OPENED_FILE: &str = "remember_opened_file";
 pub const CLEAR_RECENT_ITEMS: &str = "clear_recent_items";
 
 // Terminal: what the shell writes arrives on [`crate::events::TERMINAL_EVENT`].
@@ -72,3 +78,7 @@ pub const TERMINAL_START: &str = "terminal_start";
 pub const TERMINAL_WRITE: &str = "terminal_write";
 pub const TERMINAL_RESIZE: &str = "terminal_resize";
 pub const TERMINAL_CLOSE: &str = "terminal_close";
+
+// Window: what the frameless window needs from the system (ADR-020).
+/// Tells where the page draws its maximize button, so Windows 11 can offer its Snap Layouts there.
+pub const SET_MAXIMIZE_BUTTON_BOUNDS: &str = "set_maximize_button_bounds";
