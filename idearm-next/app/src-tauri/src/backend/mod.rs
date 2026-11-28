@@ -8,6 +8,7 @@
 pub mod composition;
 mod editor;
 mod project;
+mod run_file;
 mod tasks;
 mod terminal;
 pub mod wire;

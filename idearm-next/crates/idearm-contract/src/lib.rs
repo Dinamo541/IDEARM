@@ -262,6 +262,60 @@ pub struct ExitInfo {
 #[ts(export)]
 pub struct TaskId(pub u32);
 
+// ---------------------------------------------------------------- one-click run
+
+/// One way to build and run a source that belongs to no project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RunCandidate {
+    /// Toolchain id, such as `borland-tasm`.
+    pub toolchain: String,
+    /// Target profile id, such as `dos-exe-16`.
+    pub target_profile: String,
+    pub cpu: String,
+    /// 16, 32 or 64.
+    pub bits: u32,
+    /// Whether the tools of the toolchain are on this machine.
+    pub installed: bool,
+}
+
+/// Why a source was classified as it was. The UI words it from the key `run.reason.<code>`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RunReason {
+    pub code: String,
+    pub arguments: Vec<String>,
+}
+
+/// What Run, Debug and Build work on for a file that was opened on its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
+#[ts(export)]
+pub enum RunTarget {
+    /// The file is inside a project, which is built and run as it describes itself.
+    Project { root: String, name: String, toolchain: String, target_profile: String, entry: String },
+    /// The file is the program: IDEARM works out the rest and writes nothing into its folder.
+    Implicit {
+        /// Absolute path of the folder that holds the file.
+        folder: String,
+        /// The file, relative to the folder.
+        entry: String,
+        /// How it is built; null while the user has to pick one of `candidates`.
+        chosen: Option<RunCandidate>,
+        /// Whether `chosen` is an answer the user gave for this folder.
+        remembered: bool,
+        /// The ways to build it, the best first; empty when no toolchain here builds such a program.
+        candidates: Vec<RunCandidate>,
+        reasons: Vec<RunReason>,
+        /// The other sources of the folder that are built with it, relative to the folder.
+        modules: Vec<String>,
+        /// Sources left out because they start a program of their own.
+        separate_programs: Vec<String>,
+    },
+}
+
 // ---------------------------------------------------------------- debugging
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

@@ -27,6 +27,16 @@ pub const CLEAN_PROJECT: &str = "clean_project";
 pub const STOP_TASK: &str = "stop_task";
 pub const SEND_PROGRAM_INPUT: &str = "send_program_input";
 
+// One-click Run of a file opened on its own (ADR-019). `path` is absolute. The three tasks report on
+// the channels of the project commands, with the paths of the file's folder.
+/// Returns the [`crate::RunTarget`] of the file; writes nothing.
+pub const DESCRIBE_RUN_TARGET: &str = "describe_run_target";
+/// Remembers how the sources of the file's folder are built, and returns the target after it.
+pub const REMEMBER_RUN_CHOICE: &str = "remember_run_choice";
+pub const BUILD_FILE: &str = "build_file";
+pub const RUN_FILE: &str = "run_file";
+pub const DEBUG_FILE: &str = "debug_file";
+
 // Debugging
 pub const DEBUG_START: &str = "debug_start";
 pub const DEBUG_CONTINUE: &str = "debug_continue";

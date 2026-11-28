@@ -9,8 +9,8 @@ use idearm_contract::events::{self, TaskEvent};
 use idearm_contract::{
     AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, DebugCapability, Diagnostic, DisasmLine,
     DocumentRef, FileContent, FileEntry, HoverInfo, KnowledgeEntry, KnowledgeSearchResult, Location, MemoryAddress,
-    MemoryAddressing, MemoryView, OutlineItem, ProjectSummary, RecentItem, RecentKind, RegisterState, StackFrame,
-    TaskId, TerminalId, TextPosition,
+    MemoryAddressing, MemoryView, OutlineItem, ProjectSummary, RecentItem, RecentKind, RegisterState, RunTarget,
+    StackFrame, TaskId, TerminalId, TextPosition,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -123,6 +123,38 @@ pub fn stop_task(backend: Shared<'_>, task: TaskId) -> Answer<()> {
 #[tauri::command]
 pub fn send_program_input(backend: Shared<'_>, task: TaskId, text: String) -> Answer<()> {
     backend.send_program_input(task, &text)
+}
+
+// ---------------------------------------------------------------- one-click run of a file
+
+#[tauri::command(async)]
+pub fn describe_run_target(backend: Shared<'_>, path: String) -> Answer<RunTarget> {
+    backend.describe_run_target(&path)
+}
+
+#[tauri::command(async)]
+pub fn remember_run_choice(
+    backend: Shared<'_>,
+    path: String,
+    toolchain: String,
+    target_profile: String,
+) -> Answer<RunTarget> {
+    backend.remember_run_choice(&path, &toolchain, &target_profile)
+}
+
+#[tauri::command(async)]
+pub fn build_file(app: AppHandle, backend: Shared<'_>, path: String, configuration: String) -> Answer<TaskId> {
+    backend.build_file(&path, configuration, task_events(app, events::BUILD_EVENT))
+}
+
+#[tauri::command(async)]
+pub fn run_file(app: AppHandle, backend: Shared<'_>, path: String, configuration: String) -> Answer<TaskId> {
+    backend.run_file(&path, configuration, task_events(app, events::RUN_EVENT))
+}
+
+#[tauri::command(async)]
+pub fn debug_file(app: AppHandle, backend: Shared<'_>, path: String, configuration: String) -> Answer<TaskId> {
+    backend.debug_file(&path, configuration, task_events(app, events::DEBUG_EVENT))
 }
 
 // ---------------------------------------------------------------- debugging
