@@ -30,11 +30,18 @@ use idearm_infrastructure::tools::DefaultToolRegistry;
 use idearm_infrastructure::workspace::staging_location;
 use idearm_toolchain_dos::execution::DosBoxExecutionEnvironmentProvider;
 
-/// `examples/hello` of the repository, a TASM project.
-fn hello_project() -> PathBuf {
+/// A copy of `examples/hello` of the repository, a TASM project, with the directory that holds
+/// it. Each test builds in its own copy, so they can run in parallel and leave the example clean.
+fn hello_copy() -> (tempfile::TempDir, PathBuf) {
     let hello = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/hello");
     assert!(hello.join("idearm.toml").is_file(), "examples/hello/idearm.toml must exist at: {}", hello.display());
-    hello.canonicalize().unwrap()
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("hello");
+    fs::create_dir_all(root.join("src")).unwrap();
+    for file in ["idearm.toml", "src/main.asm"] {
+        fs::copy(hello.join(file), root.join(file)).unwrap();
+    }
+    (parent, root)
 }
 
 /// The files under `directory`, relative to it, as they are spelled on disk.
@@ -61,7 +68,7 @@ fn names(expected: &[&str]) -> BTreeSet<String> {
 #[test]
 #[ignore = "needs TASM, TLINK and DOSBox on this machine"]
 fn builds_and_cleans_hello_project_end_to_end() {
-    let hello = hello_project();
+    let (_parent, hello) = hello_copy();
     let project = hello.to_str().unwrap();
 
     let built = run(&["build", project, "--config", "release"]);
@@ -82,7 +89,7 @@ fn builds_and_cleans_hello_project_end_to_end() {
 #[test]
 #[ignore = "needs TASM, TLINK and DOSBox on this machine"]
 fn packages_hello_world_project_successfully() {
-    let hello = hello_project();
+    let (_parent, hello) = hello_copy();
     let project = hello.to_str().unwrap();
 
     let packaged = run(&["dist", project]);
@@ -107,12 +114,7 @@ fn packages_hello_world_project_successfully() {
 #[test]
 #[ignore = "needs TASM, TLINK and DOSBox on this machine"]
 fn dx_points_at_the_message_after_it_is_loaded_in_a_built_copy_of_hello() {
-    let parent = tempfile::tempdir().unwrap();
-    let root = parent.path().join("hello");
-    fs::create_dir_all(root.join("src")).unwrap();
-    for file in ["idearm.toml", "src/main.asm"] {
-        fs::copy(hello_project().join(file), root.join(file)).unwrap();
-    }
+    let (_parent, root) = hello_copy();
     let built = run(&["build", root.to_str().unwrap(), "--config", "debug"]);
     assert_eq!(built.code, 0, "Build failed.\n{}{}", built.out, built.err);
 
