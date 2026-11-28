@@ -56,6 +56,7 @@ const tauriApi = {
   windowToggleMaximize: () => getCurrentWindow().toggleMaximize(),
   windowClose: () => getCurrentWindow().close(),
   windowIsMaximized: () => getCurrentWindow().isMaximized(),
+  windowIsFullScreen: () => getCurrentWindow().isFullscreen(),
   /**
    * Tells the shell where the page draws its maximize button, in physical pixels inside the window, so
    * Windows 11 can offer its Snap Layouts there. A rectangle without area takes the button away.
@@ -128,6 +129,9 @@ const tauriApi = {
   // Recent items, most recent first. Adding returns the list after the change.
   listRecentItems: () => invoke<RecentItem[]>("list_recent_items"),
   addRecentItem: (kind: RecentKind, path: string) => invoke<RecentItem[]>("add_recent_item", { kind, path }),
+  /** Remembers a file the user opened in the editor, named as for `readFile`. Returns the list after it. */
+  rememberOpenedFile: (projectRoot: Root, path: string) =>
+    invoke<RecentItem[]>("remember_opened_file", { projectRoot, path }),
   clearRecentItems: () => invoke<void>("clear_recent_items"),
 
   // Terminal: a shell session whose output arrives through `onTerminal`.
@@ -152,6 +156,10 @@ const tauriEvents = {
     listen<TerminalMessage>("terminal-event", (message) => handler(message.payload)),
   /** The window was resized, maximized or restored. */
   onWindowResized: (handler: () => void): Promise<UnlistenFn> => getCurrentWindow().onResized(() => handler()),
+  /** The window moved, perhaps to a monitor with another scale. */
+  onWindowMoved: (handler: () => void): Promise<UnlistenFn> => getCurrentWindow().onMoved(() => handler()),
+  onWindowScaleChanged: (handler: () => void): Promise<UnlistenFn> =>
+    getCurrentWindow().onScaleChanged(() => handler()),
   onWindowFocusChanged: (handler: (focused: boolean) => void): Promise<UnlistenFn> =>
     getCurrentWindow().onFocusChanged((message) => handler(message.payload)),
   /** The pointer entered or left the maximize button, which the shell covers to offer the Snap Layouts. */

@@ -210,7 +210,7 @@
   "status.theme": "Tema de color: {0}",
   "diagnostic.debug.executable.unreadable": "No se pudo leer el programa {0}.",
   "diagnostic.lint.cpu-baseline": "{0} necesita una CPU {1} o posterior, pero el proyecto usa la {2}.",
-  "diagnostic.lint.cpu-baseline-push": "Apilar una constante ({0}) necesita una CPU 80186 o posterior; en la 8086, cárguela en un registro y apile el registro.",
+  "diagnostic.lint.cpu-baseline-push": "Apilar una constante ({0}) necesita una CPU 80186 o posterior; en la 8086, cárgala en un registro y apila el registro.",
   "diagnostic.lint.cpu-baseline-register32": "{0} es un registro de 32 bits (80386 o posterior), pero el proyecto usa la {1}.",
   "diagnostic.lint.cpu-baseline-register64": "{0} es un registro de 64 bits (x86-64 o posterior), pero el proyecto usa la {1}.",
   "diagnostic.lint.cpu-baseline-segment386": "El registro de segmento {0} fue introducido en el 80386, pero el proyecto usa la {1}.",
@@ -219,7 +219,7 @@
   "diagnostic.lint.missing-exit": "El procedimiento {0} nunca devuelve el control a DOS (MOV AH, 4Ch / INT 21h, o .EXIT), así que el programa no terminará limpiamente.",
   "diagnostic.lint.undefined-target": "La etiqueta o el procedimiento {0} no parece estar definido.",
   "diagnostic.lint.unknown-instruction": "Ninguna instrucción se llama {0}.",
-  "diagnostic.lint.unknown-instruction-suggestion": "Ninguna instrucción se llama {0}. ¿Quiso decir {1}?",
+  "diagnostic.lint.unknown-instruction-suggestion": "Ninguna instrucción se llama {0}. ¿Quisiste decir {1}?",
   "diagnostic.lint.addressing.invalid": "Modo de direccionamiento no válido: {1}",
-  "diagnostic.lint.dos-non-ascii-string": "La cadena {0} contiene caracteres no ASCII en un archivo UTF-8; DOS mostrará caracteres dañados. Guarde el archivo con codificación CP437."
+  "diagnostic.lint.dos-non-ascii-string": "La cadena {0} contiene caracteres no ASCII en un archivo UTF-8; DOS mostrará caracteres dañados. Guarda el archivo con codificación CP437."
 }

@@ -77,6 +77,10 @@ describe("title bar", () => {
   it("drags the window, except from its buttons", () => {
     expect(rule(workbench, ".title-bar")).toMatch(/app-region:\s*drag/);
     expect(rule(workbench, ".title-bar button")).toMatch(/app-region:\s*no-drag/);
+    // What opens over the bar must not drag the window either.
+    for (const selector of [".menu-popup", ".overlay", ".palette", ".dialog"]) {
+      expect(rule(workbench, selector), selector).toMatch(/app-region:\s*no-drag/);
+    }
   });
 
   it("dims while the window is not focused", () => {

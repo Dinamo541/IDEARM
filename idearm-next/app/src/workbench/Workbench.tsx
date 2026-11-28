@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { createKeyDispatcher, strokeOf } from "../commands/registry";
+import { createKeyDispatcher, runFromKeyboard, strokeOf } from "../commands/registry";
 import { commands } from "../commands/workbenchCommands";
 import * as actions from "../state/actions";
 import { useWorkbench } from "../state/store";
@@ -12,7 +12,8 @@ import { ActivityBar, DebugBar, SideBar } from "./SideBars";
 import { Splitter } from "./Splitter";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
-import { useWindowFocused } from "./windowState";
+import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, fitLayout } from "./chrome";
+import { useViewportSize, useWindowFocused } from "./windowState";
 
 /** Routes every key press through the command registry before the editor or the WebView sees it. */
 function useKeyBindings() {
@@ -25,7 +26,7 @@ function useKeyBindings() {
       if (match.kind === "none") return;
       event.preventDefault();
       event.stopPropagation();
-      if (match.kind === "command") match.command.run();
+      if (match.kind === "command") runFromKeyboard(match.command);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
@@ -44,6 +45,8 @@ export function Workbench() {
   const dialog = useWorkbench((state) => state.dialog);
   const paletteOpen = useWorkbench((state) => state.paletteOpen);
   const focused = useWindowFocused();
+  // What the panes get in this window: less than they ask for, or nothing, so the editor keeps its room.
+  const fitted = fitLayout(layout, useViewportSize());
 
   useKeyBindings();
   useEffect(() => {
@@ -62,14 +65,14 @@ export function Workbench() {
       <div className="workbench-body">
         <div className="card side-card">
           <ActivityBar />
-          {layout.sideBarVisible && (
-            <div className="pane" style={{ width: layout.sideBarWidth }}>
+          {fitted.sideBarWidth !== null && (
+            <div className="pane" style={{ width: fitted.sideBarWidth }}>
               <SideBar />
             </div>
           )}
         </div>
-        {layout.sideBarVisible ? (
-          <Splitter orientation="vertical" size={layout.sideBarWidth} min={170} max={520} direction={1} onResize={(sideBarWidth) => setLayout({ sideBarWidth })} />
+        {fitted.sideBarWidth !== null ? (
+          <Splitter orientation="vertical" size={fitted.sideBarWidth} min={SIDE_BAR_MIN} max={520} direction={1} onResize={(sideBarWidth) => setLayout({ sideBarWidth })} />
         ) : (
           <div className="gap" />
         )}
@@ -77,19 +80,19 @@ export function Workbench() {
           <div className="card editor-card">
             <EditorArea />
           </div>
-          {layout.bottomVisible && (
+          {fitted.bottomHeight !== null && (
             <>
-              <Splitter orientation="horizontal" size={layout.bottomHeight} min={100} max={600} direction={-1} onResize={(bottomHeight) => setLayout({ bottomHeight })} />
-              <div className="card pane" style={{ height: layout.bottomHeight }}>
+              <Splitter orientation="horizontal" size={fitted.bottomHeight} min={BOTTOM_MIN} max={600} direction={-1} onResize={(bottomHeight) => setLayout({ bottomHeight })} />
+              <div className="card pane" style={{ height: fitted.bottomHeight }}>
                 <BottomPanel />
               </div>
             </>
           )}
         </div>
-        {layout.debugBarVisible && (
+        {fitted.debugBarWidth !== null && (
           <>
-            <Splitter orientation="vertical" size={layout.debugBarWidth} min={240} max={640} direction={-1} onResize={(debugBarWidth) => setLayout({ debugBarWidth })} />
-            <div className="card pane" style={{ width: layout.debugBarWidth }}>
+            <Splitter orientation="vertical" size={fitted.debugBarWidth} min={DEBUG_BAR_MIN} max={640} direction={-1} onResize={(debugBarWidth) => setLayout({ debugBarWidth })} />
+            <div className="card pane" style={{ width: fitted.debugBarWidth }}>
               <DebugBar />
             </div>
           </>

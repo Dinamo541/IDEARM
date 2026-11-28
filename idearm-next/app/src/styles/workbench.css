@@ -313,8 +313,12 @@ input::placeholder {
   app-region: drag;
 }
 
+/* Nothing that opens over the bar may drag the window: not a menu, the palette, a dialog or their backdrop. */
 .title-bar button,
-.title-bar .menu-popup {
+.menu-popup,
+.overlay,
+.palette,
+.dialog {
   app-region: no-drag;
 }
 

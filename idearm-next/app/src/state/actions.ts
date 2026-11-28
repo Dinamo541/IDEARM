@@ -62,7 +62,10 @@ export function showBottomTab(tab: BottomTab) {
 }
 
 export function toggleTheme() {
-  set((state) => ({ theme: THEMES[(THEMES.indexOf(state.theme) + 1) % THEMES.length] }));
+  const theme = THEMES[(THEMES.indexOf(get().theme) + 1) % THEMES.length];
+  set({ theme });
+  // Three themes follow one another, so the bar says which one is on.
+  setStatus("status.theme", translate(get().locale, `theme.${theme}`));
 }
 
 export function switchLanguage() {
@@ -146,7 +149,6 @@ export async function openProject(root: string) {
     const project = await api.openProject(root);
     set({ project, configuration: project.configurations[0] ?? "debug", breakpoints: [] });
     setStatus("status.project.opened", project.name);
-    // Awaited: opening the entry writes the recent items too.
     await rememberRecent("project", project.root);
     showSideView("explorer");
     void api.listBreakpoints(project.root).then((breakpoints) => set({ breakpoints }), () => undefined);
@@ -164,12 +166,14 @@ export async function openFile(projectRoot: string | null, path: string, positio
     try {
       const file = await api.readFile(projectRoot, path);
       set((state) => openDocument(state, { projectRoot, path, text: file.text, encoding: file.encoding }));
-      // The backend remembered the file as a recent item.
-      void loadRecentItems();
     } catch (error) {
       setStatus("status.openFailed", errorMessage(error));
       return;
     }
+  }
+  // Every file shown in the editor is a recent item, as in the Java product; a new document has no file yet.
+  if (!get().documents.find((document) => document.key === key)?.untitled) {
+    void api.rememberOpenedFile(projectRoot, path).then((recentItems) => set({ recentItems }), () => undefined);
   }
   if (position) {
     // The editor shows the document on the next render.

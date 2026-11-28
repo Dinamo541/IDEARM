@@ -304,6 +304,7 @@ export const mockApi: Api = {
   windowToggleMaximize: () => Promise.resolve(),
   windowClose: () => Promise.resolve(),
   windowIsMaximized: () => Promise.resolve(false),
+  windowIsFullScreen: () => Promise.resolve(document.fullscreenElement !== null),
   setMaximizeButtonBounds: () => Promise.resolve(),
 
   openProject: (root) => Promise.resolve(project(root)),
@@ -324,8 +325,6 @@ export const mockApi: Api = {
   readFile: (_projectRoot, path) => {
     const text = files.get(path);
     if (text === undefined) return reject("file.notFound", `${path} does not exist in the sample project`);
-    // Every opened file is a recent item, as in the real backend.
-    recentItems = remember(recentItems, { kind: "file", path, name: path.split(/[\\/]/).pop() ?? path });
     return Promise.resolve({ path, text, encoding: "utf-8" });
   },
   writeFile: (_projectRoot, path, text) => {
@@ -452,6 +451,10 @@ export const mockApi: Api = {
     recentItems = remember(recentItems, { kind, path, name: path.split(/[\\/]/).pop() ?? path });
     return Promise.resolve(recentItems);
   },
+  rememberOpenedFile: (_projectRoot, path) => {
+    recentItems = remember(recentItems, { kind: "file", path, name: path.split(/[\\/]/).pop() ?? path });
+    return Promise.resolve(recentItems);
+  },
   clearRecentItems: () => {
     recentItems = [];
     return Promise.resolve();
@@ -499,4 +502,6 @@ export const mockEvents: Events = {
     });
   },
   onMaximizeButtonHover: () => Promise.resolve(() => undefined),
+  onWindowMoved: () => Promise.resolve(() => undefined),
+  onWindowScaleChanged: () => Promise.resolve(() => undefined),
 };

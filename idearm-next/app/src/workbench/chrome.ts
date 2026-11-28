@@ -1,0 +1,116 @@
+// The pure rules of the title bar and of the layout, kept apart from the components so they can be tested.
+import type { Layout, SideView } from "../state/store";
+
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface PhysicalBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const NOWHERE: PhysicalBounds = { x: 0, y: 0, width: 0, height: 0 };
+
+/**
+ * The rectangle of the maximize button in physical pixels, which is what the shell places its native child
+ * window by. Both edges are rounded, not the size, so the rectangle never drifts off the button at 125 % or
+ * 150 %. While the button is covered or not shown the answer has no area, which takes the child away.
+ */
+export function maximizeButtonBounds(box: Box, scale: number, shown: boolean): PhysicalBounds {
+  if (!shown) return NOWHERE;
+  const edge = (value: number) => Math.round(value * scale);
+  return {
+    x: edge(box.left),
+    y: edge(box.top),
+    width: edge(box.left + box.width) - edge(box.left),
+    height: edge(box.top + box.height) - edge(box.top),
+  };
+}
+
+/**
+ * Whether the native child may sit over the maximize button. It is above everything the page draws, so it
+ * leaves while a dialog, the palette or a menu is open, and in full screen, where there is nothing to maximize.
+ */
+export function maximizeButtonShown(state: { fullScreen: boolean; paletteOpen: boolean; dialogOpen: boolean; menuOpen: boolean }): boolean {
+  return !state.fullScreen && !state.paletteOpen && !state.dialogOpen && !state.menuOpen;
+}
+
+/**
+ * One way of dragging the window per system. On Windows the bar is a CSS drag region that WebView2 hands to
+ * the system; elsewhere Tauri's `data-tauri-drag-region` moves the window. Both together could maximize
+ * twice on one double click.
+ */
+export function dragRegionProps(userAgent: string): { "data-tauri-drag-region"?: true } {
+  return /Windows/i.test(userAgent) ? {} : { "data-tauri-drag-region": true };
+}
+
+/** The view a click on an activity icon toggles: the one of its group that is showing, or its own. */
+export function activityTarget(shows: readonly SideView[], current: SideView, own: SideView): SideView {
+  return shows.includes(current) ? current : own;
+}
+
+// ---- Fitting the panes into the window ----
+
+/** What the editor keeps whatever the panes ask for. */
+export const EDITOR_MIN_WIDTH = 240;
+export const EDITOR_MIN_HEIGHT = 120;
+export const SIDE_BAR_MIN = 170;
+export const DEBUG_BAR_MIN = 240;
+export const BOTTOM_MIN = 100;
+
+/** Title bar and status bar. */
+const FRAME_HEIGHT = 35 + 32;
+/** The two side gaps, the activity bar with its border, and the borders of the side and editor cards. */
+const FRAME_WIDTH = 8 + 43 + 4;
+const SASH = 4;
+/** The borders of a card. */
+const CARD = 2;
+
+export interface FittedLayout {
+  /** Null when the pane is hidden or does not fit. */
+  sideBarWidth: number | null;
+  debugBarWidth: number | null;
+  bottomHeight: number | null;
+}
+
+/**
+ * The sizes the panes really get in a window. A pane shrinks down to its minimum to leave the editor its
+ * own; when even that is not enough it is left out, the side bar before the debug side bar. Nothing is
+ * written back to the layout, so the panes return when the window grows.
+ */
+export function fitLayout(layout: Pick<Layout, "sideBarVisible" | "sideBarWidth" | "debugBarVisible" | "debugBarWidth" | "bottomVisible" | "bottomHeight">, viewport: { width: number; height: number }): FittedLayout {
+  const width = viewport.width - FRAME_WIDTH - EDITOR_MIN_WIDTH;
+  let side = layout.sideBarVisible ? layout.sideBarWidth : null;
+  let debug = layout.debugBarVisible ? layout.debugBarWidth : null;
+  const debugFrame = SASH + CARD;
+  // Both do not fit even at their minimums: the side bar goes first.
+  if (side !== null && debug !== null && SIDE_BAR_MIN + DEBUG_BAR_MIN + debugFrame > width) side = null;
+  if (debug !== null) {
+    debug = Math.min(debug, width - debugFrame - (side === null ? 0 : SIDE_BAR_MIN));
+    if (debug < DEBUG_BAR_MIN) debug = null;
+  }
+  if (side !== null) {
+    side = Math.min(side, width - (debug === null ? 0 : debug + debugFrame));
+    if (side < SIDE_BAR_MIN) side = null;
+  }
+
+  const height = viewport.height - FRAME_HEIGHT - EDITOR_MIN_HEIGHT - SASH - CARD;
+  let bottom = layout.bottomVisible ? Math.min(layout.bottomHeight, height) : null;
+  if (bottom !== null && bottom < BOTTOM_MIN) bottom = null;
+
+  return { sideBarWidth: side, debugBarWidth: debug, bottomHeight: bottom };
+}
+
+/**
+ * Folding or unfolding the Outline section. Folding it while "Show Outline" is what brought the side bar up
+ * returns the view to the Explorer, so the next "Show Outline" is a change again and unfolds it.
+ */
+export function toggleOutlineSection(open: boolean, view: SideView): { open: boolean; sideView: SideView } {
+  return { open: !open, sideView: open && view === "outline" ? "explorer" : view };
+}

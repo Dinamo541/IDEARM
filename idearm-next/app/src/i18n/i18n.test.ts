@@ -86,7 +86,7 @@ describe("translate", () => {
       expect(translateCode("es", code, ["a", "b", "c"], "fallback"), code).not.toBe("fallback");
     }
     expect(translateCode("es", "lint.unknown-instruction-suggestion", ["MOVE", "MOV"], "fallback")).toBe(
-      "Ninguna instrucción se llama MOVE. ¿Quiso decir MOV?",
+      "Ninguna instrucción se llama MOVE. ¿Quisiste decir MOV?",
     );
     // The reason of an invalid addressing mode arrives in both languages.
     expect(translateCode("es", "lint.addressing.invalid", ["two bases", "dos bases"], "fallback")).toBe(

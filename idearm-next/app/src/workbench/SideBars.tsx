@@ -11,6 +11,7 @@ import { OutlinePanel } from "../panels/OutlinePanel";
 import * as actions from "../state/actions";
 import { activeDocument, useWorkbench, type DebugTab, type SideView } from "../state/store";
 import { runCommand } from "../commands/workbenchCommands";
+import { activityTarget, toggleOutlineSection } from "./chrome";
 import { SideSection } from "./SideSection";
 import { Tabs } from "./Tabs";
 
@@ -41,7 +42,7 @@ export function ActivityBar() {
           className={`activity-item${layout.sideBarVisible && shows.includes(layout.sideView) ? " active" : ""}`}
           title={t(label)}
           aria-label={t(label)}
-          onClick={() => actions.toggleSideView(view)}
+          onClick={() => actions.toggleSideView(activityTarget(shows, layout.sideView, view))}
         >
           {icon}
         </button>
@@ -70,6 +71,12 @@ export function SideBar() {
   const locale = useWorkbench((state) => state.locale);
   const search = useCallback((query: string) => api.searchKnowledge(query, SEARCH_LIMIT, locale), [locale]);
 
+  const toggleOutline = () => {
+    const next = toggleOutlineSection(outlineOpen, view);
+    setOutlineOpen(next.open);
+    if (next.sideView !== view) useWorkbench.getState().setLayout({ sideView: next.sideView });
+  };
+
   // "Show Outline" opens the Explorer with its outline section unfolded.
   useEffect(() => {
     if (view === "outline") setOutlineOpen(true);
@@ -88,7 +95,7 @@ export function SideBar() {
               onOpenFile={(path) => void actions.openFile(root ?? null, path)}
               onOpenProject={() => runCommand("file.openProject")}
             />
-            <SideSection title={t("activity.outline")} open={outlineOpen} onToggle={() => setOutlineOpen(!outlineOpen)}>
+            <SideSection title={t("activity.outline")} open={outlineOpen} onToggle={toggleOutline}>
               <OutlinePanel
                 items={outline}
                 onSelect={(item) => active && actions.openLocation({ path: active.path, line: item.line, column: item.column, length: null })}

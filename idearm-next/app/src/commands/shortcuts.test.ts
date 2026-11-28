@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 // The editor's models load Monaco, which needs a browser.
 vi.mock("../editor/models", () => ({ disposeModel: vi.fn(), documentText: vi.fn(() => null) }));
 
-const { createKeyDispatcher } = await import("./registry");
+const { createKeyDispatcher, runFromKeyboard } = await import("./registry");
 const { commands } = await import("./workbenchCommands");
 const actions = await import("../state/actions");
 const { useWorkbench } = await import("../state/store");
@@ -61,18 +61,30 @@ describe("documented shortcuts", () => {
     }
   });
 
-  it("make F11 toggle full screen outside a debug session and step into during one", () => {
+  it("make the F11 key toggle full screen outside a debug session and step into during one", () => {
     const fullScreen = vi.spyOn(actions, "toggleFullScreen").mockImplementation(() => undefined);
     const stepInto = vi.spyOn(actions, "debugStepInto").mockImplementation(() => undefined);
     const f11 = commands.find((command) => command.id === "run.stepInto")!;
 
     useWorkbench.setState({ task: null });
-    f11.run();
+    runFromKeyboard(f11);
     expect([fullScreen.mock.calls.length, stepInto.mock.calls.length]).toEqual([1, 0]);
 
     useWorkbench.setState({ task: { kind: "debug", id: 7 } });
-    f11.run();
+    runFromKeyboard(f11);
     expect([fullScreen.mock.calls.length, stepInto.mock.calls.length]).toEqual([1, 1]);
     useWorkbench.setState({ task: null });
+    vi.restoreAllMocks();
+  });
+
+  it("keep the command Step Into, in the menu and the palette, to stepping", () => {
+    const fullScreen = vi.spyOn(actions, "toggleFullScreen").mockImplementation(() => undefined);
+    const stepInto = vi.spyOn(actions, "debugStepInto").mockImplementation(() => undefined);
+    useWorkbench.setState({ task: null });
+    commands.find((command) => command.id === "run.stepInto")!.run();
+    expect([fullScreen.mock.calls.length, stepInto.mock.calls.length]).toEqual([0, 1]);
+    // Every other command does from the keyboard what it does from a menu.
+    expect(commands.filter((command) => command.runFromKeys).map((command) => command.id)).toEqual(["run.stepInto"]);
+    vi.restoreAllMocks();
   });
 });

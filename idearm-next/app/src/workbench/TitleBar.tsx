@@ -1,6 +1,6 @@
 // The window's own title bar (ADR-020): logo, menus, the Command Center and the window buttons. The system
 // draws no title bar above it; the bar is a drag region, so Windows moves, maximizes and snaps the window
-// from it as from a native one.
+// from it as from a native one. The rules it follows are the pure functions of chrome.ts.
 import { Menu, PanelBottom, PanelLeft, PanelRight, Search } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -10,7 +10,8 @@ import { commands, runCommand } from "../commands/workbenchCommands";
 import { api, events } from "../contract/api";
 import { useT, type MessageKey } from "../i18n";
 import { useWorkbench } from "../state/store";
-import { useMediaQuery, useWindowMaximized } from "./windowState";
+import { dragRegionProps, maximizeButtonBounds, maximizeButtonShown } from "./chrome";
+import { useMediaQuery, useWindowFullScreen, useWindowMaximized } from "./windowState";
 
 const MENUS: Array<[MenuId, MessageKey]> = [
   ["file", "menu.file"],
@@ -41,10 +42,13 @@ function MenuItems({ menu, onRun }: { menu: MenuId; onRun: (command: Command) =>
 }
 
 /** The menus; `compact` folds them into a single one that lists every menu under its name. */
-export function MenuBar({ compact }: { compact: boolean }) {
+export function MenuBar({ compact, onOpenChange }: { compact: boolean; onOpenChange?: (open: boolean) => void }) {
   const t = useT();
   const [open, setOpen] = useState<MenuId | "all" | null>(null);
   const bar = useRef<HTMLElement>(null);
+  const isOpen = open !== null;
+
+  useEffect(() => onOpenChange?.(isOpen), [isOpen, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -210,44 +214,56 @@ export function WindowControls({ maximized, maximizeHovered = false, maximizeRef
 }
 
 /**
- * Tells the shell where the maximize button is, in physical pixels, each time it may have moved. On
- * Windows 11 the shell answers the system there, which is what shows the Snap Layouts on hover; the shell
- * also takes the pointer in that rectangle, so it reports the hover and performs the click.
+ * Tells the shell where the maximize button is, in physical pixels, each time it may have moved or the
+ * scale may have changed: the window was resized or moved (to another monitor, perhaps), the scale of the
+ * window or of the page changed, or the button's own box did. On Windows 11 the shell answers the system
+ * there, which is what shows the Snap Layouts on hover; the shell also takes the pointer in that rectangle,
+ * so it reports the hover and performs the click. `shown` false takes the shell's window away.
  */
-function useMaximizeButton() {
+function useMaximizeButton(shown: boolean) {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     if (!button) return;
     const report = () => {
-      const { left, top, width, height } = button.getBoundingClientRect();
-      const scale = window.devicePixelRatio;
-      const edge = (value: number) => Math.round(value * scale);
-      void api
-        .setMaximizeButtonBounds(edge(left), edge(top), edge(left + width) - edge(left), edge(top + height) - edge(top))
-        .catch(() => undefined);
+      const { x, y, width, height } = maximizeButtonBounds(button.getBoundingClientRect(), window.devicePixelRatio, shown);
+      void api.setMaximizeButtonBounds(x, y, width, height).catch(() => undefined);
     };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(button);
     observer.observe(document.documentElement);
     window.addEventListener("resize", report);
+    // A change of devicePixelRatio fires no resize; a resolution query that stops matching tells of it.
+    let density: MediaQueryList | null = null;
+    const watchDensity = () => {
+      density?.removeEventListener("change", densityChanged);
+      density = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      density.addEventListener("change", densityChanged);
+    };
+    const densityChanged = () => {
+      watchDensity();
+      report();
+    };
+    watchDensity();
+    const subscriptions = [events.onWindowMoved(report), events.onWindowScaleChanged(report)];
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", report);
+      density?.removeEventListener("change", densityChanged);
+      subscriptions.forEach((subscription) => void subscription.then((unlisten) => unlisten(), () => undefined));
       void api.setMaximizeButtonBounds(0, 0, 0, 0).catch(() => undefined);
     };
-  }, [button]);
+  }, [button, shown]);
 
   useEffect(() => {
     const subscription = events.onMaximizeButtonHover(setHovered);
     return () => void subscription.then((unlisten) => unlisten(), () => undefined);
   }, []);
 
-  return { setButton, hovered };
+  return { setButton, hovered: hovered && shown };
 }
-
 /** Left to right: logo, menus, the Command Center in the middle, the layout toggles and the window buttons. */
 export function TitleBar() {
   const layout = useWorkbench((state) => state.layout);
@@ -255,16 +271,21 @@ export function TitleBar() {
   const appName = useWorkbench((state) => state.appInfo?.name ?? "IDEARM");
   const compact = useMediaQuery(COMPACT_MENU_QUERY);
   const maximized = useWindowMaximized();
-  const maximize = useMaximizeButton();
+  const fullScreen = useWindowFullScreen();
+  const paletteOpen = useWorkbench((state) => state.paletteOpen);
+  const dialogOpen = useWorkbench((state) => state.dialog !== null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const maximize = useMaximizeButton(maximizeButtonShown({ fullScreen, paletteOpen, dialogOpen, menuOpen }));
+  const drag = dragRegionProps(navigator.userAgent);
 
   return (
-    <header className="title-bar" data-tauri-drag-region>
-      <div className="title-left" data-tauri-drag-region>
+    <header className="title-bar" {...drag}>
+      <div className="title-left" {...drag}>
         <img className="brand-mark" src={logo} alt={appName} />
-        <MenuBar compact={compact} />
+        <MenuBar compact={compact} onOpenChange={setMenuOpen} />
       </div>
       <CommandCenter label={project?.name ?? appName} />
-      <div className="title-right" data-tauri-drag-region>
+      <div className="title-right" {...drag}>
         {!compact && (
           <div className="title-layout">
             <LayoutToggle command="view.toggleSideBar" active={layout.sideBarVisible}>
@@ -278,7 +299,8 @@ export function TitleBar() {
             </LayoutToggle>
           </div>
         )}
-        <WindowControls maximized={maximized} maximizeHovered={maximize.hovered} maximizeRef={maximize.setButton} />
+        {/* A full-screen window has nothing to minimize or maximize: F11 or Ctrl+Alt+F11 leaves it. */}
+        {!fullScreen && <WindowControls maximized={maximized} maximizeHovered={maximize.hovered} maximizeRef={maximize.setButton} />}
       </div>
     </header>
   );
