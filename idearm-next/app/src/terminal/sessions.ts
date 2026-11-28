@@ -128,8 +128,11 @@ async function launch(key: number) {
   }
 }
 
-/** Adds a terminal tab and brings it to the front. Its shell starts when the panel first shows it. */
-export function openTerminal(): number {
+/**
+ * Adds a terminal tab and brings it to the front. Its shell starts when the panel first shows it. The
+ * terminal takes the keyboard unless `focus` is false.
+ */
+export function openTerminal(focus = true): number {
   if (!createScreen) throw new Error("No screen factory: call setScreenFactory first.");
   const key = nextKey++;
   const screen = createScreen();
@@ -147,7 +150,7 @@ export function openTerminal(): number {
     tabs: [...state.tabs, { key, id: null, shell: "", phase: "starting", exitCode: null }],
     activeKey: key,
   }));
-  focusWanted = true;
+  focusWanted ||= focus;
   return key;
 }
 

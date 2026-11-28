@@ -28,9 +28,10 @@ export function TerminalPanel() {
   const host = useRef<HTMLDivElement>(null);
   const active = tabs.find((tab) => tab.key === activeKey);
 
-  // The first terminal opens the first time the panel is shown.
+  // The first terminal opens the first time the panel is shown. It does not take the keyboard by itself: the
+  // panel may be showing because it was in front when the application last closed.
   useEffect(() => {
-    if (useTerminals.getState().tabs.length === 0) openTerminal();
+    if (useTerminals.getState().tabs.length === 0) openTerminal(false);
   }, []);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export function TerminalPanel() {
         {active?.phase === "exited" && <p className="terminal-note ended">{t("terminal.exited", active.exitCode ?? "")}</p>}
       </div>
       <div className="terminal-list">
-        <button className="terminal-new" onClick={openTerminal}>
+        <button className="terminal-new" onClick={() => openTerminal()}>
           <Plus size={14} />
           {t("terminal.new")}
         </button>

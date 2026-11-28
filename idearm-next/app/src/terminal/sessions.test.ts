@@ -115,6 +115,13 @@ describe("a terminal", () => {
     expect(screens[0].focused).toBe(true);
   });
 
+  it("leaves the keyboard where it is when the panel opens it by itself", async () => {
+    const key = openTerminal(false);
+    mountTerminal(key, host);
+    await settled();
+    expect(screens[0].focused).toBe(false);
+  });
+
   it("starts in the user's home when no project is open", async () => {
     useWorkbench.setState({ project: null });
     const start = vi.spyOn(api, "terminalStart");
@@ -238,8 +245,11 @@ describe("Ctrl+`", () => {
 
     toggleTerminalPanel(focusEditor);
     expect(layout()).toMatchObject({ bottomVisible: true, bottomTab: "terminal" });
-    // The panel that just appeared opens the first terminal, which takes the keyboard.
-    const [, screen] = await shown();
+    // The panel that just appeared opens the first terminal by itself; Ctrl+` asked for the keyboard.
+    const key = openTerminal(false);
+    mountTerminal(key, host);
+    await settled();
+    const screen = screens[0];
     expect(screen.focused).toBe(true);
 
     toggleTerminalPanel(focusEditor);
