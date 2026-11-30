@@ -167,6 +167,17 @@ its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. 
 done, except the items of phase 1 that wait for the push. **Next: phase 5, which starts with the owner
 running [`docs/dev/hand-check.md`](docs/dev/hand-check.md).** Its failed steps become the items to fix.
 
+### Roadmap phase 5, manual check in progress — 2026-11-30 (Codex)
+
+- Ran the native Rust/Tauri executable on Windows with keyboard and mouse. The
+  [hand check](docs/dev/hand-check.md) records observations across all seven sections. The 8086 debugger
+  and the Academic Center passed their scripted paths.
+- Follow-up findings include the title-bar menu allowing a window state change in T11, the Run failure
+  summary in C9, and intermittent DOSBox 0.74-3 exits in C11, C12 and C14 that succeeded on retry.
+- The owner confirmed that `Get-Date` works in the integrated PowerShell terminal. The hand check records
+  the observed part of B3 and documents expected behavior for the remaining manual actions, which the
+  owner deferred. Phase 5 and the three proposed ADRs remain open.
+
 ### Roadmap phase 4, catch-up, closed — 2026-11-28 (Claude)
 
 - Every box of phase 4 is ticked except the audit's box A (see below). `git worktree list` shows only the

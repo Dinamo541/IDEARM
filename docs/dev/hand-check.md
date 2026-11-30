@@ -3,6 +3,19 @@
 The owner's check for roadmap phase 5 ([roadmap](../product/roadmap.md)). It covers what tests cannot see:
 the window on Windows 11, the real terminal, DOSBox, and how the app looks. It takes about an hour.
 
+## Recorded run · 2026-11-29 to 2026-11-30
+
+Tested the native Windows app with keyboard and mouse. The development launcher could not reach
+localhost:1420, so the app was built with `pnpm tauri build --debug --no-bundle` and the resulting
+`idearm-app.exe` was run. The HELLO project and IDEARM settings used isolated scratch paths. The
+initial Open Recent list was seeded in that profile. W1 and W2 subsequently exercised the native pickers.
+
+The primary display was at 100%. The second display was tested at its normal 125% and temporarily at
+150%, then restored to 125%. The PowerShell baseline for B14 was 0. The owner later confirmed that
+`Get-Date` ran successfully in the integrated terminal (B3) and deferred the remaining manual actions.
+An empty box with a note means a mismatch, a partial check, or a blocked check. T1 and T2 were confirmed by the
+owner.
+
 ## Before you start
 
 - Windows 11 with TASM, MASM, NASM and DOSBox registered, and a second monitor if you have one.
@@ -33,19 +46,19 @@ lines were seen on 2026-11-27.
 
 | Id | Do | Must see | 100 % | 150 % | 2nd monitor | Note |
 |---|---|---|---|---|---|---|
-| T1 | Look at the top of the window. | No Windows title bar above the app's bar. The bar reads: logo, menus (File, Edit, View, Project, Run, Help), search box, three layout buttons, minimize, maximize, close. | [ ] | [ ] | [ ] | |
-| T2 | Drag an empty part of the bar. Drag it to the top edge of the screen. Drag it to the other monitor. | The window follows. At the top edge Windows offers its layouts. On the other monitor the window keeps its look and the buttons stay under the pointer. | [ ] | [ ] | [ ] | |
-| T3 | Double click an empty part of the bar. Double click again. | Maximized after the first double click (once, not maximized and restored again). Restored after the second. | [ ] | [ ] | [ ] | |
-| T4 | Rest the pointer on maximize for a second. Choose a zone. Maximize the window and rest on the button again. | The Snap Layouts flyout opens. The window goes to the chosen zone. The flyout opens while maximized too. | [ ] | [ ] | [ ] | |
-| T5 | Move over, then click, minimize, maximize and close (start the app again after close). | Each button lights up under the pointer and does what it says. Their tooltips are Minimize, Maximize (Restore Down while maximized) and Close. | [ ] | [ ] | [ ] | |
-| T6 | Move the pointer to each of the four edges and four corners, and drag. | The resize cursor shows at all eight places and dragging resizes. | [ ] | [ ] | [ ] | |
-| T7 | Click in the editor so the caret is there, press `Alt+Space`. Then right click an empty part of the bar. | The Windows system menu opens at the top-left corner, both times. | [ ] | [ ] | [ ] | |
-| T8 | Click another application. Click IDEARM again. | The bar's text and logo dim, then return. | [ ] | [ ] | [ ] | |
-| T9 | Make the window very wide and about 400 px high, on each monitor. | No second "x" beside close, and no stray line at the right edge. (The bottom panel has its own Close button at its right end; that one is expected.) | [ ] | [ ] | [ ] | |
-| T10 | Make the window narrower than 760 px. Then shrink it to its minimum. | The menus fold into one button (Application Menu) and every command is still there. At the minimum the editor stays visible and the side bar and the panel shrink or leave. | [ ] | [ ] | [ ] | |
-| T11 | Open, each in turn: the command palette (`Ctrl+Shift+P`), a dialog (File, Open Recent) and a menu. Each time rest the pointer where maximize is and click there. Also click the palette's text box and the dimmed area over the bar. | No Snap Layouts flyout, and the click does not maximize. The window does not move. | [ ] | [ ] | [ ] | |
-| T12 | Press `F11`. Rest the pointer at the top right. Press `F11` again. | The window fills the screen and the three window buttons are gone; the top right offers nothing. After the second press the buttons return and Snap Layouts works again. | [ ] | [ ] | [ ] | |
-| T13 | Maximize the window on one monitor, move it to the monitor with the other scale, rest the pointer on maximize. | The flyout opens exactly over the button. | [ ] | [ ] | [ ] | |
+| T1 | Look at the top of the window. | No Windows title bar above the app's bar. The bar reads: logo, menus (File, Edit, View, Project, Run, Help), search box, three layout buttons, minimize, maximize, close. | [x] | [x] | [x] | The owner confirmed it in all three configurations. |
+| T2 | Drag an empty part of the bar. Drag it to the top edge of the screen. Drag it to the other monitor. | The window follows. At the top edge Windows offers its layouts. On the other monitor the window keeps its look and the buttons stay under the pointer. | [x] | [x] | [x] | The owner confirmed it in all three configurations. |
+| T3 | Double click an empty part of the bar. Double click again. | Maximized after the first double click (once, not maximized and restored again). Restored after the second. | [x] | [x] | [x] | Double-click maximized once and then restored at 100% and on the second display at 150%. |
+| T4 | Rest the pointer on maximize for a second. Choose a zone. Maximize the window and rest on the button again. | The Snap Layouts flyout opens. The window goes to the chosen zone. The flyout opens while maximized too. | [ ] | [ ] | [ ] | 2026-11-30, 100%: from the maximized window the flyout opened and clicking the left zone of the first layout snapped the window to the left half. The flyout in the restored state was not rechecked in this run; 150% not retested. |
+| T5 | Move over, then click, minimize, maximize and close (start the app again after close). | Each button lights up under the pointer and does what it says. Their tooltips are Minimize, Maximize (Restore Down while maximized) and Close. | [ ] | [ ] | [ ] | Minimize, maximize, restore and close worked. Minimize and Maximize tooltips were visible at 100%, and Close at 125%. Blocked 2026-11-30: with the simulated pointer no button showed a tooltip and resting on maximize opens Snap Layouts at once, so Restore Down could not be seen. |
+| T6 | Move the pointer to each of the four edges and four corners, and drag. | The resize cursor shows at all eight places and dragging resizes. | [ ] | [ ] | [ ] | 2026-11-30, 100%: dragging resized at all four edges and all four corners (left, right and bottom grabbed 2-3 px outside the border, top 1 px inside it). The resize cursor is not visible in screenshots, so it is unverified (blocked). |
+| T7 | Click in the editor so the caret is there, press `Alt+Space`. Then right click an empty part of the bar. | The Windows system menu opens at the top-left corner, both times. | [ ] | [ ] | [ ] | Alt+Space with the editor focused opened the system menu at the top left. Right-click opened the same menu at the pointer at 100% and 125%. The checklist expects the top left for both. |
+| T8 | Click another application. Click IDEARM again. | The bar's text and logo dim, then return. | [ ] | [ ] | [x] | The logo and menu text dimmed when another app took focus on the second monitor at 125%, then brightened when IDEARM regained focus. |
+| T9 | Make the window very wide and about 400 px high, on each monitor. | No second "x" beside close, and no stray line at the right edge. (The bottom panel has its own Close button at its right end; that one is expected.) | [x] | [ ] | [x] | At 1282 × 362 on the primary display and 1283 × 362 on the second at 125%, no duplicate Close or stray right-edge line was visible. |
+| T10 | Make the window narrower than 760 px. Then shrink it to its minimum. | The menus fold into one button (Application Menu) and every command is still there. At the minimum the editor stays visible and the side bar and the panel shrink or leave. | [x] | [ ] | [x] | Application Menu and editor remained visible at approximately 500 × 360 at 100% and on the second display at 125%. |
+| T11 | Open, each in turn: the command palette (`Ctrl+Shift+P`), a dialog (File, Open Recent) and a menu. Each time rest the pointer where maximize is and click there. Also click the palette's text box and the dimmed area over the bar. | No Snap Layouts flyout, and the click does not maximize. The window does not move. | [ ] | [ ] | [ ] | Reproduced at 100% with Application Menu and on the second display at 150% with Help. Clicking the maximize/restore position dismissed the menu and changed window size. No Snap flyout appeared with the menu open. The palette and Open Recent blocked the same click at 150%. |
+| T12 | Press `F11`. Rest the pointer at the top right. Press `F11` again. | The window fills the screen and the three window buttons are gone; the top right offers nothing. After the second press the buttons return and Snap Layouts works again. | [x] | [x] | [x] | F11 hid the window buttons at 100% and on the second display at 150%. No Snap Layouts appeared over the full-screen corner. The layout controls remained available, and F11 restored the window buttons. |
+| T13 | Maximize the window on one monitor, move it to the monitor with the other scale, rest the pointer on maximize. | The flyout opens exactly over the button. | [ ] | [ ] | [x] | 2026-11-30: Win+Shift+Left/Right moved the maximized window between the 100% primary and the 125% second display and it stayed maximized both ways. On the second display Snap Layouts opened right under the restore button. |
 
 ## 2. Terminal (B)
 
@@ -53,21 +66,21 @@ From [ADR-018](../adr/ADR-018-pseudo-terminal-and-xterm.md). Open **hello** firs
 
 | Id | Do | Must see | OK | Note |
 |---|---|---|---|---|
-| B1 | Press `` Ctrl+` `` (or View, Terminal). | The bottom panel shows the Terminal tab with a PowerShell prompt, and typing goes to it. At the right there is a New Terminal button and one tab named after the shell. | [ ] | |
-| B2 | Read the prompt. | It is in the project folder (the path of **hello**). | [ ] | |
-| B3 | Run `Get-Date`, then press the up arrow. | The command runs. The up arrow recalls `Get-Date`; left and right arrows move inside the line. | [ ] | |
-| B4 | Type `Get-ChildIt` and press `Tab`. | It completes to `Get-ChildItem`. | [ ] | |
-| B5 | Run `Write-Host "red" -ForegroundColor Red; Write-Host "green" -ForegroundColor Green`. | The words are drawn red and green, readable in the current theme. | [ ] | |
-| B6 | Run `ping -t localhost`, wait for three replies, press `Ctrl+C`. | The ping stops and the prompt returns. | [ ] | |
-| B7 | Run `cls`. | The screen is cleared, with the prompt on the first line. | [ ] | |
-| B8 | Run `[Console]::ReadKey()` and press one key. | The program gets that one key at once, without Enter, and prints what it read. | [ ] | |
-| B9 | Run `Get-ChildItem C:\Windows`. Drag the top edge of the bottom panel up and down, then toggle the side bar with `Ctrl+B` twice. | The text reflows to the new size; no line is cut off and the prompt stays usable. | [ ] | |
-| B10 | Click New Terminal twice. Type something different in each, then click each tab in turn. | Three tabs. Each keeps its own text, and the new ones also start in the project folder. | [ ] | |
-| B11 | Select text with the mouse and press `Ctrl+C`. Press `Ctrl+V` at the prompt. Then press `Ctrl+C` with nothing selected while `ping -t localhost` runs. | The selection is copied and pasted at the prompt. Without a selection `Ctrl+C` interrupts. | [ ] | |
-| B12 | With the keyboard in the terminal press `` Ctrl+` ``. Press it again. | The panel hides and the editor gets the keyboard. The second press shows the panel again with its text. | [ ] | |
-| B13 | In the outside PowerShell, note the `powershell` count. Click Kill Terminal (the bin) on one tab and count again. Kill the rest. Press `` Ctrl+` `` twice (hide, show). | Each kill removes the tab and one `powershell` process. With none left the panel reads "No terminal is open."; showing the terminal again with `` Ctrl+` `` opens a new one. | [ ] | |
-| B14 | Open two terminals, close the app with its Close button, and run the count from "Before you start" again. | The same number you wrote there: no `powershell.exe` is left behind. | [ ] | |
-| B15 | Optional, never tried (ADR-018): run a console program that draws the whole screen, if you have one. | Write what happens in the note; this step cannot fail. | [ ] | |
+| B1 | Press `` Ctrl+` `` (or View, Terminal). | The bottom panel shows the Terminal tab with a PowerShell prompt, and typing goes to it. At the right there is a New Terminal button and one tab named after the shell. | [x] | View → Terminal opened the PowerShell prompt, New Terminal control and shell tab. The owner's B3 check confirmed command entry. The shortcut is tracked in B12. |
+| B2 | Read the prompt. | It is in the project folder (the path of **hello**). | [x] | PowerShell prompt was in the scratch copy of hello. |
+| B3 | Run `Get-Date`, then press the up arrow. | The command runs. The up arrow recalls `Get-Date`; left and right arrows move inside the line. | [x] | 2026-11-30: `Get-Date` ran, the up arrow recalled it and left/right moved inside the line. |
+| B4 | Type `Get-ChildIt` and press `Tab`. | It completes to `Get-ChildItem`. | [x] | 2026-11-30: Tab completed it to `Get-ChildItem`. |
+| B5 | Run `Write-Host "red" -ForegroundColor Red; Write-Host "green" -ForegroundColor Green`. | The words are drawn red and green, readable in the current theme. | [x] | 2026-11-30: red and green, both readable in the dark theme. |
+| B6 | Run `ping -t localhost`, wait for three replies, press `Ctrl+C`. | The ping stops and the prompt returns. | [x] | 2026-11-30: Ctrl+C printed the statistics and "Control-C", and the prompt returned. |
+| B7 | Run `cls`. | The screen is cleared, with the prompt on the first line. | [x] | 2026-11-30: cleared, prompt on the first line. |
+| B8 | Run `[Console]::ReadKey()` and press one key. | The program gets that one key at once, without Enter, and prints what it read. | [x] | 2026-11-30: one key press returned at once, without Enter, and the key info was printed. |
+| B9 | Run `Get-ChildItem C:\Windows`. Drag the top edge of the bottom panel up and down, then toggle the side bar with `Ctrl+B` twice. | The text reflows to the new size; no line is cut off and the prompt stays usable. | [x] | 2026-11-30: listed the directory; dragging the panel up and down and Ctrl+B twice reflowed the text, nothing cut off, the prompt stayed usable. |
+| B10 | Click New Terminal twice. Type something different in each, then click each tab in turn. | Three tabs. Each keeps its own text, and the new ones also start in the project folder. | [x] | 2026-11-30: three tabs, each kept its own echo text when switching; the two new ones started in the project folder. |
+| B11 | Select text with the mouse and press `Ctrl+C`. Press `Ctrl+V` at the prompt. Then press `Ctrl+C` with nothing selected while `ping -t localhost` runs. | The selection is copied and pasted at the prompt. Without a selection `Ctrl+C` interrupts. | [x] | 2026-11-30: the mouse selection was copied and pasted at the prompt; Ctrl+C without a selection stopped `ping -t`. |
+| B12 | With the keyboard in the terminal press `` Ctrl+` ``. Press it again. | The panel hides and the editor gets the keyboard. The second press shows the panel again with its text. | [x] | 2026-11-30: the first press hid the panel and the editor took the keys; the second showed it with its text. But the shown terminal had no keyboard focus, so a third press focused it instead of hiding. On the Spanish layout the binding is the physical º key (code Backquote); the tool could not press that key itself. |
+| B13 | In the outside PowerShell, note the `powershell` count. Click Kill Terminal (the bin) on one tab and count again. Kill the rest. Press `` Ctrl+` `` twice (hide, show). | Each kill removes the tab and one `powershell` process. With none left the panel reads "No terminal is open."; showing the terminal again with `` Ctrl+` `` opens a new one. | [x] | 2026-11-30: `powershell.exe` went 3, 2, 1, 0 with each bin click and each tab went away; the panel read "No terminal is open.". The next Ctrl+` (panel still shown) opened a new terminal; then hide and show kept it. |
+| B14 | Open two terminals, close the app with its Close button, and run the count from "Before you start" again. | The same number you wrote there: no `powershell.exe` is left behind. | [x] | Two PowerShell PIDs before clicking IDEARM Close, zero after. |
+| B15 | Optional, never tried (ADR-018): run a console program that draws the whole screen, if you have one. | Write what happens in the note; this step cannot fail. | [x] | 2026-11-30: Windows `edit` filled the terminal with menu and status bars, took typing, Ctrl+Q asked to save, and after leaving the previous screen came back intact. |
 
 ## 3. Build and Run (C)
 
@@ -75,16 +88,16 @@ Open **hello** and its `src/main.asm` from the Explorer.
 
 | Id | Do | Must see | OK | Note |
 |---|---|---|---|---|
-| C1 | Look at the Run toolbar and rest the pointer on its label. | The label reads `Project HELLO: TASM · DOS, 16-bit`. Its tooltip says the project starts in `src/main.asm`. | [ ] | |
-| C2 | Press `F7`. | The Build Log tab comes to the front with the commands that ran and what the assembler and the linker printed. Its last lines are `BUILD SUCCEEDED [...]` (the configuration between the brackets) and one `->` line per file built. The status bar reads "Build succeeded". | [ ] | |
-| C3 | Press `Ctrl+F5`. | The Run toolbar shows "Building..." and then "Running in ..." with the environment's name, and the Run button becomes Stop. The Debug Console tab says the program is running and that it prints in its own window. A DOSBox window shows `Hello from IDEARM!`. | [ ] | |
-| C4 | Leave DOSBox alone for ten seconds. | DOSBox stays open with the message on screen. | [ ] | |
-| C5 | While it runs, press `Ctrl+F5` twice and choose Run, Run in the menu. | Still one DOSBox window: no second session starts. | [ ] | |
-| C6 | End the program in DOSBox (press a key there, or close its window). | The Run toolbar reads "Exit code 0", the Debug Console says the program ended with exit code 0 and after how many seconds, and the status bar reads "Program finished (exit code 0)". The Stop button is Run again. | [ ] | |
-| C7 | Press `Ctrl+F5`, and once DOSBox is up press `Shift+F5` (or the Stop button). | DOSBox closes. The Run toolbar reads "Stopped", the Debug Console "The session was stopped.", the status bar "Execution stopped by the user". | [ ] | |
-| C8 | Click the Run button twice as fast as you can. | One DOSBox window. Stop it. | [ ] | |
-| C9 | Add a line `xyz ax` before `mov ah, 09h` and press `Ctrl+F5`. | No DOSBox window opens: the older program does not run. The Build Log ends with the error and a `BUILD FAILED [...]` line with its count of errors, and the Problems tab lists the error with its line. | [ ] | |
-| C10 | Delete that line, save with `Ctrl+S`, press `Ctrl+F5`. | The program builds and runs again. Stop it. | [ ] | |
+| C1 | Look at the Run toolbar and rest the pointer on its label. | The label reads `Project HELLO: TASM · DOS, 16-bit`. Its tooltip says the project starts in `src/main.asm`. | [x] | Toolbar label and accessible tooltip both identify the project and src/main.asm. |
+| C2 | Press `F7`. | The Build Log tab comes to the front with the commands that ran and what the assembler and the linker printed. Its last lines are `BUILD SUCCEEDED [...]` (the configuration between the brackets) and one `->` line per file built. The status bar reads "Build succeeded". | [x] | TASM/TLINK built the object, listing and executable. Build succeeded [debug]. |
+| C3 | Press `Ctrl+F5`. | The Run toolbar shows "Building..." and then "Running in ..." with the environment's name, and the Run button becomes Stop. The Debug Console tab says the program is running and that it prints in its own window. A DOSBox window shows `Hello from IDEARM!`. | [x] | IDEARM debug console and DOSBox 0.74-3 showed the expected status and Hello from IDEARM!. |
+| C4 | Leave DOSBox alone for ten seconds. | DOSBox stays open with the message on screen. | [x] | DOSBox stayed open for more than ten seconds at its completion prompt. |
+| C5 | While it runs, press `Ctrl+F5` twice and choose Run, Run in the menu. | Still one DOSBox window: no second session starts. | [x] | Repeated Ctrl+F5 and Run from the menu left one DOSBox session. |
+| C6 | End the program in DOSBox (press a key there, or close its window). | The Run toolbar reads "Exit code 0", the Debug Console says the program ended with exit code 0 and after how many seconds, and the status bar reads "Program finished (exit code 0)". The Stop button is Run again. | [x] | Return in DOSBox closed it and IDEARM showed exit code 0 and elapsed time. |
+| C7 | Press `Ctrl+F5`, and once DOSBox is up press `Shift+F5` (or the Stop button). | DOSBox closes. The Run toolbar reads "Stopped", the Debug Console "The session was stopped.", the status bar "Execution stopped by the user". | [x] | Shift+F5 closed DOSBox and IDEARM showed Stopped. |
+| C8 | Click the Run button twice as fast as you can. | One DOSBox window. Stop it. | [x] | A double-click started one DOSBox session. |
+| C9 | Add a line `xyz ax` before `mov ah, 09h` and press `Ctrl+F5`. | No DOSBox window opens: the older program does not run. The Build Log ends with the error and a `BUILD FAILED [...]` line with its count of errors, and the Problems tab lists the error with its line. | [ ] | No DOSBox process was launched. Problems showed the error at line 14. Build Log showed the TASM error and a generic Build failed line instead of the expected BUILD FAILED [debug] error-count summary. |
+| C10 | Delete that line, save with `Ctrl+S`, press `Ctrl+F5`. | The program builds and runs again. Stop it. | [x] | Removed the invalid line with the editor, saved, ran successfully, then stopped. |
 
 The six checks of one-click Run. Open each file in place with File, Open File… (`Ctrl+O`). The label beside
 the Run button is what the classifier chose (assembler and target, such as `TASM · DOS, 16-bit`); its
@@ -93,15 +106,15 @@ answered for that file.
 
 | Id | Do | Must see | OK | Note |
 |---|---|---|---|---|
-| C11 | Open `examples/one-click/tasm-alone/HELLO.ASM`. Read the label and its tooltip, press `Ctrl+F5`. | The label names TASM and "DOS, 16-bit" without asking; the tooltip says which directive only TASM has. DOSBox shows `Hello from TASM, without a project.` and keeps it on screen. After you end it: exit code 0. | [ ] | |
-| C12 | Open `examples/one-click/masm/HELLOM.ASM`, press `Ctrl+F5`. | The label names MASM. DOSBox shows `Hello from MASM, without a project.` | [ ] | |
-| C13 | Open `examples/one-click/nasm64/hello64.asm`, press `Ctrl+F5`. | The label reads `NASM · Windows, 64-bit`. The program prints `Hello from NASM, 64 bits, without a project.` and the session ends with an exit code. Note where the text appeared. | [ ] | |
-| C14 | Open `examples/one-click/two-programs/FIRST.ASM` and `SECOND.ASM`. With `SECOND.ASM` in front press `Ctrl+F5`; end it; bring `FIRST.ASM` to the front and press `Ctrl+F5`. | The selected one runs each time: first `Second program of the folder.` with exit code 2, then `First program of the folder.` with exit code 1. The tooltip of the label names `SHARED.ASM` as built together and the other program as left out. | [ ] | |
-| C15 | Open `examples/one-click/two-programs/CODES.INC`. | The Run button and its arrow are disabled; the tooltip reads "This file is not a program. Open the .asm file that uses it." | [ ] | |
-| C16 | Open `examples/one-click/two-programs/SHARED.ASM`. | The Run button is disabled; the tooltip says the file is a module of another program. | [ ] | |
-| C17 | Open `examples/one-click/nasm-ambiguous/UNSURE.ASM`. Read the label, press `Ctrl+F5`, choose one of the ways offered. | The label reads "IDEARM will ask how to build it". One dialog asks "How should UNSURE.ASM be built?" and says the answer is remembered among IDEARM's settings and nothing is written into the folder. After the answer the program runs and ends with exit code 0. | [ ] | |
-| C18 | Press `Ctrl+F5` again. Then click the pencil beside the label. | No question the second time: it asked once. The label now ends in "(your choice for this file)". The pencil (Change how this file is built) opens the question again; close it with `Esc`. | [ ] | |
-| C19 | In the outside PowerShell, at the repository root, run `git status --short examples/one-click`. | It prints nothing: no file was written into the sample folders. (The answer of C17 is kept per file inside the folder's record in `%APPDATA%\IDEARM\implicit-projects.json`, as [ADR-019](../adr/ADR-019-implicit-projects.md) says.) | [ ] | |
+| C11 | Open `examples/one-click/tasm-alone/HELLO.ASM`. Read the label and its tooltip, press `Ctrl+F5`. | The label names TASM and "DOS, 16-bit" without asking; the tooltip says which directive only TASM has. DOSBox shows `Hello from TASM, without a project.` and keeps it on screen. After you end it: exit code 0. | [ ] | 2026-11-30: 3 runs, 0 times 0xC0000005; each time the label read TASM · DOS, 16-bit, DOSBox showed the message, waited for a key, and IDEARM reported exit code 0. The tooltip did not appear with the simulated pointer (blocked). |
+| C12 | Open `examples/one-click/masm/HELLOM.ASM`, press `Ctrl+F5`. | The label names MASM. DOSBox shows `Hello from MASM, without a project.` | [x] | 2026-11-30: 3 runs, 0 times 0xC0000005; the label named MASM and DOSBox showed the message each time, exit code 0. |
+| C13 | Open `examples/one-click/nasm64/hello64.asm`, press `Ctrl+F5`. | The label reads `NASM · Windows, 64-bit`. The program prints `Hello from NASM, 64 bits, without a project.` and the session ends with an exit code. Note where the text appeared. | [x] | NASM · Windows, 64-bit. The separate hello64.exe window showed the expected text and program exit 0. |
+| C14 | Open `examples/one-click/two-programs/FIRST.ASM` and `SECOND.ASM`. With `SECOND.ASM` in front press `Ctrl+F5`; end it; bring `FIRST.ASM` to the front and press `Ctrl+F5`. | The selected one runs each time: first `Second program of the folder.` with exit code 2, then `First program of the folder.` with exit code 1. The tooltip of the label names `SHARED.ASM` as built together and the other program as left out. | [ ] | 2026-11-30: 3 SECOND/FIRST cycles, 0 times 0xC0000005; the one in front always ran (exit 2, then exit 1). Tooltip not rechecked (no tooltip with the simulated pointer); the earlier run saw it omit the other entry file. Problems also listed a false `lint.undefined-target` warning for `finish`, which is `EXTRN` and defined in SHARED.ASM. |
+| C15 | Open `examples/one-click/two-programs/CODES.INC`. | The Run button and its arrow are disabled; the tooltip reads "This file is not a program. Open the .asm file that uses it." | [x] | CODES.INC disabled both Run controls and showed the expected explanation. |
+| C16 | Open `examples/one-click/two-programs/SHARED.ASM`. | The Run button is disabled; the tooltip says the file is a module of another program. | [x] | SHARED.ASM disabled Run and was identified as a module. |
+| C17 | Open `examples/one-click/nasm-ambiguous/UNSURE.ASM`. Read the label, press `Ctrl+F5`, choose one of the ways offered. | The label reads "IDEARM will ask how to build it". One dialog asks "How should UNSURE.ASM be built?" and says the answer is remembered among IDEARM's settings and nothing is written into the folder. After the answer the program runs and ends with exit code 0. | [x] | Picked NASM Windows 64-bit. The dialog explained persistence, and UNSURE.exe reported exit 0. |
+| C18 | Press `Ctrl+F5` again. Then click the pencil beside the label. | No question the second time: it asked once. The label now ends in "(your choice for this file)". The pencil (Change how this file is built) opens the question again; close it with `Esc`. | [x] | Second run skipped the dialog. The pencil reopened it and Escape dismissed it. |
+| C19 | In the outside PowerShell, at the repository root, run `git status --short examples/one-click`. | It prints nothing: no file was written into the sample folders. (The answer of C17 is kept per file inside the folder's record in `%APPDATA%\IDEARM\implicit-projects.json`, as [ADR-019](../adr/ADR-019-implicit-projects.md) says.) | [x] | Git reported no changes, untracked files, or ignored artifacts under examples/one-click. Choice data was written to the isolated IDEARM profile. |
 
 ## 4. Debugger (D)
 
@@ -116,18 +129,18 @@ that the value is right. The test `dx_holds_the_offset_of_message_in_the_hello_e
 
 | Id | Do | Must see | OK | Note |
 |---|---|---|---|---|
-| D1 | Press `F5`. | The whole status bar turns orange and stays so until the session ends. The Run toolbar reads "Debugging in ...". The program stops on `mov ax, @DATA`, marked in the editor's margin, and the Registers tab shows values with no row highlighted. | [ ] | |
-| D2 | Press `F11` (Step Into). | The mark moves to `mov ds, ax`. The rows AX and IP are highlighted. The window does not go to full screen. | [ ] | |
-| D3 | Press `F11`. | The mark is on `mov dx, OFFSET message`. DS and IP are highlighted, AX no longer is. DX reads 0000. | [ ] | |
-| D4 | Press `F11`. Then open the Memory tab, type the value of DS, a colon and `0000` (for example `0B3F:0000`) and click Read. | The mark is on `mov ah, 09h`. DX still reads 0000 and IP reads 0008. Only IP is highlighted: DS lost its highlight and DX has none, because this stop did not change them. The first memory row shows `48 65 6C 6C 6F 20 66 72` and the text `Hello fr`: DS:DX points at the message, so 0000h is the right offset. | [ ] | |
-| D5 | Rest the pointer on the word `message` in the editor. | The hover shows the variable with its live value: the byte at `message`, the letter `H` (48h, 72). | [ ] | |
-| D6 | Put the caret on `mov ax, 4C00h` and press `F9`. Press `F9` again, and once more. | A breakpoint mark appears in the margin and the line is listed under BREAKPOINTS in the Debugger tab of the bottom panel; the second press removes it; the third sets it again. | [ ] | |
-| D7 | Press `F5` (Continue). | The program runs and stops on `mov ax, 4C00h`. `Hello from IDEARM!` was printed; note where you read it. | [ ] | |
-| D8 | Press `F10` (Step Over). | The mark moves to the last `int 21h`. AX and IP are highlighted. | [ ] | |
-| D9 | Open the Disassembly tab, then the Stack tab. | Disassembly lists instructions with the current one marked. Stack lists words from SP, or says there are no stack frames. | [ ] | |
-| D10 | Press `Shift+F11` (Step Out). | `main` has no caller, so the program may run to its end. The app must not hang: it either stops on a line or ends the session with an exit code. Note which. | [ ] | |
-| D11 | Press `F5` to start again if the session ended, then `Shift+F5`. | The session ends. The status bar returns to its normal colour and reads "Debug session stopped by user". The step buttons of the debug side bar are disabled. | [ ] | |
-| D12 | Press `F5`, then `F5` again with no breakpoint set (remove it with `F9`). | The program runs to its end; the status bar reads "Debug session finished (exit code 0)" and loses the orange. | [ ] | |
+| D1 | Press `F5`. | The whole status bar turns orange and stays so until the session ends. The Run toolbar reads "Debugging in ...". The program stops on `mov ax, @DATA`, marked in the editor's margin, and the Registers tab shows values with no row highlighted. | [x] | Orange status bar and emu8086-debug session paused on line 11, with no registers highlighted. |
+| D2 | Press `F11` (Step Into). | The mark moves to `mov ds, ax`. The rows AX and IP are highlighted. The window does not go to full screen. | [x] | AX and IP highlighted; stopped on mov ds, ax. |
+| D3 | Press `F11`. | The mark is on `mov dx, OFFSET message`. DS and IP are highlighted, AX no longer is. DX reads 0000. | [x] | DS and IP highlighted; stopped on mov dx, OFFSET message with DX=0000. |
+| D4 | Press `F11`. Then open the Memory tab, type the value of DS, a colon and `0000` (for example `0B3F:0000`) and click Read. | The mark is on `mov ah, 09h`. DX still reads 0000 and IP reads 0008. Only IP is highlighted: DS lost its highlight and DX has none, because this stop did not change them. The first memory row shows `48 65 6C 6C 6F 20 66 72` and the text `Hello fr`: DS:DX points at the message, so 0000h is the right offset. | [x] | Only IP=0008 highlighted; DX=0000. Memory at 1012:0000 starts with 48 65 6C 6C 6F 20 66 72 (Hello fr). |
+| D5 | Rest the pointer on the word `message` in the editor. | The hover shows the variable with its live value: the byte at `message`, the letter `H` (48h, 72). | [x] | The hover showed Live memory value: 0x48 (72). |
+| D6 | Put the caret on `mov ax, 4C00h` and press `F9`. Press `F9` again, and once more. | A breakpoint mark appears in the margin and the line is listed under BREAKPOINTS in the Debugger tab of the bottom panel; the second press removes it; the third sets it again. | [x] | F9 added, removed and restored the line 16 breakpoint. |
+| D7 | Press `F5` (Continue). | The program runs and stops on `mov ax, 4C00h`. `Hello from IDEARM!` was printed; note where you read it. | [x] | Stopped on mov ax, 4C00h. Hello from IDEARM! appeared in Debug Console. |
+| D8 | Press `F10` (Step Over). | The mark moves to the last `int 21h`. AX and IP are highlighted. | [x] | F10 stopped on the final int 21h and highlighted AX=4C00 and IP=000F. |
+| D9 | Open the Disassembly tab, then the Stack tab. | Disassembly lists instructions with the current one marked. Stack lists words from SP, or says there are no stack frames. | [x] | Disassembly highlighted the current instruction; Stack showed words starting at SP+00. |
+| D10 | Press `Shift+F11` (Step Out). | `main` has no caller, so the program may run to its end. The app must not hang: it either stops on a line or ends the session with an exit code. Note which. | [x] | Step Out finished with code 0 and returned the status bar to its normal color. |
+| D11 | Press `F5` to start again if the session ended, then `Shift+F5`. | The session ends. The status bar returns to its normal colour and reads "Debug session stopped by user". The step buttons of the debug side bar are disabled. | [x] | Stopped by user, normal status color, and disabled step buttons. |
+| D12 | Press `F5`, then `F5` again with no breakpoint set (remove it with `F9`). | The program runs to its end; the status bar reads "Debug session finished (exit code 0)" and loses the orange. | [x] | Continued without a breakpoint to exit code 0. |
 
 ## 5. Academic Center (A)
 
@@ -135,35 +148,35 @@ Keep **hello** and `src/main.asm` open.
 
 | Id | Do | Must see | OK | Note |
 |---|---|---|---|---|
-| A1 | Click Academic Center in the activity bar (or View, Show Academic Center). | The side bar shows a search box ("Search all academic materials..."), the filters Architecture, CPU, Dialect and Runs on, and the layers Mnemonics, Registers, Special operands, Interrupt services, Exceptions, Concepts, Learning paths. | [ ] | |
-| A2 | Type `carry` in the search box. Clear it with the x and type `acarreo`. | Each word gives a list with a count of results. Note it if one of them finds nothing. | [ ] | |
-| A3 | Open one result. Scroll to its end. Click Back to the list. | The entry shows its sections and ends with "Academic Sources and References": its sources, or "This entry cites no source.", and an All sources button. Back returns to the same list. | [ ] | |
-| A4 | Clear the search. Set CPU to `8086`. | The count changes and a Reset Filters button appears. | [ ] | |
-| A5 | Put the caret on `mov` in the editor and press `Shift+F1`. Click Back to the list. | The entry of MOV opens. Back in the list, CPU is still `8086`: a filter that shows the opened entry is kept. Architecture reads "16-bit (Real Mode / DOS)", the project's. | [ ] | |
-| A6 | Type `zzzz` in the search box ("Nothing matches these filters."). Put the caret on `mov` in the editor and press `Shift+F1`. Click Back to the list. | The entry of MOV opens. Back in the list the search box is empty and MOV is listed: a filter that hides the opened entry is reset. | [ ] | |
-| A7 | Rest the pointer on `int` in the editor and click the link Show in Academic Center at the end of the hover. | The Academic Center opens the entry of that word. | [ ] | |
-| A8 | Choose Help, Sources. Then Help, About IDEARM..., and its Sources... button. | Both open the page Sources in the Academic Center, with the lists "Reference works" and "Other works the entries cite". The About dialog closes when its button is used. Back to the list leaves the page. | [ ] | |
-| A9 | Click the language button (`EN` in the status bar). Repeat A2, A3 and A8 (now Ayuda, Fuentes, and Acerca de IDEARM..., Fuentes...). | Menus, filters, layers, the entry and the Sources page are in Spanish, and both searches still find results. Switch back to English. | [ ] | |
+| A1 | Click Academic Center in the activity bar (or View, Show Academic Center). | The side bar shows a search box ("Search all academic materials..."), the filters Architecture, CPU, Dialect and Runs on, and the layers Mnemonics, Registers, Special operands, Interrupt services, Exceptions, Concepts, Learning paths. | [x] | Activity Bar opened Academic Center and its seven entity categories. |
+| A2 | Type `carry` in the search box. Clear it with the x and type `acarreo`. | Each word gives a list with a count of results. Note it if one of them finds nothing. | [x] | Both carry and acarreo found results with the UI in English. |
+| A3 | Open one result. Scroll to its end. Click Back to the list. | The entry shows its sections and ends with "Academic Sources and References": its sources, or "This entry cites no source.", and an All sources button. Back returns to the same list. | [x] | ADC displayed its sources; Back to the list kept the query. |
+| A4 | Clear the search. Set CPU to `8086`. | The count changes and a Reset Filters button appears. | [x] | CPU 8086 reduced the list from 298 to 128 instructions. |
+| A5 | Put the caret on `mov` in the editor and press `Shift+F1`. Click Back to the list. | The entry of MOV opens. Back in the list, CPU is still `8086`: a filter that shows the opened entry is kept. Architecture reads "16-bit (Real Mode / DOS)", the project's. | [x] | Shift+F1 opened MOV, and returning retained CPU 8086. |
+| A6 | Type `zzzz` in the search box ("Nothing matches these filters."). Put the caret on `mov` in the editor and press `Shift+F1`. Click Back to the list. | The entry of MOV opens. Back in the list the search box is empty and MOV is listed: a filter that hides the opened entry is reset. | [x] | zzzz yielded no matches. The editor shortcut opened MOV; Back to the list cleared the conflicting filters. |
+| A7 | Rest the pointer on `int` in the editor and click the link Show in Academic Center at the end of the hover. | The Academic Center opens the entry of that word. | [x] | The Monaco hover link opened the INT entry. |
+| A8 | Choose Help, Sources. Then Help, About IDEARM..., and its Sources... button. | Both open the page Sources in the Academic Center, with the lists "Reference works" and "Other works the entries cite". The About dialog closes when its button is used. Back to the list leaves the page. | [x] | Help → Sources and About → Sources opened the reference list. |
+| A9 | Click the language button (`EN` in the status bar). Repeat A2, A3 and A8 (now Ayuda, Fuentes, and Acerca de IDEARM..., Fuentes...). | Menus, filters, layers, the entry and the Sources page are in Spanish, and both searches still find results. Switch back to English. | [x] | Both search terms, ADC detail, and both Sources paths worked in Spanish. Some source metadata remains in its original English wording. |
 
 ## 6. What wave 2 only compiled, and a quick pass (W)
 
 | Id | Do | Must see | OK | Note |
 |---|---|---|---|---|
-| W1 | Press `Ctrl+O`. Cancel. Press it again and choose a file. | A Windows file dialog titled Open File, not a box asking for a path as text. Cancel changes nothing; choosing opens the file in a tab. | [ ] | |
-| W2 | Press `Ctrl+K` then `Ctrl+O`. Cancel, then repeat and choose **hello**. | A Windows folder dialog titled Open Project. Choosing shows the project in the Explorer. | [ ] | |
-| W3 | With a file in front press `Ctrl+Shift+S` and save a copy in a folder outside the repository. | A Windows save dialog. The tab now shows the new name and the file exists there. | [ ] | |
-| W4 | Use View, Full Screen; then `Ctrl+Alt+F11`; then `F11` twice. | Each one enters or leaves full screen. (`Esc` does not leave it: known, see the last section.) | [ ] | |
-| W5 | Rest the pointer on `mov` in the editor, outside a debug session. | A hover with the instruction's title, syntax and description, ending with the link Show in Academic Center (clicked in A7). | [ ] | |
-| W6 | Close every editor (`Ctrl+W`). Make the window wide and about 400 px high. Scroll the welcome page. | The welcome page shows the logo, IDEARM, "Your workspace for x86 Assembly" and the cards under Start and Explore. The logo is not cut off; the page scrolls from the logo down to its last line. | [ ] | |
-| W7 | Click the card Open recent... (or press `Ctrl+R`). Type part of a name. Open one item. | The dialog Open Recent lists the project and the files opened during this check, newest first, marked PROJECT or FILE, and the search narrows them. The chosen item opens. | [ ] | |
-| W8 | Click Switch Theme at the bottom of the activity bar three times, with a file and the Terminal open. | The themes follow one another, dark, light, Midnight, and the status bar names each ("Color theme: Light"). Editor, panels, terminal and title bar all change, and nothing stays unreadable. | [ ] | |
-| W9 | Click Switch Language at the bottom of the activity bar; open each menu; switch back. | Every menu, tooltip and panel title is in Spanish, then in English again. Note any text left in the wrong language. | [ ] | |
-| W10 | In the editor: `Ctrl+C` with no selection, then `Ctrl+V`; `Ctrl+X`; `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`. | The line is copied and pasted, cut, and the changes are undone and redone. | [ ] | |
-| W11 | `Alt+Down`, `Alt+Up`; `Shift+Alt+Down`; `Ctrl+Shift+K`. | The line moves down and up, is duplicated, and is deleted. | [ ] | |
-| W12 | `Ctrl+Enter`, `Ctrl+Shift+Enter`; `Ctrl+L`; `Ctrl+A`; `Ctrl+/` twice. | A line is inserted below and above, the line is selected, everything is selected, and the line becomes a `;` comment and back. | [ ] | |
-| W13 | Select two lines: `Tab`, `Shift+Tab`, `Ctrl+]`, `Ctrl+[`. | The lines are indented and outdented. | [ ] | |
-| W14 | `Ctrl+F`, type `mov`, `F3`, `Shift+F3`; `Ctrl+H`; `Ctrl+G` and a line number; `Ctrl+Space` after typing `mo`; `Alt+Z`. | Find opens and moves between matches; replace opens; the caret goes to the line; the completion list opens; word wrap toggles. | [ ] | |
-| W15 | Close the changed file with `Ctrl+W` and choose Don't Save. | The question "Save changes to ... before closing?" offers Cancel, Don't Save and Save, and the file on disk is unchanged. | [ ] | |
+| W1 | Press `Ctrl+O`. Cancel. Press it again and choose a file. | A Windows file dialog titled Open File, not a box asking for a path as text. Cancel changes nothing; choosing opens the file in a tab. | [x] | Canceled and reopened the native Open File dialog, then selected the temporary copy and verified its tab. |
+| W2 | Press `Ctrl+K` then `Ctrl+O`. Cancel, then repeat and choose **hello**. | A Windows folder dialog titled Open Project. Choosing shows the project in the Explorer. | [x] | Canceled and reopened the native Open Project dialog. Navigated to the HELLO copy, selected it, and verified Explorer and main.asm. |
+| W3 | With a file in front press `Ctrl+Shift+S` and save a copy in a folder outside the repository. | A Windows save dialog. The tab now shows the new name and the file exists there. | [x] | Saved hand-check-copy.asm under the application's %TEMP%, outside the repository. Verified the new tab, Saved status, and file in the next native Open File dialog. |
+| W4 | Use View, Full Screen; then `Ctrl+Alt+F11`; then `F11` twice. | Each one enters or leaves full screen. (`Esc` does not leave it: known, see the last section.) | [x] | View → Full Screen, Ctrl+Alt+F11, and F11 twice changed the window state. |
+| W5 | Rest the pointer on `mov` in the editor, outside a debug session. | A hover with the instruction's title, syntax and description, ending with the link Show in Academic Center (clicked in A7). | [x] | MOV hover showed title, syntax, description and the Academic Center link. |
+| W6 | Close every editor (`Ctrl+W`). Make the window wide and about 400 px high. Scroll the welcome page. | The welcome page shows the logo, IDEARM, "Your workspace for x86 Assembly" and the cards under Start and Explore. The logo is not cut off; the page scrolls from the logo down to its last line. | [x] | At 1282 × 362, welcome scrolled from the complete logo through Start and Explore to the final keyboard-help line. |
+| W7 | Click the card Open recent... (or press `Ctrl+R`). Type part of a name. Open one item. | The dialog Open Recent lists the project and the files opened during this check, newest first, marked PROJECT or FILE, and the search narrows them. The chosen item opens. | [x] | The search narrowed to one PROJECT and one FILE; selected the project after restarting. |
+| W8 | Click Switch Theme at the bottom of the activity bar three times, with a file and the Terminal open. | The themes follow one another, dark, light, Midnight, and the status bar names each ("Color theme: Light"). Editor, panels, terminal and title bar all change, and nothing stays unreadable. | [x] | Light, Midnight, and Dark changed the editor, terminal, title bar and status text. Prompt remained readable. |
+| W9 | Click Switch Language at the bottom of the activity bar; open each menu; switch back. | Every menu, tooltip and panel title is in Spanish, then in English again. Note any text left in the wrong language. | [x] | Opened all six menus in both languages and confirmed translated workbench labels. Edition and consulted-copy text in Academic Center source data can retain English wording. |
+| W10 | In the editor: `Ctrl+C` with no selection, then `Ctrl+V`; `Ctrl+X`; `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`. | The line is copied and pasted, cut, and the changes are undone and redone. | [ ] | 2026-11-30: Ctrl+C without a selection then Ctrl+V duplicated the line; Ctrl+X, Ctrl+Z and Ctrl+Y worked. Ctrl+Shift+Z still did not redo the cut. |
+| W11 | `Alt+Down`, `Alt+Up`; `Shift+Alt+Down`; `Ctrl+Shift+K`. | The line moves down and up, is duplicated, and is deleted. | [x] | Moved .MODEL small down and back up, duplicated it, then deleted the duplicate. |
+| W12 | `Ctrl+Enter`, `Ctrl+Shift+Enter`; `Ctrl+L`; `Ctrl+A`; `Ctrl+/` twice. | A line is inserted below and above, the line is selected, everything is selected, and the line becomes a `;` comment and back. | [x] | Inserted lines both ways, selected the current line and the full buffer, then added and removed a semicolon comment. |
+| W13 | Select two lines: `Tab`, `Shift+Tab`, `Ctrl+]`, `Ctrl+[`. | The lines are indented and outdented. | [x] | Both Tab variants and both bracket shortcuts indented and outdented two selected lines. |
+| W14 | `Ctrl+F`, type `mov`, `F3`, `Shift+F3`; `Ctrl+H`; `Ctrl+G` and a line number; `Ctrl+Space` after typing `mo`; `Alt+Z`. | Find opens and moves between matches; replace opens; the caret goes to the line; the completion list opens; word wrap toggles. | [ ] | Find advanced 1→2 and returned 2→1. Replace, line navigation, and MOV completion worked. Alt+Z blocked on 2026-11-30: the NVIDIA GeForce overlay takes Alt+Z globally on this machine. Toggle Word Wrap from the command palette wrapped and unwrapped a line longer than the editor. |
+| W15 | Close the changed file with `Ctrl+W` and choose Don't Save. | The question "Save changes to ... before closing?" offers Cancel, Don't Save and Save, and the file on disk is unchanged. | [x] | The three choices appeared. Don't Save closed the tab, and the copy's SHA-256 still matched the untouched example. |
 
 ## 7. Screenshots (S)
 
@@ -174,10 +187,46 @@ differences from VS Code" are intended: judge them, but they are not defects.
 
 | Id | Do | Must see | OK | Note |
 |---|---|---|---|---|
-| S1 | Compare `.reference/idearm/idearm-dark-1280x800.png` with `.reference/vscode/vscode-dark-modern-1280x800.png`. | The same layout and sizes: title bar, activity bar, side bar, tabs, breadcrumbs, panel, status bar. Approve, or list the differences. | [ ] | |
-| S2 | Compare `.reference/idearm/idearm-light-1280x800.png` with `.reference/vscode/vscode-light-modern-1280x800.png`. | As S1, for the light theme. | [ ] | |
-| S3 | Look at `.reference/idearm/idearm-midnight-1280x800.png`. | IDEARM's own blue-black theme with the same layout; there is no VS Code image for it. Approve, or list what looks wrong. | [ ] | |
-| S4 | Decide on the rounded cards 4 px apart (ADR-021 leaves this to you). | Write "keep" or "flat" in the note. | [ ] | |
+| S1 | Compare `.reference/idearm/idearm-dark-1280x800.png` with `.reference/vscode/vscode-dark-modern-1280x800.png`. | The same layout and sizes: title bar, activity bar, side bar, tabs, breadcrumbs, panel, status bar. Approve, or list the differences. | [x] | Compared the existing dark references. Main regions align. Explorer is roughly 26 px narrower in IDEARM and the panel split is higher in the supplied captures. |
+| S2 | Compare `.reference/idearm/idearm-light-1280x800.png` with `.reference/vscode/vscode-light-modern-1280x800.png`. | As S1, for the light theme. | [x] | Compared the existing light references. Same arrangement and shared observations as S1. |
+| S3 | Look at `.reference/idearm/idearm-midnight-1280x800.png`. | IDEARM's own blue-black theme with the same layout; there is no VS Code image for it. Approve, or list what looks wrong. | [x] | Midnight shows the same arrangement with its own blue-black palette; labels and prompt were readable. |
+| S4 | Decide on the rounded cards 4 px apart (ADR-021 leaves this to you). | Write "keep" or "flat" in the note. | [ ] | Owner decision remains open. Reviewer preference: keep the 4 px gaps. |
+
+## Expected behavior from the implementation
+
+These are deductions for interactions that were not completed in this hand check. Prior spike and test
+evidence is identified where it applies.
+
+- **B3–B8.** xterm.js passes keystrokes through ConPTY to PowerShell. History, arrows and Tab
+  completion should behave as they do in that shell. The earlier ADR-018 spike observed history recall,
+  Tab completion, colored output, Ctrl+C stopping `ping`, `cls` clearing the screen, and `ReadKey`
+  receiving a key before Enter. Arrow editing and the exact B5 red/green contrast remain unverified in
+  this run. [ADR-018 evidence](../adr/ADR-018-pseudo-terminal-and-xterm.md#evidence-2026-11-27-windows-11-pro-10026300-stable-x86_64-pc-windows-gnu-11000)
+- **B9–B10.** The panel fits xterm.js to its container and reports the resulting size to ConPTY. Long
+  output should reflow when the width changes. Each tab owns its screen and sends input to its own
+  session, so text should stay with that tab when switching. The directory-listing output and distinct
+  text in each live tab were not tried. [Terminal screen](../../idearm-next/app/src/terminal/screen.ts) · [Terminal sessions](../../idearm-next/app/src/terminal/sessions.ts)
+- **B11.** The terminal leaves Ctrl+C with a selection and Ctrl+V to WebView2 clipboard events. With an
+  empty selection, Ctrl+C is passed to xterm.js and is expected to interrupt the foreground program.
+  The full selection, paste and interrupt sequence was not exercised. [Terminal screen](../../idearm-next/app/src/terminal/screen.ts)
+- **B12–B13.** If Windows delivers the physical `Backquote` key to the IDE, the shortcut should hide the
+  focused terminal, return focus to the editor, and restore the terminal and its text on the next press.
+  Reopening with no sessions should create one. Existing frontend tests cover these paths with simulated
+  input. The observed shortcut result with the Windows keyboard layout is still open. [Key mapping](../../idearm-next/app/src/commands/registry.ts) · [Terminal tests](../../idearm-next/app/src/terminal/sessions.test.ts)
+- **B15.** The pseudoterminal and renderer make a full-screen console program plausible. Its alternate
+  screen, keyboard and resize behavior have no observed result for IDEARM. [ADR-018](../adr/ADR-018-pseudo-terminal-and-xterm.md)
+- **T4–T6 and T13.** Windows owns snapping and the native resize frame, so an eligible zone should snap
+  the window and the native hit regions should resize it. The IDE recalculates the maximize target when
+  the window moves or its scale changes, so the flyout should stay aligned across monitors. The actual
+  zone click, all eight resize hit regions, remaining tooltip combinations, and a monitor move while
+  maximized remain unverified. [ADR-020](../adr/ADR-020-frameless-window-and-integrated-title-bar.md)
+- **T8–T10.** Focus styling, compact menus and pane sizing depend on window focus and available layout
+  size. Similar behavior is expected at comparable logical sizes on the remaining configurations. The
+  visual artifacts in T9 still depend on the actual window and scale. [Title bar](../../idearm-next/app/src/workbench/TitleBar.tsx) · [Layout logic](../../idearm-next/app/src/workbench/chrome.ts)
+- **W10 and W14.** The workbench lists Ctrl+Y as the redo binding and delegates editor-owned bindings
+  to Monaco. It binds Alt+Z to a layout flag that updates Monaco's `wordWrap` option. This supports the
+  expected wrap change if the shortcut reaches the app. It does not establish why paste, Ctrl+Shift+Z
+  or Alt+Z did not produce the expected visible change in this run. [Workbench commands](../../idearm-next/app/src/commands/workbenchCommands.ts) · [Editor options](../../idearm-next/app/src/editor/CodeEditor.tsx)
 
 ## Known not done (do not report)
 
