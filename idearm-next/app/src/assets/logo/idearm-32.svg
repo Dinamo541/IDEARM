@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="title desc">
+  <title id="title">IDEARM</title>
+  <desc id="desc">The IDEARM mark for 32 to 48 pixels: the hexagonal chip, the A and thicker code brackets.</desc>
+  <defs><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#52d6ef"/><stop offset="1" stop-color="#3976f6"/></linearGradient></defs>
+  <path d="M16 1L29 8.5V23.5L16 31L3 23.5V8.5Z" fill="url(#edge)"/>
+  <path d="M16 3.3L27 9.65V22.35L16 28.7L5 22.35V9.65Z" fill="#101b2d"/>
+  <path d="M11 22L15 10H17L21 22H18.4L17.6 19.5H14.4L13.6 22Z M15.1 17.3H16.9L16 14Z" fill="#79efd2" fill-rule="evenodd"/>
+  <path d="M9.5 12.5L7 16L9.5 19.5 M22.5 12.5L25 16L22.5 19.5" stroke="#52c6ff" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+</svg>

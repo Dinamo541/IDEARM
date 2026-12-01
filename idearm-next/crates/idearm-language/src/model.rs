@@ -157,6 +157,8 @@ pub struct SourceFileNode {
     pub constants: Vec<ConstantNode>,
     pub segments: Vec<SegmentNode>,
     pub includes: Vec<IncludeNode>,
+    /// The names this file declares with `EXTRN` or `EXTERN`: another file of the program defines them.
+    pub externals: Vec<String>,
     pub instructions: Vec<InstructionNode>,
 }
 

@@ -104,6 +104,17 @@ describe("session events", () => {
     expect(applyRunEvent(built, { task: 9, event: { type: "output", text: "tasm" } }).buildOutcome).toBeNull();
   });
 
+  it("closes the log of the build a run starts as it closes any other build", () => {
+    const error = { severity: "error" as const, code: "tasm.error", message: "Illegal instruction", location: null, tool: "tasm", rawLine: "", arguments: [] };
+    let state = applyRunEvent(initialSession, { task: 9, event: { type: "output", text: "tasm main.asm" } });
+    state = applyRunEvent(state, {
+      task: 9,
+      event: { type: "built", result: { status: "failed", configuration: "debug", diagnostics: [error], artifacts: [], output: "" } },
+    });
+    expect(state.buildOutcome).toEqual({ status: "failed", configuration: "debug", artifacts: [], errors: [error], warnings: 0 });
+    expect(state.buildDiagnostics).toEqual([error]);
+  });
+
   it("closes the build log with the errors and a line that says how the build ended", () => {
     const error = {
       severity: "error" as const,

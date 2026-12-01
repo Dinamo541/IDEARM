@@ -116,6 +116,22 @@ svg {
   min-width: 0;
 }
 
+/* What the centre says when it has nothing to show: quiet, in the colours of the theme. */
+.workbench-hint {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--fg-muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.workbench-hint kbd {
+  color: var(--fg);
+}
+
 /* A flat surface with a 1 px border; the areas of the workbench are cards a gap apart. */
 .card {
   display: flex;
@@ -316,6 +332,7 @@ input::placeholder {
 /* Nothing that opens over the bar may drag the window: not a menu, the palette, a dialog or their backdrop. */
 .title-bar button,
 .menu-popup,
+.menu-backdrop,
 .overlay,
 .palette,
 .dialog {
@@ -351,7 +368,16 @@ input::placeholder {
   position: relative;
 }
 
+/* Under the open menu and its titles, over everything else: the bar, its buttons and the workbench. */
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+}
+
 .menu-title {
+  position: relative;
+  z-index: 40;
   display: flex;
   align-items: center;
   height: 22px;
@@ -999,6 +1025,10 @@ input::placeholder {
   height: 72px;
 }
 
+.welcome-logo.compact {
+  display: none;
+}
+
 .welcome h1 {
   margin: 10px 0 0;
   background: var(--brand-gradient);
@@ -1099,6 +1129,11 @@ input::placeholder {
 /* A short window: the brand shrinks so the actions stay in view. */
 @container editor (max-height: 560px) {
   .welcome-logo {
+    display: none;
+  }
+
+  .welcome-logo.compact {
+    display: block;
     width: 40px;
     height: 40px;
   }

@@ -174,6 +174,55 @@ fn a_dos_program_ends_with_its_exit_code_in_the_automatic_dosbox() {
     assert_eq!(exit.exit_code, 7, "{} ({} {})", exit.message, emulator.tool_id, emulator.executable.display());
 }
 
+/// What a program prints is on the emulated screen, at its top: the session clears the emulator's
+/// banner and mount messages first. The program proves it itself, by copying the text screen to a file.
+#[test]
+#[ignore = "needs DOSBox on this machine; it opens the emulator window"]
+fn what_a_dos_program_prints_is_at_the_top_of_the_emulated_screen() {
+    /// Prints "On screen" (INT 21h, AH=09h), writes the 4000 bytes of the text screen at B800:0000 to
+    /// SCREEN.BIN (AH=3Ch, 40h, 3Eh) and ends with exit code 0.
+    #[rustfmt::skip]
+    const PRINT_AND_COPY_THE_SCREEN: &[u8] = &[
+        0xB4, 0x09, 0xBA, 0x29, 0x01, 0xCD, 0x21,             // mov ah,09h / mov dx,message / int 21h
+        0xB4, 0x3C, 0x31, 0xC9, 0xBA, 0x33, 0x01, 0xCD, 0x21, // mov ah,3Ch / xor cx,cx / mov dx,name / int 21h
+        0x89, 0xC3, 0xB8, 0x00, 0xB8, 0x8E, 0xD8,             // mov bx,ax / mov ax,0B800h / mov ds,ax
+        0x31, 0xD2, 0xB9, 0xA0, 0x0F, 0xB4, 0x40, 0xCD, 0x21, // xor dx,dx / mov cx,4000 / mov ah,40h / int 21h
+        0xB4, 0x3E, 0xCD, 0x21, 0xB8, 0x00, 0x4C, 0xCD, 0x21, // mov ah,3Eh / int 21h / mov ax,4C00h / int 21h
+        b'O', b'n', b' ', b's', b'c', b'r', b'e', b'e', b'n', b'$',
+        b'S', b'C', b'R', b'E', b'E', b'N', b'.', b'B', b'I', b'N', 0,
+    ];
+
+    let emulator = DefaultToolRegistry::system().find(dosbox::AUTO).expect("No DOSBox is installed or registered.");
+    let project = tempfile::tempdir().unwrap();
+    let program = project.path().join("screen.com");
+    fs::write(&program, PRINT_AND_COPY_THE_SCREEN).unwrap();
+    let spec = LaunchSpec {
+        executable: program,
+        project_root: project.path().to_path_buf(),
+        resources: Vec::new(),
+        args: Vec::new(),
+        keep_open: false,
+        cycles: "auto".into(),
+        memsize: 16,
+        staging_directory: staging_location::resolve(),
+        environment_installation: emulator,
+    };
+
+    let session = DosBoxExecutionEnvironmentProvider::new(Arc::new(JobProcessLauncher::new())).launch(spec).unwrap();
+    let exit = session.wait_exit(Duration::from_secs(60)).expect("the program ends within a minute");
+    let cells = fs::read(session.staging_directory().join("SCREEN.BIN"));
+    session.close();
+    assert_eq!(exit.exit_code, 0, "{}", exit.message);
+
+    // A text cell is a character and its colour: the characters are the even bytes, 80 to a row.
+    let characters: Vec<u8> = cells.expect("the program copied the screen").into_iter().step_by(2).collect();
+    let rows: Vec<String> =
+        characters.chunks(80).map(|row| String::from_utf8_lossy(row).trim_end().to_string()).collect();
+    assert_eq!(rows.len(), 25, "{rows:?}");
+    assert_eq!(rows[0], "On screen", "{rows:?}");
+    assert!(rows[1..].iter().all(String::is_empty), "nothing else is on the screen: {rows:?}");
+}
+
 #[cfg(windows)]
 #[test]
 #[ignore = "needs NASM, GNU ld and GDB on this machine; the program opens a console window"]

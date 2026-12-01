@@ -7,6 +7,9 @@
 //! and because it takes the pointer there, it tells the page when the pointer is over it and maximizes or
 //! restores the window on a click.
 //!
+//! The window also takes its two icons from the program's own `icon.ico`, each at the size Windows asks for,
+//! so the drawing made for that size is the one shown (ADR-022). Tauri gives a window a single picture.
+//!
 //! Everywhere else these functions do nothing.
 
 use tauri::WebviewWindow;
@@ -87,6 +90,10 @@ mod imp {
         fn PostMessageW(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> i32;
         fn TrackMouseEvent(track: *mut TrackMouse) -> i32;
         fn ValidateRect(window: Hwnd, rectangle: *const c_void) -> i32;
+        fn GetDpiForWindow(window: Hwnd) -> u32;
+        fn GetSystemMetricsForDpi(index: i32, dpi: u32) -> i32;
+        fn LoadImageW(instance: isize, name: *const u16, kind: u32, width: i32, height: i32, load: u32) -> isize;
+        fn SendMessageW(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
     }
 
     #[link(name = "kernel32")]
@@ -115,6 +122,15 @@ mod imp {
     const TME_LEAVE: u32 = 0x0002;
     const TME_NONCLIENT: u32 = 0x0010;
 
+    const WM_SETICON: u32 = 0x0080;
+    const ICON_SMALL: usize = 0;
+    const ICON_BIG: usize = 1;
+    const IMAGE_ICON: u32 = 1;
+    const SM_CXICON: i32 = 11;
+    const SM_CXSMICON: i32 = 49;
+    /// The id `tauri-build` gives `icon.ico` in the program's resources.
+    const APPLICATION_ICON: usize = 32512;
+
     static WINDOW: OnceLock<WebviewWindow> = OnceLock::new();
     static OVERLAY: AtomicIsize = AtomicIsize::new(0);
     static HOVERED: AtomicBool = AtomicBool::new(false);
@@ -129,6 +145,7 @@ mod imp {
         if WINDOW.set(window.clone()).is_err() {
             return;
         }
+        set_icons(parent.0 as Hwnd);
         let class_name = wide("IDEARM_MAXIMIZE_BUTTON");
         // SAFETY: the class and the window are created on the thread that owns the parent window; the
         // pointers handed to Windows outlive the calls, and the procedure is a plain function.
@@ -164,6 +181,24 @@ mod imp {
             )
         };
         OVERLAY.store(overlay, Ordering::SeqCst);
+    }
+
+    /// Gives the window its small and its big icon from `icon.ico`, at the sizes of the window's scale: 16 and
+    /// 32 pixels at 100 %, 24 and 48 at 150 %. A size the file lacks is drawn by Windows from the nearest one,
+    /// and an icon that cannot be loaded leaves the one Tauri set.
+    fn set_icons(window: Hwnd) {
+        // SAFETY: plain calls on the thread that owns the window; the icons live as long as the program.
+        unsafe {
+            let instance = GetModuleHandleW(std::ptr::null());
+            let dpi = GetDpiForWindow(window);
+            for (which, metric) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+                let size = GetSystemMetricsForDpi(metric, dpi);
+                let icon = LoadImageW(instance, APPLICATION_ICON as *const u16, IMAGE_ICON, size, size, 0);
+                if icon != 0 {
+                    SendMessageW(window, WM_SETICON, which, icon);
+                }
+            }
+        }
     }
 
     pub fn place(x: i32, y: i32, width: i32, height: i32) {

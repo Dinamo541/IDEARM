@@ -302,6 +302,20 @@ describe("Ctrl+`", () => {
     expect(focusEditor).toHaveBeenCalledOnce();
   });
 
+  it("keeps the keyboard in a terminal that is shown, taken down and shown again at once", async () => {
+    const [key, screen] = await shown();
+    useWorkbench.getState().setLayout({ bottomVisible: false });
+    screen.focused = false;
+
+    toggleTerminalPanel(() => undefined);
+    // What React does to a panel that appears in development: mount, unmount, mount.
+    mountTerminal(key, host)();
+    expect(screen.focused).toBe(false);
+    mountTerminal(key, host);
+
+    expect(screen.focused).toBe(true);
+  });
+
   it("gives the keyboard to a terminal that is in front without it", async () => {
     const [, screen] = await shown();
     useWorkbench.getState().setLayout({ bottomVisible: true, bottomTab: "terminal" });

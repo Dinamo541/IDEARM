@@ -140,10 +140,51 @@ and the IDEARM screenshots are ready.
 
 ## Phase 5: the owner's check and its fixes
 
-- [ ] **Owner:** run `docs/dev/hand-check.md` in the app (`pnpm tauri dev` in `idearm-next/app/`) and mark
-      each step. Compare the IDEARM screenshots with the VS Code ones.
+- [x] **Owner:** run `docs/dev/hand-check.md` in the app (`pnpm tauri dev` in `idearm-next/app/`) and mark
+      each step. Compare the IDEARM screenshots with the VS Code ones. Done 2026-11-30; S4 (cards or flat)
+      waits for the owner's answer.
 - [ ] Every failed step becomes an item here, is fixed by a subagent with a test where one is possible, and
-      is checked again by the owner.
+      is checked again by the owner. The items of the 2026-11-30 check, ticked when fixed and tested; each
+      still needs the owner's second look:
+  - [x] T11: a click outside an open title-bar menu only closes the menu. A backdrop covers the window
+        under the menu, as under a dialog, so a click on the maximize button's place no longer resizes.
+  - [x] C9: the log of a build that Run starts ends with `BUILD FAILED [...]` or `BUILD SUCCEEDED [...]`.
+        The run reports its build's result in a `built` event.
+  - [x] C14: the label's tooltip names the other program that uses the same module as left out.
+  - [x] C14: no `lint.undefined-target` warning for a name the file declares `EXTRN` or `EXTERN`.
+  - [x] B12: the terminal that `` Ctrl+` `` shows again takes the keyboard. Checked in `pnpm tauri dev`,
+        where React mounts the panel twice and the second mount lost the keyboard; the production build
+        was not checked.
+  - [x] `` Ctrl+` `` on a Spanish keyboard: the binding is the physical key, labelled `º` there, and it
+        works. `Ctrl+Ñ` is added as a second binding, which is where VS Code puts the terminal on that
+        layout.
+  - [x] DOSBox, cleared screen: the run batch clears the screen before the program starts, so what the
+        program prints is at the top, without the emulator's banner and mount messages.
+  - [x] DOSBox 0.74-3 shows its status console beside its window during Run and Debug; builds stay
+        without one ([ADR-002, amendment 2](../adr/ADR-002-dos-environment.md)).
+  - [ ] DOSBox, "Hello from IDEARM!" missing at the "Press any key" prompt: not reproduced. Six runs of
+        the code as it was (one through the CLI, four of the project and one one-click run through
+        `Ctrl+F5` in the app) all showed the text; see the PLAN.md entry of 2026-11-30. The owner checks
+        again with hand-check steps C3 and C16.
+  - [ ] W10: `Ctrl+Shift+Z` did not redo for the owner. Not reproduced: sent to the editor of the running
+        app, the same keys redid the cut. No code change; the owner tries again by hand.
+  - Recorded without a fix: W14 (`Alt+Z` belongs to the NVIDIA overlay on this machine, see
+    troubleshooting); T7 (the script's expectation was wrong, now corrected); C11, C12 and C14 (DOSBox
+    exit `0xC0000005` on a first launch, not reproduced in nine retries); `pnpm tauri dev` (it reached
+    `localhost:1420` twice on 2026-11-30, so the documented command stands).
+  - Still open for the owner, not failures: S4, T4 with the window restored at 100 %, the T5 Restore
+    Down tooltip, the T6 resize cursor, and the C11 and C14 label tooltips.
+- [ ] Two decisions the owner made on 2026-11-30, done after the fixes above; each waits for the owner's
+      look:
+  - [x] Every area can be hidden, as in VS Code: the activity bar, the side bar, the debug side bar, the
+        bottom panel, the status bar, and the editor area while no editor is open. The title bar stays.
+        Each one has a command in the View menu and the palette; the side bar, the panel and the debug
+        side bar also keep their buttons in the title bar. The choice is saved with the layout. With the
+        editor area and the bottom panel both hidden, the centre shows one quiet line that names the keys
+        and the menu that bring an area back (hand check W16).
+  - [x] One logo: Tauri's default icons are replaced by the official logo, with a drawing for each range
+        of sizes and a script that generates the icons
+        ([ADR-022](../adr/ADR-022-one-logo-with-size-specific-drawings.md), hand check W17).
 - [ ] ADR-018, ADR-020 and ADR-021 become accepted once their steps pass and the owner approves the
       screenshots.
 - [ ] **Owner:** run `gh auth login`. Then, with the owner's yes: push `feature/rust-react-migration`, open a

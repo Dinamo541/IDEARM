@@ -17,6 +17,8 @@ Run from `idearm-next/` unless noted.
 - Test the frontend: `pnpm test` (in `app/`)
 - Try the workbench in a browser against the mock backend: `pnpm dev` (in `app/`)
 - Run the app: `pnpm tauri dev` (in `app/`)
+- Regenerate the icons after changing a logo source in `app/src/assets/logo/`: `node scripts/make-icons.mjs`
+  (in `app/`, ADR-022)
 - Build the executable without an installer: `pnpm tauri build --debug --no-bundle` (in `app/`)
 
 The checks the roadmap runs before a phase is closed are `cargo test --workspace -q` from `idearm-next/`,

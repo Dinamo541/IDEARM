@@ -142,7 +142,8 @@ hand.
 | F11 | Done: the key toggles full screen outside a debug session and steps into during one; Run, Step Into only steps |
 | Ctrl+Alt+F11 | Done |
 | Esc to exit full screen | Not done yet: use F11 or Ctrl+Alt+F11 |
-| Ctrl+backtick | Shows the Terminal panel and gives it the keyboard; pressed in the terminal, hides the panel. While a terminal has the keyboard, Ctrl with one letter goes to its shell, except Ctrl+B and Ctrl+J |
+| View menu: Toggle Activity Bar, Toggle Status Bar, Toggle Editor Area | Done, without a shortcut. Every area but the title bar can be hidden and the choice is saved. The editor area can only be hidden while no editor is open. With nothing left in the centre, a line says how to bring the areas back |
+| Ctrl+backtick, Ctrl+Ñ | Shows the Terminal panel and gives it the keyboard; pressed in the terminal, hides the panel. The binding is the physical key left of `1`, labelled `º` on a Spanish keyboard; `Ctrl+Ñ` is the same command, where VS Code puts it on that layout. While a terminal has the keyboard, Ctrl with one letter goes to its shell, except Ctrl+B and Ctrl+J |
 | Alt+Space | Windows' own: the system menu opened in the spike of ADR-020; with the caret in the editor it is still in that ADR's hand check |
 | Win+Z, Win+Left / Win+Right, Win+Up / Win+Down | Windows' own; the window keeps the styles they need (ADR-020), not tried by hand yet |
 | Alt+F4 | Closes the window, but does not ask about unsaved files yet |

@@ -17,7 +17,7 @@ use idearm_domain::port::{
     BuildWorkspace, ExecutionEnvironmentProvider, ProjectRepository, ToolRegistry, ToolchainProvider,
 };
 
-use crate::build::{BuildEvent, BuildProject};
+use crate::build::{BuildEvent, BuildProject, BuildResult};
 use crate::fresh_build::{self, Outcome};
 use crate::{paths, source_set};
 
@@ -33,6 +33,8 @@ pub enum RunEvent {
     },
     /// A line of the IDE's own log, such as the build that ran first.
     Output(String),
+    /// The build this run started has ended, well or not. A run whose program was up to date has none.
+    Built(BuildResult),
     /// A program whose console is the IDE (a native program outside Windows)
     /// started: text typed for it goes to the session's `send_input`.
     SessionAttached(Arc<dyn ExecutionSession>),
@@ -48,6 +50,7 @@ impl fmt::Debug for RunEvent {
                 f.debug_struct("Started").field("project", project).field("environment", environment).finish()
             }
             RunEvent::Output(text) => f.debug_tuple("Output").field(text).finish(),
+            RunEvent::Built(result) => f.debug_tuple("Built").field(result).finish(),
             RunEvent::SessionAttached(_) => f.write_str("SessionAttached"),
             RunEvent::ProgramOutput(text) => f.debug_tuple("ProgramOutput").field(text).finish(),
             RunEvent::Exited(exit) => f.debug_tuple("Exited").field(exit).finish(),
@@ -146,12 +149,10 @@ impl<'a> RunProject<'a> {
         cancellation.check()?;
         let project = source_set::expand(&self.projects.load(root)?, root)?;
         // A build started by Run shows its log where the run's output goes, so the user sees why Run took longer.
-        let forward_build_output = |event: BuildEvent| {
-            if let BuildEvent::Output(text) = event
-                && !text.trim().is_empty()
-            {
-                events(RunEvent::Output(text));
-            }
+        let forward_build_output = |event: BuildEvent| match event {
+            BuildEvent::Output(text) if !text.trim().is_empty() => events(RunEvent::Output(text)),
+            BuildEvent::Finished(result) => events(RunEvent::Built(result)),
+            _ => {}
         };
         let build = match fresh_build::ensure(
             root,

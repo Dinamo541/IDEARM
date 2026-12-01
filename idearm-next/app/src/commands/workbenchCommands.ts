@@ -9,7 +9,9 @@ const get = useWorkbench.getState;
 const set = useWorkbench.setState;
 
 const editorAction = (actionId: string) => () => actions.editorHandle.current?.runAction(actionId);
-const toggleLayout = (field: "sideBarVisible" | "bottomVisible" | "debugBarVisible" | "wordWrap" | "minimap") => () =>
+type LayoutSwitch = "activityBarVisible" | "sideBarVisible" | "bottomVisible" | "debugBarVisible" | "statusBarVisible" | "editorAreaVisible" | "wordWrap" | "minimap";
+
+const toggleLayout = (field: LayoutSwitch) => () =>
   get().setLayout({ [field]: !get().layout[field] });
 
 /**
@@ -47,11 +49,14 @@ export const commands: Command[] = [
   { id: "view.problems", title: "menu.view.problems", menu: "view", group: 3, keys: ["Ctrl+Shift+M"], run: () => actions.showBottomTab("problems") },
   { id: "view.output", title: "menu.view.output", menu: "view", group: 3, keys: ["Ctrl+Shift+U"], run: () => actions.showBottomTab("output") },
   { id: "view.console", title: "menu.view.console", menu: "view", group: 3, run: () => actions.showBottomTab("console") },
-  { id: "view.terminal", title: "menu.view.terminal", menu: "view", group: 3, keys: ["Ctrl+`"], run: () => toggleTerminalPanel(() => actions.editorHandle.current?.focus()) },
+  { id: "view.terminal", title: "menu.view.terminal", menu: "view", group: 3, keys: ["Ctrl+`", "Ctrl+Ñ"], run: () => toggleTerminalPanel(() => actions.editorHandle.current?.focus()) },
   { id: "view.debugger", title: "menu.view.debugger", menu: "view", group: 3, keys: ["Ctrl+Shift+D"], run: () => { actions.showBottomTab("debug"); get().setLayout({ debugBarVisible: true }); } },
+  { id: "view.toggleActivityBar", title: "menu.view.toggleActivityBar", menu: "view", group: 4, run: toggleLayout("activityBarVisible") },
   { id: "view.toggleSideBar", title: "menu.view.toggleSideBar", menu: "view", group: 4, keys: ["Ctrl+B"], run: toggleLayout("sideBarVisible") },
   { id: "view.togglePanel", title: "menu.view.togglePanel", menu: "view", group: 4, keys: ["Ctrl+J"], run: toggleLayout("bottomVisible") },
   { id: "view.toggleDebugBar", title: "menu.view.toggleDebugBar", menu: "view", group: 4, run: toggleLayout("debugBarVisible") },
+  { id: "view.toggleStatusBar", title: "menu.view.toggleStatusBar", menu: "view", group: 4, run: toggleLayout("statusBarVisible") },
+  { id: "view.toggleEditorArea", title: "menu.view.toggleEditorArea", menu: "view", group: 4, run: toggleLayout("editorAreaVisible") },
   { id: "view.toggleMinimap", title: "menu.view.toggleMinimap", menu: "view", group: 4, run: toggleLayout("minimap") },
   { id: "view.nextEditor", title: "menu.view.nextEditor", menu: "view", group: 5, keys: ["Ctrl+Tab"], run: () => actions.switchDocument(1) },
   { id: "view.previousEditor", title: "menu.view.previousEditor", menu: "view", group: 5, keys: ["Ctrl+Shift+Tab"], run: () => actions.switchDocument(-1) },

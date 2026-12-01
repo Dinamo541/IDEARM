@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img" aria-labelledby="title desc">
+  <title id="title">IDEARM</title>
+  <desc id="desc">The IDEARM mark for 24 pixels: the hexagonal chip and the A, on the pixel grid.</desc>
+  <defs><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#52d6ef"/><stop offset="1" stop-color="#3976f6"/></linearGradient></defs>
+  <path d="M12 0L22 6V18L12 24L2 18V6Z" fill="url(#edge)"/>
+  <path d="M12 2.3L20 7.1V16.9L12 21.7L4 16.9V7.1Z" fill="#101b2d"/>
+  <path d="M7 18L10.5 6H13.5L17 18H14L13.4 15H10.6L10 18Z M11 13H13L12 8.6Z" fill="#79efd2" fill-rule="evenodd"/>
+</svg>

@@ -96,6 +96,10 @@ impl Relocate for events::RunEvent {
             Self::Failed { diagnostics, .. } => mirror.diagnostics(diagnostics),
             // The log of the build a run starts.
             Self::Output { text } => *text = mirror.text(text),
+            Self::Built { result } => {
+                mirror.diagnostics(&mut result.diagnostics);
+                result.output = mirror.text(&result.output);
+            }
             Self::ProgramOutput { .. } | Self::Exited { .. } => {}
         }
     }
@@ -667,7 +671,7 @@ END main
         else {
             panic!("an implicit project");
         };
-        assert_eq!((modules.as_slice(), separate_programs.len()), (&["SHARED.ASM".to_string()][..], 0));
+        assert_eq!((modules.as_slice(), separate_programs.as_slice()), (&["SHARED.ASM".to_string()][..], &["SECOND.ASM".to_string()][..]));
         assert!(!Path::new(&mirror.mirror).join("SECOND.ASM").exists(), "the other program is not built into this one");
         let mut expected = names.to_vec();
         expected.sort();

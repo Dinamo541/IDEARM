@@ -142,6 +142,17 @@ rutina endp
 }
 
 #[test]
+fn a_call_to_a_procedure_declared_extrn_is_not_reported() {
+    let code = ".MODEL small\nEXTRN finish:NEAR, total:WORD\n.CODE\nsecond PROC\n    call finish\n    call finsh\nsecond ENDP\nEND second\n";
+    let diagnostics = lint(code, "8086");
+    let undefined: Vec<_> = diagnostics.iter().filter(|d| d.code == "lint.undefined-target").collect();
+    assert_eq!(undefined.len(), 1, "{diagnostics:?}");
+    assert_eq!(undefined[0].arguments, vec!["finsh"]);
+    let nasm = lint("extern printf\nsection .text\nmain:\n    call printf\n    ret\n", "x86-64");
+    assert!(!has_code(&nasm, "lint.undefined-target"), "{nasm:?}");
+}
+
+#[test]
 fn a_misspelled_label_behind_short_is_still_reported() {
     let code = ".code\nmain proc\n    jmp short fni\nfin:\n    mov ax, 4C00h\n    int 21h\nmain endp\n";
     let diagnostics = lint(code, "8086");

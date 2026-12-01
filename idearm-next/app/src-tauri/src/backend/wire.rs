@@ -69,20 +69,22 @@ pub fn build_event(event: application::BuildEvent) -> events::BuildEvent {
         application::BuildEvent::DiagnosticsPublished(found) => {
             events::BuildEvent::DiagnosticsPublished { diagnostics: diagnostics(found) }
         }
-        application::BuildEvent::Finished(result) => events::BuildEvent::Finished {
-            result: wire::BuildResult {
-                status: match result.status {
-                    BuildStatus::Succeeded => wire::BuildStatus::Succeeded,
-                    BuildStatus::Failed => wire::BuildStatus::Failed,
-                    BuildStatus::Cancelled => wire::BuildStatus::Cancelled,
-                    BuildStatus::TimedOut => wire::BuildStatus::TimedOut,
-                },
-                configuration: result.configuration,
-                diagnostics: diagnostics(result.diagnostics),
-                artifacts: result.artifacts.iter().map(|artifact| path(artifact)).collect(),
-                output: result.output,
-            },
+        application::BuildEvent::Finished(result) => events::BuildEvent::Finished { result: build_result(result) },
+    }
+}
+
+fn build_result(result: application::BuildResult) -> wire::BuildResult {
+    wire::BuildResult {
+        status: match result.status {
+            BuildStatus::Succeeded => wire::BuildStatus::Succeeded,
+            BuildStatus::Failed => wire::BuildStatus::Failed,
+            BuildStatus::Cancelled => wire::BuildStatus::Cancelled,
+            BuildStatus::TimedOut => wire::BuildStatus::TimedOut,
         },
+        configuration: result.configuration,
+        diagnostics: diagnostics(result.diagnostics),
+        artifacts: result.artifacts.iter().map(|artifact| path(artifact)).collect(),
+        output: result.output,
     }
 }
 
@@ -93,6 +95,7 @@ pub fn run_event(event: application::RunEvent) -> Option<events::RunEvent> {
             events::RunEvent::Started { project_root: path(&project), environment }
         }
         application::RunEvent::Output(text) => events::RunEvent::Output { text },
+        application::RunEvent::Built(result) => events::RunEvent::Built { result: build_result(result) },
         application::RunEvent::ProgramOutput(text) => events::RunEvent::ProgramOutput { text },
         application::RunEvent::Exited(exit) => events::RunEvent::Exited { exit_info: exit_info(exit) },
         application::RunEvent::SessionAttached(_) => return None,

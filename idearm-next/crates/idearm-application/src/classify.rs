@@ -96,7 +96,8 @@ pub struct Classification {
     pub includes: Vec<String>,
     /// Included files, as written, that are outside the folder: through `..` or on a named drive.
     pub outside_includes: Vec<String>,
-    /// Sources that define a wanted name but start a program of their own, so they are left out.
+    /// Sources left out because they start a program of their own: one that defines a wanted name, or
+    /// one that is built with a module of this program.
     pub separate_programs: Vec<String>,
 }
 
@@ -536,7 +537,7 @@ fn draft(toolchain: &str, dialect: &SourceDialect, profile: &TargetProfile) -> P
 
 /// The sources beside `entry` that define a name it, or a module already chosen, declares external.
 /// One that starts a program of its own is left out when the entry starts one too (ADR-003 addendum),
-/// and is returned apart.
+/// and is returned apart, with the other programs that use one of the chosen modules.
 fn modules_of(folder: &Path, entry: &Path, evidence: &Evidence, entry_starts: bool) -> (Vec<String>, Vec<String>) {
     let beside: Vec<(String, String, Evidence)> = paths::walk_files(folder, 1)
         .unwrap_or_default()
@@ -566,6 +567,17 @@ fn modules_of(folder: &Path, entry: &Path, evidence: &Evidence, entry_starts: bo
             modules.insert(name.clone());
             wanted.extend(evidence.externals.iter().cloned());
             grew = true;
+        }
+    }
+    if entry_starts {
+        // Another program built with a module of this one: named, so the user sees it is not part of it.
+        let chosen = beside.iter().filter(|(name, ..)| modules.contains(name));
+        let provided: BTreeSet<&String> = chosen.flat_map(|(_, _, evidence)| &evidence.publics).collect();
+        for (name, text, evidence) in &beside {
+            let shares = evidence.externals.iter().any(|wanted| provided.contains(wanted));
+            if shares && !modules.contains(name) && evidence.declares_start(text) {
+                separate.insert(name.clone());
+            }
         }
     }
     (modules.into_iter().collect(), separate.into_iter().collect())
@@ -1086,6 +1098,23 @@ END main
         folder.write("exercise2.asm", PLAIN_DOS_HELLO);
         let found = classify(&folder, "exercise1.asm", PLAIN_DOS_HELLO);
         assert!(found.modules.is_empty() && found.separate_programs.is_empty());
+    }
+
+    #[test]
+    fn another_program_that_uses_the_same_module_is_named_as_left_out() {
+        let folder = TempDir::new("classify-shared");
+        let program = |name: &str| {
+            format!(".MODEL small\n.STACK 100h\nEXTRN finish:NEAR\n.CODE\n{name} PROC\ncall finish\n{name} ENDP\nEND {name}\n")
+        };
+        folder.write("shared.asm", ".MODEL small\n.CODE\nPUBLIC finish\nfinish PROC\nret\nfinish ENDP\nEND\n");
+        folder.write("second.asm", &program("second"));
+        folder.write("alone.asm", PLAIN_DOS_HELLO);
+
+        let found = classify(&folder, "first.asm", &program("first"));
+
+        assert_eq!(found.modules, ["shared.asm"]);
+        assert_eq!(found.separate_programs, ["second.asm"], "a program that shares nothing is not mentioned");
+        assert!(found.reasons.contains(&reason("separate-programs", &["second.asm"])));
     }
 
     #[test]

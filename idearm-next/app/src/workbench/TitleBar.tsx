@@ -2,9 +2,10 @@
 // draws no title bar above it; the bar is a drag region, so Windows moves, maximizes and snaps the window
 // from it as from a native one. The rules it follows are the pure functions of chrome.ts.
 import { Menu, PanelBottom, PanelLeft, PanelRight, Search } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 
-import logo from "../assets/idearm.svg";
+import mark16 from "../assets/logo/idearm-16.svg";
+import mark24 from "../assets/logo/idearm-24.svg";
 import type { Command, MenuId } from "../commands/registry";
 import { commands, runCommand } from "../commands/workbenchCommands";
 import { api, events } from "../contract/api";
@@ -41,28 +42,29 @@ function MenuItems({ menu, onRun }: { menu: MenuId; onRun: (command: Command) =>
   ));
 }
 
+/**
+ * Covers the window under an open menu, as the backdrop of a dialog does: the click that closes the menu
+ * reaches nothing else, so one on the maximize button's place does not also resize the window.
+ */
+export function MenuBackdrop({ onClose }: { onClose: () => void }) {
+  return <div className="menu-backdrop" onClick={onClose} onContextMenu={onClose} />;
+}
+
 /** The menus; `compact` folds them into a single one that lists every menu under its name. */
 export function MenuBar({ compact, onOpenChange }: { compact: boolean; onOpenChange?: (open: boolean) => void }) {
   const t = useT();
   const [open, setOpen] = useState<MenuId | "all" | null>(null);
-  const bar = useRef<HTMLElement>(null);
   const isOpen = open !== null;
 
   useEffect(() => onOpenChange?.(isOpen), [isOpen, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !bar.current?.contains(event.target as Node)) {
-        setOpen(null);
-      }
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(null);
     };
-    window.addEventListener("pointerdown", close);
     window.addEventListener("keydown", close);
-    return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("keydown", close);
-    };
+    return () => window.removeEventListener("keydown", close);
   }, [open]);
 
   const run = (command: Command) => {
@@ -72,7 +74,8 @@ export function MenuBar({ compact, onOpenChange }: { compact: boolean; onOpenCha
 
   if (compact) {
     return (
-      <nav className="menu-bar" ref={bar}>
+      <nav className="menu-bar">
+        {isOpen && <MenuBackdrop onClose={() => setOpen(null)} />}
         <div className="menu">
           <button
             className={`menu-title${open === "all" ? " open" : ""}`}
@@ -100,7 +103,8 @@ export function MenuBar({ compact, onOpenChange }: { compact: boolean; onOpenCha
   }
 
   return (
-    <nav className="menu-bar" ref={bar}>
+    <nav className="menu-bar">
+      {isOpen && <MenuBackdrop onClose={() => setOpen(null)} />}
       {MENUS.map(([menu, title]) => (
         <div key={menu} className="menu">
           <button
@@ -281,7 +285,8 @@ export function TitleBar() {
   return (
     <header className="title-bar" {...drag}>
       <div className="title-left" {...drag}>
-        <img className="brand-mark" src={logo} alt={appName} />
+        {/* Drawn on the pixel grid for each scale: 16 px at 100 % and 200 %, 24 px at 125 % and 150 %. */}
+        <img className="brand-mark" src={mark16} srcSet={`${mark16} 1x, ${mark24} 1.5x, ${mark16} 2x`} alt={appName} />
         <MenuBar compact={compact} onOpenChange={setMenuOpen} />
       </div>
       <CommandCenter label={project?.name ?? appName} />

@@ -162,6 +162,11 @@ impl Parser {
                     self.file.statements.push(Statement::Include(include));
                     return;
                 }
+                // "EXTRN finish:NEAR, total:WORD", or NASM's "extern printf": the first word of each entry.
+                "EXTRN" | "EXTERN" => {
+                    let entries = line[at + 1..].split(|token| token.is(TokenType::Comma));
+                    self.file.externals.extend(entries.filter_map(|entry| entry.first()).map(|name| name.text.to_owned()));
+                }
                 _ => {}
             }
         }

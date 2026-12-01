@@ -17,6 +17,9 @@ describe("strokeOf", () => {
     expect(press("F5", "F5", { shiftKey: true })).toBe("Shift+F5");
     expect(press("1", "Digit1", { ctrlKey: true })).toBe("Ctrl+1");
     expect(press("Dead", "Backquote", { ctrlKey: true })).toBe("Ctrl+`");
+    // The Spanish layout: its º key is the physical backtick, and Ñ is where VS Code puts the terminal there.
+    expect(press("º", "Backquote", { ctrlKey: true })).toBe("Ctrl+`");
+    expect(press("ñ", "Semicolon", { ctrlKey: true })).toBe("Ctrl+Ñ");
     expect(press("z", "KeyZ", { altKey: true })).toBe("Alt+Z");
   });
 

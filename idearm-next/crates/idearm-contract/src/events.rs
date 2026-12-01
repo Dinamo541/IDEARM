@@ -43,6 +43,8 @@ pub enum RunEvent {
     Started { project_root: String, environment: String },
     /// Text from the IDE or the environment, not from the user's program.
     Output { text: String },
+    /// The build this run started has ended, well or not. A run whose program was up to date sends none.
+    Built { result: BuildResult },
     ProgramOutput { text: String },
     Exited { exit_info: ExitInfo },
     /// The program never started: the build failed, or nothing on this machine can run it. It ends the

@@ -26,6 +26,10 @@ export type BottomTab = "problems" | "output" | "console" | "terminal" | "debug"
 export type DebugTab = "registers" | "memory" | "stack" | "disassembly";
 
 export interface Layout {
+  activityBarVisible: boolean;
+  statusBarVisible: boolean;
+  /** Whether the editor area shows with no editor open. An open editor always shows. */
+  editorAreaVisible: boolean;
   sideBarVisible: boolean;
   sideView: SideView;
   sideBarWidth: number;
@@ -40,6 +44,9 @@ export interface Layout {
 }
 
 export const defaultLayout: Layout = {
+  activityBarVisible: true,
+  statusBarVisible: true,
+  editorAreaVisible: true,
   sideBarVisible: true,
   sideView: "explorer",
   sideBarWidth: 300,

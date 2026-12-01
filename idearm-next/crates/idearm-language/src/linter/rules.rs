@@ -123,6 +123,8 @@ impl LintRule for UndefinedSymbolRule {
             .iter()
             .map(|procedure| &procedure.name)
             .chain(ast.labels.iter().map(|label| &label.name))
+            // Declared here and defined in another file, which the linker checks; the index may not hold it.
+            .chain(&ast.externals)
             .map(|name| name.to_uppercase())
             .collect();
 

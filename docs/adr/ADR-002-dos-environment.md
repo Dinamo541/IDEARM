@@ -1,7 +1,9 @@
 # ADR-002 — Reference DOS environment (DOSBox / DOSBox-X / Staging)
 
 - **Status:** Accepted (evidence from Phase 0 spikes S2, S2b, S4 and S6); **amended 2026-09-21** (spike S7, see
-  [Amendment 1](#amendment-1--dosbox-074-3-by-default-invisible-builds-and-secure-mode-2026-09-21))
+  [Amendment 1](#amendment-1--dosbox-074-3-by-default-invisible-builds-and-secure-mode-2026-09-21));
+  **amended 2026-11-30** (see
+  [Amendment 2](#amendment-2--status-console-in-sessions-and-a-cleared-screen-before-the-program-2026-11-30))
 - **Date:** 2026-09-14
 - **Reference:** `docs/history/technical-plan.md` §8.3, §11, §21 · `spikes/REPORT.md`
 
@@ -119,3 +121,37 @@ Debug, on Windows and Linux. Spike S7 (`spikes/REPORT.md`) measured what that ne
 - [x] ML 6.11 assembles inside DOSBox 0.74-3 with DOSXNT (S7).
 - [x] A five-byte `.COM` ending with exit code 7 reports 7 through the automatic dialect
       (`DosBoxRunIntegrationTest`, tag `requires-dosbox`, DOSBox 0.74-3 on Windows).
+
+## Amendment 2 — Status console in sessions and a cleared screen before the program (2026-11-30)
+
+**Context.** In the hand check of roadmap phase 5 the owner asked to see the messages of DOSBox 0.74-3 while
+a program runs or is debugged. Until now every 0.74-3 command carried `-noconsole`, which hides the
+emulator's status console. The owner also asked that the program start on an empty DOSBox screen.
+
+**Decision.**
+1. **Sessions keep the status console.** A Run or a Debug session of 0.74-3 on Windows starts without
+   `-noconsole` (`DosBoxDialect::session_command`), so "DOSBox Status Window" opens beside the DOSBox window
+   and closes with it. Builds keep `-noconsole` (`DosBoxDialect::command`) and stay invisible.
+2. **No flashing window.** Nothing is started before the session to show its messages. The brief window the
+   professor's IDE showed first is not wanted.
+3. **The run batch clears the screen.** `run.bat` runs `cls` right before the program, and nothing clears
+   the screen after it, so the first line of the screen is the program's first line and the "Program
+   finished" lines follow its output.
+
+**Consequences.**
+- The status console is part of the emulator's process: closing it ends the session, which the IDE reports
+  as it reports a closed DOSBox window.
+- The banner of DOSBox and the mount messages are no longer on screen when the program ends. They are not
+  the program's output, and the status console shows what the emulator itself reports.
+- DOSBox-X and Staging are unchanged: the switch exists only in 0.74-3 on Windows.
+
+**Verification.**
+- [x] `dialect.rs`: a Classic session command is `dosbox -conf run.conf`; a Classic build command still
+      carries `-noconsole` on Windows.
+- [x] `run_provider.rs`: the batch starts with `@echo off`, `cls` and the program, and holds one `cls`.
+- [x] `local_tools.rs`, `what_a_dos_program_prints_is_at_the_top_of_the_emulated_screen`: a 61-byte `.COM`
+      prints a line and copies the text screen at B800:0000 to a file; row 0 is that line and the other 24
+      rows are empty (DOSBox 0.74-3, Windows 11).
+- [x] Seen on the real windows, 2026-11-30: `Ctrl+F5` on a copy of `examples/hello` in the Tauri app showed
+      `Hello from IDEARM!` on the first line of the DOSBox window and "DOSBox Status Window" beside it.
+- [ ] The owner's steps C16 and C17 of [the hand check](../dev/hand-check.md).

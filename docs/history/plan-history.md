@@ -9,6 +9,47 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 4, package B merged — 2026-11-28 (Claude)
+
+- Merged as `07355ec`: the integrated terminal. A pseudo-terminal (`portable-pty`, ConPTY on Windows) behind
+  the `TerminalRunner` port, with size at start and resize; xterm.js in tabs, started in the project folder;
+  `` Ctrl+` `` now toggles the Terminal instead of the Debug Console. ADR-018 stays Proposed until the
+  owner's check.
+- A read-only review ran first and found no blocker. Its seven minor findings are fixed in `c3e1ab4`: an
+  early `exited` was lost, the event subscription raced with a second terminal, `` Ctrl+` `` did nothing
+  with no tab left, choosing the active tab did not focus it, `terminal_start` and `terminal_close` blocked
+  the window thread, an unused `Default`, and two crates missing from ADR-018.
+- Left as found, both stated in the review: on Unix `kill(-pgid)` does not reach background jobs (the
+  `cfg(unix)` code has never been compiled, phase 7), and a start folder that does not exist is ignored
+  silently.
+- Checks after the merge: `cargo test --workspace -q` 1181 passed, 0 failed, 17 ignored; `pnpm build`;
+  `pnpm test` 208 passed; `mvn -q compile`.
+- The worktree `agent-abe46736a46927aa3` and its branch are removed. `git worktree remove` failed with
+  "Filename too long", so the folder was deleted with a long-path prefix and `git worktree prune`.
+
+### Roadmap phase 3, packages A to E — written 2026-11-28 (Claude)
+
+The four merges of 2026-11-27 got no entry when they landed; this one is written from `git log` and the
+audit in [`docs/dev/phase-3-audit.md`](../dev/phase-3-audit.md), which names the commit and the test
+behind every item.
+
+- **E, debugger parity (`5f05593`).** Variable values in the hover while paused, `Resumed`, the 64-line
+  match of the source map, the empty `dist` folder, the addressing mode of each session, and changed
+  registers highlighted. The DX test shows DX is 0000h before and after `MOV DX, OFFSET message` in
+  `examples/hello`: that is why hand check 4 saw no change.
+- **D, VS Code-like editor (`9a23a5e`).** Frameless window with one integrated title bar (ADR-020) and the
+  VS Code look (ADR-021), both Proposed; the welcome page scrolls; shortcuts; translated editor markers
+  and the 13 `lint.*` texts; recent items for every opened file.
+- **A, Academic Center (`f9853a8`).** Entries for the seven kinds of corpus entity, search, filters with
+  smart retention, links from hover and `Shift+F1`, sources on every entry and a Sources page, EN and ES.
+- **C, one-click Run (`6e203f5`).** The Run, Debug and Build group, the classifier of loose files, implicit
+  projects that write nothing into the student's folder (ADR-019, accepted), one session, exit code.
+- Checks at `6e203f5`: `cargo test --workspace -q` 1178 passed, 0 failed, 17 ignored; `pnpm build`;
+  `pnpm test` 190 passed. `mvn -q compile` was not run then; it passed on 2026-11-28 after package B.
+- Differs from the plan: ADR-021 lays the areas out as cards; the owner gave decision 3 in advance;
+  package B was merged in phase 4; there is no variables view, values show in the hover; two Java
+  scenarios of the Academic Center are ported in part. The last two are in the audit's gap list.
+
 ### Roadmap phase 3, package 3.0 — 2026-11-27 (Claude)
 
 - Merged as `34344f8`. The Tauri shell serves the 40 commands of the contract (`terminal_start` included: its

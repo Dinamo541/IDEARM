@@ -155,7 +155,9 @@ fn configuration(drive_c: &Path, spec: &LaunchSpec, dialect: DosBoxDialect) -> S
 /// The batch that runs the program and records how it ended.
 fn batch(executable_name: &str, spec: &LaunchSpec) -> String {
     let arguments = spec.args.join(" ");
-    let mut lines = vec!["@echo off".to_string()];
+    // CLS, so the program starts on an empty screen: the emulator's banner and the mount messages are
+    // not the program's output, and they would leave it fewer rows before its first lines scroll away.
+    let mut lines = vec!["@echo off".to_string(), "cls".to_string()];
     lines.push(if arguments.trim().is_empty() {
         executable_name.to_string()
     } else {
@@ -323,7 +325,11 @@ mod tests {
 
         let batch = fs::read_to_string(launcher.working_directory().join("C").join("run.bat")).unwrap();
 
-        assert!(batch.starts_with("@echo off\r\nMAIN.EXE\r\n"), "{batch}");
+        assert!(
+            batch.starts_with("@echo off\r\ncls\r\nMAIN.EXE\r\n"),
+            "The program starts on a cleared screen, and nothing clears it after the program printed: {batch}"
+        );
+        assert_eq!(batch.matches("cls").count(), 1, "{batch}");
         assert!(batch.contains("if errorlevel 1 set RC=1"), "{batch}");
         assert!(
             batch.contains("if errorlevel 255 set RC=255"),

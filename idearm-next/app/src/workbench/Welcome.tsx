@@ -1,7 +1,8 @@
 import { BookOpen, FileText, FolderOpen, History, Search } from "lucide-react";
 import type { ReactNode } from "react";
 
-import logo from "../assets/idearm.svg";
+import logo from "../assets/logo/idearm-full.svg";
+import compactLogo from "../assets/logo/idearm-32.svg";
 import { commands, runCommand } from "../commands/workbenchCommands";
 import { useT, type MessageKey } from "../i18n";
 
@@ -22,6 +23,8 @@ export function Welcome() {
     <div className="welcome">
       <div className="welcome-content">
         <img className="welcome-logo" src={logo} alt="" />
+        {/* The drawing for 32 to 48 px, which a short window shows instead. */}
+        <img className="welcome-logo compact" src={compactLogo} alt="" />
         <h1>IDEARM</h1>
         <p className="welcome-subtitle">{t("welcome.subtitle")}</p>
         <div className="welcome-groups">

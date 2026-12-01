@@ -266,6 +266,10 @@ memory; **Continue** then ends the program with exit code 255.
   are removed after use. If one is left behind after a crash, it is deleted automatically after a few hours.
 - If the IDE shows *IDEARM could not start.*, the dialog gives the reason below it; include it when you report
   the problem.
+- A shortcut that does nothing may belong to another program, which takes the keys before IDEARM sees them.
+  The NVIDIA GeForce overlay takes `Alt+Z` on every window, so Toggle Word Wrap does not answer to it: run
+  Toggle Word Wrap from the command palette (`Ctrl+Shift+P`), or change or turn off the overlay's shortcut in
+  the NVIDIA app.
 - When reporting a bug, include the Build Log, the Tool Doctor list and your `idearm.toml`.
 
 ---

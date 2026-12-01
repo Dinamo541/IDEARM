@@ -9,6 +9,7 @@ import { BottomPanel } from "./BottomPanel";
 import { CommandPalette } from "./CommandPalette";
 import { DialogHost } from "./Dialogs";
 import { EditorArea } from "./EditorArea";
+import { NothingShown } from "./NothingShown";
 import { ActivityBar, DebugBar, SideBar } from "./SideBars";
 import { Splitter } from "./Splitter";
 import { StatusBar } from "./StatusBar";
@@ -44,6 +45,8 @@ export function Workbench() {
   const layout = useWorkbench((state) => state.layout);
   const setLayout = useWorkbench((state) => state.setLayout);
   const dialog = useWorkbench((state) => state.dialog);
+  // An open editor always shows; the area can only be hidden while it holds the welcome page.
+  const editorShown = useWorkbench((state) => state.layout.editorAreaVisible || state.documents.length > 0);
   const paletteOpen = useWorkbench((state) => state.paletteOpen);
   const focused = useWindowFocused();
   // What the panes get in this window: less than they ask for, or nothing, so the editor keeps its room.
@@ -64,31 +67,37 @@ export function Workbench() {
     <div className={`workbench${focused ? "" : " unfocused"}`}>
       <TitleBar />
       <div className="workbench-body">
-        <div className="card side-card">
-          <ActivityBar />
-          {fitted.sideBarWidth !== null && (
-            <div className="pane" style={{ width: fitted.sideBarWidth }}>
-              <SideBar />
-            </div>
-          )}
-        </div>
+        {(layout.activityBarVisible || fitted.sideBarWidth !== null) && (
+          <div className="card side-card">
+            {layout.activityBarVisible && <ActivityBar />}
+            {fitted.sideBarWidth !== null && (
+              <div className="pane" style={{ width: fitted.sideBarWidth }}>
+                <SideBar />
+              </div>
+            )}
+          </div>
+        )}
         {fitted.sideBarWidth !== null ? (
           <Splitter orientation="vertical" size={fitted.sideBarWidth} min={SIDE_BAR_MIN} max={520} direction={1} onResize={(sideBarWidth) => setLayout({ sideBarWidth })} />
         ) : (
-          <div className="gap" />
+          layout.activityBarVisible && <div className="gap" />
         )}
         <div className="workbench-center">
-          <div className="card editor-card">
-            <EditorArea />
-          </div>
-          {fitted.bottomHeight !== null && (
-            <>
-              <Splitter orientation="horizontal" size={fitted.bottomHeight} min={BOTTOM_MIN} max={600} direction={-1} onResize={(bottomHeight) => setLayout({ bottomHeight })} />
-              <div className="card pane" style={{ height: fitted.bottomHeight }}>
-                <BottomPanel />
-              </div>
-            </>
+          {editorShown && (
+            <div className="card editor-card">
+              <EditorArea />
+            </div>
           )}
+          {editorShown && fitted.bottomHeight !== null && (
+            <Splitter orientation="horizontal" size={fitted.bottomHeight} min={BOTTOM_MIN} max={600} direction={-1} onResize={(bottomHeight) => setLayout({ bottomHeight })} />
+          )}
+          {fitted.bottomHeight !== null && (
+            // Without the editor area the panel takes the whole centre.
+            <div className="card pane" style={editorShown ? { height: fitted.bottomHeight } : { flex: 1 }}>
+              <BottomPanel />
+            </div>
+          )}
+          {!editorShown && fitted.bottomHeight === null && <NothingShown />}
         </div>
         {fitted.debugBarWidth !== null && (
           <>
@@ -99,7 +108,7 @@ export function Workbench() {
           </>
         )}
       </div>
-      <StatusBar />
+      {layout.statusBarVisible && <StatusBar />}
       {paletteOpen && <CommandPalette />}
       {dialog && <DialogHost dialog={dialog} />}
     </div>

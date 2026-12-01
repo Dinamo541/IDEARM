@@ -178,7 +178,12 @@ export function mountTerminal(key: number, host: HTMLElement): () => void {
     focusWanted = false;
     screen.focus();
   }
-  return unmount;
+  return () => {
+    // Taken down with the keyboard, it gets the keyboard back when it is shown again: React mounts a
+    // panel twice in development, and the second mount would otherwise leave the keyboard nowhere.
+    focusWanted ||= screen.hasFocus();
+    unmount();
+  };
 }
 
 export function selectTerminal(key: number) {

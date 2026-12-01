@@ -74,26 +74,32 @@ impl DosBoxDialect {
             Self::Staging => &["-noprimaryconf", "-nolocal", "-exit"],
             Self::Classic => &["-exit"],
         };
-        self.with_options(executable, options, configuration)
+        let mut command = Self::with_options(executable, options);
+        // 0.74-3 opens a second "status" console window on Windows unless told not to; the switch exists only there.
+        if self == Self::Classic && cfg!(windows) {
+            command.push("-noconsole".to_string());
+        }
+        Self::with_configuration(command, configuration)
     }
 
-    /// A session the user sees and uses: the program's run, or a debugger.
+    /// A session the user sees and uses: the program's run, or a debugger. 0.74-3 keeps its status
+    /// console here, next to its window, so the emulator's own messages can be read (ADR-002).
     pub fn session_command(self, executable: &Path, configuration: &Path) -> Vec<String> {
         let options: &[&str] = match self {
             Self::DosBoxX => &["-fastlaunch"],
             Self::Staging => &["-noprimaryconf", "-nolocal"],
             Self::Classic => &[],
         };
-        self.with_options(executable, options, configuration)
+        Self::with_configuration(Self::with_options(executable, options), configuration)
     }
 
-    fn with_options(self, executable: &Path, options: &[&str], configuration: &Path) -> Vec<String> {
+    fn with_options(executable: &Path, options: &[&str]) -> Vec<String> {
         let mut command = vec![executable.to_string_lossy().into_owned()];
         command.extend(options.iter().map(|option| option.to_string()));
-        // 0.74-3 opens a second "status" console window on Windows unless told not to; the switch exists only there.
-        if self == Self::Classic && cfg!(windows) {
-            command.push("-noconsole".to_string());
-        }
+        command
+    }
+
+    fn with_configuration(mut command: Vec<String>, configuration: &Path) -> Vec<String> {
         command.push("-conf".to_string());
         command.push(configuration.to_string_lossy().into_owned());
         command
@@ -132,5 +138,11 @@ mod tests {
         assert_eq!(session, ["dosbox", "-noprimaryconf", "-nolocal", "-conf", "run.conf"]);
         let classic = DosBoxDialect::Classic.command(Path::new("dosbox"), Path::new("build.conf"));
         assert_eq!(classic.contains(&"-noconsole".to_string()), cfg!(windows));
+    }
+
+    #[test]
+    fn a_classic_session_keeps_its_status_console() {
+        let session = DosBoxDialect::Classic.session_command(Path::new("dosbox"), Path::new("run.conf"));
+        assert_eq!(session, ["dosbox", "-conf", "run.conf"], "The owner reads the emulator's messages there");
     }
 }

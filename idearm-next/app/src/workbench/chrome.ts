@@ -64,10 +64,12 @@ export const SIDE_BAR_MIN = 170;
 export const DEBUG_BAR_MIN = 240;
 export const BOTTOM_MIN = 100;
 
-/** Title bar and status bar. */
-const FRAME_HEIGHT = 35 + 32;
-/** The two side gaps, the activity bar with its border, and the borders of the side and editor cards. */
-const FRAME_WIDTH = 8 + 43 + 4;
+const TITLE_BAR = 35;
+const STATUS_BAR = 32;
+/** The activity bar with its border. */
+const ACTIVITY_BAR = 43;
+/** The two side gaps and the borders of the side and editor cards. */
+const FRAME_WIDTH = 8 + 4;
 const SASH = 4;
 /** The borders of a card. */
 const CARD = 2;
@@ -84,8 +86,8 @@ export interface FittedLayout {
  * own; when even that is not enough it is left out, the side bar before the debug side bar. Nothing is
  * written back to the layout, so the panes return when the window grows.
  */
-export function fitLayout(layout: Pick<Layout, "sideBarVisible" | "sideBarWidth" | "debugBarVisible" | "debugBarWidth" | "bottomVisible" | "bottomHeight">, viewport: { width: number; height: number }): FittedLayout {
-  const width = viewport.width - FRAME_WIDTH - EDITOR_MIN_WIDTH;
+export function fitLayout(layout: Pick<Layout, "activityBarVisible" | "statusBarVisible" | "sideBarVisible" | "sideBarWidth" | "debugBarVisible" | "debugBarWidth" | "bottomVisible" | "bottomHeight">, viewport: { width: number; height: number }): FittedLayout {
+  const width = viewport.width - FRAME_WIDTH - (layout.activityBarVisible ? ACTIVITY_BAR : 0) - EDITOR_MIN_WIDTH;
   let side = layout.sideBarVisible ? layout.sideBarWidth : null;
   let debug = layout.debugBarVisible ? layout.debugBarWidth : null;
   const debugFrame = SASH + CARD;
@@ -100,7 +102,7 @@ export function fitLayout(layout: Pick<Layout, "sideBarVisible" | "sideBarWidth"
     if (side < SIDE_BAR_MIN) side = null;
   }
 
-  const height = viewport.height - FRAME_HEIGHT - EDITOR_MIN_HEIGHT - SASH - CARD;
+  const height = viewport.height - TITLE_BAR - (layout.statusBarVisible ? STATUS_BAR : 0) - EDITOR_MIN_HEIGHT - SASH - CARD;
   let bottom = layout.bottomVisible ? Math.min(layout.bottomHeight, height) : null;
   if (bottom !== null && bottom < BOTTOM_MIN) bottom = null;
 

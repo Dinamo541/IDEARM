@@ -1,7 +1,7 @@
 import { FileText, FolderOpen, Search } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import logo from "../assets/idearm.svg";
+import logo from "../assets/logo/idearm-full.svg";
 import { useT, type MessageKey } from "../i18n";
 import * as actions from "../state/actions";
 import { useWorkbench, type Dialog } from "../state/store";

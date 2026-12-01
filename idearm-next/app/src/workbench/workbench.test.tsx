@@ -24,10 +24,11 @@ const { useWorkbench } = await import("../state/store");
 const { Breadcrumbs, pathCrumbs, symbolsAt } = await import("./Breadcrumbs");
 const { TABS, visibleTabs } = await import("./BottomPanel");
 const { Welcome } = await import("./Welcome");
+const { NothingShown } = await import("./NothingShown");
 const { EditorTabs, fullPath } = await import("./EditorTabs");
 const { StatusBar, statusBarClass } = await import("./StatusBar");
 const { applyDebugEvent } = await import("../state/session");
-const { CommandCenter, WINDOW_CONTROLS, WindowControls } = await import("./TitleBar");
+const { CommandCenter, MenuBackdrop, WINDOW_CONTROLS, WindowControls } = await import("./TitleBar");
 
 type Props = Record<string, unknown> & { children?: ReactNode };
 
@@ -158,6 +159,13 @@ describe("title bar", () => {
     expect(Object.keys(WINDOW_CONTROLS)).toEqual(["minimize", "maximize", "close"]);
   });
 
+  it("closes an open menu, and does nothing else, with a click outside it", () => {
+    const onClose = vi.fn();
+    const [backdrop] = withClass(MenuBackdrop({ onClose }), "menu-backdrop");
+    click(backdrop);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("offers to restore a maximized window, and shows the hover the shell reports", () => {
     const [, restore] = withClass(WindowControls({ maximized: true, maximizeHovered: true }), "window-control");
     expect(restore.props["aria-label"]).toBe("Restore Down");
@@ -189,6 +197,15 @@ describe("bottom panel", () => {
     expect(labels("problems", false)).toEqual(["panel.problems.title", "panel.build.title", "panel.console.title", "panel.terminal.title"]);
     expect(labels("terminal", true)).toHaveLength(TABS.length);
     expect(labels("debug", false)).toContain("panel.debug.title");
+  });
+});
+
+describe("a window with every area hidden", () => {
+  it("says, in the language of the UI, which keys and which menu bring an area back", () => {
+    const [hint] = withClass(NothingShown(), "workbench-hint");
+    expect(hint.props.children).toBe(
+      "Nothing is shown here. Press Ctrl+B to show the side bar or Ctrl+J to show the bottom panel, or use the View menu to bring back any area.",
+    );
   });
 });
 

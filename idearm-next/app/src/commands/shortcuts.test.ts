@@ -23,6 +23,8 @@ const DONE: Record<string, string> = {
   "Ctrl+1": "view.focusEditor",
   "Ctrl+B": "view.toggleSideBar",
   "Ctrl+J": "view.togglePanel",
+  "Ctrl+`": "view.terminal",
+  "Ctrl+Ñ": "view.terminal",
   "Ctrl+Shift+E": "view.explorer",
   "Ctrl+Shift+M": "view.problems",
   "Ctrl+Shift+U": "view.output",
@@ -75,6 +77,25 @@ describe("documented shortcuts", () => {
     expect([fullScreen.mock.calls.length, stepInto.mock.calls.length]).toEqual([1, 1]);
     useWorkbench.setState({ task: null });
     vi.restoreAllMocks();
+  });
+
+  it("hide and show every area of the window from the View menu", () => {
+    const areas = {
+      "view.toggleActivityBar": "activityBarVisible",
+      "view.toggleSideBar": "sideBarVisible",
+      "view.toggleDebugBar": "debugBarVisible",
+      "view.togglePanel": "bottomVisible",
+      "view.toggleStatusBar": "statusBarVisible",
+      "view.toggleEditorArea": "editorAreaVisible",
+    } as const;
+    for (const [id, field] of Object.entries(areas)) {
+      const command = commands.find((candidate) => candidate.id === id)!;
+      expect(command.menu, id).toBe("view");
+      const before = useWorkbench.getState().layout[field];
+      command.run();
+      expect(useWorkbench.getState().layout[field], id).toBe(!before);
+      command.run();
+    }
   });
 
   it("keep the command Step Into, in the menu and the palette, to stepping", () => {

@@ -90,6 +90,15 @@ const status = (key: MessageKey, ...args: Array<string | number>): StatusMessage
 
 const isError = (diagnostic: Diagnostic) => diagnostic.severity === "error" || diagnostic.severity === "fatal";
 
+/** The line that closes the log of a build, whether Build or Run started it. */
+const buildOutcome = (result: BuildResult): BuildOutcome => ({
+  status: result.status,
+  configuration: result.configuration,
+  artifacts: result.artifacts,
+  errors: result.diagnostics.filter(isError),
+  warnings: result.diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length,
+});
+
 export function applyBuildEvent<S extends SessionState>(state: S, { task, event }: TaskEvent<BuildEvent>): S {
   switch (event.type) {
     case "started":
@@ -117,13 +126,7 @@ export function applyBuildEvent<S extends SessionState>(state: S, { task, event 
         ...state,
         task: state.task?.id === task ? null : state.task,
         lastEndedTask: Math.max(state.lastEndedTask, task),
-        buildOutcome: {
-          status: result.status,
-          configuration: result.configuration,
-          artifacts: result.artifacts,
-          errors: result.diagnostics.filter(isError),
-          warnings: result.diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length,
-        },
+        buildOutcome: buildOutcome(result),
         buildDiagnostics: result.diagnostics,
         status: outcome,
       };
@@ -144,6 +147,8 @@ export function applyRunEvent<S extends SessionState>(state: S, { task, event }:
     case "output":
       // The log of the build a run starts; the line that closed an earlier build no longer describes it.
       return { ...state, buildLog: state.buildLog + event.text, buildOutcome: null };
+    case "built":
+      return { ...state, buildOutcome: buildOutcome(event.result), buildDiagnostics: event.result.diagnostics };
     case "programOutput":
       return { ...state, programOutput: state.programOutput + event.text };
     case "exited":

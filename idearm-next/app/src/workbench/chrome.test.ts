@@ -66,6 +66,12 @@ describe("fitting the panes into the window", () => {
     expect(fitLayout(all, { width: 900, height: 250 }).bottomHeight).toBeNull();
   });
 
+  it("gives the room of a hidden activity bar and status bar to the panes", () => {
+    const bare = { ...defaultLayout, activityBarVisible: false, statusBarVisible: false };
+    expect(fitLayout(defaultLayout, { width: 560, height: 420 })).toEqual({ sideBarWidth: 265, debugBarWidth: null, bottomHeight: 227 });
+    expect(fitLayout(bare, { width: 560, height: 420 })).toEqual({ sideBarWidth: 300, debugBarWidth: null, bottomHeight: 259 });
+  });
+
   it("keeps a hidden pane hidden", () => {
     expect(fitLayout({ ...defaultLayout, sideBarVisible: false, bottomVisible: false }, { width: 1600, height: 900 })).toEqual({
       sideBarWidth: null,
