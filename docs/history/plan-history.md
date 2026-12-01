@@ -9,6 +9,36 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 5, manual check in progress — 2026-11-30 (Codex)
+
+- Ran the native Rust/Tauri executable on Windows with keyboard and mouse. The
+  [hand check](../dev/hand-check.md) records observations across all seven sections. The 8086 debugger
+  and the Academic Center passed their scripted paths.
+- Follow-up findings include the title-bar menu allowing a window state change in T11, the Run failure
+  summary in C9, and intermittent DOSBox 0.74-3 exits in C11, C12 and C14 that succeeded on retry.
+- The owner confirmed that `Get-Date` works in the integrated PowerShell terminal. The hand check records
+  the observed part of B3 and documents expected behavior for the remaining manual actions, which the
+  owner deferred. Phase 5 and the three proposed ADRs remain open.
+
+### Roadmap phase 4, catch-up, closed — 2026-11-28 (Claude)
+
+- Every box of phase 4 is ticked except the audit's box A (see below). `git worktree list` shows only the
+  main checkout.
+- Merges after package B: `c1105b0`, each `local_tools` test builds its own copy of `examples/hello` (5
+  passed twice with default threads); the hand-check script, `docs/dev/hand-check.md` (87 steps in
+  sections T, B, C, D, A, W and S); `idearm-next/README.md`, which now links the dev docs.
+- Audit: `ced0ad4`, [`docs/dev/phase-3-audit.md`](../dev/phase-3-audit.md). Box A stays open: two Java
+  scenarios are ported in part, and three links into the Academic Center have no test.
+- Screenshots: `.reference/idearm/idearm-{dark,light,midnight}-1280x800.png`, taken from a copy of
+  `examples/hello` with `capture.ps1`, in English, at scale 1, with the debug side bar hidden. The app was
+  driven through the WebView2 debugging port (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`), with
+  `IDEARM_USER_DATA_DIR` pointing at a scratch folder.
+- Differs from the plan: the `lint.*` texts already existed (package D, `ae0f0de`), so nothing changed
+  there. The tests of the Tauri shell that need local tools ran for the first time on record:
+  `cargo test -q -p idearm-app -- --include-ignored`, 57 passed.
+- Final checks at the end of the phase: `cargo test --workspace -q` 1181 passed, 0 failed, 17 ignored;
+  `pnpm build`; `pnpm test` 208 passed; `mvn -q compile`; link check 242 links, 0 missing.
+
 ### Roadmap phase 4, package B merged — 2026-11-28 (Claude)
 
 - Merged as `07355ec`: the integrated terminal. A pseudo-terminal (`portable-pty`, ConPTY on Windows) behind

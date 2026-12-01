@@ -141,11 +141,12 @@ and the IDEARM screenshots are ready.
 ## Phase 5: the owner's check and its fixes
 
 - [x] **Owner:** run `docs/dev/hand-check.md` in the app (`pnpm tauri dev` in `idearm-next/app/`) and mark
-      each step. Compare the IDEARM screenshots with the VS Code ones. Done 2026-11-30; S4 (cards or flat)
-      waits for the owner's answer.
+      each step. Compare the IDEARM screenshots with the VS Code ones. Done 2026-11-30; S4: the owner
+      keeps the cards, rounded 4 px, as in VS Code.
 - [ ] Every failed step becomes an item here, is fixed by a subagent with a test where one is possible, and
-      is checked again by the owner. The items of the 2026-11-30 check, ticked when fixed and tested; each
-      still needs the owner's second look:
+      is checked again by the owner. The items of the 2026-11-30 check, ticked when fixed and tested. The
+      owner's second look (2026-12-01) passed C16, C17, W16, W17 and B12; the box stays open for the short
+      list at the end:
   - [x] T11: a click outside an open title-bar menu only closes the menu. A backdrop covers the window
         under the menu, as under a dialog, so a click on the maximize button's place no longer resizes.
   - [x] C9: the log of a build that Run starts ends with `BUILD FAILED [...]` or `BUILD SUCCEEDED [...]`.
@@ -153,8 +154,8 @@ and the IDEARM screenshots are ready.
   - [x] C14: the label's tooltip names the other program that uses the same module as left out.
   - [x] C14: no `lint.undefined-target` warning for a name the file declares `EXTRN` or `EXTERN`.
   - [x] B12: the terminal that `` Ctrl+` `` shows again takes the keyboard. Checked in `pnpm tauri dev`,
-        where React mounts the panel twice and the second mount lost the keyboard; the production build
-        was not checked.
+        where React mounts the panel twice and the second mount lost the keyboard. The owner passed it in
+        the production build (`target/release/idearm-app.exe`), repeated several times.
   - [x] `` Ctrl+` `` on a Spanish keyboard: the binding is the physical key, labelled `º` there, and it
         works. `Ctrl+Ñ` is added as a second binding, which is where VS Code puts the terminal on that
         layout.
@@ -162,20 +163,21 @@ and the IDEARM screenshots are ready.
         program prints is at the top, without the emulator's banner and mount messages.
   - [x] DOSBox 0.74-3 shows its status console beside its window during Run and Debug; builds stay
         without one ([ADR-002, amendment 2](../adr/ADR-002-dos-environment.md)).
-  - [ ] DOSBox, "Hello from IDEARM!" missing at the "Press any key" prompt: not reproduced. Six runs of
-        the code as it was (one through the CLI, four of the project and one one-click run through
-        `Ctrl+F5` in the app) all showed the text; see the PLAN.md entry of 2026-11-30. The owner checks
-        again with hand-check steps C3 and C16.
+  - [x] DOSBox, "Hello from IDEARM!" missing at the "Press any key" prompt: resolved. It was not
+        reproduced in six runs of the code as it was, and after the fixes above the owner sees the text at
+        the top, the wait for a key and the status console beside the window, in Run and in Debug, for a
+        single file and for a project (hand check C16 and C17).
   - [ ] W10: `Ctrl+Shift+Z` did not redo for the owner. Not reproduced: sent to the editor of the running
         app, the same keys redid the cut. No code change; the owner tries again by hand.
   - Recorded without a fix: W14 (`Alt+Z` belongs to the NVIDIA overlay on this machine, see
     troubleshooting); T7 (the script's expectation was wrong, now corrected); C11, C12 and C14 (DOSBox
     exit `0xC0000005` on a first launch, not reproduced in nine retries); `pnpm tauri dev` (it reached
     `localhost:1420` twice on 2026-11-30, so the documented command stands).
-  - Still open for the owner, not failures: S4, T4 with the window restored at 100 %, the T5 Restore
-    Down tooltip, the T6 resize cursor, and the C11 and C14 label tooltips.
-- [ ] Two decisions the owner made on 2026-11-30, done after the fixes above; each waits for the owner's
-      look:
+  - Not looked at again by the owner, so not passed: W10 (`Ctrl+Shift+Z` redoes), T4 with the window
+    restored at 100 %, the T5 Restore Down tooltip, the T6 resize cursor, and the C11 and C14 label
+    tooltips.
+- [x] Two decisions the owner made on 2026-11-30, done after the fixes above; the owner passed both on
+      2026-12-01:
   - [x] Every area can be hidden, as in VS Code: the activity bar, the side bar, the debug side bar, the
         bottom panel, the status bar, and the editor area while no editor is open. The title bar stays.
         Each one has a command in the View menu and the palette; the side bar, the panel and the debug
@@ -184,9 +186,10 @@ and the IDEARM screenshots are ready.
         and the menu that bring an area back (hand check W16).
   - [x] One logo: Tauri's default icons are replaced by the official logo, with a drawing for each range
         of sizes and a script that generates the icons
-        ([ADR-022](../adr/ADR-022-one-logo-with-size-specific-drawings.md), hand check W17).
+        ([ADR-022](../adr/ADR-022-one-logo-with-size-specific-drawings.md), hand check W17). The owner
+        saw the hexagon in the taskbar too.
 - [ ] ADR-018, ADR-020 and ADR-021 become accepted once their steps pass and the owner approves the
-      screenshots.
+      screenshots. Each needs the owner's explicit yes; none is changed without it.
 - [ ] **Owner:** run `gh auth login`. Then, with the owner's yes: push `feature/rust-react-migration`, open a
       draft pull request into `main`, and delete `origin/feature/midnight-dark-theme`, whose four commits
       the push carries.
@@ -198,13 +201,18 @@ Done when every step of the check passes and the three ADRs are accepted.
 - [ ] `docs/dev/parity-checklist.md` lists every Java feature, with its Rust status and the test that
       proves it. Sources: `docs/user/user-guide.md`, the views in `idearm-app/.../view/` and the CLI
       commands. Read-only subagents, one per area, can build it. The owner decides which features may be
-      dropped.
+      dropped. First version written on 2026-12-01:
+      [`docs/dev/parity-checklist.md`](../dev/parity-checklist.md), six areas. The box stays open until the
+      owner answers its decisions P1 to P18, the rows marked Unknown are checked in the running app, and
+      the rows without a test get one or a hand-check step.
 - [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:
   - under GDB on Linux the program's input is empty;
   - the explorer shows every file, including `.idearm/`;
   - on Linux the window controls are unverified on a real desktop;
   - macOS is untested.
+
+  The Rust product has the same four limits today (checklist section 7); the owner settles them in P15.
 - [ ] What the shortcuts page marks as not done: F12 and Shift+F12 (the backend already answers definition
       and references), Esc to leave full screen, and Ctrl+Shift+N with a new project wizard.
 - [ ] Two gaps of package 3.0: the build timeout is only the environment variable
@@ -229,6 +237,9 @@ Done when the owner approves the checklist.
 - [ ] Tauri bundles an MSI or NSIS installer and a Linux package. Ask the owner first: the bundlers are
       downloaded tools. `THIRD-PARTY-NOTICES.txt` covers the fonts, Lucide, Monaco, xterm.js and every Rust
       crate whose license requires a notice.
+  - Found on 2026-12-01: `pnpm tauri build` compiles the `.exe`, but the MSI bundle fails because the
+    version `3.0.0-alpha.0` is not valid for MSI ("pre-release identifier must be numeric-only"). The
+    owner decides here between a version MSI accepts and the NSIS bundler.
 - [ ] `rustfmt` is installed, with the owner's yes, and the code is formatted.
 - [ ] The installed app passes the owner's check of phase 5 again on a clean Windows machine, and the
       terminal, build and run checks on Linux.
