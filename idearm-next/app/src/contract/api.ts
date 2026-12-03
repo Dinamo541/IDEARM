@@ -12,9 +12,11 @@ import type { CallFrame } from "./generated/CallFrame";
 import type { CompletionItem } from "./generated/CompletionItem";
 import type { DebugCapability } from "./generated/DebugCapability";
 import type { DebugEvent } from "./generated/DebugEvent";
+import type { Deletion } from "./generated/Deletion";
 import type { Diagnostic } from "./generated/Diagnostic";
 import type { DisasmLine } from "./generated/DisasmLine";
 import type { DocumentRef } from "./generated/DocumentRef";
+import type { EntryKind } from "./generated/EntryKind";
 import type { FileContent } from "./generated/FileContent";
 import type { FileEntry } from "./generated/FileEntry";
 import type { HoverInfo } from "./generated/HoverInfo";
@@ -26,12 +28,14 @@ import type { Location } from "./generated/Location";
 import type { MemoryAddress } from "./generated/MemoryAddress";
 import type { MemoryAddressing } from "./generated/MemoryAddressing";
 import type { MemoryView } from "./generated/MemoryView";
+import type { NameCheck } from "./generated/NameCheck";
 import type { OutlineItem } from "./generated/OutlineItem";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
 import type { RecentKind } from "./generated/RecentKind";
 import type { ReferenceWork } from "./generated/ReferenceWork";
 import type { RegisterState } from "./generated/RegisterState";
+import type { RenamedEntry } from "./generated/RenamedEntry";
 import type { RunChoice } from "./generated/RunChoice";
 import type { RunEvent } from "./generated/RunEvent";
 import type { RunTarget } from "./generated/RunTarget";
@@ -41,6 +45,7 @@ import type { TaskId } from "./generated/TaskId";
 import type { TerminalId } from "./generated/TerminalId";
 import type { TerminalMessage } from "./generated/TerminalMessage";
 import type { TextPosition } from "./generated/TextPosition";
+import type { ToolStatus } from "./generated/ToolStatus";
 
 /** `projectRoot` is null for a file opened outside a project; `path` is then absolute. */
 type Root = string | null;
@@ -60,6 +65,8 @@ const tauriApi = {
   windowMinimize: () => getCurrentWindow().minimize(),
   windowToggleMaximize: () => getCurrentWindow().toggleMaximize(),
   windowClose: () => getCurrentWindow().close(),
+  /** Closes the window without asking it first, so `onWindowCloseRequested` is not heard again. */
+  windowDestroy: () => getCurrentWindow().destroy(),
   windowIsMaximized: () => getCurrentWindow().isMaximized(),
   windowIsFullScreen: () => getCurrentWindow().isFullscreen(),
   /**
@@ -76,6 +83,23 @@ const tauriApi = {
   readFile: (projectRoot: Root, path: string) => invoke<FileContent>("read_file", { projectRoot, path }),
   writeFile: (projectRoot: Root, path: string, text: string, encoding: string) =>
     invoke<void>("write_file", { projectRoot, path, text, encoding }),
+
+  // Explorer: the entries of the open project. Paths are relative to it, and `""` is its folder.
+  /** Checks a name while it is typed: null when it is fine. `renamed` is the entry being renamed, null when creating. */
+  checkEntryName: (projectRoot: string, parent: string, name: string, kind: EntryKind, renamed: string | null) =>
+    invoke<NameCheck | null>("check_entry_name", { projectRoot, parent, name, kind, renamed }),
+  /** Creates a file or a folder in `parent`. A file name that ends with a slash creates a folder. */
+  createEntry: (projectRoot: string, parent: string, name: string, kind: EntryKind) =>
+    invoke<FileEntry>("create_entry", { projectRoot, parent, name, kind }),
+  /** Renames in place. The breakpoints follow, and so does `idearm.toml`, whose project then comes back. */
+  renameEntry: (projectRoot: string, path: string, name: string) =>
+    invoke<RenamedEntry>("rename_entry", { projectRoot, path, name }),
+  trashAvailable: () => invoke<boolean>("trash_available"),
+  /** Moves the entry to the recycle bin, or destroys it when `permanently` says so. */
+  deleteEntry: (projectRoot: string, path: string, permanently: boolean) =>
+    invoke<Deletion>("delete_entry", { projectRoot, path, permanently }),
+  /** Follows the changes on disk of one project at a time, heard through `onProjectFilesChanged`; null stops. */
+  watchProject: (projectRoot: string | null) => invoke<void>("watch_project", { projectRoot }),
 
   // Editor queries. `locale` is the language of the texts that come back, such as `en` or `es`.
   lintDocument: (document: DocumentRef) => invoke<Diagnostic[]>("lint_document", { document }),
@@ -162,6 +186,13 @@ const tauriApi = {
     invoke<RecentItem[]>("remember_opened_file", { projectRoot, path }),
   clearRecentItems: () => invoke<void>("clear_recent_items"),
 
+  // Tool Doctor: the tools of this machine, by the role each one fills.
+  listTools: () => invoke<ToolStatus[]>("list_tools"),
+  /** Detects again and reloads the registered tools. Returns the list after it. */
+  rescanTools: () => invoke<ToolStatus[]>("rescan_tools"),
+  /** Registers the tools found in the folder and returns them; none when it holds no known tool. */
+  addToolsFolder: (folder: string) => invoke<ToolStatus[]>("add_tools_folder", { folder }),
+
   // Terminal: a shell in a pseudo-terminal, whose output arrives through `onTerminal`.
   /** Starts a shell in the directory, or in the user's home when it is null, in a terminal of that size. */
   terminalStart: (workingDirectory: string | null, columns: number, rows: number) =>
@@ -182,6 +213,9 @@ const tauriEvents = {
   onDebug: on<DebugEvent>("debug-event"),
   onTerminal: (handler: (message: TerminalMessage) => void): Promise<UnlistenFn> =>
     listen<TerminalMessage>("terminal-event", (message) => handler(message.payload)),
+  /** Something changed on disk below the watched project, whose root the handler gets. */
+  onProjectFilesChanged: (handler: (projectRoot: string) => void): Promise<UnlistenFn> =>
+    listen<string>("project-files-changed", (message) => handler(message.payload)),
   /** The window was resized, maximized or restored. */
   onWindowResized: (handler: () => void): Promise<UnlistenFn> => getCurrentWindow().onResized(() => handler()),
   /** The window moved, perhaps to a monitor with another scale. */
@@ -190,6 +224,14 @@ const tauriEvents = {
     getCurrentWindow().onScaleChanged(() => handler()),
   onWindowFocusChanged: (handler: (focused: boolean) => void): Promise<UnlistenFn> =>
     getCurrentWindow().onFocusChanged((message) => handler(message.payload)),
+  /**
+   * The window was asked to close, from its bar, the taskbar or the keyboard. It closes when the handler
+   * answers true and stays open when it answers false.
+   */
+  onWindowCloseRequested: (handler: () => boolean): Promise<UnlistenFn> =>
+    getCurrentWindow().onCloseRequested((event) => {
+      if (!handler()) event.preventDefault();
+    }),
   /** The pointer entered or left the maximize button, which the shell covers to offer the Snap Layouts. */
   onMaximizeButtonHover: (handler: (hovered: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("maximize-button-hover", (message) => handler(message.payload)),

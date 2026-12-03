@@ -9,6 +9,7 @@ import type { CallFrame } from "../contract/generated/CallFrame";
 import type { DebugCapability } from "../contract/generated/DebugCapability";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { DisasmLine } from "../contract/generated/DisasmLine";
+import type { FileEntry } from "../contract/generated/FileEntry";
 import type { MemoryAddressing } from "../contract/generated/MemoryAddressing";
 import type { MemoryView } from "../contract/generated/MemoryView";
 import type { OutlineItem } from "../contract/generated/OutlineItem";
@@ -16,6 +17,7 @@ import type { ProjectSummary } from "../contract/generated/ProjectSummary";
 import type { RecentItem } from "../contract/generated/RecentItem";
 import type { StackFrame } from "../contract/generated/StackFrame";
 import type { TextPosition } from "../contract/generated/TextPosition";
+import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { ThemeName } from "../editor/themes";
 import type { Locale } from "../i18n";
 import type { DocumentsState } from "./documents";
@@ -86,6 +88,15 @@ export type Dialog =
   | { kind: "openRecent" }
   | { kind: "saveAs"; documentKey: string }
   | { kind: "confirmClose"; documentKey: string }
+  | { kind: "confirmQuit" }
+  /** `trash` says whether the entry goes to the recycle bin; `trashFailed`, that it was tried and could not. */
+  | { kind: "confirmDelete"; entry: FileEntry; trash: boolean; trashFailed?: boolean }
+  /**
+   * `tools` is null while they are being scanned; `feedback` is what the last rescan or registered folder
+   * came to, in the UI's language.
+   */
+  | { kind: "toolDoctor"; tools: ToolStatus[] | null; feedback?: string }
+  | { kind: "addToolsFolder" }
   | { kind: "about" };
 
 export interface WorkbenchState extends DocumentsState, SessionState {
@@ -100,6 +111,8 @@ export interface WorkbenchState extends DocumentsState, SessionState {
   /** Outline of the active document. */
   outline: OutlineItem[];
   breakpoints: Breakpoint[];
+  /** Grows when the files of the project changed, so the explorer reads its folders again. */
+  explorerRevision: number;
   cursor: TextPosition;
   debugViews: DebugViews;
   recentItems: RecentItem[];
@@ -132,6 +145,7 @@ export const useWorkbench = create<WorkbenchState>()(
       lintDiagnostics: {},
       outline: [],
       breakpoints: [],
+      explorerRevision: 0,
       cursor: { line: 1, column: 1 },
       debugViews: emptyDebugViews,
       recentItems: [],

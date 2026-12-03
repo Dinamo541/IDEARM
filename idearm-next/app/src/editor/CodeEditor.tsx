@@ -69,6 +69,7 @@ export function CodeEditor(props: CodeEditorProps) {
       tabSize: 4,
       insertSpaces: true,
       renderLineHighlight: "all",
+      renderWhitespace: "selection",
       scrollBeyondLastLine: false,
       smoothScrolling: true,
       fixedOverflowWidgets: true,

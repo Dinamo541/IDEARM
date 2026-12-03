@@ -36,6 +36,13 @@ export function documentText(id: DocumentId): string | null {
   return monaco.editor.getModel(uriFor(id))?.getValue() ?? null;
 }
 
+/** Gives the live text of a renamed document to the model of its new name. The undo history stays behind. */
+export function renameModel(from: DocumentId, to: DocumentId): void {
+  const text = documentText(from);
+  disposeModel(from);
+  if (text !== null) modelFor(to, text);
+}
+
 /** The backend's view of a model: the unsaved buffer plus where it lives. */
 export function documentRefOf(model: monaco.editor.ITextModel): DocumentRef | null {
   const id = documents.get(model.uri.toString());

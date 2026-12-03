@@ -15,6 +15,8 @@ pub const RUN_EVENT: &str = "run-event";
 pub const DEBUG_EVENT: &str = "debug-event";
 /// Carries [`TerminalMessage`].
 pub const TERMINAL_EVENT: &str = "terminal-event";
+/// Carries the root of the watched project, a `String`: something changed on disk below it.
+pub const PROJECT_FILES_CHANGED: &str = "project-files-changed";
 /// Carries a `bool`: whether the pointer is over the maximize button of the title bar (ADR-020).
 pub const MAXIMIZE_BUTTON_HOVER: &str = "maximize-button-hover";
 

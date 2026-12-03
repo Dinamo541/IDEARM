@@ -13,6 +13,7 @@ import type { DebugEvent } from "./generated/DebugEvent";
 import type { Diagnostic } from "./generated/Diagnostic";
 import type { DocumentRef } from "./generated/DocumentRef";
 import type { HoverInfo } from "./generated/HoverInfo";
+import type { NameCheck } from "./generated/NameCheck";
 import type { OutlineItem } from "./generated/OutlineItem";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
@@ -26,6 +27,7 @@ import type { TaskId } from "./generated/TaskId";
 import type { TerminalId } from "./generated/TerminalId";
 import type { TerminalMessage } from "./generated/TerminalMessage";
 import type { TextPosition } from "./generated/TextPosition";
+import type { ToolStatus } from "./generated/ToolStatus";
 
 const ENTRY = "src/main.asm";
 
@@ -66,12 +68,52 @@ const project = (root: string): ProjectSummary => ({
   cpu: "8086",
   codeMode: 16,
   toolchain: "borland-tasm",
-  entry: ENTRY,
+  entry: entrySource,
   configurations: ["debug", "release"],
 });
 
 const reject = (code: string, message: string): Promise<never> =>
   Promise.reject({ code, message, arguments: [] } satisfies CommandError);
+
+// ---- Explorer: the entries of the sample project ----
+
+/** The folders created empty; every other folder exists through the files it holds. */
+const folders = new Set<string>();
+/** The entry source, which follows a rename as `idearm.toml` does in the real backend. */
+let entrySource = ENTRY;
+
+const isUnder = (path: string, entry: string) => path === entry || path.startsWith(`${entry}/`);
+const joined = (parent: string, name: string) => (parent ? `${parent}/${name}` : name);
+const entryExists = (path: string) =>
+  [...files.keys(), ...folders].some((known) => isUnder(known.toLowerCase(), path.toLowerCase()));
+
+/** A few of the checks of the real backend: enough to see the field of the explorer react. */
+function checkName(parent: string, name: string, renamed: string | null): NameCheck | null {
+  const error = (code: string, ...args: string[]): NameCheck => ({ severity: "error", code, arguments: args });
+  if (!name.trim()) return error("explorer.name.empty");
+  if (renamed !== null && /[\\/]/.test(name)) return error("explorer.name.separator");
+  const target = joined(parent, name.replace(/\/+$/, ""));
+  if (entryExists(target) && target.toLowerCase() !== renamed?.toLowerCase()) return error("explorer.name.exists", name);
+  return null;
+}
+
+/** Moves or removes what lies under an entry: `to` is where it goes, or null to delete it. */
+function relocate(from: string, to: string | null) {
+  const moved = (path: string) => to + path.slice(from.length);
+  for (const [file, text] of [...files]) {
+    if (!isUnder(file, from)) continue;
+    files.delete(file);
+    if (to !== null) files.set(moved(file), text);
+  }
+  for (const folder of [...folders]) {
+    if (!isUnder(folder, from)) continue;
+    folders.delete(folder);
+    if (to !== null) folders.add(moved(folder));
+  }
+  breakpoints = breakpoints
+    .filter((point) => to !== null || !isUnder(point.path, from))
+    .map((point) => (isUnder(point.path, from) ? { ...point, path: moved(point.path) } : point));
+}
 
 // ---- Events ----
 
@@ -319,6 +361,14 @@ function looseTask(path: string, choice: RunChoice | null, start: (folder: strin
   return start(folderOf(path));
 }
 
+// ---- Tool Doctor: a folder named after TASM or MASM holds that tool, and one named "missing" does not exist ----
+
+let tools: ToolStatus[] = [
+  { role: "dosbox", toolId: "dosbox-0.74-3", version: "0.74-3", hostKind: "WIN32_CONSOLE", path: "C:/Program Files (x86)/DOSBox-0.74-3/DOSBox.exe", ready: true },
+  { role: "nasm", toolId: "nasm", version: "2.16.03", hostKind: "WIN64", path: "C:/Tools/nasm/nasm.exe", ready: true },
+  { role: "tlink", toolId: "tlink", version: "7.1", hostKind: "DOS_DPMI", path: "C:/TASM/BIN/TLINK.EXE", ready: false },
+];
+
 // ---- The API ----
 
 export const mockApi: Api = {
@@ -333,6 +383,7 @@ export const mockApi: Api = {
   windowMinimize: () => Promise.resolve(),
   windowToggleMaximize: () => Promise.resolve(),
   windowClose: () => Promise.resolve(),
+  windowDestroy: () => Promise.resolve(),
   windowIsMaximized: () => Promise.resolve(false),
   windowIsFullScreen: () => Promise.resolve(document.fullscreenElement !== null),
   setMaximizeButtonBounds: () => Promise.resolve(),
@@ -341,7 +392,7 @@ export const mockApi: Api = {
   listDirectory: (_projectRoot, path) => {
     const prefix = path ? `${path}/` : "";
     const entries = new Map<string, boolean>();
-    for (const file of files.keys()) {
+    for (const file of [...files.keys(), ...[...folders].map((folder) => `${folder}/`)]) {
       if (!file.startsWith(prefix)) continue;
       const [name, ...rest] = file.slice(prefix.length).split("/");
       entries.set(name, rest.length > 0);
@@ -361,6 +412,36 @@ export const mockApi: Api = {
     files.set(path, text);
     return Promise.resolve();
   },
+
+  checkEntryName: (_projectRoot, parent, name, _kind, renamed) => Promise.resolve(checkName(parent, name, renamed)),
+  createEntry: (_projectRoot, parent, name, kind) => {
+    const refused = checkName(parent, name, null);
+    if (refused) return Promise.reject({ ...refused, message: `Invalid name '${name}'` });
+    const directory = kind === "folder" || name.endsWith("/");
+    const path = joined(parent, name.replace(/\/+$/, ""));
+    if (directory) folders.add(path);
+    else files.set(path, "");
+    return Promise.resolve({ name: path.split("/").pop() ?? path, path, directory });
+  },
+  renameEntry: (projectRoot, path, name) => {
+    const parent = path.split("/").slice(0, -1).join("/");
+    const refused = checkName(parent, name, path);
+    if (refused) return Promise.reject({ ...refused, message: `Invalid name '${name}'` });
+    const target = joined(parent, name);
+    const directory = !files.has(path);
+    relocate(path, target);
+    const named = isUnder(entrySource, path);
+    if (named) entrySource = target + entrySource.slice(path.length);
+    return Promise.resolve({ entry: { name, path: target, directory }, project: named ? project(projectRoot) : null });
+  },
+  trashAvailable: () => Promise.resolve(true),
+  deleteEntry: (_projectRoot, path, permanently) => {
+    if (!entryExists(path)) return reject("explorer.entry.missing", `${path} no longer exists`);
+    relocate(path, null);
+    return Promise.resolve(permanently ? "deletedPermanently" : "movedToTrash");
+  },
+  // Nothing but the workbench changes the sample project, and it refreshes the explorer itself.
+  watchProject: () => Promise.resolve(),
 
   lintDocument: (document) => Promise.resolve(lint(document)),
   complete: (document, position) => Promise.resolve(complete(document, position)),
@@ -495,6 +576,17 @@ export const mockApi: Api = {
     return Promise.resolve();
   },
 
+  listTools: () => Promise.resolve(tools),
+  rescanTools: () => Promise.resolve(tools),
+  addToolsFolder: (folder) => {
+    if (/missing/i.test(folder)) return Promise.reject({ code: "tools.folder.missing", message: `Tool folder not found: ${folder}`, arguments: [folder] });
+    const toolId = folder.match(/tasm|masm/i)?.[0].toLowerCase();
+    if (!toolId) return Promise.resolve([]);
+    const added: ToolStatus = { role: toolId, toolId, version: "unknown", hostKind: "DOS_REAL", path: `${folder}/${toolId.toUpperCase()}.EXE`, ready: true };
+    tools = [...tools.filter((tool) => tool.role !== toolId), added].sort((a, b) => a.role.localeCompare(b.role));
+    return Promise.resolve([added]);
+  },
+
   terminalStart: (workingDirectory, columns, rows) => {
     const terminal = nextTerminal++;
     openTerminals.set(terminal, { columns, rows, line: "" });
@@ -557,6 +649,8 @@ export const mockEvents: Events = {
       window.removeEventListener("blur", blur);
     });
   },
+  onProjectFilesChanged: () => Promise.resolve(() => undefined),
+  onWindowCloseRequested: () => Promise.resolve(() => undefined),
   onMaximizeButtonHover: () => Promise.resolve(() => undefined),
   onWindowMoved: () => Promise.resolve(() => undefined),
   onWindowScaleChanged: () => Promise.resolve(() => undefined),

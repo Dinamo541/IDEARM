@@ -11,9 +11,12 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc;
 use std::time::Duration;
 
-use idearm_contract::{DocumentRef, RecentKind, TextPosition};
+use idearm_contract::{Deletion, DocumentRef, EntryKind, RecentKind, Severity, TextPosition};
+use idearm_domain::model::{HostKind, ToolInstallation};
+use idearm_infrastructure::tools::DefaultToolRegistry;
 
 use backend::composition::Composition;
 use backend::{Backend, wire};
@@ -68,6 +71,21 @@ impl Sandbox {
 
     fn backend(&self) -> Backend {
         Backend::new(Composition::with(&self.0.join("settings"), Duration::from_secs(60)))
+    }
+
+    /// A backend whose only tools are the ones registered in the sandbox: it detects nothing on this
+    /// machine and remembers its tools in a file of its own.
+    fn backend_without_tools(&self) -> Backend {
+        let tools = DefaultToolRegistry::with_config(false, Some(self.0.join("settings/tools.toml")));
+        Backend::new(Composition::with_tools(&self.0.join("settings"), Duration::from_secs(60), tools))
+    }
+
+    /// A folder with a file the detector takes for Turbo Assembler 4.1.
+    fn tasm_folder(&self, name: &str) -> PathBuf {
+        let folder = self.0.join(name);
+        fs::create_dir_all(folder.join("bin")).unwrap();
+        fs::write(folder.join("bin/TASM.EXE"), "MZ Turbo Assembler Version 4.1 ").unwrap();
+        folder
     }
 
     fn document(&self, text: &str) -> DocumentRef {
@@ -266,4 +284,165 @@ fn cleaning_a_project_removes_what_a_build_generated() {
 
     assert!(!generated.join("debug/bin/main.exe").exists());
     assert!(sandbox.0.join("project/src/main.asm").is_file());
+}
+
+#[test]
+fn the_explorer_checks_a_name_while_it_is_typed_and_creates_the_entry() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend();
+    let root = sandbox.project();
+    let check = |name: &str| backend.check_entry_name(&root, "src", name, EntryKind::File, None).unwrap();
+
+    assert_eq!(check("io.asm"), None);
+    let taken = check("MAIN.asm").expect("the name is taken");
+    assert_eq!((taken.severity, taken.code.as_str()), (Severity::Error, "explorer.name.exists"));
+    // The sample project builds for DOS, whose tools only see 8.3 names.
+    assert_eq!(check("functions.asm").expect("a warning").severity, Severity::Warning);
+    let renaming = backend.check_entry_name(&root, "src", "Main.asm", EntryKind::File, Some("src/main.asm")).unwrap();
+    assert_eq!(renaming, None, "changing the letter case of the entry itself is a rename");
+
+    let file = backend.create_entry(&root, "src", "Video.ASM", EntryKind::File).unwrap();
+    assert_eq!((file.name.as_str(), file.path.as_str(), file.directory), ("Video.asm", "src/Video.asm", false));
+    let folder = backend.create_entry(&root, "", "assets", EntryKind::Folder).unwrap();
+    assert_eq!((folder.path.as_str(), folder.directory), ("assets", true));
+    assert!(sandbox.0.join("project/src/Video.asm").is_file() && sandbox.0.join("project/assets").is_dir());
+
+    let again = backend.create_entry(&root, "src", "video.asm", EntryKind::File).unwrap_err();
+    assert_eq!(again.code, "explorer.name.exists");
+    let outside = backend.create_entry(&root, "..", "stray.asm", EntryKind::File).unwrap_err();
+    assert_eq!(outside.code, "explorer.path.outside");
+}
+
+#[test]
+fn renaming_the_entry_source_takes_idearm_toml_and_the_breakpoints_along() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend();
+    let root = sandbox.project();
+    backend.toggle_breakpoint(&root, "src/main.asm", 11).unwrap();
+    backend.write_file(Some(&root), "src/notes.txt", "x", "utf-8").unwrap();
+
+    let plain = backend.rename_entry(&root, "src/notes.txt", "todo.txt").unwrap();
+    assert_eq!((plain.entry.path.as_str(), plain.project), ("src/todo.txt", None));
+
+    let renamed = backend.rename_entry(&root, "src/main.asm", "game.asm").unwrap();
+    assert_eq!((renamed.entry.name.as_str(), renamed.entry.path.as_str()), ("game.asm", "src/game.asm"));
+    assert_eq!(renamed.project.expect("idearm.toml named the file").entry, "src/game.asm");
+    assert_eq!(backend.open_project(root.clone()).unwrap().entry, "src/game.asm");
+    let breakpoints = backend.list_breakpoints(&root).unwrap();
+    assert_eq!((breakpoints[0].path.as_str(), breakpoints[0].line), ("src/game.asm", 11));
+
+    // A folder above the entry source moves it too.
+    let folder = backend.rename_entry(&root, "src", "code").unwrap();
+    assert!(folder.entry.directory);
+    assert_eq!(folder.project.unwrap().entry, "code/game.asm");
+    assert_eq!(backend.list_breakpoints(&root).unwrap()[0].path, "code/game.asm");
+    assert!(sandbox.0.join("project/code/game.asm").is_file());
+
+    let refused = backend.rename_entry(&root, "code/game.asm", "todo.txt").unwrap_err();
+    assert_eq!(refused.code, "explorer.name.exists");
+}
+
+#[test]
+fn deleting_an_entry_drops_its_breakpoints() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend();
+    let root = sandbox.project();
+    backend.create_entry(&root, "", "lib/io.asm", EntryKind::File).unwrap();
+    backend.toggle_breakpoint(&root, "lib/io.asm", 1).unwrap();
+
+    if !backend.trash_available() {
+        let refused = backend.delete_entry(&root, "lib", false).unwrap_err();
+        assert_eq!(refused.code, "explorer.trash.unavailable");
+    }
+    assert_eq!(backend.delete_entry(&root, "lib", true).unwrap(), Deletion::DeletedPermanently);
+
+    assert!(!sandbox.0.join("project/lib").exists());
+    assert_eq!(backend.list_breakpoints(&root).unwrap(), []);
+    assert_eq!(backend.delete_entry(&root, "lib", true).unwrap_err().code, "explorer.entry.missing");
+    // The project folder itself is not an entry of the explorer.
+    assert_eq!(backend.delete_entry(&root, "", true).unwrap_err().code, "explorer.path.outside");
+}
+
+#[test]
+fn a_watched_project_reports_what_changes_on_disk_until_the_watch_stops() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend();
+    let (sender, changes) = mpsc::channel();
+    let report = move || {
+        let _ = sender.send(());
+    };
+
+    backend.watch_project(Some(&sandbox.project()), Box::new(report)).unwrap();
+    fs::write(sandbox.0.join("project/src/new.asm"), "; new\n").unwrap();
+    assert!(changes.recv_timeout(Duration::from_secs(10)).is_ok(), "a change on disk must be reported");
+
+    backend.watch_project(None, Box::new(|| ())).unwrap();
+    while changes.try_recv().is_ok() {}
+    fs::write(sandbox.0.join("project/src/later.asm"), "; later\n").unwrap();
+    // The stopped watch drops its sender, so nothing arrives and the channel closes.
+    assert!(changes.recv_timeout(Duration::from_secs(2)).is_err());
+}
+
+#[test]
+fn a_tools_folder_is_registered_remembered_and_listed_as_ready() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+    let folder = sandbox.tasm_folder("tasm");
+    assert_eq!(backend.list_tools(), []);
+
+    let added = backend.add_tools_folder(&wire::path(&folder)).unwrap();
+
+    assert_eq!(added.len(), 1, "{added:?}");
+    assert_eq!((added[0].tool_id.as_str(), added[0].version.as_str()), ("tasm", "4.1"));
+    let listed = backend.list_tools();
+    let tasm = listed.iter().find(|tool| tool.role == "tasm").expect("tasm is listed");
+    assert_eq!((tasm.tool_id.as_str(), tasm.host_kind.as_str(), tasm.ready), ("tasm", "DOS_REAL", true));
+    assert!(Path::new(&tasm.path).ends_with("bin/TASM.EXE"), "{}", tasm.path);
+    assert!(sandbox.0.join("settings/tools.toml").is_file());
+    // Another session finds it again.
+    assert_eq!(sandbox.backend_without_tools().rescan_tools(), listed);
+}
+
+#[test]
+fn a_folder_without_tools_registers_nothing_and_a_missing_one_is_refused() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+
+    assert_eq!(backend.add_tools_folder(&sandbox.project()).unwrap(), []);
+    let refused = backend.add_tools_folder(&wire::path(&sandbox.0.join("nowhere"))).unwrap_err();
+
+    assert_eq!(refused.code, "tools.folder.missing");
+    assert_eq!(backend.list_tools(), []);
+    assert!(!sandbox.0.join("settings/tools.toml").exists());
+}
+
+#[test]
+fn a_rescan_reloads_the_registered_tools_and_a_tool_whose_files_went_missing_is_not_ready() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+    let folder = sandbox.tasm_folder("tasm");
+    // Registered behind the back of this backend, as the command line does.
+    sandbox.backend_without_tools().add_tools_folder(&wire::path(&folder)).unwrap();
+    assert_eq!(backend.list_tools(), []);
+
+    let rescanned = backend.rescan_tools();
+    assert!(rescanned.iter().any(|tool| tool.role == "tasm" && tool.ready), "{rescanned:?}");
+
+    fs::remove_file(folder.join("bin/TASM.EXE")).unwrap();
+    let listed = backend.list_tools();
+    assert!(listed.iter().any(|tool| tool.role == "tasm" && !tool.ready), "{listed:?}");
+}
+
+#[test]
+fn a_tool_is_not_ready_without_the_files_it_needs_beside_it() {
+    let sandbox = Sandbox::new();
+    let program = sandbox.tasm_folder("tlink").join("bin/TASM.EXE");
+    let mut tool = ToolInstallation::registered("tlink", "7.1", &program, HostKind::DosDpmi);
+    assert!(wire::tool_status("tlink", &tool).ready);
+
+    tool.companions.insert("rtm".into(), sandbox.0.join("tlink/bin/RTM.EXE"));
+    let status = wire::tool_status("tlink", &tool);
+
+    assert!(!status.ready);
+    assert_eq!((status.role.as_str(), status.host_kind.as_str()), ("tlink", "DOS_DPMI"));
 }

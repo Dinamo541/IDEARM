@@ -109,7 +109,7 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | File, Import Project | `WorkbenchMenuBar` | Missing | none | The CLI has `import`. |
 | File, Save, Save As, Save All (`Ctrl+K S`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | The key is tested, the save itself in section 4. |
 | File, Reopen with Encoding and Save with Encoding; the status bar's encoding badge opens the same menu | `WorkbenchMenuBar`, `StatusBarView` | Missing | none | Rust shows the encoding as text only. |
-| File, Exit; closing the window asks about unsaved files | `WorkbenchMenuBar` | Partial | none | No Exit item. The close button and `Alt+F4` close without asking: unsaved work is lost. |
+| File, Exit; closing the window asks about unsaved files | `WorkbenchMenuBar` | Done | `app/src/workbench/workbench.test.tsx` "lets the window close only when no document has unsaved changes" | P4, 2026-12-03: File, Exit, the close button and `Alt+F4` all ask (Save All, Don't Save, Cancel). Not yet watched in the real window. |
 | Close editor (`Ctrl+W`, `Ctrl+F4`) with Save, Don't Save, Cancel | `EditorAreaView` | Done | `shortcuts.test.ts` "reach their commands" | The prompt has no test. |
 | View, Command Palette (`Ctrl+Shift+P`, `F1`) | `CommandPaletteDialog` | Done | `app/src/commands/registry.test.ts` "matches every word, in any order and case" | |
 | View, Terminal (`` Ctrl+` ``) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | Rust adds `Ctrl+Ñ`. |
@@ -120,7 +120,7 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | Project, Properties | `ProjectPropertiesDialog` | Missing | none | See section 5. |
 | Run, Run (`Ctrl+F5`), Debug (`F5`), Stop (`Shift+F5`), the steps, Toggle Breakpoint (`F9`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
 | Run, Run (keep open) | `WorkbenchMenuBar` | Missing | none | In Rust a DOSBox run always waits for a key (hand check C16). |
-| Help, Doctor | `DoctorDialog` | Missing | none | See section 5. The CLI has `doctor`. |
+| Help, Doctor | `DoctorDialog` | Done | `app/src/state/tools.test.ts` | P1, 2026-12-03: Help, Tool Doctor, and the palette. See section 5. |
 | Help, About | `WorkbenchMenuBar` | Done | none | |
 | The menus fold into one button in a narrow window | `WorkbenchMenuBar.setCompact` | Done | hand check T10 | Below 760 px. |
 | Toolbar: Command Center | `WorkbenchToolBar` | Done | `app/src/workbench/workbench.test.tsx` "opens the command palette from the Command Center" | |
@@ -130,7 +130,7 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | Window buttons, drag, double click, resize, Snap Layouts | `WindowChrome` (ADR-015) | Done | `workbench.test.tsx` "asks the window to minimize, maximize and close from its own buttons"; hand check section T | ADR-020. `window_chrome.rs` has no test of its own. |
 | Minimum window size 500 x 360, panes fit a small window | `WorkbenchView` | Done | `chrome.test.ts` "holds at the minimum window size: the editor keeps 240 x 120" | |
 | Show and hide the side bar (`Ctrl+B`) and the panel (`Ctrl+J`) | `WorkbenchView` | Done | `shortcuts.test.ts` "hide and show every area of the window from the View menu" | |
-| Status bar: message, target, toolchain, caret position | `StatusBarView` | Done | none | Whether target and toolchain hide in a narrow window, as in Java below 700 px, is not confirmed. |
+| Status bar: message, target, toolchain, caret position | `StatusBarView` | Done | none | Target and toolchain hide below 700 px, as in Java (a media query, added 2026-12-03). Hand check: narrow the window. |
 | Welcome page: Open Project, Recent, Commands, Dictionary, tips | `WelcomeView` | Done | `workbench.test.tsx` "wraps its content in the block that scrolls from the logo down" | The test checks the layout, not each card. |
 | Open Recent: search, Clear history | `OpenRecentDialog` | Done | `crates/idearm-infrastructure/src/persistence/recent_items.rs::clearing_history_does_not_delete_any_referenced_file` | |
 | Open Recent: All, Projects, Files filter | `OpenRecentDialog` | Missing | none | |
@@ -173,7 +173,7 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | Completion leaves out what the target CPU lacks | `CompletionView` | Done | `completion.rs::what_the_context_cannot_use_is_left_out` | |
 | Hover on instructions, registers, directives, punctuation, numbers, `INT n` and project symbols | `HoverText`, `HoverCardPopup` | Done | `crates/idearm-application/src/editor/hover.rs::numbers_carry_their_value_for_the_user_interface`, `::a_project_symbol_wins_over_an_instruction_which_becomes_the_secondary_card` | |
 | Hover on a variable shows its value while the debugger is paused | `QueryHover` | Done | `app/src-tauri/tests/backend.rs::a_variable_shows_its_value_in_the_hover_while_its_project_is_debugged` | Emulator sessions only. |
-| Hover on a problem shows its message and the suggestion | `DiagnosticMarks` | Unknown | none | Monaco shows the marker's message; the suggestion text was not confirmed. |
+| Hover on a problem shows its message and the suggestion | `DiagnosticMarks` | Done | `app/src/editor/markers.test.ts` "speak the language of the UI" | Read from code on 2026-12-03: the suggestion is part of the message (`lint.unknown-instruction-suggestion`), which the marker carries in the UI's language. The hover itself is Monaco's; hand check: hover over `MOVV`. |
 | Syntax highlighting for TASM, MASM and NASM | `AssemblySyntaxHighlighter` | Different | `app/src/editor/asmLanguage.test.ts` "cover the three dialects" | One grammar for the three dialects, with word lists written by hand. Java takes the words from the instruction catalog (ADR-011), so the colour and the linter cannot disagree there. |
 | Live lint while typing | `LiveLintCoordinator` (400 ms) | Done | `crates/idearm-application/src/editor/lint_source.rs::reports_a_mistyped_mnemonic_on_every_target` | 300 ms in Rust. |
 | The 13 lint codes: `lint.unknown-instruction` and `-suggestion`, `lint.missing-exit`, `lint.undefined-target`, `lint.addressing.invalid`, `lint.cpu-baseline` and its five variants, `lint.long-mode-invalid`, `lint.dos-non-ascii-string` | the rules of `idearm-language` | Done | `linter.rs::reports_a_mistyped_mnemonic_and_suggests_the_real_one`, `::warns_on_missing_program_termination`, `::warns_on_undefined_jump_target`, `::rejects_two_bases_with_explicit_reason`, `::warns_on_cpu_baseline_violations`, `::long_mode_detects_invalid_instructions`, `::warns_on_non_ascii_in_a_string_literal_data_definition` | The same 13 codes on both sides. |
@@ -186,7 +186,7 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | Editor context menu: Show in Academic Center, Go to definition, Find references | `setupContextMenu` | Different | none | Monaco's default menu. |
 | The symbol index follows the files | `ProjectSymbolIndex` | Partial | `document.rs::a_project_index_holds_its_sources_and_skips_generated_folders` | Read once per project; only the document being asked about is updated. Changes made outside the editor are not seen. Java's behaviour was not confirmed. |
 | Minimap, with the breakpoints and the execution line drawn on it | `CodeMinimap` | Partial | none | Monaco's minimap; the debug marks were not found. |
-| Spaces and tabs drawn inside the selection | `WhitespaceSelectionRenderer` | Unknown | none | The option is not set; it rests on Monaco's default. |
+| Spaces and tabs drawn inside the selection | `WhitespaceSelectionRenderer` | Done | none | `renderWhitespace: "selection"` is set in `CodeEditor.tsx` since 2026-12-03. Hand check: select a line with spaces. |
 | Breakpoint margin: click to toggle | `RichTextFxEditorComponent` | Done | `state.test.ts` "toggles a line on and off, whatever the spelling of the path" | The click itself is untested. |
 | Breakpoint margin: hollow mark for a disabled breakpoint, ghost mark under the pointer | `RichTextFxEditorComponent` | Missing | none | See section 6: Rust cannot disable a breakpoint. |
 
@@ -213,15 +213,15 @@ app's commands are the ones in `app/src-tauri/src/commands.rs`.
 | Open a project | `WorkbenchMenuBar` | Done | `app/src-tauri/tests/backend.rs::a_project_file_is_read_and_written_and_a_path_outside_it_is_refused`; hand check W1, W2 | Rust also runs a loose file as an implicit project (ADR-019). |
 | Project properties: run environment, debugger, main file, "Build only this file", include folders | `ProjectPropertiesDialog` | Partial | `application/entry_selection.rs::building_only_the_main_file_empties_the_modules`; `application/include_resolver.rs::finds_an_include_in_a_declared_folder` | The values are honoured when `idearm.toml` holds them; the app cannot show or change them. |
 | Explorer: tree, folders first, open a file, refresh, reveal the active file | `ProjectExplorerView` | Done | `application/project_files.rs::shows_every_entry_on_disk_with_folders_first` | `ExplorerPanel.tsx` has no test. |
-| Explorer: new file and new folder, with the name checked while typing | `ProjectExplorerView` | Partial | `project_files.rs::creates_files_with_a_lower_case_extension_and_the_typed_name`, `::reports_an_existing_name_while_typing` | No way in from the app. |
-| Explorer: rename (`F2`) | `ProjectExplorerView` | Partial | `project_files.rs::renames_to_a_different_case_only` | No way in from the app. Whether a rename keeps `idearm.toml` in step, as in Java, was not confirmed. |
-| Explorer: delete to the Recycle Bin, after a confirmation | `ProjectExplorerView` | Partial | `project_files.rs::deletes_entries_inside_the_project` | No way in from the app. |
-| Explorer: copy path, copy relative path, collapse all | `ProjectExplorerView` | Missing | none | |
-| Explorer: follows changes made on disk | `ProjectExplorerViewModel` | Partial | none | A watcher exists in `infrastructure/workspace/watcher.rs`; the app does not use it. |
-| Explorer: icons per kind of file | `ExplorerIcons` | Unknown | none | Rust has an assembly icon and a text icon; the Java set was not compared. |
+| Explorer: new file and new folder, with the name checked while typing | `ProjectExplorerView` | Done | `project_files.rs::creates_files_with_a_lower_case_extension_and_the_typed_name`, `::reports_an_existing_name_while_typing`; `app/src/state/explorer.test.ts` | P3, 2026-12-03: header buttons and context menu, the name typed in the tree. Not yet watched in the running app. |
+| Explorer: rename (`F2`) | `ProjectExplorerView` | Done | `project_files.rs::renames_to_a_different_case_only`, `::the_sources_follow_a_renamed_file_or_a_renamed_folder_above_them`; `app/src-tauri/tests/backend.rs` | P3, 2026-12-03. As in Java (`WorkbenchViewModel.followInProjectDescription`), `idearm.toml` follows: entry, modules and include folders; breakpoints and open tabs move too. Open: a failed save of `idearm.toml` after the rename is not reported, and renaming `idearm.toml` itself does not reopen the project. Not yet watched in the running app. |
+| Explorer: delete to the Recycle Bin, after a confirmation | `ProjectExplorerView` | Done | `project_files.rs::deletes_entries_inside_the_project`; `app/src/workbench/workbench.test.tsx` (`ConfirmDelete`) | P3, 2026-12-03: `Delete` or the context menu, always confirmed. The tests delete permanently; the Recycle Bin path needs a hand check. |
+| Explorer: copy path, copy relative path, collapse all | `ProjectExplorerView` | Done | `app/src/state/explorer.test.ts` | P3, 2026-12-03. Hand check: paste the copied path elsewhere. |
+| Explorer: follows changes made on disk | `ProjectExplorerViewModel` | Done | `app/src-tauri/tests/backend.rs` (`watch_project`) | P3, 2026-12-03: the tree is read again on the `project-files-changed` event. Open tabs do not react to outside changes. Hand check: change a file from Windows Explorer. |
+| Explorer: icons per kind of file | `ExplorerIcons` | Done | none | Compared on 2026-12-03: Java tells sources, includes, `.toml`, programs (`.exe`, `.com`) and the rest apart. Rust now has an icon for `.toml` and for programs; `.inc` shares the source icon. Hand check: look at the tree. |
 | Tools are found from the environment, the registered folders, the usual folders and `PATH` | `ToolDetector` | Done | `infrastructure/tools/detector.rs::finds_tools_below_a_picked_folder` | |
-| Tool Doctor: each tool with its version, kind, path and whether it is ready; Rescan | `DoctorDialog` | Partial | `crates/idearm-cli/tests/cli.rs::runs_doctor_command_successfully`; `infrastructure/tools/registry.rs::refresh_clears_the_detected_cache_and_reloads_the_configuration` | No way in from the app. The CLI's `doctor` has no ready or unusable column. |
-| Add a tools folder (`tools.toml`) | `DoctorDialog` | Partial | `infrastructure/tools/registry.rs::a_registered_folder_is_remembered_with_its_roles` | No way in from the app, so a student registers TASM or MASM from the command line only. |
+| Tool Doctor: each tool with its version, kind, path and whether it is ready; Rescan | `DoctorDialog` | Done | `app/src-tauri/tests/backend.rs` (`list_tools`, `rescan_tools`); `app/src/state/tools.test.ts` | P1, 2026-12-03: Java's columns and its rule for ready (the executable and its companions exist). The CLI's `doctor` still has no ready column. Not yet watched in the running app. |
+| Add a tools folder (`tools.toml`) | `DoctorDialog` | Done | `infrastructure/tools/registry.rs::a_registered_folder_is_remembered_with_its_roles`; `app/src-tauri/tests/backend.rs` (`add_tools_folder`) | P1, 2026-12-03: a folder picker in the Tool Doctor. Hand check: add a real TASM folder and build with it. |
 | TASM with TLINK, MASM with LINK, NASM with GNU ld | the toolchain modules | Done | `toolchain-dos/borland/tasm_assembler.rs::assembles_debug_with_listing`; `toolchain-dos/microsoft/masm_assembler.rs::assembles_debug_with_listing`; `toolchain-nasm/provider.rs::resolves_nasm_and_ld_without_an_emulator` | With the real tools: the `local_tools` tests and hand check section C. |
 | Build, Clean, Clean and Build | `WorkbenchMenuBar` | Done | `application/clean.rs::invokes_clean_on_workspace_under_lock`; `app/src/run/runActions.test.tsx` "builds the project on Build Project" | |
 | Outputs (`obj`, `lst`, `map`, the program), published only when the build succeeds | `idearm-infrastructure` | Done | `infrastructure/workspace/build_workspace.rs::publishes_artifacts_and_cleans_the_workspace`, `::a_missing_artifact_publishes_nothing` | |
@@ -300,6 +300,9 @@ the choice is the owner's (decision P15).
 Each line is a group of rows above, with a recommendation. Answer `port`, `keep` or `drop` per line; a
 ported line becomes a work item of phase 6.
 
+**Answered on 2026-12-03: the owner accepted every recommendation, P1 to P18, as written.** The order of
+the work starts with P4, then P3, then P1.
+
 Work the student would lose today:
 
 - **P1. Tool Doctor and Add tools folder in the app.** Recommended: port. Without it TASM and MASM can only
@@ -350,7 +353,8 @@ Known limits and the command line:
   Recommended: fix the guide.
 - **P18.** The build timeout stays an environment variable, as in Java. Recommended: keep.
 
-Not confirmed from code, to check in the running app before the checklist is approved: whether a hover on
-a problem shows the suggestion; spaces drawn inside the selection; the status bar in a narrow window;
-whether a rename keeps `idearm.toml` in step; the explorer's icon set. Rows whose proof is "none" need a
+The five rows that were not confirmed from code (the suggestion in a problem's hover, spaces drawn inside
+the selection, the status bar in a narrow window, `idearm.toml` after a rename, the explorer's icons) were
+settled from code on 2026-12-03 and their rows say how; the owner still looks at the status bar and the
+icons. Rows whose proof is "none" need a
 test or a hand-check step before they count as proven.

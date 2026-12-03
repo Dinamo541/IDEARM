@@ -29,6 +29,11 @@ export function translateCode(locale: Locale, code: string, args: string[], fall
   return key in BUNDLES[locale] ? translate(locale, key as MessageKey, ...args) : fallback;
 }
 
+/** Whether the bundles have a text under this key, for a key the backend names. */
+export function isMessageKey(key: string): key is MessageKey {
+  return key in en;
+}
+
 export function useT(): Translate {
   const locale = useWorkbench((state) => state.locale);
   return useCallback((key, ...args) => translate(locale, key, ...args), [locale]);

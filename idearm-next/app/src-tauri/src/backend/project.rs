@@ -4,13 +4,17 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use idearm_application::recent_items::ManageRecentItems;
-use idearm_application::{ManageDocuments, ManageProjectFiles};
-use idearm_contract::{CommandError, FileContent, FileEntry, ProjectSummary, RecentItem, RecentKind};
+use idearm_application::{ManageBreakpoints, ManageDocuments, ManageProjectFiles, sources_after_rename};
+use idearm_contract::{
+    CommandError, Deletion, EntryKind, FileContent, FileEntry, NameCheck, ProjectSummary, RecentItem, RecentKind,
+    RenamedEntry,
+};
 use idearm_domain::CodedError;
+use idearm_domain::files::absolute_normalized;
 use idearm_domain::model;
 use idearm_domain::port::ProjectRepository;
 
-use super::{Backend, wire};
+use super::{Backend, locked, wire};
 
 /// One change of the recent items at a time: each one reads the list, changes it and writes it back.
 static RECENT_ITEMS: Mutex<()> = Mutex::new(());
@@ -20,31 +24,114 @@ impl Backend {
         let project = self.services.projects.load(Path::new(&root)).map_err(wire::error)?;
         // Its sources are read again by the next editor query, in case they changed while it was closed.
         self.forget_symbols(&root);
-        Ok(ProjectSummary {
-            root,
-            name: project.info.name,
-            version: project.info.version,
-            code_mode: model::target_profiles::require(&project.target.profile).map_or(0, |profile| profile.code_mode),
-            target_profile: project.target.profile,
-            cpu: project.target.cpu,
-            toolchain: project.toolchain.id,
-            entry: project.sources.entry,
-            configurations: project.build.into_keys().collect(),
-        })
+        Ok(summary(root, project))
     }
 
     pub fn list_directory(&self, project_root: &str, path: &str) -> Result<Vec<FileEntry>, CommandError> {
         let root = Path::new(project_root);
         let children =
             ManageProjectFiles::new(&self.services.files).children(root, &root.join(path)).map_err(wire::error)?;
-        Ok(children
-            .into_iter()
-            .map(|entry| FileEntry {
-                name: entry.name(),
-                path: wire::path(entry.path.strip_prefix(root).unwrap_or(&entry.path)).replace('\\', "/"),
-                directory: entry.directory,
-            })
-            .collect())
+        Ok(children.iter().map(|entry| file_entry(root, &entry.path, entry.directory)).collect())
+    }
+
+    fn project_files(&self) -> ManageProjectFiles<'_> {
+        ManageProjectFiles::new(&self.services.files)
+    }
+
+    /// Whether the project builds for DOS, whose tools only see 8.3 names. A project that cannot be read,
+    /// or whose target is unknown, counts as one, as it does for the linter.
+    fn dos_target(&self, root: &Path) -> bool {
+        let project = self.services.projects.load(root).ok();
+        project
+            .and_then(|project| model::target_profiles::require(&project.target.profile).ok())
+            .is_none_or(|profile| profile.is_dos())
+    }
+
+    /// Checks a name while it is typed in the explorer. `renamed` is the entry being renamed, or `None` when
+    /// creating; it and `parent` are relative to the project.
+    pub fn check_entry_name(
+        &self,
+        project_root: &str,
+        parent: &str,
+        name: &str,
+        kind: EntryKind,
+        renamed: Option<&str>,
+    ) -> Result<Option<NameCheck>, CommandError> {
+        let root = Path::new(project_root);
+        let renamed = renamed.map(|path| root.join(path));
+        let check = self
+            .project_files()
+            .check(root, &root.join(parent), name, wire::entry_kind(kind), self.dos_target(root), renamed.as_deref())
+            .map_err(wire::error)?;
+        Ok(wire::name_check(check))
+    }
+
+    /// Creates a file or a folder in `parent`. A file name that ends with a slash creates a folder.
+    pub fn create_entry(
+        &self,
+        project_root: &str,
+        parent: &str,
+        name: &str,
+        kind: EntryKind,
+    ) -> Result<FileEntry, CommandError> {
+        let root = Path::new(project_root);
+        let (parent, dos_target) = (root.join(parent), self.dos_target(root));
+        let created = match kind {
+            EntryKind::File => self.project_files().create_file(root, &parent, name, dos_target),
+            EntryKind::Folder => self.project_files().create_folder(root, &parent, name, dos_target),
+        }
+        .map_err(wire::error)?;
+        Ok(file_entry(root, &created, created.is_dir()))
+    }
+
+    /// Renames an entry in place. Its breakpoints and the paths `idearm.toml` names follow it, as far as
+    /// they can: the entry has its new name by then, so a failure there does not fail the rename.
+    pub fn rename_entry(&self, project_root: &str, path: &str, name: &str) -> Result<RenamedEntry, CommandError> {
+        let root = Path::new(project_root);
+        let renamed =
+            self.project_files().rename(root, &root.join(path), name, self.dos_target(root)).map_err(wire::error)?;
+        let entry = file_entry(root, &renamed, renamed.is_dir());
+        let _ = ManageBreakpoints::new(&self.services.breakpoints).move_path(root, path, &entry.path);
+        let project = self.follow_rename(project_root, path, &entry.path);
+        self.forget_symbols(project_root);
+        Ok(RenamedEntry { entry, project })
+    }
+
+    /// Rewrites `idearm.toml` when it names what was renamed. Returns the project after it.
+    fn follow_rename(&self, project_root: &str, from: &str, to: &str) -> Option<ProjectSummary> {
+        let root = Path::new(project_root);
+        let mut project = self.services.projects.load(root).ok()?;
+        project.sources = sources_after_rename(&project.sources, from, to)?;
+        self.services.projects.save(root, &project).ok()?;
+        Some(summary(project_root.into(), project))
+    }
+
+    pub fn trash_available(&self) -> bool {
+        self.project_files().trash_available()
+    }
+
+    /// Moves an entry to the recycle bin, or destroys it when `permanently` says so. Its breakpoints go with it.
+    pub fn delete_entry(&self, project_root: &str, path: &str, permanently: bool) -> Result<Deletion, CommandError> {
+        let root = Path::new(project_root);
+        let deletion = self.project_files().delete(root, &root.join(path), permanently).map_err(wire::error)?;
+        let _ = ManageBreakpoints::new(&self.services.breakpoints).remove_path(root, path);
+        self.forget_symbols(project_root);
+        Ok(wire::deletion(deletion))
+    }
+
+    /// Follows the changes on disk of a project, in place of the one followed before. `on_change` runs once
+    /// for each burst of them. Without a project it only stops.
+    pub fn watch_project(
+        &self,
+        project_root: Option<&str>,
+        on_change: Box<dyn Fn() + Send + Sync>,
+    ) -> Result<(), CommandError> {
+        let mut watch = locked(&self.watch);
+        *watch = None;
+        if let Some(root) = project_root {
+            *watch = Some(self.project_files().watch(Path::new(root), on_change).map_err(wire::error)?);
+        }
+        Ok(())
     }
 
     /// `path` is relative to the project, or absolute when there is none; it never leaves the project.
@@ -99,6 +186,30 @@ impl Backend {
 
     pub fn clear_recent_items(&self) -> Result<(), CommandError> {
         self.recent_items().clear().map_err(|cause| recent_failure("recent.save.failed", cause))
+    }
+}
+
+fn summary(root: String, project: model::Project) -> ProjectSummary {
+    ProjectSummary {
+        root,
+        name: project.info.name,
+        version: project.info.version,
+        code_mode: model::target_profiles::require(&project.target.profile).map_or(0, |profile| profile.code_mode),
+        target_profile: project.target.profile,
+        cpu: project.target.cpu,
+        toolchain: project.toolchain.id,
+        entry: project.sources.entry,
+        configurations: project.build.into_keys().collect(),
+    }
+}
+
+/// An entry as the explorer names it: by its path below the project, with forward slashes.
+fn file_entry(root: &Path, path: &Path, directory: bool) -> FileEntry {
+    let relative = path.strip_prefix(root).or_else(|_| path.strip_prefix(absolute_normalized(root))).unwrap_or(path);
+    FileEntry {
+        name: path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+        path: wire::path(relative).replace('\\', "/"),
+        directory,
     }
 }
 

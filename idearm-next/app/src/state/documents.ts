@@ -45,6 +45,30 @@ export function samePath(left: string, right: string): boolean {
   return normalize(left) === normalize(right);
 }
 
+/** Whether `path` is the file or folder `entry` itself, or lies below that folder. */
+export function isWithin(path: string, entry: string): boolean {
+  return samePath(path, entry) || samePath(path.slice(0, entry.length + 1), `${entry}/`);
+}
+
+/** Where a path is after `from` was renamed to `to`: the entry itself and what lies below it move. */
+export function pathAfterRename(path: string, from: string, to: string): string {
+  return isWithin(path, from) ? to + path.slice(from.length) : path;
+}
+
+/**
+ * Makes the documents of a project follow a file or a folder renamed in the explorer. Each one keeps its
+ * place among the tabs and its unsaved changes.
+ */
+export function renameDocuments(state: DocumentsState, projectRoot: string, from: string, to: string): DocumentsState {
+  const documents = state.documents.map((document) => {
+    if (document.projectRoot !== projectRoot || document.untitled || !isWithin(document.path, from)) return document;
+    const path = pathAfterRename(document.path, from, to);
+    return { ...document, path, key: documentKey({ projectRoot, path }), name: fileName(path) };
+  });
+  const active = state.documents.findIndex((document) => document.key === state.activeKey);
+  return { documents, activeKey: documents[active]?.key ?? null };
+}
+
 /** Opens a document, or activates it when it is already open. */
 export function openDocument(
   state: DocumentsState,

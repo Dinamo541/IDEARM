@@ -49,7 +49,7 @@ pub struct Composition {
     source_mirror: FileSourceMirror,
     pub terminals: HostTerminalRunner,
     pub workspace: FileBuildWorkspace,
-    tools: DefaultToolRegistry,
+    pub tools: DefaultToolRegistry,
     /// Native tools run on the host; everything else builds inside DOSBox.
     runner: CompositeToolRunner,
     /// Outside the project and on an ASCII path, because DOSBox has to mount it.
@@ -70,6 +70,11 @@ impl Composition {
 
     /// As [`Composition::system`], keeping the user's settings in `user_data`.
     pub fn with(user_data: &Path, build_timeout: Duration) -> Self {
+        Self::with_tools(user_data, build_timeout, DefaultToolRegistry::system())
+    }
+
+    /// As [`Composition::with`], building with the tools of `tools` instead of the ones of this machine.
+    pub fn with_tools(user_data: &Path, build_timeout: Duration, tools: DefaultToolRegistry) -> Self {
         let staging_root = staging_location::resolve();
         // One launcher owns every emulator it starts, so none outlives the program (ADR-002).
         let launcher: Arc<dyn ProcessLauncher> = Arc::new(JobProcessLauncher::new());
@@ -88,7 +93,7 @@ impl Composition {
             source_mirror: FileSourceMirror::new(),
             terminals: HostTerminalRunner::new(),
             workspace: FileBuildWorkspace::new(),
-            tools: DefaultToolRegistry::system(),
+            tools,
             runner,
             staging_root,
             build_timeout,

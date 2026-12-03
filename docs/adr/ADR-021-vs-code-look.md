@@ -1,7 +1,7 @@
 # ADR-021: The workbench looks like VS Code
 
-Date: 2026-11-27. Status: Proposed, until the owner approves the screenshots of IDEARM beside the
-reference ones. Replaces the visual system of [ADR-012](ADR-012-workbench-visual-system.md) for the Rust app;
+Date: 2026-11-27. Status: Accepted. The owner gave the explicit yes on 2026-12-03, with the
+differences from VS Code listed below. Replaces the visual system of [ADR-012](ADR-012-workbench-visual-system.md) for the Rust app;
 the title bar itself is [ADR-020](ADR-020-frameless-window-and-integrated-title-bar.md).
 
 ## Context

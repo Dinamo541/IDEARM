@@ -30,6 +30,8 @@ vi.mock("../contract/api", () => {
     events: {
       onBuild: subscribed,
       onRun: subscribed,
+      onWindowCloseRequested: subscribed,
+      onProjectFilesChanged: subscribed,
       onTerminal: subscribed,
       onDebug: (handler: (message: unknown) => void) => {
         backend.debug = handler;

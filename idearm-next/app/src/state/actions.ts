@@ -3,13 +3,17 @@
 import { center, useAcademic } from "../academic/store";
 import { api, events } from "../contract/api";
 import type { CommandError } from "../contract/generated/CommandError";
+import type { EntryKind } from "../contract/generated/EntryKind";
+import type { FileEntry } from "../contract/generated/FileEntry";
 import type { Location } from "../contract/generated/Location";
 import type { MemoryAddress } from "../contract/generated/MemoryAddress";
+import type { NameCheck } from "../contract/generated/NameCheck";
 import type { RecentItem } from "../contract/generated/RecentItem";
+import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { CodeEditorHandle } from "../editor/CodeEditor";
-import { disposeModel, documentText } from "../editor/models";
+import { disposeModel, documentText, renameModel } from "../editor/models";
 import { THEMES } from "../editor/themes";
-import { translate, translateCode, type MessageKey } from "../i18n";
+import { isMessageKey, translate, translateCode, type MessageKey } from "../i18n";
 import {
   closeDocument,
   cycleDocument,
@@ -17,8 +21,10 @@ import {
   documentKey,
   documentRef,
   documentSaved,
+  isWithin,
   openDocument,
   openUntitled,
+  renameDocuments,
   samePath,
   type DocumentId,
   type OpenDocument,
@@ -50,6 +56,8 @@ export function setStatus(key: MessageKey, ...args: Array<string | number>) {
 export function errorMessage(error: unknown): string {
   if (typeof error !== "object" || error === null || !("message" in error)) return String(error);
   const { code, message, arguments: args } = error as Partial<CommandError>;
+  // A name the explorer refuses is reported with the key of its text.
+  if (code && isMessageKey(code)) return translate(get().locale, code, ...(args ?? []));
   return code ? translateCode(get().locale, code, args ?? [], String(message)) : String(message);
 }
 
@@ -125,7 +133,7 @@ async function pickPath(picker: () => Promise<string | null>, fallback: Dialog):
   }
 }
 
-const dialogTitle = (key: MessageKey) => translate(get().locale, key);
+const dialogTitle = (key: MessageKey, ...args: Array<string | number>) => translate(get().locale, key, ...args);
 
 export async function chooseProject() {
   const root = await pickPath(() => api.pickFolder(dialogTitle("dialog.openProject.title")), { kind: "openProject" });
@@ -135,6 +143,60 @@ export async function chooseProject() {
 export async function chooseFile() {
   const path = await pickPath(() => api.pickFile(dialogTitle("dialog.openFile.title")), { kind: "openFile" });
   if (path) await openPath(path);
+}
+
+// ---- Tool Doctor ----
+
+type ToolDoctor = Extract<Dialog, { kind: "toolDoctor" }>;
+
+/** Changes what the Tool Doctor shows, unless it was closed meanwhile. */
+function updateToolDoctor(change: Partial<ToolDoctor>) {
+  const { dialog } = get();
+  if (dialog?.kind === "toolDoctor") set({ dialog: { ...dialog, ...change } });
+}
+
+/** Lists the tools again; the Tool Doctor says it is scanning until they arrive. Returns whether they did. */
+async function loadTools(list: () => Promise<ToolStatus[]>): Promise<boolean> {
+  updateToolDoctor({ tools: null, feedback: undefined });
+  try {
+    updateToolDoctor({ tools: await list() });
+    return true;
+  } catch (error) {
+    updateToolDoctor({ tools: [], feedback: errorMessage(error) });
+    return false;
+  }
+}
+
+export function showToolDoctor() {
+  set({ dialog: { kind: "toolDoctor", tools: null } });
+  return loadTools(() => api.listTools());
+}
+
+export async function rescanTools() {
+  if (await loadTools(() => api.rescanTools())) updateToolDoctor({ feedback: dialogTitle("dialog.doctor.scanned") });
+}
+
+export async function chooseToolsFolder() {
+  const title = dialogTitle("dialog.doctor.chooseFolder");
+  const folder = await pickPath(() => api.pickFolder(title), { kind: "addToolsFolder" });
+  if (folder) await addToolsFolder(folder);
+}
+
+/** Registers the tools of a folder and says in the Tool Doctor which ones, or why none. */
+export async function addToolsFolder(folder: string) {
+  set({ dialog: { kind: "toolDoctor", tools: null } });
+  let feedback: string;
+  try {
+    const added = await api.addToolsFolder(folder);
+    const names = added.map((tool) => (tool.version === "unknown" ? tool.toolId : `${tool.toolId} ${tool.version}`));
+    feedback =
+      added.length === 0
+        ? dialogTitle("dialog.doctor.nothingFound", folder)
+        : dialogTitle("dialog.doctor.added", added.length, folder, names.join(", "));
+  } catch (error) {
+    feedback = errorMessage(error);
+  }
+  if (await loadTools(() => api.listTools())) updateToolDoctor({ feedback });
 }
 
 /** Where a typed or picked path lives: in the open project when it is relative or under the project's root. */
@@ -160,6 +222,8 @@ export async function openProject(root: string) {
     await rememberRecent("project", project.root);
     showSideView("explorer");
     void api.listBreakpoints(project.root).then((breakpoints) => set({ breakpoints }), () => undefined);
+    // Without a watch the explorer still follows what the IDE itself does, and its Refresh button.
+    void api.watchProject(project.root).catch(() => undefined);
     await openFile(project.root, project.entry);
   } catch (error) {
     setStatus("status.openFailed", errorMessage(error));
@@ -256,6 +320,7 @@ export async function saveDocumentAs(key: string, target: string) {
   }
   discardDocument(key);
   set((state) => openDocument(state, { projectRoot, path, text, encoding: document.encoding }));
+  refreshExplorer();
   setStatus("status.saved", path);
 }
 
@@ -308,6 +373,19 @@ export function requestClose(key: string | null = get().activeKey) {
   else discardDocument(document.key);
 }
 
+/** Answers whether the window may close now. With unsaved changes it may not, and the user is asked. */
+export function requestQuit(): boolean {
+  if (!get().documents.some((candidate) => candidate.dirty)) return true;
+  set({ dialog: { kind: "confirmQuit" } });
+  return false;
+}
+
+/** Saves every changed document and closes the window, which stays open when one could not be saved. */
+export async function saveAllAndQuit() {
+  await saveAll();
+  if (!get().documents.some((candidate) => candidate.dirty)) await api.windowDestroy();
+}
+
 export function discardDocument(key: string) {
   const document = get().documents.find((candidate) => candidate.key === key);
   if (!document) return;
@@ -320,6 +398,118 @@ export function discardDocument(key: string) {
 
 export function switchDocument(step: 1 | -1) {
   set((state) => cycleDocument(state, step));
+}
+
+// ---- Explorer: the file operations of the open project. Paths are relative to it. ----
+
+/** Makes the explorer read again the folders it shows. */
+const refreshExplorer = () => set((state) => ({ explorerRevision: state.explorerRevision + 1 }));
+
+const reloadBreakpoints = (root: string) =>
+  void api.listBreakpoints(root).then((breakpoints) => set({ breakpoints }), () => undefined);
+
+/** Checks a name while it is typed in the explorer. A check that could not be made is itself an error. */
+export function checkEntryName(parent: string, name: string, kind: EntryKind, renamed: string | null): Promise<NameCheck | null> {
+  const root = get().project?.root;
+  if (!root) return Promise.resolve(null);
+  return api
+    .checkEntryName(root, parent, name, kind, renamed)
+    .catch((error): NameCheck => ({ severity: "error", code: "explorer.error", arguments: [errorMessage(error)] }));
+}
+
+/** Creates a file or a folder and resolves to it, or to null when it could not be created. A new file opens. */
+export async function createEntry(parent: string, name: string, kind: EntryKind): Promise<FileEntry | null> {
+  const root = get().project?.root;
+  if (!root) return null;
+  try {
+    const entry = await api.createEntry(root, parent, name, kind);
+    refreshExplorer();
+    setStatus("status.explorer.created", entry.path);
+    if (!entry.directory) await openFile(root, entry.path);
+    return entry;
+  } catch (error) {
+    setStatus("explorer.error", errorMessage(error));
+    return null;
+  }
+}
+
+/**
+ * Renames a file or a folder and resolves to it, or to null when it could not be renamed. The open
+ * documents under it follow, with their unsaved changes, and so do the breakpoints and `idearm.toml`.
+ */
+export async function renameEntry(path: string, name: string): Promise<FileEntry | null> {
+  const root = get().project?.root;
+  if (!root) return null;
+  try {
+    const { entry, project } = await api.renameEntry(root, path, name);
+    if (entry.path !== path) documentsFollowRename(root, path, entry.path);
+    if (project) set({ project });
+    reloadBreakpoints(root);
+    refreshExplorer();
+    if (project) setStatus("status.project.updated", entry.path);
+    else setStatus("status.explorer.renamed", entry.name);
+    return entry;
+  } catch (error) {
+    setStatus("explorer.error", errorMessage(error));
+    return null;
+  }
+}
+
+function documentsFollowRename(root: string, from: string, to: string) {
+  const state = get();
+  const renamed = renameDocuments(state, root, from, to);
+  const lintDiagnostics = { ...state.lintDiagnostics };
+  // The models first: the editor asks for the one of the new name as soon as the tab has it.
+  state.documents.forEach((before, index) => {
+    const after = renamed.documents[index];
+    if (after.key === before.key) return;
+    renameModel(before, after);
+    if (before.key in lintDiagnostics) {
+      lintDiagnostics[after.key] = lintDiagnostics[before.key];
+      delete lintDiagnostics[before.key];
+    }
+  });
+  set({ ...renamed, lintDiagnostics });
+}
+
+/** Asks before deleting an entry. The question says whether it goes to the recycle bin or is gone for good. */
+export async function requestDelete(entry: FileEntry) {
+  const trash = await api.trashAvailable().catch(() => false);
+  set({ dialog: { kind: "confirmDelete", entry, trash } });
+}
+
+/**
+ * Deletes an entry the user confirmed. The tabs of what was deleted close, except the ones with unsaved
+ * changes: saving one writes its file again, so nothing typed is lost.
+ */
+export async function deleteEntry(entry: FileEntry, permanently: boolean) {
+  const { project } = get();
+  if (!project) return;
+  try {
+    const deletion = await api.deleteEntry(project.root, entry.path, permanently);
+    get()
+      .documents.filter((document) => document.projectRoot === project.root && !document.untitled && !document.dirty)
+      .filter((document) => isWithin(document.path, entry.path))
+      .forEach((document) => discardDocument(document.key));
+    reloadBreakpoints(project.root);
+    refreshExplorer();
+    if (isWithin(project.entry, entry.path)) setStatus("status.project.entryDeleted", project.entry);
+    else setStatus(deletion === "movedToTrash" ? "status.explorer.trashed" : "status.explorer.deleted", entry.name);
+  } catch (error) {
+    // Some entries cannot be recycled, such as the ones on a network drive: ask before destroying them.
+    if (!permanently) set({ dialog: { kind: "confirmDelete", entry, trash: false, trashFailed: true } });
+    else setStatus("explorer.error", errorMessage(error));
+  }
+}
+
+/** The absolute path of an entry of the project, with the separator its root is written with. */
+export function absolutePath(root: string, path: string): string {
+  const separator = root.includes("\\") ? "\\" : "/";
+  return [root.replace(/[\\/]+$/, ""), ...path.split("/").filter(Boolean)].join(separator);
+}
+
+export function copyText(text: string) {
+  void navigator.clipboard?.writeText(text);
 }
 
 // ---- Build, run and debug ----
@@ -494,6 +684,10 @@ export function connectBackendEvents(): () => void {
       } else if (event.type === "failed") {
         showBottomTab("problems");
       }
+    }),
+    events.onWindowCloseRequested(requestQuit),
+    events.onProjectFilesChanged((root) => {
+      if (root === get().project?.root) refreshExplorer();
     }),
   ];
   return () => subscriptions.forEach((subscription) => void subscription.then((unlisten) => unlisten(), () => undefined));

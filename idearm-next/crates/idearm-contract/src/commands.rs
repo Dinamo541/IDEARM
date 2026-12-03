@@ -12,6 +12,20 @@ pub const LIST_DIRECTORY: &str = "list_directory";
 pub const READ_FILE: &str = "read_file";
 pub const WRITE_FILE: &str = "write_file";
 
+// Explorer: creating, renaming and deleting the entries of the open project. Paths are relative to it.
+/// Checks a name while it is typed; returns a [`crate::NameCheck`], or nothing when the name is fine.
+pub const CHECK_ENTRY_NAME: &str = "check_entry_name";
+/// Creates a file or a folder and returns its [`crate::FileEntry`].
+pub const CREATE_ENTRY: &str = "create_entry";
+/// Renames an entry in place, and keeps the breakpoints and `idearm.toml` pointing at it.
+pub const RENAME_ENTRY: &str = "rename_entry";
+/// Whether this system has a recycle bin for [`DELETE_ENTRY`] to use.
+pub const TRASH_AVAILABLE: &str = "trash_available";
+pub const DELETE_ENTRY: &str = "delete_entry";
+/// Follows the changes on disk of one project at a time, reported on
+/// [`crate::events::PROJECT_FILES_CHANGED`]; without a project it stops.
+pub const WATCH_PROJECT: &str = "watch_project";
+
 // Editor queries
 pub const LINT_DOCUMENT: &str = "lint_document";
 pub const COMPLETE: &str = "complete";
@@ -72,6 +86,15 @@ pub const ADD_RECENT_ITEM: &str = "add_recent_item";
 /// Remembers a file the user opened in the editor, named as for [`READ_FILE`].
 pub const REMEMBER_OPENED_FILE: &str = "remember_opened_file";
 pub const CLEAR_RECENT_ITEMS: &str = "clear_recent_items";
+
+// Tool Doctor: the tools this machine offers, as the build will use them.
+/// Lists every registered or detected tool as a [`crate::ToolStatus`], by role.
+pub const LIST_TOOLS: &str = "list_tools";
+/// Detects again, reloads the registered tools and returns the list after it.
+pub const RESCAN_TOOLS: &str = "rescan_tools";
+/// Registers the tools found in a folder and its subfolders, remembers them on this machine and returns
+/// them; an empty list when the folder holds no known tool.
+pub const ADD_TOOLS_FOLDER: &str = "add_tools_folder";
 
 // Terminal: what the shell writes arrives on [`crate::events::TERMINAL_EVENT`].
 pub const TERMINAL_START: &str = "terminal_start";

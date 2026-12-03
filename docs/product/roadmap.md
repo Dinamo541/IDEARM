@@ -72,9 +72,9 @@ are in [`docs/history/roadmap-to-phase-3.md`](../history/roadmap-to-phase-3.md).
 |---|---|---|---|
 | 3.0 Commands | Merged (`34344f8`) | Tests; review before the merge | Nothing |
 | A. Academic Center | Merged (`f9853a8`) | Tests | Audit of its boxes, owner's check |
-| B. Terminal | Merged (`07355ec`) | ADR-018 spike, automatic (Proposed); review before the merge | Owner's check |
+| B. Terminal | Merged (`07355ec`) | ADR-018 spike, automatic (Accepted 2026-12-03); review before the merge | Owner's check |
 | C. One-click Run | Merged (`6e203f5`), ADR-019 accepted | Tests | Owner's six checks |
-| D. VS Code-like editor | Merged (`9a23a5e`) | ADR-020 and ADR-021, automatic part (Proposed) | IDEARM screenshots, owner's check and approval |
+| D. VS Code-like editor | Merged (`9a23a5e`) | ADR-020 (Proposed) and ADR-021 (Accepted 2026-12-03), automatic part | IDEARM screenshots, owner's check and approval |
 | E. Debugger parity | Merged (`5f05593`) | Tests, the DX test included | Owner's check of the registers |
 
 Checks on `feature/rust-react-migration` at the end of phase 4, 2026-11-28: Rust 1181 passed, 0 failed, 17
@@ -189,7 +189,9 @@ and the IDEARM screenshots are ready.
         ([ADR-022](../adr/ADR-022-one-logo-with-size-specific-drawings.md), hand check W17). The owner
         saw the hexagon in the taskbar too.
 - [ ] ADR-018, ADR-020 and ADR-021 become accepted once their steps pass and the owner approves the
-      screenshots. Each needs the owner's explicit yes; none is changed without it.
+      screenshots. Each needs the owner's explicit yes; none is changed without it. On 2026-12-03 the
+      owner accepted ADR-018, and ADR-021 with its known differences. ADR-020 stays Proposed: its yes
+      depends on steps T4 to T13 passing at 150 %, and that result is not recorded yet.
 - [ ] **Owner:** run `gh auth login`. Then, with the owner's yes: push `feature/rust-react-migration`, open a
       draft pull request into `main`, and delete `origin/feature/midnight-dark-theme`, whose four commits
       the push carries.
@@ -202,9 +204,9 @@ Done when every step of the check passes and the three ADRs are accepted.
       proves it. Sources: `docs/user/user-guide.md`, the views in `idearm-app/.../view/` and the CLI
       commands. Read-only subagents, one per area, can build it. The owner decides which features may be
       dropped. First version written on 2026-12-01:
-      [`docs/dev/parity-checklist.md`](../dev/parity-checklist.md), six areas. The box stays open until the
-      owner answers its decisions P1 to P18, the rows marked Unknown are checked in the running app, and
-      the rows without a test get one or a hand-check step.
+      [`docs/dev/parity-checklist.md`](../dev/parity-checklist.md), six areas. On 2026-12-03 the owner
+      accepted the recommendations of P1 to P18 as written, with the order P4, P3, P1. The box stays open
+      until the rows marked Unknown are settled and the rows without a test get one or a hand-check step.
 - [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:
   - under GDB on Linux the program's input is empty;

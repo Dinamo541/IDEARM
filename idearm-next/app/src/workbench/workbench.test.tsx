@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OutlineItem } from "../contract/generated/OutlineItem";
+import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { DebugEvent } from "../contract/generated/DebugEvent";
 import type { OpenDocument } from "../state/documents";
 import type { DebugPhase } from "../state/session";
@@ -21,7 +22,7 @@ vi.mock("../editor/models", () => ({ disposeModel: vi.fn(), documentText: vi.fn(
 
 const { api } = await import("../contract/api");
 const { useWorkbench } = await import("../state/store");
-const { Breadcrumbs, pathCrumbs, symbolsAt } = await import("./Breadcrumbs");
+const actions = await import("../state/actions");const { Breadcrumbs, pathCrumbs, symbolsAt } = await import("./Breadcrumbs");
 const { TABS, visibleTabs } = await import("./BottomPanel");
 const { Welcome } = await import("./Welcome");
 const { NothingShown } = await import("./NothingShown");
@@ -29,6 +30,7 @@ const { EditorTabs, fullPath } = await import("./EditorTabs");
 const { StatusBar, statusBarClass } = await import("./StatusBar");
 const { applyDebugEvent } = await import("../state/session");
 const { CommandCenter, MenuBackdrop, WINDOW_CONTROLS, WindowControls } = await import("./TitleBar");
+const { ConfirmDelete, DialogHost } = await import("./Dialogs");
 
 type Props = Record<string, unknown> & { children?: ReactNode };
 
@@ -159,6 +161,24 @@ describe("title bar", () => {
     expect(Object.keys(WINDOW_CONTROLS)).toEqual(["minimize", "maximize", "close"]);
   });
 
+  it("lets the window close only when no document has unsaved changes", async () => {
+    const destroy = vi.spyOn(api, "windowDestroy").mockResolvedValue();
+    useWorkbench.setState({ dialog: null, documents: [document("main.asm")] });
+    expect(actions.requestQuit()).toBe(true);
+    expect(useWorkbench.getState().dialog).toBeNull();
+
+    useWorkbench.setState({ documents: [document("main.asm"), document("macros.inc", { dirty: true })] });
+    expect(actions.requestQuit()).toBe(false);
+    expect(useWorkbench.getState().dialog).toEqual({ kind: "confirmQuit" });
+
+    // The editor's text cannot be read here, so the save fails and the window must stay open.
+    await actions.saveAllAndQuit();
+    expect(destroy).not.toHaveBeenCalled();
+    useWorkbench.setState({ documents: [document("main.asm")] });
+    await actions.saveAllAndQuit();
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
   it("closes an open menu, and does nothing else, with a click outside it", () => {
     const onClose = vi.fn();
     const [backdrop] = withClass(MenuBackdrop({ onClose }), "menu-backdrop");
@@ -213,5 +233,61 @@ describe("welcome page", () => {
   it("wraps its content in the block that scrolls from the logo down", () => {
     const markup = renderToStaticMarkup(<Welcome />);
     expect(markup).toMatch(/^<div class="welcome"><div class="welcome-content"><img class="welcome-logo"/);
+  });
+});
+
+describe("deleting from the explorer", () => {
+  const entry = { name: "lib", path: "src/lib", directory: true };
+  const texts = (tree: ReactNode) =>
+    elements(tree).flatMap((element) => [element.props.children, element.props["aria-label"]].flat().filter((child) => typeof child === "string"));
+
+  it("offers the recycle bin when there is one", () => {
+    const shown = texts(ConfirmDelete({ kind: "confirmDelete", entry, trash: true }));
+    expect(shown).toContain("Are you sure you want to delete lib and its contents?");
+    expect(shown).toContain("You can restore it from the Recycle Bin.");
+    expect(shown).toContain("Move to Recycle Bin");
+  });
+
+  it("says that the entry is gone for good when there is none, or when it did not take the entry", () => {
+    const permanent = texts(ConfirmDelete({ kind: "confirmDelete", entry, trash: false }));
+    expect(permanent).toContain("Are you sure you want to permanently delete lib?");
+    expect(permanent).toContain("This action is irreversible.");
+    expect(permanent).toContain("Delete Permanently");
+    const failed = texts(ConfirmDelete({ kind: "confirmDelete", entry, trash: false, trashFailed: true }));
+    expect(failed).toContain("lib could not be moved to the Recycle Bin. Delete it permanently?");
+  });
+
+  it("deletes what was asked, permanently only without the recycle bin", () => {
+    const remove = vi.spyOn(actions, "deleteEntry").mockResolvedValue();
+    for (const trash of [true, false]) {
+      const [confirm] = withClass(ConfirmDelete({ kind: "confirmDelete", entry, trash }), "accent");
+      click(confirm);
+      expect(remove).toHaveBeenLastCalledWith(entry, !trash);
+    }
+    remove.mockRestore();
+  });
+});
+
+describe("tool doctor dialog", () => {
+  const tool = { role: "tasm", toolId: "tasm", version: "4.1", hostKind: "DOS_REAL", path: "C:/TASM/BIN/TASM.EXE", ready: true };
+  const render = (tools: ToolStatus[] | null, feedback?: string) =>
+    renderToStaticMarkup(<DialogHost dialog={{ kind: "toolDoctor", tools, feedback }} />);
+
+  it("lists each tool with its role, version, kind, state and path", () => {
+    const dosbox = { ...tool, role: "dosbox", toolId: "dosbox-x", version: "unknown", hostKind: "WIN64", ready: false };
+
+    const markup = render([dosbox, tool], "Tool scan completed.");
+
+    expect(markup).toContain("<td>dosbox (dosbox-x)</td><td>Unknown</td><td>WIN64</td><td class=\"tool-unusable\">Files missing</td>");
+    expect(markup).toContain("<td>tasm</td><td>4.1</td><td>DOS_REAL</td><td class=\"tool-ready\">Ready</td><td class=\"mono\">C:/TASM/BIN/TASM.EXE</td>");
+    expect(markup).toContain("<p role=\"status\">Tool scan completed.</p>");
+    expect(markup).not.toContain("disabled");
+  });
+
+  it("says that it is scanning, with its buttons off, and that nothing was found", () => {
+    const scanning = render(null);
+    expect(scanning).toContain("Scanning for tools...");
+    expect(scanning.match(/disabled=""/g)).toHaveLength(2);
+    expect(render([])).toContain("No external tools found.");
   });
 });

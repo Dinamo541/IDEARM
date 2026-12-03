@@ -107,6 +107,44 @@ pub struct FileEntry {
     pub directory: bool,
 }
 
+/// What a name typed in the explorer creates or renames.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum EntryKind {
+    File,
+    Folder,
+}
+
+/// What is wrong or worth knowing about a name typed in the explorer. Only an error blocks the operation.
+/// `code` is a key of the UI's bundles, such as `explorer.name.exists`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NameCheck {
+    pub severity: Severity,
+    pub code: String,
+    pub arguments: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RenamedEntry {
+    pub entry: FileEntry,
+    /// The project as `idearm.toml` describes it now, when the rename changed a path it names.
+    pub project: Option<ProjectSummary>,
+}
+
+/// Where a deleted entry went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Deletion {
+    MovedToTrash,
+    DeletedPermanently,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -653,6 +691,26 @@ pub struct RecentItem {
     /// Absolute path.
     pub path: String,
     pub name: String,
+}
+
+// ---------------------------------------------------------------- tools
+
+/// A tool of this machine as the Tool Doctor lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ToolStatus {
+    /// What the tool is used as, such as `tasm` or `dosbox`; the registry keeps one tool for each.
+    pub role: String,
+    pub tool_id: String,
+    /// `unknown` when the tool did not say.
+    pub version: String,
+    /// Where the tool runs: `DOS_REAL`, `DOS_DPMI`, `WIN32_CONSOLE`, `WIN64` or `LINUX_ELF`.
+    pub host_kind: String,
+    /// Absolute path of its program.
+    pub path: String,
+    /// Whether its program and the files it needs beside it are still there.
+    pub ready: bool,
 }
 
 // ---------------------------------------------------------------- terminal

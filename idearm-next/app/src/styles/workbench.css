@@ -691,6 +691,63 @@ input::placeholder {
   color: var(--strong);
 }
 
+/* The explorer's tree fills its section, so a right click below the last row still opens its menu. */
+.tree-area {
+  min-height: 100%;
+}
+
+/* A name being typed in the tree, with what the check says about it right under the field. */
+.tree-edit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--size-tree-row);
+  margin: 0 4px 0 5px;
+}
+
+.tree-input {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--size-tree-row) - 2px);
+  padding: 0 4px;
+}
+
+.tree-input.warning {
+  border-color: var(--warning-fg);
+}
+
+.tree-input.error {
+  border-color: var(--danger-emphasis);
+}
+
+.name-feedback {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 5;
+  padding: 4px 8px;
+  border: 1px solid var(--focus-border);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  box-shadow: 0 2px 8px var(--shadow);
+  white-space: normal;
+}
+
+.name-feedback.warning {
+  border-color: var(--warning-fg);
+}
+
+.name-feedback.error {
+  border-color: var(--danger-emphasis);
+}
+
+/* A menu opened with the right button, where the pointer was. */
+.menu-popup.context-menu {
+  position: fixed;
+}
+
 .tree-indent {
   flex: none;
   width: 16px;
@@ -1449,6 +1506,13 @@ button.status-item:hover {
   background: var(--status-hover);
 }
 
+/* A narrow window keeps the message, the problems and the caret, and drops what the project already says. */
+@media (max-width: 700px) {
+  .status-item.wide-only {
+    display: none;
+  }
+}
+
 .status-spacer {
   flex: 1;
 }
@@ -1534,6 +1598,29 @@ button.status-item:hover {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 18px;
+}
+
+.dialog.wide {
+  width: min(960px, calc(100vw - 32px));
+}
+
+.tool-list {
+  max-height: min(360px, calc(100vh - 320px));
+  margin-top: 12px;
+  overflow: auto;
+  border: 1px solid var(--border-muted);
+}
+
+.tool-list td:last-child {
+  overflow-wrap: anywhere;
+}
+
+.tool-ready {
+  color: var(--success-fg);
+}
+
+.tool-unusable {
+  color: var(--danger-fg);
 }
 
 .about {

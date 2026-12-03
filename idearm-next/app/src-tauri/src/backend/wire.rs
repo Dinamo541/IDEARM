@@ -9,7 +9,9 @@ use idearm_contract::events;
 use idearm_domain::build::BuildStatus;
 use idearm_domain::diagnostic::{Diagnostic, Location, Severity};
 use idearm_domain::execution::ExitInfo;
-use idearm_domain::model::{RecentItem, RecentKind};
+use idearm_domain::files::entry_names;
+use idearm_domain::model::{HostKind, RecentItem, RecentKind, ToolInstallation};
+use idearm_domain::port::Deletion;
 use idearm_domain::{CodedError, debug};
 use idearm_language::index::SymbolKind;
 
@@ -303,6 +305,55 @@ pub fn recent_kind(kind: wire::RecentKind) -> RecentKind {
     match kind {
         wire::RecentKind::Project => RecentKind::Project,
         wire::RecentKind::File => RecentKind::File,
+    }
+}
+
+// ---------------------------------------------------------------- explorer
+
+pub fn entry_kind(kind: wire::EntryKind) -> entry_names::Kind {
+    match kind {
+        wire::EntryKind::File => entry_names::Kind::File,
+        wire::EntryKind::Folder => entry_names::Kind::Folder,
+    }
+}
+
+/// Nothing for a name that is fine.
+pub fn name_check(check: entry_names::Check) -> Option<wire::NameCheck> {
+    let severity = match check.severity {
+        entry_names::Severity::Ok => return None,
+        entry_names::Severity::Info => wire::Severity::Info,
+        entry_names::Severity::Warning => wire::Severity::Warning,
+        entry_names::Severity::Error => wire::Severity::Error,
+    };
+    Some(wire::NameCheck { severity, code: check.code, arguments: check.arguments })
+}
+
+pub fn deletion(deletion: Deletion) -> wire::Deletion {
+    match deletion {
+        Deletion::MovedToTrash => wire::Deletion::MovedToTrash,
+        Deletion::DeletedPermanently => wire::Deletion::DeletedPermanently,
+    }
+}
+
+// ---------------------------------------------------------------- tools
+
+/// A tool under the role it fills. It is ready while its program and its companions are still there: a
+/// registry entry can outlive the installation, and TLINK 7 does not start without the files beside it.
+pub fn tool_status(role: &str, tool: &ToolInstallation) -> wire::ToolStatus {
+    wire::ToolStatus {
+        role: role.to_string(),
+        tool_id: tool.tool_id.clone(),
+        version: tool.version.clone(),
+        host_kind: match tool.host_kind {
+            HostKind::DosReal => "DOS_REAL",
+            HostKind::DosDpmi => "DOS_DPMI",
+            HostKind::Win32Console => "WIN32_CONSOLE",
+            HostKind::Win64 => "WIN64",
+            HostKind::LinuxElf => "LINUX_ELF",
+        }
+        .into(),
+        path: path(&tool.executable),
+        ready: tool.executable.is_file() && tool.companions.values().all(|companion| companion.exists()),
     }
 }
 

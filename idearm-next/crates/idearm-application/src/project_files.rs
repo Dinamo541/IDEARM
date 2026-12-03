@@ -3,9 +3,10 @@ use std::path::{Path, PathBuf};
 use idearm_domain::CodedError;
 use idearm_domain::files::absolute_normalized;
 use idearm_domain::files::entry_names::{self, Check, Kind, Severity};
+use idearm_domain::model::Sources;
 use idearm_domain::port::{Deletion, Entry, FileWatch, ProjectFiles};
 
-use crate::paths;
+use crate::paths::{self, fold};
 
 /// The explorer's file operations: what a folder shows, and creating, renaming and
 /// deleting entries the way VS Code does, with IDEARM's naming rules on top
@@ -159,6 +160,33 @@ impl<'a> ManageProjectFiles<'a> {
         }
         Ok(target_path(&inside(project_root, parent, true)?, typed, kind))
     }
+}
+
+/// The sources of a project after the explorer renamed `from` to `to` (project-relative paths), or `None`
+/// when `idearm.toml` names nothing that moved. The entry source, the modules and the include folders follow
+/// a renamed file or a renamed folder above them; otherwise the next build would not find them.
+pub fn sources_after_rename(current: &Sources, from: &str, to: &str) -> Option<Sources> {
+    let (from, to) = (slashed(from), slashed(to));
+    let relocate = |path: &String| {
+        let written = slashed(path);
+        match written.get(..from.len()).zip(written.get(from.len()..)) {
+            Some((head, below)) if fold(head) == fold(&from) && (below.is_empty() || below.starts_with('/')) => {
+                format!("{to}{below}")
+            }
+            _ => path.clone(),
+        }
+    };
+    let renamed = Sources {
+        entry: relocate(&current.entry),
+        modules: current.modules.iter().map(relocate).collect(),
+        include: current.include.iter().map(relocate).collect(),
+        exclude: current.exclude.clone(),
+    };
+    (renamed != *current).then_some(renamed)
+}
+
+fn slashed(path: &str) -> String {
+    path.replace('\\', "/").trim().trim_matches('/').to_string()
 }
 
 fn target_path(parent: &Path, typed: &str, kind: Kind) -> PathBuf {
@@ -398,6 +426,30 @@ mod tests {
         assert!(explorer.delete(root.path(), root.path(), true).is_err());
         assert!(explorer.delete(root.path(), root.path().parent().unwrap(), true).is_err());
         assert!(root.file("src/main.asm").is_file());
+    }
+
+    #[test]
+    fn the_sources_follow_a_renamed_file_or_a_renamed_folder_above_them() {
+        let sources = Sources {
+            entry: "src/main.asm".into(),
+            modules: vec!["src/*.asm".into(), "lib/io.asm".into()],
+            include: vec!["src/include".into()],
+            exclude: vec!["src/old.asm".into()],
+        };
+
+        let file = sources_after_rename(&sources, "SRC\\Main.asm", "src/game.asm").unwrap();
+        assert_eq!(file.entry, "src/game.asm");
+        assert_eq!(file.modules, sources.modules);
+
+        let folder = sources_after_rename(&sources, "src", "code").unwrap();
+        assert_eq!(folder.entry, "code/main.asm");
+        assert_eq!(folder.modules, ["code/*.asm", "lib/io.asm"]);
+        assert_eq!(folder.include, ["code/include"]);
+        assert_eq!(folder.exclude, sources.exclude);
+
+        // A name that only starts like the renamed one is another entry.
+        assert_eq!(sources_after_rename(&sources, "sr", "x"), None);
+        assert_eq!(sources_after_rename(&sources, "src/notes.txt", "src/readme.txt"), None);
     }
 
     #[test]

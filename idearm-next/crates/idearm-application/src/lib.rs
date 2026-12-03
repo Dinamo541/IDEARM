@@ -44,6 +44,6 @@ pub use implicit_project::{ImplicitProject, ImplicitProjects, PreparedProject};
 pub use import::{ImportProject, ImportRequest};
 pub use lint_project::LintProject;
 pub use package::PackageProject;
-pub use project_files::ManageProjectFiles;
+pub use project_files::{ManageProjectFiles, sources_after_rename};
 pub use run::{RunEvent, RunEventSink, RunProject, RunResult};
 pub use tasks::{TaskHandle, TaskManager};

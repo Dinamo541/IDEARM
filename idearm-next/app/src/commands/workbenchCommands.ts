@@ -1,4 +1,5 @@
 // The workbench's commands and their shortcuts (docs/user/workbench-shortcuts.md).
+import { api } from "../contract/api";
 import { debugActiveOrContinue, runActive } from "../run/runActions";
 import * as actions from "../state/actions";
 import { useWorkbench } from "../state/store";
@@ -30,6 +31,8 @@ export const commands: Command[] = [
   { id: "file.saveAs", title: "menu.file.saveAs", menu: "file", group: 2, keys: ["Ctrl+Shift+S"], run: () => void actions.requestSaveAs() },
   { id: "file.saveAll", title: "menu.file.saveAll", menu: "file", group: 2, keys: ["Ctrl+K S"], run: () => void actions.saveAll() },
   { id: "file.close", title: "menu.file.close", menu: "file", group: 3, keys: ["Ctrl+W", "Ctrl+F4"], run: () => actions.requestClose() },
+  // The window asks about unsaved changes when it is told to close, whoever tells it.
+  { id: "file.exit", title: "menu.file.exit", menu: "file", group: 4, run: () => void api.windowClose() },
 
   // Edit: the editor owns these keys; the menu and the palette run the same editor actions.
   { id: "edit.undo", title: "editor.command.undo", menu: "edit", group: 1, keys: ["Ctrl+Z"], editorOwned: true, run: editorAction("undo") },
@@ -81,8 +84,9 @@ export const commands: Command[] = [
   { id: "run.toggleBreakpoint", title: "menu.run.toggleBreakpoint", menu: "run", group: 3, keys: ["F9"], run: actions.toggleBreakpointAtCursor },
 
   // Help
-  { id: "help.about", title: "menu.help.about", menu: "help", run: () => set({ dialog: { kind: "about" } }) },
-  { id: "help.sources", title: "menu.help.sources", menu: "help", run: actions.showSources },
+  { id: "help.doctor", title: "menu.help.doctor", menu: "help", group: 1, run: () => void actions.showToolDoctor() },
+  { id: "help.about", title: "menu.help.about", menu: "help", group: 2, run: () => set({ dialog: { kind: "about" } }) },
+  { id: "help.sources", title: "menu.help.sources", menu: "help", group: 2, run: actions.showSources },
 ];
 
 export function runCommand(id: string) {

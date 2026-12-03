@@ -61,6 +61,7 @@ export function SideBar() {
   const project = useWorkbench((state) => state.project);
   const outline = useWorkbench((state) => state.outline);
   const active = useWorkbench(activeDocument);
+  const explorerRevision = useWorkbench((state) => state.explorerRevision);
   const [outlineOpen, setOutlineOpen] = useState(false);
 
   const root = project?.root;
@@ -86,6 +87,7 @@ export function SideBar() {
             <ExplorerPanel
               project={project}
               activePath={active && active.projectRoot === root ? active.path : null}
+              revision={explorerRevision}
               loadDirectory={loadDirectory}
               onOpenFile={(path) => void actions.openFile(root ?? null, path)}
               onOpenProject={() => runCommand("file.openProject")}

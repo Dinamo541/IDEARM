@@ -160,14 +160,39 @@ IDEARM/
 
 Latest entries only, newest first. Add each new entry at the top. Everything older, from the phase 0
 checklist of the Java product to its release 2.0.0 and the rewrite's phase 0, waves 1 and 2 and vertical
-slice and leftovers and phase 3 (2026-11-20 to 2026-11-28), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
+slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-11-30), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
 
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
 done, except the items of phase 1 that wait for the push. Phase 5 waits for the owner's second look at six
-steps and the yes on three ADRs. **Next: phase 6, the owner's answers to decisions P1 to P18 of
+steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3 and P1, then P2 and P5 to P13 of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md)**; the work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Roadmap phase 6: owner's answers, P4, P3 and P1 — 2026-12-03 (Claude)
+
+- The owner accepted ADR-018, and ADR-021 with its known differences. ADR-020 stays Proposed: its yes
+  depends on T4 to T13 at 150 %. The second-look lines (W10, T4, T5, T6, C11, C14, T at 150 %) arrived
+  without a result, so phase 5 stays open for them.
+- The owner accepted the recommendations of P1 to P18 as written; the order is P4, P3, P1.
+- P4: closing the window with unsaved changes asks (Save All, Don't Save, Cancel), from the close button,
+  `Alt+F4` and the new File, Exit. The capability gained `core:window:allow-destroy`.
+- P3 (a subagent): the explorer creates files and folders with the name checked while typed, renames
+  (`F2`), deletes to the Recycle Bin after a confirmation, copies paths, collapses all and follows the
+  disk through a watcher. A rename moves the open tabs and the breakpoints and rewrites `idearm.toml`
+  (entry, modules, include folders), as Java does. Open: a failed save of `idearm.toml` after a rename
+  is not reported; renaming `idearm.toml` itself does not reopen the project; a running debug session
+  does not get the moved breakpoints; `F2` and `Delete` are not in the command registry.
+- P1 (a subagent): Help, Tool Doctor lists each tool with version, host kind, status and path, with
+  Rescan and Add Tools Folder. Commands `list_tools`, `rescan_tools`, `add_tools_folder`.
+- The five Unknown rows of the checklist were settled from code, not in the running app: the suggestion
+  is part of the problem's message; `renderWhitespace: "selection"` is now set; the status bar now hides
+  target and toolchain below 700 px; `idearm.toml` follows a rename; the explorer gained icons for
+  `.toml` and programs. The owner still looks at the status bar and the icons.
+- Nothing of this was watched in the running app; the hand-check steps are in the checklist rows.
+- Checks: `cargo test --workspace -q` 1198 passed, 0 failed, 18 ignored; `pnpm test` 241 passed;
+  `pnpm build`; link check 267 links, 0 missing. `cargo fmt --check` did not run: rustfmt is not
+  installed for the toolchain.
 
 ### Roadmap phase 5 second look, phase 6 parity checklist — 2026-12-01 (Claude)
 
@@ -190,37 +215,6 @@ steps and the yes on three ADRs. **Next: phase 6, the owner's answers to decisio
 - The four known limits of the Java product are the same in Rust today.
 - Checks: `cargo test --workspace -q` 1184 passed, 0 failed, 18 ignored; `pnpm test` 214 passed; link check 261 links, 0
   missing.
-
-### Roadmap phase 5, fixes after the hand check — 2026-11-30 (Claude)
-
-- The hand check and its PLAN.md entry are committed as they were (`ddce475`). Its failures are the fix
-  items of roadmap phase 5; the changes below are in the working tree, not committed.
-- Fixed, each with a test: T11 (a backdrop under an open title-bar menu), C9 (a run reports its build's
-  result in a `built` event, so the log ends with `BUILD FAILED [...]` or `BUILD SUCCEEDED [...]`), C14
-  (the tooltip names the other program that uses the same module; `EXTRN` and `EXTERN` names are not
-  undefined targets), B12 (the terminal shown again takes the keyboard), and `Ctrl+Ñ` as a second
-  binding of the terminal.
-- DOSBox, by the owner's request: the run batch clears the screen before the program, and 0.74-3 keeps its
-  status console during Run and Debug (ADR-002, amendment 2). A new `local_tools` test reads the emulated
-  text screen.
-- Not reproduced, so not fixed: "Hello from IDEARM!" missing at the "Press any key" prompt (six runs of
-  the old code showed it: one through the CLI, five through `Ctrl+F5` in the app, one of them one-click),
-  `Ctrl+Shift+Z` (it redid the cut in the running app), and DOSBox exit `0xC0000005`.
-- How it was checked: computer use was not available in the session, so the app ran with `pnpm tauri dev`
-  and was driven through the WebView2 debugging port, and the DOSBox windows were captured from the
-  screen. `pnpm tauri dev` reached `localhost:1420` both times it was started.
-- Not checked: B12 in a production build, and anything that needs a real key press or the pointer.
-- Two owner decisions of the same day, done after the fixes: every area but the title bar can be hidden
-  (three new View commands, saved with the layout, a quiet line when the centre is empty), and one logo
-  with a drawing per range of sizes, generated by `app/scripts/make-icons.mjs` (ADR-022). The window takes
-  its small and big icons from `icon.ico` in `window_chrome.rs`. Not seen: the taskbar button and a real
-  150 % display.
-- Final checks: `cargo test --workspace -q` 1184 passed, 0 failed, 18 ignored; `idearm-cli` `local_tools`
-  with `--include-ignored` 6 passed; `pnpm build`; `pnpm test` 214 passed; link check 260 links, 0 missing.
-- `cargo test -q -p idearm-app -- --include-ignored`: 57 passed twice. In a first run
-  `a_broken_edit_never_runs_the_program_that_was_built_before_it` failed once because the first run of
-  `tasm-alone/HELLO.ASM` did not end with exit code 0 (the value was not captured); it passed in six
-  reruns. It looks like the intermittent DOSBox exit of C11, C12 and C14, and stays open.
 
 ## 8. Verified facts
 

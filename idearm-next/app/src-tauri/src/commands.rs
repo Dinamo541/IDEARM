@@ -7,11 +7,11 @@ use std::sync::Arc;
 
 use idearm_contract::events::{self, TaskEvent};
 use idearm_contract::{
-    AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, DebugCapability, Diagnostic, DisasmLine,
-    DocumentRef, FileContent, FileEntry, HoverInfo, KnowledgeCatalog, KnowledgeEntry, KnowledgeFilter,
-    KnowledgeSearchResult, Location, MemoryAddress, MemoryAddressing, MemoryView, OutlineItem, ProjectSummary,
-    RecentItem, RecentKind, ReferenceWork, RegisterState, RunChoice, RunTarget, StackFrame, TaskId, TerminalId,
-    TextPosition,
+    AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, DebugCapability, Deletion, Diagnostic,
+    DisasmLine, DocumentRef, EntryKind, FileContent, FileEntry, HoverInfo, KnowledgeCatalog, KnowledgeEntry,
+    KnowledgeFilter, KnowledgeSearchResult, Location, MemoryAddress, MemoryAddressing, MemoryView, NameCheck,
+    OutlineItem, ProjectSummary, RecentItem, RecentKind, ReferenceWork, RegisterState, RenamedEntry, RunChoice,
+    RunTarget, StackFrame, TaskId, TerminalId, TextPosition, ToolStatus,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -60,6 +60,54 @@ pub fn write_file(
     encoding: String,
 ) -> Answer<()> {
     backend.write_file(project_root.as_deref(), &path, &text, &encoding)
+}
+
+// ---------------------------------------------------------------- explorer
+
+#[tauri::command(async)]
+pub fn check_entry_name(
+    backend: Shared<'_>,
+    project_root: String,
+    parent: String,
+    name: String,
+    kind: EntryKind,
+    renamed: Option<String>,
+) -> Answer<Option<NameCheck>> {
+    backend.check_entry_name(&project_root, &parent, &name, kind, renamed.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn create_entry(
+    backend: Shared<'_>,
+    project_root: String,
+    parent: String,
+    name: String,
+    kind: EntryKind,
+) -> Answer<FileEntry> {
+    backend.create_entry(&project_root, &parent, &name, kind)
+}
+
+#[tauri::command(async)]
+pub fn rename_entry(backend: Shared<'_>, project_root: String, path: String, name: String) -> Answer<RenamedEntry> {
+    backend.rename_entry(&project_root, &path, &name)
+}
+
+#[tauri::command]
+pub fn trash_available(backend: Shared<'_>) -> bool {
+    backend.trash_available()
+}
+
+#[tauri::command(async)]
+pub fn delete_entry(backend: Shared<'_>, project_root: String, path: String, permanently: bool) -> Answer<Deletion> {
+    backend.delete_entry(&project_root, &path, permanently)
+}
+
+#[tauri::command(async)]
+pub fn watch_project(app: AppHandle, backend: Shared<'_>, project_root: Option<String>) -> Answer<()> {
+    let watched = project_root.clone();
+    // A window that is closing cannot receive it, and nothing is left to tell.
+    let changed = move || drop(app.emit(events::PROJECT_FILES_CHANGED, watched.clone()));
+    backend.watch_project(project_root.as_deref(), Box::new(changed))
 }
 
 // ---------------------------------------------------------------- editor queries
@@ -326,6 +374,23 @@ pub fn remember_opened_file(backend: Shared<'_>, project_root: Option<String>, p
 #[tauri::command]
 pub fn clear_recent_items(backend: Shared<'_>) -> Answer<()> {
     backend.clear_recent_items()
+}
+
+// ---------------------------------------------------------------- tools
+
+#[tauri::command(async)]
+pub fn list_tools(backend: Shared<'_>) -> Vec<ToolStatus> {
+    backend.list_tools()
+}
+
+#[tauri::command(async)]
+pub fn rescan_tools(backend: Shared<'_>) -> Vec<ToolStatus> {
+    backend.rescan_tools()
+}
+
+#[tauri::command(async)]
+pub fn add_tools_folder(backend: Shared<'_>, folder: String) -> Answer<Vec<ToolStatus>> {
+    backend.add_tools_folder(&folder)
 }
 
 // ---------------------------------------------------------------- terminal

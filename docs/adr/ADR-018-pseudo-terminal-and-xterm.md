@@ -1,7 +1,7 @@
 # ADR-018: The integrated terminal is a pseudo-terminal drawn by xterm.js
 
-Date: 2026-11-27. Status: Proposed. The automatic proof below passed; the status becomes accepted once the
-project owner has done the hand check of roadmap phase 3, package B.
+Date: 2026-11-27. Status: Accepted. The automatic proof below passed, and the project owner
+gave the explicit yes on 2026-12-03, after the hand check of roadmap phase 3, package B.
 
 ## Context
 

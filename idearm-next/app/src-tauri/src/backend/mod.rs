@@ -12,11 +12,13 @@ mod project;
 mod run_file;
 mod tasks;
 mod terminal;
+mod tools;
 pub mod wire;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use idearm_domain::port::FileWatch;
 use idearm_language::index::ProjectSymbolIndex;
 
 use composition::Composition;
@@ -30,6 +32,8 @@ pub struct Backend {
     symbols: Mutex<HashMap<String, Arc<Mutex<ProjectSymbolIndex>>>>,
     /// The mirrors of the implicit projects used in this session, to tell their paths from the user's folders.
     mirrors: run_file::Mirrors,
+    /// Follows the changes on disk of the open project; dropping it stops.
+    watch: Mutex<Option<Box<dyn FileWatch>>>,
 }
 
 impl Backend {
@@ -40,6 +44,7 @@ impl Backend {
             terminals: terminal::Terminals::default(),
             symbols: Mutex::default(),
             mirrors: run_file::Mirrors::default(),
+            watch: Mutex::default(),
         }
     }
 }

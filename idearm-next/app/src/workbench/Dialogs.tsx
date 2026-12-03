@@ -2,16 +2,17 @@ import { FileText, FolderOpen, Search } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import logo from "../assets/logo/idearm-full.svg";
+import { api } from "../contract/api";
 import { useT, type MessageKey } from "../i18n";
 import * as actions from "../state/actions";
 import { useWorkbench, type Dialog } from "../state/store";
 
 const close = () => useWorkbench.setState({ dialog: null });
 
-function Modal({ title, children }: { title: string; children: ReactNode }) {
+function Modal({ title, wide = false, children }: { title: string; wide?: boolean; children: ReactNode }) {
   return (
     <div className="overlay" onPointerDown={close} onKeyDown={(event) => event.key === "Escape" && close()}>
-      <div className="dialog" role="dialog" aria-label={title} onPointerDown={(event) => event.stopPropagation()}>
+      <div className={wide ? "dialog wide" : "dialog"} role="dialog" aria-label={title} onPointerDown={(event) => event.stopPropagation()}>
         <h2>{title}</h2>
         {children}
       </div>
@@ -140,6 +141,131 @@ function ConfirmClose({ documentKey }: { documentKey: string }) {
   );
 }
 
+/** Asked when the window is closing with unsaved changes; it names the documents that have them. */
+function ConfirmQuit() {
+  const t = useT();
+  const documents = useWorkbench((state) => state.documents);
+  return (
+    <Modal title={t("dialog.quit.title")}>
+      <ul className="hint">
+        {documents
+          .filter((document) => document.dirty)
+          .map((document) => (
+            <li key={document.key}>{document.name}</li>
+          ))}
+      </ul>
+      <div className="dialog-actions">
+        <button className="button" onClick={close}>
+          {t("explorer.cancel")}
+        </button>
+        <button className="button" onClick={() => void api.windowDestroy()}>
+          {t("editor.discard")}
+        </button>
+        <button
+          autoFocus
+          className="button accent"
+          onClick={() => {
+            close();
+            void actions.saveAllAndQuit();
+          }}
+        >
+          {t("menu.file.saveAll")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Asked before an entry of the explorer is deleted. It says where the entry goes: to the recycle bin, or
+ * nowhere when there is none or it would not take the entry.
+ */
+export function ConfirmDelete({ entry, trash, trashFailed = false }: Extract<Dialog, { kind: "confirmDelete" }>) {
+  const t = useT();
+  const question: MessageKey = trashFailed
+    ? "explorer.delete.trashFailed"
+    : !trash
+      ? "explorer.delete.permanentQuestion"
+      : entry.directory
+        ? "explorer.delete.folderTrashQuestion"
+        : "explorer.delete.trashQuestion";
+  return (
+    <Modal title={t(question, entry.name)}>
+      <p className="hint">{t(trash ? "explorer.delete.trashDetail" : "explorer.delete.permanentDetail")}</p>
+      <div className="dialog-actions">
+        <button className="button" onClick={close}>
+          {t("explorer.cancel")}
+        </button>
+        <button
+          autoFocus
+          className="button accent"
+          onClick={() => {
+            close();
+            void actions.deleteEntry(entry, !trash);
+          }}
+        >
+          {t(trash ? "explorer.delete.moveToTrash" : "explorer.delete.permanently")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Every tool the build would use, and the way to register a folder of the user's own tools. */
+function ToolDoctor({ tools, feedback }: Extract<Dialog, { kind: "toolDoctor" }>) {
+  const t = useT();
+  const scanning = tools === null;
+  return (
+    <Modal title={t("dialog.doctor.title")} wide>
+      <p className="hint">{t("dialog.doctor.hint")}</p>
+      {scanning ? (
+        <p>{t("dialog.doctor.scanning")}</p>
+      ) : tools.length === 0 ? (
+        <p>{t("dialog.doctor.empty")}</p>
+      ) : (
+        <div className="tool-list">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{t("dialog.doctor.tool")}</th>
+                <th>{t("dialog.doctor.version")}</th>
+                <th>{t("dialog.doctor.hostKind")}</th>
+                <th>{t("dialog.doctor.status")}</th>
+                <th>{t("dialog.doctor.path")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tools.map((tool) => (
+                <tr key={tool.role}>
+                  <td>{tool.toolId === tool.role ? tool.role : `${tool.role} (${tool.toolId})`}</td>
+                  <td>{tool.version === "unknown" ? t("dialog.doctor.unknownVersion") : tool.version}</td>
+                  <td>{tool.hostKind}</td>
+                  <td className={tool.ready ? "tool-ready" : "tool-unusable"}>
+                    {t(tool.ready ? "dialog.doctor.ready" : "dialog.doctor.unusable")}
+                  </td>
+                  <td className="mono">{tool.path}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {feedback && <p role="status">{feedback}</p>}
+      <div className="dialog-actions">
+        <button className="button accent" disabled={scanning} onClick={() => void actions.chooseToolsFolder()}>
+          {t("dialog.doctor.addFolder")}
+        </button>
+        <button className="button" disabled={scanning} onClick={() => void actions.rescanTools()}>
+          {t("dialog.doctor.rescan")}
+        </button>
+        <button autoFocus className="button" onClick={close}>
+          {t("dialog.close")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 function About() {
   const t = useT();
   const appInfo = useWorkbench((state) => state.appInfo);
@@ -197,6 +323,21 @@ export function DialogHost({ dialog }: { dialog: Dialog }) {
       );
     case "confirmClose":
       return <ConfirmClose documentKey={dialog.documentKey} />;
+    case "confirmQuit":
+      return <ConfirmQuit />;
+    case "confirmDelete":
+      return <ConfirmDelete {...dialog} />;
+    case "toolDoctor":
+      return <ToolDoctor {...dialog} />;
+    case "addToolsFolder":
+      return (
+        <PathPrompt
+          title="dialog.doctor.chooseFolder"
+          label="dialog.doctor.folderLabel"
+          action="dialog.doctor.addFolder"
+          onOpen={(path) => void actions.addToolsFolder(path)}
+        />
+      );
     case "about":
       return <About />;
   }

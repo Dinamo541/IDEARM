@@ -35,12 +35,12 @@ export function StatusBar() {
       {/* The one line of the Run session's status (roadmap package C) mounts here. */}
       <span className="status-session" />
       <span className="status-spacer" />
-      <span className="status-item" title={t("status.targetProfile")}>
+      <span className="status-item wide-only" title={t("status.targetProfile")}>
         <Cpu size={14} />
         {project ? `${project.targetProfile} · ${project.cpu}` : t("status.noProject")}
       </span>
       {project && (
-        <span className="status-item" title={t("status.toolchain")}>
+        <span className="status-item wide-only" title={t("status.toolchain")}>
           {project.toolchain}
         </span>
       )}
