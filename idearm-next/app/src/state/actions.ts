@@ -5,9 +5,12 @@ import { api, events } from "../contract/api";
 import type { CommandError } from "../contract/generated/CommandError";
 import type { EntryKind } from "../contract/generated/EntryKind";
 import type { FileEntry } from "../contract/generated/FileEntry";
+import type { FolderSurvey } from "../contract/generated/FolderSurvey";
 import type { Location } from "../contract/generated/Location";
 import type { MemoryAddress } from "../contract/generated/MemoryAddress";
 import type { NameCheck } from "../contract/generated/NameCheck";
+import type { ProjectProperties } from "../contract/generated/ProjectProperties";
+import type { ProjectSummary } from "../contract/generated/ProjectSummary";
 import type { RecentItem } from "../contract/generated/RecentItem";
 import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { CodeEditorHandle } from "../editor/CodeEditor";
@@ -21,14 +24,18 @@ import {
   documentKey,
   documentRef,
   documentSaved,
+  fileName,
   isWithin,
   openDocument,
   openUntitled,
+  relativeTo,
   renameDocuments,
   samePath,
   type DocumentId,
+  type DocumentsState,
   type OpenDocument,
 } from "./documents";
+import { folderSetupRequest, projectChoices, STARTER, type FolderSetupForm, type TargetChoice } from "./projectSetup";
 import {
   applyBuildEvent,
   applyDebugEvent,
@@ -147,13 +154,13 @@ export async function chooseFile() {
 
 // ---- Tool Doctor ----
 
-type ToolDoctor = Extract<Dialog, { kind: "toolDoctor" }>;
-
-/** Changes what the Tool Doctor shows, unless it was closed meanwhile. */
-function updateToolDoctor(change: Partial<ToolDoctor>) {
+/** Changes what the dialog of that kind shows, unless it was closed meanwhile. */
+function updateDialog<K extends Dialog["kind"]>(kind: K, change: Partial<Extract<Dialog, { kind: K }>>) {
   const { dialog } = get();
-  if (dialog?.kind === "toolDoctor") set({ dialog: { ...dialog, ...change } });
+  if (dialog?.kind === kind) set({ dialog: { ...dialog, ...change } as Dialog });
 }
+
+const updateToolDoctor = (change: Partial<Extract<Dialog, { kind: "toolDoctor" }>>) => updateDialog("toolDoctor", change);
 
 /** Lists the tools again; the Tool Doctor says it is scanning until they arrive. Returns whether they did. */
 async function loadTools(list: () => Promise<ToolStatus[]>): Promise<boolean> {
@@ -203,31 +210,237 @@ export async function addToolsFolder(folder: string) {
 function locate(path: string): DocumentId {
   const root = get().project?.root ?? null;
   if (!isAbsolutePath(path)) return { projectRoot: root, path };
-  const inside = root !== null && samePath(path.slice(0, root.length), root) && /^[\\/]/.test(path.slice(root.length));
-  return inside
-    ? { projectRoot: root, path: path.slice(root.length + 1).replace(/\\/g, "/") }
-    : { projectRoot: null, path };
+  const inside = root === null ? null : relativeTo(root, path);
+  return inside === null ? { projectRoot: null, path } : { projectRoot: root, path: inside };
 }
 
-export function openPath(path: string) {
+export function openPath(path: string, position?: { line: number; column?: number }) {
   const { projectRoot, path: located } = locate(path);
-  return openFile(projectRoot, located);
+  return openFile(projectRoot, located, position);
 }
 
+/** The folder the explorer shows: the one of the open project, or the plain folder. */
+function workspaceRoot(): string | null {
+  const { project, folder } = get();
+  return project?.root ?? folder?.root ?? null;
+}
+
+/**
+ * Opens a folder. One that has an `idearm.toml` opens as a project; any other one is asked about first,
+ * and opens all the same (ADR-023).
+ */
 export async function openProject(root: string) {
+  let survey: FolderSurvey;
   try {
-    const project = await api.openProject(root);
-    set({ project, configuration: project.configurations[0] ?? "debug", breakpoints: [] });
-    setStatus("status.project.opened", project.name);
-    await rememberRecent("project", project.root);
-    showSideView("explorer");
-    void api.listBreakpoints(project.root).then((breakpoints) => set({ breakpoints }), () => undefined);
-    // Without a watch the explorer still follows what the IDE itself does, and its Refresh button.
-    void api.watchProject(project.root).catch(() => undefined);
-    await openFile(project.root, project.entry);
+    survey = await api.surveyFolder(root);
+  } catch (error) {
+    return setStatus("status.openFailed", errorMessage(error));
+  }
+  if (survey.hasDescription) await loadProject(root);
+  else await showFolderSetup(root, survey);
+}
+
+/** Reads the description of a project and shows it, or offers what can be done about one that cannot be read. */
+async function loadProject(root: string) {
+  try {
+    await showProject(await api.openProject(root));
+  } catch (error) {
+    if (!(await offerBrokenDescription(root, error))) setStatus("status.openFailed", errorMessage(error));
+  }
+}
+
+/** Makes a project the open one and opens `opened`, its main file unless another one is given. */
+async function showProject(project: ProjectSummary, opened = project.entry) {
+  set({ project, folder: null, configuration: project.configurations[0] ?? "debug", breakpoints: [] });
+  setStatus("status.project.opened", project.name);
+  await rememberRecent("project", project.root);
+  showSideView("explorer");
+  // The same folder may have been showing as a plain one, before its files were created.
+  refreshExplorer();
+  void api.listBreakpoints(project.root).then((breakpoints) => set({ breakpoints }), () => undefined);
+  // Without a watch the explorer still follows what the IDE itself does, and its Refresh button.
+  void api.watchProject(project.root).catch(() => undefined);
+  await openFile(project.root, opened);
+}
+
+/** Shows a folder that is not a project: the explorer works in it and its files open on their own. */
+async function showFolder(root: string) {
+  if (get().folder?.root !== root) {
+    set({ folder: { root, name: fileName(root.replace(/[/\\]+$/, "")) }, project: null, breakpoints: [] });
+    setStatus("status.folder.opened", get().folder?.name ?? root);
+    await rememberRecent("project", root);
+    void api.watchProject(root).catch(() => undefined);
+  }
+  showSideView("explorer");
+  refreshExplorer();
+}
+
+// ---- Creating, setting up and changing a project (ADR-023) ----
+
+/** Asks for a folder with the native picker; null when the user cancels or there is no picker. */
+export function browseFolder(title: MessageKey): Promise<string | null> {
+  return api.pickFolder(dialogTitle(title)).catch(() => null);
+}
+
+export async function showNewProject() {
+  try {
+    set({ dialog: { kind: "newProject", options: await api.projectOptions() } });
+  } catch (error) {
+    setStatus("status.task.failed", errorMessage(error));
+  }
+}
+
+/** Creates the project and opens it with its starter source. A failure stays in the dialog. */
+export async function createProject(parent: string, name: string, choice: TargetChoice) {
+  try {
+    const created = await api.createProject(parent.trim(), name.trim(), projectChoices(choice));
+    set({ dialog: null });
+    await showProject(created.project, created.starter);
+  } catch (error) {
+    updateDialog("newProject", { error: errorMessage(error) });
+  }
+}
+
+/** Asks which files to create in a folder that has no `idearm.toml`. `survey` is what the folder holds, when known. */
+export async function showFolderSetup(folder: string, survey?: FolderSurvey) {
+  try {
+    const [found, options] = await Promise.all([survey ?? api.surveyFolder(folder), api.projectOptions()]);
+    set({ dialog: { kind: "folderSetup", folder, survey: found, options } });
   } catch (error) {
     setStatus("status.openFailed", errorMessage(error));
   }
+}
+
+/**
+ * Creates the files the user ticked. With `idearm.toml` among them the folder opens as a project;
+ * without it, as a plain folder. A failure stays in the dialog.
+ */
+export async function setUpFolder(form: FolderSetupForm) {
+  const { dialog } = get();
+  if (dialog?.kind !== "folderSetup") return;
+  const { setup, choices } = folderSetupRequest(form, dialog.survey);
+  try {
+    const project = await api.setUpFolder(dialog.folder, null, setup, choices);
+    set({ dialog: null });
+    if (project) {
+      adoptDocuments(project.root);
+      await showProject(project);
+    } else {
+      await showFolder(dialog.folder);
+      if (setup.starter) await openEntry(STARTER);
+    }
+  } catch (error) {
+    updateDialog("folderSetup", { error: errorMessage(error) });
+  }
+}
+
+/** "Not now": the folder opens without anything being written. */
+export async function openFolderAsIs() {
+  const { dialog } = get();
+  if (dialog?.kind !== "folderSetup") return;
+  set({ dialog: null });
+  await showFolder(dialog.folder);
+}
+
+/** The files of a folder that were open on their own become documents of the project it now is. */
+function adoptDocuments(root: string) {
+  const state = get();
+  const documents = state.documents.map((document) => {
+    const path = document.untitled || document.projectRoot !== null ? null : relativeTo(root, document.path);
+    return path === null ? document : { ...document, projectRoot: root, path, key: documentKey({ projectRoot: root, path }) };
+  });
+  const active = state.documents.findIndex((document) => document.key === state.activeKey);
+  moveDocuments({ documents, activeKey: documents[active]?.key ?? null });
+}
+
+export async function showProjectProperties(root: string | undefined = get().project?.root) {
+  if (!root) return setStatus("status.needsProject");
+  try {
+    const [loaded, options, survey] = await Promise.all([
+      api.getProjectProperties(root),
+      api.projectOptions(),
+      api.surveyFolder(root).catch(() => null),
+    ]);
+    set({ dialog: { kind: "projectProperties", root, options, sources: survey?.sources ?? [], loaded } });
+  } catch (error) {
+    if (!(await offerBrokenDescription(root, error))) setStatus("status.openFailed", errorMessage(error));
+  }
+}
+
+/** Saves the properties. A check that fails stays in the dialog, and nothing was written. */
+export async function saveProjectProperties(properties: ProjectProperties) {
+  const { dialog } = get();
+  if (dialog?.kind !== "projectProperties") return;
+  try {
+    const project = await api.saveProjectProperties(dialog.root, properties);
+    set({ dialog: null });
+    // Saved from the offer of a description that could not be read, the project was not open yet.
+    if (get().project?.root === project.root) projectChanged(project);
+    else await showProject(project);
+    await reloadDescription(project.root);
+    setStatus("status.project.saved", project.name);
+  } catch (error) {
+    updateDialog("projectProperties", { error: errorMessage(error) });
+  }
+}
+
+/** The open project was described anew: the explorer, the analysis of the editor and the Run label follow. */
+function projectChanged(project: ProjectSummary) {
+  set((state) => ({
+    project,
+    configuration: project.configurations.includes(state.configuration) ? state.configuration : (project.configurations[0] ?? "debug"),
+  }));
+  refreshExplorer();
+  analyzeSoon(activeDocument(get()));
+}
+
+const DESCRIPTION = "idearm.toml";
+
+/** Reads again an open `idearm.toml` that was written behind the editor, unless it has unsaved changes. */
+async function reloadDescription(root: string) {
+  const { documents, activeKey } = get();
+  const open = documents.find((document) => document.projectRoot === root && samePath(document.path, DESCRIPTION));
+  if (!open || open.dirty) return;
+  discardDocument(open.key);
+  await openFile(root, open.path);
+  if (activeKey !== null && activeKey !== open.key) set({ activeKey });
+}
+
+/** Reads the open project again after its `idearm.toml` was saved in the editor. */
+async function rereadProject(root: string) {
+  try {
+    projectChanged(await api.openProject(root));
+  } catch (error) {
+    if (!(await offerBrokenDescription(root, error))) setStatus("status.openFailed", errorMessage(error));
+  }
+}
+
+/**
+ * For an `idearm.toml` that cannot be read, shows what is wrong and where, with the way to the file and,
+ * when the backend still has the values it last read, to Properties. Returns whether the error was that one.
+ */
+async function offerBrokenDescription(root: string, error: unknown): Promise<boolean> {
+  const { code, message, arguments: args = [] } = (typeof error === "object" && error !== null ? error : {}) as Partial<CommandError>;
+  if (code !== "project.toml.invalid") return false;
+  const recoverable = await api.getProjectProperties(root).then((loaded) => loaded.recovered, () => false);
+  const dialog: Dialog = {
+    kind: "brokenDescription",
+    root,
+    reason: args[0] ?? String(message),
+    file: args[1] ?? absolutePath(root, DESCRIPTION),
+    line: Number(args[2]) || null,
+    recoverable,
+  };
+  set({ dialog });
+  return true;
+}
+
+/** Opens the description that cannot be read, at the line that is wrong. */
+export function openBrokenDescription() {
+  const { dialog } = get();
+  if (dialog?.kind !== "brokenDescription") return;
+  set({ dialog: null });
+  void openPath(dialog.file, dialog.line === null ? undefined : { line: dialog.line });
 }
 
 export async function openFile(projectRoot: string | null, path: string, position?: { line: number; column?: number }) {
@@ -341,6 +554,8 @@ export async function saveDocument(document: OpenDocument | null = activeDocumen
     await api.writeFile(document.projectRoot, document.path, text, document.encoding);
     set((state) => documentSaved(state, document.key, text));
     setStatus("status.saved", document.name);
+    const { project } = get();
+    if (project && document.projectRoot === project.root && samePath(document.path, DESCRIPTION)) await rereadProject(project.root);
     return true;
   } catch (error) {
     setStatus("status.saveFailed", document.name, errorMessage(error));
@@ -400,7 +615,31 @@ export function switchDocument(step: 1 | -1) {
   set((state) => cycleDocument(state, step));
 }
 
-// ---- Explorer: the file operations of the open project. Paths are relative to it. ----
+// ---- Explorer: the file operations of the open project or plain folder. Paths are relative to it. ----
+
+/**
+ * The document a file of the explorer is: one of the project, or in a plain folder a file on its own,
+ * with its absolute path. Null with nothing open.
+ */
+function entryDocument(path: string): DocumentId | null {
+  const { project, folder } = get();
+  if (project) return { projectRoot: project.root, path };
+  return folder ? { projectRoot: null, path: absolutePath(folder.root, path) } : null;
+}
+
+/** Opens a file of the explorer. */
+export function openEntry(path: string): Promise<void> {
+  const document = entryDocument(path);
+  return document ? openFile(document.projectRoot, document.path) : Promise.resolve();
+}
+
+/** The path the explorer shows a document under, or null for one that is not in the folder it shows. */
+export function entryPath(document: DocumentId | null): string | null {
+  const { project, folder } = get();
+  if (!document || document.untitled) return null;
+  if (project) return document.projectRoot === project.root ? document.path : null;
+  return folder && document.projectRoot === null ? relativeTo(folder.root, document.path) : null;
+}
 
 /** Makes the explorer read again the folders it shows. */
 const refreshExplorer = () => set((state) => ({ explorerRevision: state.explorerRevision + 1 }));
@@ -410,7 +649,7 @@ const reloadBreakpoints = (root: string) =>
 
 /** Checks a name while it is typed in the explorer. A check that could not be made is itself an error. */
 export function checkEntryName(parent: string, name: string, kind: EntryKind, renamed: string | null): Promise<NameCheck | null> {
-  const root = get().project?.root;
+  const root = workspaceRoot();
   if (!root) return Promise.resolve(null);
   return api
     .checkEntryName(root, parent, name, kind, renamed)
@@ -419,13 +658,13 @@ export function checkEntryName(parent: string, name: string, kind: EntryKind, re
 
 /** Creates a file or a folder and resolves to it, or to null when it could not be created. A new file opens. */
 export async function createEntry(parent: string, name: string, kind: EntryKind): Promise<FileEntry | null> {
-  const root = get().project?.root;
+  const root = workspaceRoot();
   if (!root) return null;
   try {
     const entry = await api.createEntry(root, parent, name, kind);
     refreshExplorer();
     setStatus("status.explorer.created", entry.path);
-    if (!entry.directory) await openFile(root, entry.path);
+    if (!entry.directory) await openEntry(entry.path);
     return entry;
   } catch (error) {
     setStatus("explorer.error", errorMessage(error));
@@ -438,13 +677,15 @@ export async function createEntry(parent: string, name: string, kind: EntryKind)
  * documents under it follow, with their unsaved changes, and so do the breakpoints and `idearm.toml`.
  */
 export async function renameEntry(path: string, name: string): Promise<FileEntry | null> {
-  const root = get().project?.root;
-  if (!root) return null;
+  const root = workspaceRoot();
+  const from = entryDocument(path);
+  if (!root || !from) return null;
   try {
     const { entry, project } = await api.renameEntry(root, path, name);
-    if (entry.path !== path) documentsFollowRename(root, path, entry.path);
+    const to = entryDocument(entry.path);
+    if (to && entry.path !== path) moveDocuments(renameDocuments(get(), from.projectRoot, from.path, to.path));
     if (project) set({ project });
-    reloadBreakpoints(root);
+    if (get().project) reloadBreakpoints(root);
     refreshExplorer();
     if (project) setStatus("status.project.updated", entry.path);
     else setStatus("status.explorer.renamed", entry.name);
@@ -455,9 +696,9 @@ export async function renameEntry(path: string, name: string): Promise<FileEntry
   }
 }
 
-function documentsFollowRename(root: string, from: string, to: string) {
+/** Gives the open documents the places `renamed` says, with their models and their diagnostics. */
+function moveDocuments(renamed: DocumentsState) {
   const state = get();
-  const renamed = renameDocuments(state, root, from, to);
   const lintDiagnostics = { ...state.lintDiagnostics };
   // The models first: the editor asks for the one of the new name as soon as the tab has it.
   state.documents.forEach((before, index) => {
@@ -484,16 +725,18 @@ export async function requestDelete(entry: FileEntry) {
  */
 export async function deleteEntry(entry: FileEntry, permanently: boolean) {
   const { project } = get();
-  if (!project) return;
+  const root = workspaceRoot();
+  const deleted = entryDocument(entry.path);
+  if (!root || !deleted) return;
   try {
-    const deletion = await api.deleteEntry(project.root, entry.path, permanently);
+    const deletion = await api.deleteEntry(root, entry.path, permanently);
     get()
-      .documents.filter((document) => document.projectRoot === project.root && !document.untitled && !document.dirty)
-      .filter((document) => isWithin(document.path, entry.path))
+      .documents.filter((document) => document.projectRoot === deleted.projectRoot && !document.untitled && !document.dirty)
+      .filter((document) => isWithin(document.path, deleted.path))
       .forEach((document) => discardDocument(document.key));
-    reloadBreakpoints(project.root);
+    if (project) reloadBreakpoints(root);
     refreshExplorer();
-    if (isWithin(project.entry, entry.path)) setStatus("status.project.entryDeleted", project.entry);
+    if (project && isWithin(project.entry, entry.path)) setStatus("status.project.entryDeleted", project.entry);
     else setStatus(deletion === "movedToTrash" ? "status.explorer.trashed" : "status.explorer.deleted", entry.name);
   } catch (error) {
     // Some entries cannot be recycled, such as the ones on a network drive: ask before destroying them.
@@ -502,7 +745,7 @@ export async function deleteEntry(entry: FileEntry, permanently: boolean) {
   }
 }
 
-/** The absolute path of an entry of the project, with the separator its root is written with. */
+/** The absolute path of an entry of a project or a folder, with the separator its root is written with. */
 export function absolutePath(root: string, path: string): string {
   const separator = root.includes("\\") ? "\\" : "/";
   return [root.replace(/[\\/]+$/, ""), ...path.split("/").filter(Boolean)].join(separator);
@@ -687,7 +930,7 @@ export function connectBackendEvents(): () => void {
     }),
     events.onWindowCloseRequested(requestQuit),
     events.onProjectFilesChanged((root) => {
-      if (root === get().project?.root) refreshExplorer();
+      if (root === workspaceRoot()) refreshExplorer();
     }),
   ];
   return () => subscriptions.forEach((subscription) => void subscription.then((unlisten) => unlisten(), () => undefined));

@@ -8,8 +8,8 @@ use std::thread;
 use std::time::Duration;
 
 use idearm_application::{
-    BuildEvent, BuildResult, CleanProject, CreateProject, ImportProject, ImportRequest, ProjectOptions, RunEvent,
-    RunEventSink,
+    BuildEvent, BuildResult, CleanProject, CreateProject, FolderSetup, ImportProject, ImportRequest, ProjectOptions,
+    RunEvent, RunEventSink,
 };
 use idearm_domain::build::{BuildStatus, CancellationToken};
 use idearm_domain::diagnostic::{Diagnostic, Severity};
@@ -307,8 +307,9 @@ pub fn new(args: &[String], out: &Stream, err: &Stream) -> i32 {
     };
 
     let repository = TomlProjectRepository::new();
-    let project = match CreateProject::new(&repository).create_in_directory(&folder, name.as_deref(), &options) {
-        Ok(project) => project,
+    let create = CreateProject::new(&repository);
+    let project = match create.create_in_directory(&folder, name.as_deref(), &options, &FolderSetup::everything()) {
+        Ok(project) => project.expect("the description is among everything"),
         Err(failure) => {
             if json {
                 println(out, &json_error(&failure.message));

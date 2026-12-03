@@ -1,4 +1,4 @@
-import { BookOpen, FileText, FolderOpen, History, Search } from "lucide-react";
+import { BookOpen, FileText, FolderOpen, FolderPlus, History, Search } from "lucide-react";
 import type { ReactNode } from "react";
 
 import logo from "../assets/logo/idearm-full.svg";
@@ -30,6 +30,7 @@ export function Welcome() {
         <div className="welcome-groups">
           <section>
             <h2>{t("welcome.start")}</h2>
+            {card("file.newProject", "welcome.newProject", "welcome.newProject.description", <FolderPlus size={16} />)}
             {card("file.openProject", "welcome.openProject", "welcome.openProject.description", <FolderOpen size={16} />)}
             {card("file.openFile", "welcome.openFile", "welcome.openFile.description", <FileText size={16} />)}
             {card("file.openRecent", "welcome.recent", "welcome.recent.description", <History size={16} />)}

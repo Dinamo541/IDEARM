@@ -16,6 +16,7 @@ const DONE: Record<string, string> = {
   "Ctrl+Shift+S": "file.saveAs",
   "Ctrl+K S": "file.saveAll",
   "Ctrl+K Ctrl+O": "file.openProject",
+  "Ctrl+Shift+N": "file.newProject",
   "Ctrl+W": "file.close",
   "Ctrl+F4": "file.close",
   "Ctrl+Tab": "view.nextEditor",

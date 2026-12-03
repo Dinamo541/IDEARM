@@ -104,7 +104,7 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 |---|---|---|---|---|
 | File, New File (`Ctrl+N`) | `WorkbenchMenuBar` | Different | `shortcuts.test.ts` "reach their commands" | Java names the file in the explorer; Rust opens an untitled document. |
 | File, New Folder | `WorkbenchMenuBar` | Missing | none | Section 5 covers the explorer's own New Folder. |
-| File, New Project (`Ctrl+Shift+N`) and the welcome page's New Project | `WorkbenchMenuBar`, `WelcomeView` | Missing | none | No wizard; roadmap phase 6 lists it. |
+| File, New Project (`Ctrl+Shift+N`) and the welcome page's New Project | `WorkbenchMenuBar`, `WelcomeView` | Done | `app/src/state/projectSetup.test.tsx`; `app/src/commands/shortcuts.test.ts` | P2, 2026-12-03 (ADR-023). Hand check P1 to P4. |
 | File, Open File, Open Project, Open Recent (`Ctrl+R`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
 | File, Import Project | `WorkbenchMenuBar` | Missing | none | The CLI has `import`. |
 | File, Save, Save As, Save All (`Ctrl+K S`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | The key is tested, the save itself in section 4. |
@@ -117,7 +117,7 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | View, Full Screen (`Ctrl+Alt+F11`, and `F11` outside a debug session) | `WindowChrome` | Done | `shortcuts.test.ts` "make the F11 key toggle full screen outside a debug session and step into during one" | `Esc` does not leave full screen; roadmap phase 6 lists it. |
 | Project, Build (`F7`), Clean and Build (`Shift+F7`), Clean | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
 | Project, Package (dist) | `WorkbenchMenuBar` | Missing | none | The CLI has `dist`. |
-| Project, Properties | `ProjectPropertiesDialog` | Missing | none | See section 5. |
+| Project, Properties | `ProjectPropertiesDialog` | Done | `app/src/state/projectSetup.test.tsx` | P6, 2026-12-03. See section 5. |
 | Run, Run (`Ctrl+F5`), Debug (`F5`), Stop (`Shift+F5`), the steps, Toggle Breakpoint (`F9`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
 | Run, Run (keep open) | `WorkbenchMenuBar` | Missing | none | In Rust a DOSBox run always waits for a key (hand check C16). |
 | Help, Doctor | `DoctorDialog` | Done | `app/src/state/tools.test.ts` | P1, 2026-12-03: Help, Tool Doctor, and the palette. See section 5. |
@@ -207,11 +207,11 @@ app's commands are the ones in `app/src-tauri/src/commands.rs`.
 
 | Feature | Java source | Status | Proof | Notes |
 |---|---|---|---|---|
-| New project wizard: name, location, target, CPU, toolchain, debugger | `NewProjectDialog` | Partial | `application/create.rs::creates_project_structure_and_persists_it`, `::rejects_invalid_project_names`, `::rejects_existing_project` | No way in from the app. The CLI has `new`. |
+| New project wizard: name, location, target, CPU, toolchain, debugger | `NewProjectDialog` | Done | `application/create.rs::creates_project_structure_and_persists_it`, `::rejects_invalid_project_names`, `::rejects_existing_project`; `app/src-tauri/tests/backend.rs` (`create_project`); `app/src/state/projectSetup.test.tsx` | P2, 2026-12-03 (ADR-023): a dialog, not a wizard; the CPU is the profile's and changes in Properties. Import is dropped from the app: Open Project on a folder without `idearm.toml` offers to write it (hand check P5 to P11). Not yet watched in the running app. |
 | Templates: DOS 16-bit, Windows 64-bit, Windows 32-bit, Linux 64-bit | `NewProjectDialog` | Partial | `create.rs::the_dos_starter_greets_with_the_project_name_and_ends_the_program`, `::creates_win_pe64_project_with_nasm_starter` | Same limit. The 32-bit and Linux starters have no test of their content. |
 | Import a folder that has no `idearm.toml` | `WorkbenchMenuBar` | Partial | `application/import.rs::imports_multi_module_project_with_main_entry` | No way in from the app. The CLI has `import`. |
 | Open a project | `WorkbenchMenuBar` | Done | `app/src-tauri/tests/backend.rs::a_project_file_is_read_and_written_and_a_path_outside_it_is_refused`; hand check W1, W2 | Rust also runs a loose file as an implicit project (ADR-019). |
-| Project properties: run environment, debugger, main file, "Build only this file", include folders | `ProjectPropertiesDialog` | Partial | `application/entry_selection.rs::building_only_the_main_file_empties_the_modules`; `application/include_resolver.rs::finds_an_include_in_a_declared_folder` | The values are honoured when `idearm.toml` holds them; the app cannot show or change them. |
+| Project properties: run environment, debugger, main file, "Build only this file", include folders | `ProjectPropertiesDialog` | Done | `application/properties.rs` (12 tests); `app/src-tauri/tests/backend.rs` (`get_project_properties`, `save_project_properties`); `app/src/state/projectSetup.test.tsx` | P6, 2026-12-03 (ADR-023): also target profile, CPU and toolchain. "Build only this file" is not in the dialog. Hand check P12 to P17. Not yet watched in the running app. |
 | Explorer: tree, folders first, open a file, refresh, reveal the active file | `ProjectExplorerView` | Done | `application/project_files.rs::shows_every_entry_on_disk_with_folders_first` | `ExplorerPanel.tsx` has no test. |
 | Explorer: new file and new folder, with the name checked while typing | `ProjectExplorerView` | Done | `project_files.rs::creates_files_with_a_lower_case_extension_and_the_typed_name`, `::reports_an_existing_name_while_typing`; `app/src/state/explorer.test.ts` | P3, 2026-12-03: header buttons and context menu, the name typed in the tree. Not yet watched in the running app. |
 | Explorer: rename (`F2`) | `ProjectExplorerView` | Done | `project_files.rs::renames_to_a_different_case_only`, `::the_sources_follow_a_renamed_file_or_a_renamed_folder_above_them`; `app/src-tauri/tests/backend.rs` | P3, 2026-12-03. As in Java (`WorkbenchViewModel.followInProjectDescription`), `idearm.toml` follows: entry, modules and include folders; breakpoints and open tabs move too. Open: a failed save of `idearm.toml` after the rename is not reported, and renaming `idearm.toml` itself does not reopen the project. Not yet watched in the running app. |

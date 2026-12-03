@@ -6,12 +6,21 @@ import { api } from "../contract/api";
 import { useT, type MessageKey } from "../i18n";
 import * as actions from "../state/actions";
 import { useWorkbench, type Dialog } from "../state/store";
+import { BrokenDescription, FolderSetup, NewProject, ProjectPropertiesDialog } from "./ProjectDialogs";
 
-const close = () => useWorkbench.setState({ dialog: null });
+export const close = () => useWorkbench.setState({ dialog: null });
 
-function Modal({ title, wide = false, children }: { title: string; wide?: boolean; children: ReactNode }) {
+interface ModalProps {
+  title: string;
+  wide?: boolean;
+  /** What Escape and a click outside do, when that is more than closing the dialog. */
+  onDismiss?: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, wide = false, onDismiss = close, children }: ModalProps) {
   return (
-    <div className="overlay" onPointerDown={close} onKeyDown={(event) => event.key === "Escape" && close()}>
+    <div className="overlay" onPointerDown={onDismiss} onKeyDown={(event) => event.key === "Escape" && onDismiss()}>
       <div className={wide ? "dialog wide" : "dialog"} role="dialog" aria-label={title} onPointerDown={(event) => event.stopPropagation()}>
         <h2>{title}</h2>
         {children}
@@ -338,6 +347,14 @@ export function DialogHost({ dialog }: { dialog: Dialog }) {
           onOpen={(path) => void actions.addToolsFolder(path)}
         />
       );
+    case "newProject":
+      return <NewProject {...dialog} />;
+    case "folderSetup":
+      return <FolderSetup {...dialog} />;
+    case "projectProperties":
+      return <ProjectPropertiesDialog {...dialog} />;
+    case "brokenDescription":
+      return <BrokenDescription {...dialog} />;
     case "about":
       return <About />;
   }

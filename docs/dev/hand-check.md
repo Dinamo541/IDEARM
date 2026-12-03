@@ -196,6 +196,32 @@ differences from VS Code" are intended: judge them, but they are not defects.
 | S3 | Look at `.reference/idearm/idearm-midnight-1280x800.png`. | IDEARM's own blue-black theme with the same layout; there is no VS Code image for it. Approve, or list what looks wrong. | [x] | Midnight shows the same arrangement with its own blue-black palette; labels and prompt were readable. |
 | S4 | Decide on the rounded cards 4 px apart (ADR-021 leaves this to you). | Write "keep" or "flat" in the note. | [x] | keep. The owner chose the rounded cards 4 px apart, as in VS Code. |
 
+## 8. Project setup (P)
+
+Added 2026-12-03 (ADR-023, parity items P2 and P6). Nobody has done these steps yet. Use folders outside
+the repository, for example under `%TEMP%`.
+
+| Id | Do | Must see | OK | Note |
+|---|---|---|---|---|
+| P1 | Press `Ctrl+Shift+N`. Close it. Open it again from File, New Project..., and from the card New project... of the welcome page. | The dialog New Project each time, with Project name, Location, Target, Toolchain and Debugger. Target has two lines: DOS 16-bit (TASM/MASM) and Windows/Linux (NASM). | [ ] | |
+| P2 | In New Project type `first`, choose a Location with Browse..., keep DOS 16-bit and click Create. Then press `Ctrl+F5`. | A folder `first` appears in the location with `idearm.toml`, `.gitignore` and `src/main.asm`, all with lower-case extensions. The project opens with `main.asm` in a tab. The program builds and runs. | [ ] | |
+| P3 | New Project again: choose Windows/Linux (NASM), pick a Target profile, name it `second`, Create, and run it. | The Toolchain list holds only toolchains that the Tool Doctor shows as ready. The project opens with its starter and runs on this computer. | [ ] | |
+| P4 | New Project with the name `my project`, then with the name `first` in the same location. | Each time a message inside the dialog, which stays open; nothing is created. | [ ] | |
+| P5 | Copy two or three of your own `.asm` files to a new folder and note their sizes and dates. Open it with Open Project. | The dialog Set up this folder, not an error. It says your files are not modified. Check boxes for `idearm.toml` and `.gitignore`, both ticked; no starter file is offered. Target, Toolchain and Main file are proposed. | [ ] | |
+| P6 | In that dialog choose the Main file and click Create files. Build. | Only `idearm.toml` and `.gitignore` are new. Your files have the same sizes, dates and places. The project opens and builds. | [ ] | |
+| P7 | Repeat P5 with a fresh copy that already has a `.gitignore`. | No `.gitignore` check box. After Create files your `.gitignore` is unchanged. | [ ] | |
+| P8 | Repeat P5 with a fresh copy; untick `.gitignore`, Create files. | Only `idearm.toml` is new. | [ ] | |
+| P9 | Repeat P5 with a fresh copy; untick `idearm.toml`. Click Create files. | A warning says the folder cannot be built as a project; the fields below are disabled. Only `.gitignore` is new. The folder opens in the Explorer with the line "This folder is not set up to build as a project." | [ ] | |
+| P10 | Open an empty folder with Open Project. | The starter file `src/main.asm` is offered, unticked, and Create files is disabled with a hint until you tick it or untick `idearm.toml`. With it ticked, Create files writes it and opens it. | [ ] | |
+| P11 | Repeat P5 with a fresh copy and click Not now. Open one of the files and press `Ctrl+F5`. Create, rename and delete a file in the Explorer. Then click Set up... in the Explorer. | Nothing is written to the folder. The Explorer shows it with the notice. The file runs as a file on its own, as before. The file operations work. Set up... opens the dialog again. | [ ] | |
+| P12 | With a project open choose Project, Properties.... Close it. Open it from the Explorer's context menu. | The dialog Project Properties with Target profile, CPU, Toolchain, Run environment, Debugger, Main file and Include folders, holding the values of `idearm.toml`. | [ ] | |
+| P13 | In Properties change the CPU and the Main file and add an include folder that exists. Save. | The status bar says the properties were saved. `idearm.toml` holds the new values; if its tab was open without changes, it shows them. The Run toolbar and the status bar follow. Build still works. | [ ] | |
+| P14 | In Properties add an include folder that does not exist, Save. Then type a Main file that does not exist, Save. | Each time a message inside the dialog names what is wrong; the dialog stays open and `idearm.toml` is unchanged. | [ ] | |
+| P15 | Open `idearm.toml` in the editor, break a line (for example delete a closing quote) and save. | A dialog "idearm.toml cannot be read" names the line. Open idearm.toml puts the caret on it. | [ ] | |
+| P16 | Break it again and choose Properties in that dialog. Save. | Properties warns that the file could not be read and shows the last values. After Save the file is valid again and the project builds. Whatever else the broken file held is gone: note if that surprised you. | [ ] | |
+| P17 | Close the app with `idearm.toml` broken, start it and open the project. | The same dialog, with Open idearm.toml only. | [ ] | |
+| P18 | Look at the three dialogs in the three themes and in Spanish, and with the window about 500 px high. | Everything is readable and reachable; no text is cut off or left in the wrong language. | [ ] | |
+
 ## Expected behavior from the implementation
 
 These are deductions for interactions that were not completed in this hand check. Prior spike and test
@@ -238,7 +264,6 @@ These are listed as not done in [the shortcuts page](../user/workbench-shortcuts
 
 - `F12` and `Shift+F12` (definition and references) do nothing in the editor yet.
 - `Esc` does not leave full screen; use `F11` or `Ctrl+Alt+F11`.
-- `Ctrl+Shift+N`: there is no new project wizard.
 - `Alt+F4` and the Close button close the window without asking about unsaved files.
 - `Ctrl+N` opens a new untitled file instead of creating one in the Explorer.
 - `Win+Z`, `Win+Left`, `Win+Right`, `Win+Up` and `Win+Down` are Windows' own and were never tried by hand;

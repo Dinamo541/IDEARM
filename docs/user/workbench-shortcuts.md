@@ -148,7 +148,7 @@ hand.
 | Win+Z, Win+Left / Win+Right, Win+Up / Win+Down | Windows' own; the window keeps the styles they need (ADR-020), not tried by hand yet |
 | Alt+F4 | Closes the window, but does not ask about unsaved files yet |
 | Ctrl+N | Opens a new untitled file instead of creating one in the explorer |
-| Ctrl+Shift+N | Not done yet: there is no new project wizard |
+| Ctrl+Shift+N | Done: opens the New Project dialog (ADR-023) |
 
 The title bar of the Rust app is described in
 [ADR-020](../adr/ADR-020-frameless-window-and-integrated-title-bar.md) and its look in

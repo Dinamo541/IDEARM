@@ -4,17 +4,22 @@
 import type { UnlistenFn } from "@tauri-apps/api/event";
 
 import { MOCK_KNOWLEDGE, mockKnowledgeApi } from "../academic/mockKnowledge";
+import { fileName, relativeTo } from "../state/documents";
 import type { Api, Events } from "./api";
 import type { Breakpoint } from "./generated/Breakpoint";
 import type { BuildEvent } from "./generated/BuildEvent";
 import type { CommandError } from "./generated/CommandError";
 import type { CompletionItem } from "./generated/CompletionItem";
 import type { DebugEvent } from "./generated/DebugEvent";
+import type { DebuggerOption } from "./generated/DebuggerOption";
 import type { Diagnostic } from "./generated/Diagnostic";
 import type { DocumentRef } from "./generated/DocumentRef";
 import type { HoverInfo } from "./generated/HoverInfo";
 import type { NameCheck } from "./generated/NameCheck";
 import type { OutlineItem } from "./generated/OutlineItem";
+import type { ProjectChoices } from "./generated/ProjectChoices";
+import type { ProjectOptions } from "./generated/ProjectOptions";
+import type { ProjectProperties } from "./generated/ProjectProperties";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
 import type { RegisterState } from "./generated/RegisterState";
@@ -23,10 +28,12 @@ import type { RunChoice } from "./generated/RunChoice";
 import type { RunEvent } from "./generated/RunEvent";
 import type { RunTarget } from "./generated/RunTarget";
 import type { TaskEvent } from "./generated/TaskEvent";
+import type { TargetOption } from "./generated/TargetOption";
 import type { TaskId } from "./generated/TaskId";
 import type { TerminalId } from "./generated/TerminalId";
 import type { TerminalMessage } from "./generated/TerminalMessage";
 import type { TextPosition } from "./generated/TextPosition";
+import type { ToolchainOption } from "./generated/ToolchainOption";
 import type { ToolStatus } from "./generated/ToolStatus";
 
 const ENTRY = "src/main.asm";
@@ -60,17 +67,129 @@ const files = new Map<string, string>([
   ["idearm.toml", '[project]\nname = "HELLO"\nversion = "0.1.0"\n\n[target]\nprofile = "dos-exe-16"\ncpu = "8086"\n\n[toolchain]\nid = "borland-tasm"\n'],
 ]);
 
-const project = (root: string): ProjectSummary => ({
-  root,
-  name: "HELLO",
-  version: "0.1.0",
-  targetProfile: "dos-exe-16",
-  cpu: "8086",
-  codeMode: 16,
-  toolchain: "borland-tasm",
-  entry: entrySource,
-  configurations: ["debug", "release"],
-});
+const fail = (code: string, ...args: string[]): Promise<never> =>
+  Promise.reject({ code, message: `${code}: ${args.join(", ")}`, arguments: args } satisfies CommandError);
+
+// ---- Projects: every folder serves the sample files; how each one is described is kept by folder ----
+
+const DESCRIPTION = "idearm.toml";
+
+interface Description {
+  name: string;
+  properties: ProjectProperties;
+}
+
+/** The descriptions read or written so far, which is also what the backend remembers of each folder. */
+const descriptions = new Map<string, Description>();
+/** The folders the workbench asked about: a file opened on its own inside one is one of the sample files. */
+const knownFolders = new Set<string>();
+/** The folders that got a starter source without a description. */
+const startedFolders = new Set<string>();
+
+/** A folder named after "plain" or "empty" has no `idearm.toml` until it is set up. */
+const isPlain = (root: string) => /plain|empty/i.test(root) && !descriptions.has(root);
+/** An "empty" one has no files either, until it gets a starter or a description. */
+const isBare = (root: string) => /empty/i.test(root) && isPlain(root) && !startedFolders.has(root);
+
+function sampleFile(path: string): string {
+  for (const folder of knownFolders) {
+    const relative = relativeTo(folder, path);
+    if (relative !== null) return relative;
+  }
+  return path;
+}
+
+const dosDebuggers = (name: string): DebuggerOption[] => [
+  { id: "emu8086", name: null, installed: true },
+  { id: "external", name, installed: false },
+];
+
+/** TASM builds the sample; MASM and NASM are installed when the Tool Doctor lists them. */
+function projectOptions(): ProjectOptions {
+  const has = (role: string) => tools.some((tool) => tool.role === role && tool.ready);
+  const nasm: ToolchainOption = { id: "nasm", installed: has("nasm"), debuggers: [{ id: "gdb", name: null, installed: false }] };
+  const native = (profile: string, platform: string, bits: number, cpu: string): TargetOption => ({
+    profile, family: "native", platform, bits, defaultCpu: cpu, cpus: [cpu], toolchains: [nasm],
+    defaultToolchain: "nasm", defaultDebugger: "gdb", runEnvironments: ["host"],
+  });
+  const dos: TargetOption = {
+    profile: "dos-exe-16", family: "dos", platform: "DOS", bits: 16, defaultCpu: "8086", cpus: ["8086", "80186", "80286", "80386"],
+    toolchains: [
+      { id: "borland-tasm", installed: true, debuggers: dosDebuggers("Turbo Debugger") },
+      { id: "microsoft-masm", installed: has("masm"), debuggers: dosDebuggers("CodeView") },
+    ],
+    defaultToolchain: "borland-tasm", defaultDebugger: "emu8086", runEnvironments: ["dosbox", "dosbox-0.74-3"],
+  };
+  return {
+    targets: [dos, native("win-pe32-console", "Windows", 32, "80386"), native("win-pe64-console", "Windows", 64, "x86-64"), native("linux-elf64", "Linux", 64, "x86-64")],
+    defaultTarget: dos.profile,
+  };
+}
+
+const targetOf = (profile: string) => projectOptions().targets.find((target) => target.profile === profile);
+
+/** How a folder is described: as the sample project, until it is created, set up or changed. */
+function description(root: string): Description {
+  const described = descriptions.get(root) ?? {
+    name: "HELLO",
+    properties: { targetProfile: "dos-exe-16", cpu: "8086", toolchain: "borland-tasm", runEnvironment: "dosbox", debugger: "emu8086", entry: ENTRY, include: [] },
+  };
+  descriptions.set(root, described);
+  return described;
+}
+
+/** Describes a folder as the user chose. Returns the profile when IDEARM does not know it. */
+function describe(root: string, name: string, choices: ProjectChoices, entry: string): string | null {
+  const profile = choices.targetProfile ?? "dos-exe-16";
+  const target = targetOf(profile);
+  if (!target) return profile;
+  const properties: ProjectProperties = {
+    targetProfile: profile,
+    cpu: choices.cpu ?? target.defaultCpu,
+    toolchain: choices.toolchain ?? target.defaultToolchain,
+    runEnvironment: target.runEnvironments[0],
+    debugger: choices.debugger ?? target.defaultDebugger,
+    entry,
+    include: [],
+  };
+  descriptions.set(root, { name, properties });
+  return null;
+}
+
+const toml = ({ name, properties }: Description) =>
+  [
+    `[project]\nname = "${name}"\nversion = "0.1.0"\n`,
+    `[target]\nprofile = "${properties.targetProfile}"\ncpu = "${properties.cpu}"\n`,
+    `[toolchain]\nid = "${properties.toolchain}"\n`,
+    `[sources]\nentry = "${properties.entry}"\ninclude = [${properties.include.map((folder) => `"${folder}"`).join(", ")}]\n`,
+    `[run]\nenvironment = "${properties.runEnvironment}"\n`,
+    `[debug]\nbackend = "${properties.debugger}"\n`,
+  ].join("\n");
+
+/** The first line of the sample `idearm.toml` that is not a table, a key, a comment or blank; null when it reads. */
+function brokenLine(): number | null {
+  const lines = (files.get(DESCRIPTION) ?? "").split("\n");
+  const index = lines.findIndex((line) => !/^\s*(\[[\w.-]+\]|[\w.-]+\s*=\s*\S.*|#.*)?\s*$/.test(line));
+  return index < 0 ? null : index + 1;
+}
+
+const invalidDescription = (root: string) =>
+  fail("project.toml.invalid", "expected a table, a key or a comment", `${root}/${DESCRIPTION}`, String(brokenLine() ?? ""));
+
+const project = (root: string): ProjectSummary => {
+  const { name, properties } = description(root);
+  return {
+    root,
+    name,
+    version: "0.1.0",
+    targetProfile: properties.targetProfile,
+    cpu: properties.cpu,
+    codeMode: targetOf(properties.targetProfile)?.bits ?? 0,
+    toolchain: properties.toolchain,
+    entry: properties.entry,
+    configurations: ["debug", "release"],
+  };
+};
 
 const reject = (code: string, message: string): Promise<never> =>
   Promise.reject({ code, message, arguments: [] } satisfies CommandError);
@@ -79,8 +198,6 @@ const reject = (code: string, message: string): Promise<never> =>
 
 /** The folders created empty; every other folder exists through the files it holds. */
 const folders = new Set<string>();
-/** The entry source, which follows a rename as `idearm.toml` does in the real backend. */
-let entrySource = ENTRY;
 
 const isUnder = (path: string, entry: string) => path === entry || path.startsWith(`${entry}/`);
 const joined = (parent: string, name: string) => (parent ? `${parent}/${name}` : name);
@@ -344,7 +461,7 @@ function runTarget(path: string): RunTarget {
   const folder = folderOf(path);
   const entry = path.slice(folder.length).replace(/^[\\/]/, "");
   const implicit = { kind: "implicit" as const, folder, entry, starts: true, modules: [], separatePrograms: [] };
-  if (/^\s*section\b/im.test(files.get(path) ?? "")) {
+  if (/^\s*section\b/im.test(files.get(sampleFile(path)) ?? "")) {
     const chosen = rememberedChoices.get(path) ?? null;
     const reasons = [{ code: "directives", arguments: ["nasm", "SECTION"] }, { code: "target-unknown", arguments: [] }];
     return { ...implicit, chosen, remembered: chosen !== null, candidates: LOOSE_CANDIDATES, reasons };
@@ -388,12 +505,78 @@ export const mockApi: Api = {
   windowIsFullScreen: () => Promise.resolve(document.fullscreenElement !== null),
   setMaximizeButtonBounds: () => Promise.resolve(),
 
-  openProject: (root) => Promise.resolve(project(root)),
-  listDirectory: (_projectRoot, path) => {
+  openProject: (root) => {
+    if (isPlain(root)) return fail("project.toml.missing", root);
+    return brokenLine() === null ? Promise.resolve(project(root)) : invalidDescription(root);
+  },
+
+  projectOptions: () => Promise.resolve(projectOptions()),
+  createProject: (parent, name, choices) => {
+    if (!/^[\w-]+$/.test(name)) return fail("project.name.invalid", name);
+    if (!parent.trim() || /missing/i.test(parent)) return fail("project.parent.invalid", parent);
+    const root = `${parent.replace(/[\\/]+$/, "")}/${name}`;
+    if (descriptions.has(root)) return fail("project.already.exists", root);
+    const unknown = describe(root, name, choices, ENTRY);
+    return unknown === null ? Promise.resolve({ project: project(root), starter: ENTRY }) : fail("target.profile.unsupported", unknown);
+  },
+  surveyFolder: (folder) => {
+    if (/missing/i.test(folder)) return fail("project.folder.invalid", folder);
+    knownFolders.add(folder);
+    const bare = isBare(folder);
+    const sources = bare ? [] : [...files.keys()].filter((path) => /\.asm$/i.test(path)).sort();
+    const mainFile = sources.includes(ENTRY) ? ENTRY : null;
+    return Promise.resolve({
+      hasDescription: !isPlain(folder),
+      hasGitignore: !bare && files.has(".gitignore"),
+      name: fileName(folder).replace(/[^\w-]/g, "_"),
+      sources,
+      mainFile,
+      targetProfile: mainFile && "dos-exe-16",
+      toolchain: mainFile && "borland-tasm",
+    });
+  },
+  setUpFolder: (folder, name, setup, choices) => {
+    if (!isPlain(folder)) return fail("project.already.exists", folder);
+    if (setup.entry !== null && !files.has(setup.entry)) return fail("project.entry.missing", setup.entry);
+    const entry = setup.entry ?? ENTRY;
+    const unknown = setup.description ? describe(folder, name ?? fileName(folder), choices, entry) : null;
+    if (unknown !== null) return fail("target.profile.unsupported", unknown);
+    if (setup.gitignore && !files.has(".gitignore")) files.set(".gitignore", "build/\n");
+    if (setup.starter) {
+      startedFolders.add(folder);
+      if (!files.has(ENTRY)) files.set(ENTRY, MAIN_ASM);
+    }
+    return Promise.resolve(setup.description ? project(folder) : null);
+  },
+  getProjectProperties: (projectRoot) => {
+    const broken = brokenLine() !== null;
+    if (isPlain(projectRoot) || (broken && !descriptions.has(projectRoot))) return invalidDescription(projectRoot);
+    const { properties } = description(projectRoot);
+    return Promise.resolve({ properties: { ...properties, include: [...properties.include] }, recovered: broken });
+  },
+  saveProjectProperties: (projectRoot, properties) => {
+    const target = targetOf(properties.targetProfile);
+    if (!target) return fail("properties.profile.unknown", properties.targetProfile);
+    const known = projectOptions().targets.some((other) => other.toolchains.some((toolchain) => toolchain.id === properties.toolchain));
+    if (!known) return fail("properties.toolchain.unknown", properties.toolchain);
+    if (!target.toolchains.some((toolchain) => toolchain.id === properties.toolchain)) {
+      return fail("properties.toolchain.unsupported", properties.toolchain, properties.targetProfile);
+    }
+    if (!files.has(properties.entry)) return fail("properties.entry.missing", properties.entry);
+    const missing = properties.include.find((folder) => !entryExists(folder));
+    if (missing !== undefined) return fail("properties.include.missing", missing);
+    const described = description(projectRoot);
+    described.properties = { ...properties, include: [...properties.include] };
+    files.set(DESCRIPTION, toml(described));
+    return Promise.resolve(project(projectRoot));
+  },
+
+  listDirectory: (projectRoot, path) => {
     const prefix = path ? `${path}/` : "";
     const entries = new Map<string, boolean>();
+    if (isBare(projectRoot)) return Promise.resolve([]);
     for (const file of [...files.keys(), ...[...folders].map((folder) => `${folder}/`)]) {
-      if (!file.startsWith(prefix)) continue;
+      if (!file.startsWith(prefix) || (file === DESCRIPTION && isPlain(projectRoot))) continue;
       const [name, ...rest] = file.slice(prefix.length).split("/");
       entries.set(name, rest.length > 0);
     }
@@ -403,13 +586,13 @@ export const mockApi: Api = {
         .sort((left, right) => Number(right.directory) - Number(left.directory) || left.name.localeCompare(right.name)),
     );
   },
-  readFile: (_projectRoot, path) => {
-    const text = files.get(path);
+  readFile: (projectRoot, path) => {
+    const text = files.get(projectRoot === null ? sampleFile(path) : path);
     if (text === undefined) return reject("file.notFound", `${path} does not exist in the sample project`);
     return Promise.resolve({ path, text, encoding: "utf-8" });
   },
-  writeFile: (_projectRoot, path, text) => {
-    files.set(path, text);
+  writeFile: (projectRoot, path, text) => {
+    files.set(projectRoot === null ? sampleFile(path) : path, text);
     return Promise.resolve();
   },
 
@@ -430,8 +613,10 @@ export const mockApi: Api = {
     const target = joined(parent, name);
     const directory = !files.has(path);
     relocate(path, target);
-    const named = isUnder(entrySource, path);
-    if (named) entrySource = target + entrySource.slice(path.length);
+    // The entry source follows a rename, as `idearm.toml` does in the real backend.
+    const described = descriptions.get(projectRoot)?.properties;
+    const named = described !== undefined && isUnder(described.entry, path);
+    if (named) described.entry = target + described.entry.slice(path.length);
     return Promise.resolve({ entry: { name, path: target, directory }, project: named ? project(projectRoot) : null });
   },
   trashAvailable: () => Promise.resolve(true),

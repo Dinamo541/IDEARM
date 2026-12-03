@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use idearm_application::{BuildProject, DebugProject, ImplicitProjects, RunProject, SourceClassifier};
+use idearm_application::{
+    BuildProject, DebugProject, EditProjectProperties, ImplicitProjects, ProjectSetup, RunProject, SourceClassifier,
+};
 use idearm_domain::port::{DebugEnvironmentProvider, ExecutionEnvironmentProvider, ProcessLauncher, ToolchainProvider};
 use idearm_emu8086::Emu8086DebugEnvironmentProvider;
 use idearm_infrastructure::persistence::{
@@ -116,6 +118,15 @@ impl Composition {
 
     fn toolchains(&self) -> Vec<&dyn ToolchainProvider> {
         self.toolchains.iter().map(|provider| provider.as_ref()).collect()
+    }
+
+    /// What the project dialogs offer, with the tools of this machine.
+    pub fn project_setup(&self) -> ProjectSetup<'_> {
+        ProjectSetup::new(&self.tools, self.toolchains())
+    }
+
+    pub fn edit_properties(&self) -> EditProjectProperties<'_> {
+        EditProjectProperties::new(&self.projects, self.toolchains())
     }
 
     /// A build bounded by the configured timeout.

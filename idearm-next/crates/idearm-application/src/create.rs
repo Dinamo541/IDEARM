@@ -3,13 +3,17 @@ use std::io;
 use std::path::Path;
 
 use idearm_domain::CodedError;
+use idearm_domain::build::file_name_rules::validate_relative_path;
 use idearm_domain::files::absolute_normalized;
 use idearm_domain::files::entry_names::{self, Kind};
 use idearm_domain::model::{
     DebugConfiguration, DistConfiguration, Project, ProjectInfo, Resources, RunConfiguration, Sources,
-    TargetSelection, ToolchainSelection, default_build_configurations, target_profiles,
+    TargetProfile, TargetSelection, ToolchainSelection, default_build_configurations, target_profiles,
 };
 use idearm_domain::port::ProjectRepository;
+
+use crate::import::discover_sources;
+use crate::paths::{self, fold};
 
 /// What `.gitignore` starts with in a project the IDE creates or imports.
 pub(crate) const GITIGNORE: &str = "\
@@ -23,6 +27,9 @@ dist/
 *.lst
 ";
 
+/// The target profile of a project that names none.
+pub const DEFAULT_TARGET_PROFILE: &str = "dos-exe-16";
+
 /// The choices of a new project. Whatever is left out, or blank, follows from the target.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProjectOptions {
@@ -33,6 +40,27 @@ pub struct ProjectOptions {
     pub toolchain_version: Option<String>,
     /// The debugger to store in `[debug] backend`.
     pub debug_backend: Option<String>,
+}
+
+/// What setting up a folder writes. Whatever is there already is neither replaced nor moved.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FolderSetup {
+    /// `idearm.toml`. Without it the folder stays a plain folder, and no project comes back.
+    pub description: bool,
+    pub gitignore: bool,
+    /// The starter source, `src/main.asm`. A folder whose main file is named by `entry` gets none.
+    pub starter: bool,
+    /// The main file the folder already has, relative to it. The other `.asm` files of the folder are
+    /// then the modules of the project; without it the project is laid out as a new one, around
+    /// `src/main.asm`.
+    pub entry: Option<String>,
+}
+
+impl FolderSetup {
+    /// What a new project gets: the description, `.gitignore` and the starter source.
+    pub fn everything() -> Self {
+        Self { description: true, gitignore: true, starter: true, entry: None }
+    }
 }
 
 /// Scaffolds a new project: its folder, a starter source, a `.gitignore` and the project description.
@@ -62,81 +90,138 @@ impl<'a> CreateProject<'a> {
             )
             .with_arguments([shown]));
         }
-        self.create_at(&parent.join(&name), &name, options)
+        let created = self.create_at(&parent.join(&name), &name, options, &FolderSetup::everything())?;
+        Ok(created.expect("the description is among everything"))
     }
 
-    /// Turns `directory` itself into the project, named after the folder unless a name is given.
+    /// Sets up `directory` itself, named after the folder unless a name is given, writing what `setup`
+    /// asks for. Returns the project when its description was written.
     pub fn create_in_directory(
         &self,
         directory: &Path,
         project_name: Option<&str>,
         options: &ProjectOptions,
-    ) -> Result<Project, CodedError> {
+        setup: &FolderSetup,
+    ) -> Result<Option<Project>, CodedError> {
         let root = absolute_normalized(directory);
         let folder_name = root.file_name().map_or("unnamed".into(), |name| name.to_string_lossy().into_owned());
         let name = require_valid_name(project_name.filter(|name| !name.trim().is_empty()).unwrap_or(&folder_name))?;
-        self.create_at(&root, &name, options)
+        self.create_at(&root, &name, options, setup)
     }
 
-    fn create_at(&self, project_root: &Path, name: &str, options: &ProjectOptions) -> Result<Project, CodedError> {
+    fn create_at(
+        &self,
+        project_root: &Path,
+        name: &str,
+        options: &ProjectOptions,
+        setup: &FolderSetup,
+    ) -> Result<Option<Project>, CodedError> {
         let shown = project_root.to_string_lossy();
-        if project_root.join("idearm.toml").exists() {
+        if setup.description && project_root.join("idearm.toml").exists() {
             return Err(CodedError::new("project.already.exists", format!("Project already exists at: {shown}"))
                 .with_arguments([shown]));
         }
-        let profile = chosen(&options.target_profile).unwrap_or("dos-exe-16");
+        let profile = chosen(&options.target_profile).unwrap_or(DEFAULT_TARGET_PROFILE);
         let target = target_profiles::require(profile)?;
         let cpu = chosen(&options.cpu).unwrap_or(&target.cpu_baseline);
-        let toolchain = chosen(&options.toolchain_id).unwrap_or(if target.is_dos() { "borland-tasm" } else { "nasm" });
+        let toolchain = chosen(&options.toolchain_id).unwrap_or(default_toolchain(&target));
         let version = chosen(&options.toolchain_version).unwrap_or(default_version(toolchain));
-        // DOS programs debug in the built-in emulator, which needs no proprietary debugger and drives
-        // every panel of the IDE; a native one is debugged by GDB.
-        let debugger = chosen(&options.debug_backend).unwrap_or(if target.is_dos() {
-            DebugConfiguration::EMULATOR
-        } else {
-            DebugConfiguration::GDB
-        });
+        let debugger = chosen(&options.debug_backend).unwrap_or(default_debugger(&target));
+        let entry = chosen(&setup.entry);
+        let sources = sources_of(project_root, entry)?;
 
-        write_scaffold(project_root, &starter_assembly(name, profile, cpu)).map_err(|failure| {
+        // A folder that names its main file has its program already.
+        let starter = (setup.starter && entry.is_none()).then(|| starter_assembly(name, profile, cpu));
+        write_scaffold(project_root, starter.as_deref(), setup.gitignore).map_err(|failure| {
             CodedError::new("project.create.io_error", format!("Failed to create project files at: {shown}: {failure}"))
                 .with_arguments([shown.clone()])
         })?;
+        if !setup.description {
+            return Ok(None);
+        }
 
         let project = Project {
             schema: 1,
             info: ProjectInfo::new(name, "0.1.0"),
             target: TargetSelection::new(profile, cpu),
             toolchain: ToolchainSelection::new(toolchain, version),
-            // Every .asm file added to src/ joins the build, the way an IDE source folder works.
-            sources: Sources { modules: vec!["src/*.asm".into()], ..Sources::entry_only("src/main.asm") },
+            sources,
             resources: Resources::default(),
             build: default_build_configurations(),
-            // A DOS program runs in DOSBox; a native one runs on the host.
-            run: if target.is_dos() {
-                RunConfiguration::default()
-            } else {
-                RunConfiguration { environment: "host".into(), isolation: "native".into(), ..RunConfiguration::default() }
-            },
+            run: run_configuration(&target),
             debug: DebugConfiguration::new(debugger),
             dist: DistConfiguration { launcher: true, zip: false },
         };
         self.repository.save(project_root, &project)?;
-        Ok(project)
+        Ok(Some(project))
     }
 }
 
-/// Writes the starter source and `.gitignore`, leaving alone whatever already exists.
-fn write_scaffold(project_root: &Path, starter: &str) -> io::Result<()> {
-    let sources = project_root.join("src");
-    fs::create_dir_all(&sources)?;
-    // The starter source; names the IDE writes never have an upper-case extension.
-    let main = sources.join("main.asm");
-    if !main.exists() {
-        fs::write(main, starter)?;
+/// The toolchain a project for the target starts with.
+pub(crate) fn default_toolchain(target: &TargetProfile) -> &'static str {
+    if target.is_dos() { "borland-tasm" } else { "nasm" }
+}
+
+/// DOS programs debug in the built-in emulator, which needs no proprietary debugger and drives every panel
+/// of the IDE; a native one is debugged by GDB.
+pub(crate) fn default_debugger(target: &TargetProfile) -> &'static str {
+    if target.is_dos() { DebugConfiguration::EMULATOR } else { DebugConfiguration::GDB }
+}
+
+/// A DOS program runs in DOSBox; a native one runs on the host.
+pub(crate) fn run_configuration(target: &TargetProfile) -> RunConfiguration {
+    if target.is_dos() {
+        RunConfiguration::default()
+    } else {
+        RunConfiguration { environment: "host".into(), isolation: "native".into(), ..RunConfiguration::default() }
     }
-    let gitignore = project_root.join(".gitignore");
-    if !gitignore.exists() {
-        fs::write(gitignore, GITIGNORE)?;
+}
+
+/// A folder that cannot be searched for its sources.
+pub(crate) fn scan_failed(folder: &Path, failure: &io::Error) -> CodedError {
+    let shown = folder.to_string_lossy();
+    CodedError::new("project.folder.scan_failed", format!("Failed to look for assembly sources in: {shown}: {failure}"))
+        .with_arguments([shown.to_string(), failure.to_string()])
+}
+
+/// The sources of the project: around the main file the folder has, or laid out as a new project.
+fn sources_of(project_root: &Path, entry: Option<&str>) -> Result<Sources, CodedError> {
+    let Some(entry) = entry else {
+        // Every .asm file added to src/ joins the build, the way an IDE source folder works.
+        return Ok(Sources { modules: vec!["src/*.asm".into()], ..Sources::entry_only("src/main.asm") });
+    };
+    let entry = entry.replace('\\', "/");
+    let inside = validate_relative_path(&entry, false).is_ok();
+    if !inside || !paths::is_regular_file(&paths::resolve(project_root, &entry)) {
+        return Err(CodedError::new("project.entry.missing", format!("The main file is not in the folder: {entry}"))
+            .with_arguments([entry]));
+    }
+    let found = discover_sources(project_root).map_err(|failure| scan_failed(project_root, &failure))?;
+    let mut modules: Vec<String> = found
+        .iter()
+        .filter_map(|file| paths::relative_slashed(project_root, file))
+        .filter(|module| fold(module) != fold(&entry))
+        .collect();
+    modules.sort();
+    Ok(Sources { modules, ..Sources::entry_only(entry) })
+}
+
+/// Writes the starter source, when there is one, and `.gitignore` when asked to, leaving alone whatever
+/// already exists.
+fn write_scaffold(project_root: &Path, starter: Option<&str>, gitignore: bool) -> io::Result<()> {
+    fs::create_dir_all(project_root)?;
+    if let Some(starter) = starter {
+        let sources = project_root.join("src");
+        fs::create_dir_all(&sources)?;
+        // The starter source; names the IDE writes never have an upper-case extension.
+        let main = sources.join("main.asm");
+        if !main.exists() {
+            fs::write(main, starter)?;
+        }
+    }
+    let ignored = project_root.join(".gitignore");
+    if gitignore && !ignored.exists() {
+        fs::write(ignored, GITIGNORE)?;
     }
     Ok(())
 }
@@ -290,6 +375,8 @@ END MAIN
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use crate::testing::{FakeRepository, TempDir};
 
@@ -440,8 +527,9 @@ mod tests {
         let (parent, repository) = (TempDir::new("create-direct"), FakeRepository::empty());
         let target = parent.file("DirectFolder");
         let project = CreateProject::new(&repository)
-            .create_in_directory(&target, None, &for_target("win-pe64-console"))
-            .unwrap();
+            .create_in_directory(&target, None, &for_target("win-pe64-console"), &FolderSetup::everything())
+            .unwrap()
+            .expect("the description was asked for");
 
         assert_eq!(project.info.name, "DirectFolder");
         assert_eq!((project.target.profile.as_str(), project.target.cpu.as_str()), ("win-pe64-console", "x86-64"));
@@ -449,6 +537,117 @@ mod tests {
         assert!(target.join("src").join("main.asm").is_file());
         assert!(target.join(".gitignore").is_file());
         assert_eq!(repository.saved_roots(), [target]);
+    }
+
+    /// Every file under the folder with what it holds, by its path.
+    fn snapshot(folder: &TempDir) -> BTreeMap<String, Vec<u8>> {
+        let files = paths::walk_files(folder.path(), usize::MAX).unwrap();
+        let relative = |file: &std::path::PathBuf| paths::relative_slashed(folder.path(), file).unwrap();
+        files.iter().map(|file| (relative(file), fs::read(file).unwrap())).collect()
+    }
+
+    fn set_up(
+        folder: &TempDir,
+        repository: &FakeRepository,
+        setup: &FolderSetup,
+    ) -> Result<Option<Project>, CodedError> {
+        CreateProject::new(repository).create_in_directory(folder.path(), Some("Tarea"), &dos_options(), setup)
+    }
+
+    #[test]
+    fn setting_up_a_folder_with_sources_leaves_every_file_as_it_was() {
+        let (folder, repository) = (TempDir::new("setup-existing"), FakeRepository::empty());
+        folder.write("TAREA1.ASM", ".model small\r\n.code\r\nmain proc\r\nret\r\nmain endp\r\nend main\r\n");
+        folder.write("util.asm", "; helpers \u{f1}\n");
+        folder.write("lib/io.asm", "; io\n");
+        folder.write("tools/tasm/DEMO.ASM", "; a sample shipped with the assembler\n");
+        folder.write(".gitignore", "*.bak\n");
+        folder.write("notes.txt", "mine\n");
+        let before = snapshot(&folder);
+        let setup = FolderSetup { entry: Some("TAREA1.ASM".into()), ..FolderSetup::everything() };
+
+        let project = set_up(&folder, &repository, &setup).unwrap().expect("the description was asked for");
+
+        assert_eq!(snapshot(&folder), before, "nothing is replaced, moved or added beside the description");
+        assert_eq!(project.sources.entry, "TAREA1.ASM");
+        assert_eq!(project.sources.modules, ["lib/io.asm", "util.asm"]);
+        assert_eq!(project.info.name, "Tarea");
+        assert_eq!(repository.saved_roots(), [folder.path()]);
+    }
+
+    #[test]
+    fn a_folder_is_set_up_with_only_what_is_asked_for() {
+        let nothing = FolderSetup::default();
+        let files = |setup: &FolderSetup| {
+            let (folder, repository) = (TempDir::new("setup-parts"), FakeRepository::empty());
+            let project = set_up(&folder, &repository, setup).unwrap();
+            assert_eq!(project.is_some(), setup.description);
+            assert_eq!(repository.saved_roots().len(), usize::from(setup.description));
+            snapshot(&folder).into_keys().collect::<Vec<_>>()
+        };
+
+        assert_eq!(files(&nothing), [] as [&str; 0]);
+        assert_eq!(files(&FolderSetup { gitignore: true, ..nothing.clone() }), [".gitignore"]);
+        assert_eq!(files(&FolderSetup { starter: true, ..nothing.clone() }), ["src/main.asm"]);
+        assert_eq!(files(&FolderSetup { description: true, ..nothing.clone() }), [] as [&str; 0]);
+        assert_eq!(files(&FolderSetup::everything()), [".gitignore", "src/main.asm"]);
+    }
+
+    #[test]
+    fn without_the_description_no_project_is_written_or_returned() {
+        let (folder, repository) = (TempDir::new("setup-plain"), FakeRepository::empty());
+        folder.write("main.asm", "; mine\n");
+        let setup = FolderSetup { description: false, entry: Some("main.asm".into()), ..FolderSetup::everything() };
+
+        assert_eq!(set_up(&folder, &repository, &setup).unwrap(), None);
+
+        assert!(repository.saved_roots().is_empty());
+        assert!(!folder.file("idearm.toml").exists());
+        assert_eq!(fs::read_to_string(folder.file(".gitignore")).unwrap(), GITIGNORE);
+        assert!(!folder.file("src").exists(), "a folder with a main file gets no starter");
+    }
+
+    #[test]
+    fn without_a_main_file_the_project_is_laid_out_as_a_new_one() {
+        let (folder, repository) = (TempDir::new("setup-layout"), FakeRepository::empty());
+        let setup = FolderSetup { description: true, ..FolderSetup::default() };
+        let project = set_up(&folder, &repository, &setup).unwrap().unwrap();
+        assert_eq!(project.sources.entry, "src/main.asm");
+        assert_eq!(project.sources.modules, ["src/*.asm"]);
+    }
+
+    #[test]
+    fn a_main_file_that_is_not_in_the_folder_is_refused_before_anything_is_written() {
+        let (folder, repository) = (TempDir::new("setup-entry"), FakeRepository::empty());
+        folder.write("main.asm", "; mine\n");
+        for entry in ["missing.asm", "../main.asm", "src"] {
+            let setup = FolderSetup { entry: Some(entry.to_string()), ..FolderSetup::everything() };
+            let failure = set_up(&folder, &repository, &setup).unwrap_err();
+            assert_eq!((failure.code.as_str(), failure.arguments), ("project.entry.missing", vec![entry.to_string()]));
+        }
+        assert_eq!(snapshot(&folder).into_keys().collect::<Vec<_>>(), ["main.asm"]);
+        assert!(repository.saved_roots().is_empty());
+    }
+
+    #[test]
+    fn a_main_file_written_with_backslashes_is_stored_with_slashes() {
+        let (folder, repository) = (TempDir::new("setup-slashes"), FakeRepository::empty());
+        folder.write("src/juego.asm", "; mine\n");
+        let setup = FolderSetup { entry: Some("src\\juego.asm".into()), ..FolderSetup::everything() };
+        let project = set_up(&folder, &repository, &setup).unwrap().unwrap();
+        assert_eq!((project.sources.entry.as_str(), project.sources.modules.len()), ("src/juego.asm", 0));
+    }
+
+    #[test]
+    fn a_folder_that_is_a_project_already_is_only_refused_its_description() {
+        let (folder, repository) = (TempDir::new("setup-again"), FakeRepository::empty());
+        folder.write("idearm.toml", "# existing");
+        let again = set_up(&folder, &repository, &FolderSetup::everything()).unwrap_err();
+        assert_eq!(again.code, "project.already.exists");
+        let ignore_only = FolderSetup { gitignore: true, ..FolderSetup::default() };
+        assert_eq!(set_up(&folder, &repository, &ignore_only).unwrap(), None);
+        assert!(folder.file(".gitignore").is_file());
+        assert_eq!(fs::read_to_string(folder.file("idearm.toml")).unwrap(), "# existing");
     }
 
     #[test]

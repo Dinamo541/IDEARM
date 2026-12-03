@@ -59,12 +59,13 @@ export function SideBar() {
   const t = useT();
   const view = useWorkbench((state) => state.layout.sideView);
   const project = useWorkbench((state) => state.project);
+  const folder = useWorkbench((state) => state.folder);
   const outline = useWorkbench((state) => state.outline);
   const active = useWorkbench(activeDocument);
   const explorerRevision = useWorkbench((state) => state.explorerRevision);
   const [outlineOpen, setOutlineOpen] = useState(false);
 
-  const root = project?.root;
+  const root = (project ?? folder)?.root;
   const loadDirectory = useCallback((path: string) => (root ? api.listDirectory(root, path) : Promise.resolve([])), [root]);
 
   const toggleOutline = () => {
@@ -85,12 +86,15 @@ export function SideBar() {
         {view !== "academic" && (
           <>
             <ExplorerPanel
-              project={project}
-              activePath={active && active.projectRoot === root ? active.path : null}
+              folder={project ?? folder}
+              plain={folder !== null}
+              activePath={actions.entryPath(active)}
               revision={explorerRevision}
               loadDirectory={loadDirectory}
-              onOpenFile={(path) => void actions.openFile(root ?? null, path)}
+              onOpenFile={(path) => void actions.openEntry(path)}
               onOpenProject={() => runCommand("file.openProject")}
+              onSetUp={() => folder && void actions.showFolderSetup(folder.root)}
+              onProperties={() => runCommand("project.properties")}
             />
             <SideSection title={t("activity.outline")} open={outlineOpen} onToggle={toggleOutline}>
               <OutlinePanel

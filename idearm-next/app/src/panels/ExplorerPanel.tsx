@@ -1,10 +1,9 @@
-import { ChevronDown, ChevronRight, CopyMinus, Cpu, FileCodeCorner, FilePlus, FileText, FolderPlus, RotateCcw, Settings } from "lucide-react";
+import { ChevronDown, ChevronRight, CopyMinus, Cpu, FileCodeCorner, FilePlus, FileText, FolderPlus, RotateCcw, Settings, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import type { EntryKind } from "../contract/generated/EntryKind";
 import type { FileEntry } from "../contract/generated/FileEntry";
 import type { NameCheck } from "../contract/generated/NameCheck";
-import type { ProjectSummary } from "../contract/generated/ProjectSummary";
 import { ASM_EXTENSIONS } from "../editor/asmLanguage";
 import { isMessageKey, useT, type MessageKey } from "../i18n";
 import * as actions from "../state/actions";
@@ -14,15 +13,20 @@ import { SideSection } from "../workbench/SideSection";
 import { MenuBackdrop } from "../workbench/TitleBar";
 
 export interface ExplorerPanelProps {
-  project: ProjectSummary | null;
-  /** Project-relative path of the document being edited. */
+  /** The open project, or the plain folder: where it is and the name its section shows. */
+  folder: { root: string; name: string } | null;
+  /** The folder is not a project: it says so and offers to set it up, and it has no properties. */
+  plain: boolean;
+  /** Path of the document being edited, relative to the folder. */
   activePath: string | null;
   /** Grows when the files of the project changed: the folders shown are read again. */
   revision: number;
-  /** Lists a project-relative directory; `""` is the project root. */
+  /** Lists a directory relative to the folder; `""` is the folder itself. */
   loadDirectory: (path: string) => Promise<FileEntry[]>;
   onOpenFile: (path: string) => void;
   onOpenProject: () => void;
+  onSetUp: () => void;
+  onProperties: () => void;
 }
 
 const ROOT = "";
@@ -140,7 +144,7 @@ function NameField({ initial, label, indent, icon, check, onCommit, onCancel }: 
 }
 
 /** The files of the project as a tree, in a section named after the project that folds. */
-export function ExplorerPanel({ project, activePath, revision, loadDirectory, onOpenFile, onOpenProject }: ExplorerPanelProps) {
+export function ExplorerPanel({ folder, plain, activePath, revision, loadDirectory, onOpenFile, onOpenProject, onSetUp, onProperties }: ExplorerPanelProps) {
   const t = useT();
   const [children, setChildren] = useState<Record<string, FileEntry[]>>({});
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -165,7 +169,7 @@ export function ExplorerPanel({ project, activePath, revision, loadDirectory, on
     expanded.forEach((path) => void load(path));
   };
 
-  const root = project?.root;
+  const root = folder?.root;
   useEffect(() => {
     setChildren({});
     setExpanded(new Set());
@@ -195,7 +199,7 @@ export function ExplorerPanel({ project, activePath, revision, loadDirectory, on
     setSelected({ name: fileName(activePath), path: activePath, directory: false });
   }, [activePath]);
 
-  if (!project) {
+  if (!folder) {
     return (
       <EmptyState title={t("explorer.empty")}>
         <button className="button accent" onClick={onOpenProject}>
@@ -253,7 +257,7 @@ export function ExplorerPanel({ project, activePath, revision, loadDirectory, on
     event.stopPropagation();
     setSelected(entry);
     // The menu stays inside the window when it opens near its lower or right edge.
-    setMenu({ x: Math.min(event.clientX, window.innerWidth - 260), y: Math.min(event.clientY, window.innerHeight - 290) });
+    setMenu({ x: Math.min(event.clientX, window.innerWidth - 260), y: Math.min(event.clientY, window.innerHeight - 330) });
   };
 
   const onTreeKeyDown = (event: KeyboardEvent) => {
@@ -325,7 +329,7 @@ export function ExplorerPanel({ project, activePath, revision, loadDirectory, on
 
   return (
     <SideSection
-      title={project.name}
+      title={folder.name}
       open={open}
       onToggle={() => setOpen(!open)}
       grow
@@ -335,9 +339,18 @@ export function ExplorerPanel({ project, activePath, revision, loadDirectory, on
           {headerAction("explorer.newFolder", <FolderPlus size={14} />, () => startCreate("folder"))}
           {headerAction("explorer.refresh", <RotateCcw size={14} />, reload)}
           {headerAction("explorer.collapseAll", <CopyMinus size={14} />, () => setExpanded(new Set()))}
+          {!plain && headerAction("explorer.properties", <SlidersHorizontal size={14} />, onProperties)}
         </>
       }
     >
+      {plain && (
+        <p className="explorer-notice">
+          {t("explorer.plain.notice")}{" "}
+          <button className="link-button" onClick={onSetUp}>
+            {t("explorer.plain.setUp")}
+          </button>
+        </p>
+      )}
       <div className="tree-area" onContextMenu={(event) => showMenu(event, null)} onKeyDown={onTreeKeyDown}>
         <ul className="tree" role="tree">
           {renderEntries(ROOT, 0)}
@@ -352,13 +365,19 @@ export function ExplorerPanel({ project, activePath, revision, loadDirectory, on
             <hr />
             {menuItem("explorer.open", () => selected && onOpenFile(selected.path), selected !== null && !selected.directory)}
             <hr />
-            {menuItem("explorer.copyPath", () => selected && actions.copyText(actions.absolutePath(project.root, selected.path)), selected !== null)}
+            {menuItem("explorer.copyPath", () => selected && actions.copyText(actions.absolutePath(folder.root, selected.path)), selected !== null)}
             {menuItem("explorer.copyRelativePath", () => selected && actions.copyText(selected.path), selected !== null)}
             <hr />
             {menuItem("explorer.rename", startRename, selected !== null, "F2")}
             {menuItem("explorer.delete", () => selected && void actions.requestDelete(selected), selected !== null, "Del")}
             <hr />
             {menuItem("explorer.refresh", reload)}
+            {!plain && (
+              <>
+                <hr />
+                {menuItem("explorer.properties", onProperties)}
+              </>
+            )}
           </div>
         </>
       )}

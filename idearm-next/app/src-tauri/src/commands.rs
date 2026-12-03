@@ -7,11 +7,12 @@ use std::sync::Arc;
 
 use idearm_contract::events::{self, TaskEvent};
 use idearm_contract::{
-    AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, DebugCapability, Deletion, Diagnostic,
-    DisasmLine, DocumentRef, EntryKind, FileContent, FileEntry, HoverInfo, KnowledgeCatalog, KnowledgeEntry,
-    KnowledgeFilter, KnowledgeSearchResult, Location, MemoryAddress, MemoryAddressing, MemoryView, NameCheck,
-    OutlineItem, ProjectSummary, RecentItem, RecentKind, ReferenceWork, RegisterState, RenamedEntry, RunChoice,
-    RunTarget, StackFrame, TaskId, TerminalId, TextPosition, ToolStatus,
+    AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, CreatedProject, DebugCapability, Deletion,
+    Diagnostic, DisasmLine, DocumentRef, EntryKind, FileContent, FileEntry, FolderSetup, FolderSurvey, HoverInfo,
+    KnowledgeCatalog, KnowledgeEntry, KnowledgeFilter, KnowledgeSearchResult, LoadedProjectProperties, Location,
+    MemoryAddress, MemoryAddressing, MemoryView, NameCheck, OutlineItem, ProjectChoices, ProjectOptions,
+    ProjectProperties, ProjectSummary, RecentItem, RecentKind, ReferenceWork, RegisterState, RenamedEntry,
+    RunChoice, RunTarget, StackFrame, TaskId, TerminalId, TextPosition, ToolStatus,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -60,6 +61,53 @@ pub fn write_file(
     encoding: String,
 ) -> Answer<()> {
     backend.write_file(project_root.as_deref(), &path, &text, &encoding)
+}
+
+// ---------------------------------------------------------------- creating, setting up and changing a project
+
+#[tauri::command(async)]
+pub fn project_options(backend: Shared<'_>) -> ProjectOptions {
+    backend.project_options()
+}
+
+#[tauri::command(async)]
+pub fn create_project(
+    backend: Shared<'_>,
+    parent: String,
+    name: String,
+    choices: ProjectChoices,
+) -> Answer<CreatedProject> {
+    backend.create_project(&parent, &name, &choices)
+}
+
+#[tauri::command(async)]
+pub fn survey_folder(backend: Shared<'_>, folder: String) -> Answer<FolderSurvey> {
+    backend.survey_folder(&folder)
+}
+
+#[tauri::command(async)]
+pub fn set_up_folder(
+    backend: Shared<'_>,
+    folder: String,
+    name: Option<String>,
+    setup: FolderSetup,
+    choices: ProjectChoices,
+) -> Answer<Option<ProjectSummary>> {
+    backend.set_up_folder(&folder, name.as_deref(), &setup, &choices)
+}
+
+#[tauri::command(async)]
+pub fn get_project_properties(backend: Shared<'_>, project_root: String) -> Answer<LoadedProjectProperties> {
+    backend.get_project_properties(&project_root)
+}
+
+#[tauri::command(async)]
+pub fn save_project_properties(
+    backend: Shared<'_>,
+    project_root: String,
+    properties: ProjectProperties,
+) -> Answer<ProjectSummary> {
+    backend.save_project_properties(&project_root, &properties)
 }
 
 // ---------------------------------------------------------------- explorer

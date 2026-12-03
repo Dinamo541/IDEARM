@@ -169,6 +169,12 @@ pub trait ProjectRepository: Send + Sync {
     fn load(&self, project_root: &Path) -> Result<Project, CodedError>;
     fn save(&self, project_root: &Path, project: &Project) -> Result<(), CodedError>;
 
+    /// Writes the description over one that cannot be read, which `save` may refuse to do. Only for a
+    /// user who asked to write a valid description again: whatever the unreadable one held is lost.
+    fn replace(&self, project_root: &Path, project: &Project) -> Result<(), CodedError> {
+        self.save(project_root, project)
+    }
+
     /// Whether this folder holds a project this repository can read.
     ///
     /// It lets a caller tell "this is not a project yet" from "this project is

@@ -97,6 +97,187 @@ pub struct ProjectSummary {
     pub configurations: Vec<String>,
 }
 
+// ---------------------------------------------------------------- project set-up
+
+/// Where the programs of a target profile run, which is how the New Project dialog groups the profiles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum TargetFamily {
+    /// 16-bit DOS programs, built by TASM or MASM and run in DOSBox.
+    Dos,
+    /// Programs of the operating system itself, Windows or Linux, built by NASM.
+    Native,
+}
+
+/// A debugger a project may use.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DebuggerOption {
+    /// What `idearm.toml` stores: `emu8086` (the built-in emulator), `external` (the DOS debugger of the
+    /// toolchain, in a DOSBox window) or `gdb`.
+    pub id: String,
+    /// The name of the DOS debugger, such as `Turbo Debugger`; null for the other two, which the UI names.
+    pub name: Option<String>,
+    /// Whether it can be used on this machine: always for the emulator, when its tool is registered or
+    /// detected for the others.
+    pub installed: bool,
+}
+
+/// A toolchain that builds a target profile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ToolchainOption {
+    /// Toolchain id, such as `borland-tasm`.
+    pub id: String,
+    /// Whether its tools are on this machine. One that is not installed can still be chosen: the project
+    /// builds once its tools are registered in the Tool Doctor.
+    pub installed: bool,
+    /// The debuggers of a program this toolchain builds for the profile, the default one first.
+    pub debuggers: Vec<DebuggerOption>,
+}
+
+/// A target profile and what a project for it may choose.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TargetOption {
+    /// Target profile id, such as `dos-exe-16`.
+    pub profile: String,
+    pub family: TargetFamily,
+    /// `DOS`, `Windows` or `Linux`.
+    pub platform: String,
+    /// The width of its code: 16, 32 or 64.
+    pub bits: u32,
+    pub default_cpu: String,
+    /// The CPUs a program may be written for, the oldest first; `defaultCpu` is among them.
+    pub cpus: Vec<String>,
+    /// The toolchains that build the profile, those whose tools are on this machine first. Empty when
+    /// IDEARM has no toolchain for it.
+    pub toolchains: Vec<ToolchainOption>,
+    /// The toolchain to select at first: the usual one of the profile when its tools are here or none
+    /// are, else the first whose tools are.
+    pub default_toolchain: String,
+    /// The id of the debugger to select at first.
+    pub default_debugger: String,
+    /// The values of `[run] environment` a project may take, the default one first: `dosbox` (any
+    /// DOSBox) and the DOSBox dialects on this machine for DOS, `host` for the others.
+    pub run_environments: Vec<String>,
+}
+
+/// What the dialogs that create, set up and change a project offer on this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProjectOptions {
+    /// Every target profile IDEARM knows, in the order to show them.
+    pub targets: Vec<TargetOption>,
+    /// The profile to select at first.
+    pub default_target: String,
+}
+
+/// What the user chose for a new project. Whatever is null or blank follows from the target profile,
+/// as [`TargetOption`] says its defaults.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProjectChoices {
+    /// `dos-exe-16` when null.
+    pub target_profile: Option<String>,
+    pub cpu: Option<String>,
+    /// Toolchain id.
+    pub toolchain: Option<String>,
+    /// Debugger id, as in [`DebuggerOption`].
+    pub debugger: Option<String>,
+}
+
+/// A project that was just created.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CreatedProject {
+    pub project: ProjectSummary,
+    /// Project-relative path of its starter source, for the editor to open.
+    pub starter: String,
+}
+
+/// What a folder holds, for the dialog that sets it up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FolderSurvey {
+    /// Whether it has an `idearm.toml`, readable or not: such a folder is a project already.
+    pub has_description: bool,
+    pub has_gitignore: bool,
+    /// The project name the folder's own name gives, with the characters a project name cannot have
+    /// replaced by `_`.
+    pub name: String,
+    /// Its `.asm` files, relative to it, in path order. The folders of tools, outputs and editor state,
+    /// such as `build`, `tools` or `.git`, are not searched.
+    pub sources: Vec<String>,
+    /// The main file to propose: the only source that declares where a program starts, else the only
+    /// source; null when the user has to pick one, or when there is none.
+    pub main_file: Option<String>,
+    /// The target profile `mainFile` looks written for; null without a main file, or when no toolchain
+    /// of IDEARM builds it.
+    pub target_profile: Option<String>,
+    /// The toolchain `mainFile` looks written for, among those that build `targetProfile`.
+    pub toolchain: Option<String>,
+}
+
+/// What setting up a folder writes. A file that exists is never replaced.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FolderSetup {
+    /// Write `idearm.toml`. Without it the folder stays a plain folder.
+    pub description: bool,
+    /// Write `.gitignore`, unless the folder has one.
+    pub gitignore: bool,
+    /// Write the starter source `src/main.asm`. It is not written when `entry` names a main file.
+    pub starter: bool,
+    /// The main file the folder already has, relative to it. The other `.asm` files of the folder become
+    /// the modules of the project. When null the project is described as a new one: `src/main.asm` is
+    /// its main file and every `.asm` in `src` belongs to it, whether `starter` wrote that file or not.
+    pub entry: Option<String>,
+}
+
+/// The settings of a project that Project Properties edits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProjectProperties {
+    /// Target profile id. It must be one of [`ProjectOptions`].
+    pub target_profile: String,
+    /// Blank stands for the CPU of the profile.
+    pub cpu: String,
+    /// Toolchain id. When it or the profile changes, the toolchain must build the profile.
+    pub toolchain: String,
+    /// `[run] environment`: `dosbox`, a DOSBox dialect such as `dosbox-x`, or `host`.
+    pub run_environment: String,
+    /// Debugger id, as in [`DebuggerOption`].
+    pub debugger: String,
+    /// Project-relative path of the main file. When it changes it must exist, and in a DOS project every
+    /// part of it must be an 8.3 name.
+    pub entry: String,
+    /// The folders an INCLUDE may name, relative to the project. A folder that is added must exist, and
+    /// in a DOS project every part of it must be an 8.3 name.
+    pub include: Vec<String>,
+}
+
+/// The properties of a project, and whether they still come from its file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LoadedProjectProperties {
+    pub properties: ProjectProperties,
+    /// Whether `idearm.toml` cannot be read and these are the properties it had when it was last read in
+    /// this session. Saving them writes a valid `idearm.toml` over the broken one.
+    pub recovered: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

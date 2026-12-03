@@ -24,6 +24,7 @@ const stepIntoOrFullScreen = () => (get().task?.kind === "debug" ? actions.debug
 export const commands: Command[] = [
   // File
   { id: "file.newFile", title: "menu.file.newFile", menu: "file", group: 1, keys: ["Ctrl+N"], run: actions.newFile },
+  { id: "file.newProject", title: "menu.file.newProject", menu: "file", group: 1, keys: ["Ctrl+Shift+N"], run: () => void actions.showNewProject() },
   { id: "file.openProject", title: "menu.file.openProject", menu: "file", group: 1, keys: ["Ctrl+K Ctrl+O"], run: () => void actions.chooseProject() },
   { id: "file.openFile", title: "menu.file.openFile", menu: "file", group: 1, keys: ["Ctrl+O"], run: () => void actions.chooseFile() },
   { id: "file.openRecent", title: "recent.title", menu: "file", group: 1, keys: ["Ctrl+R"], run: () => set({ dialog: { kind: "openRecent" } }) },
@@ -72,6 +73,7 @@ export const commands: Command[] = [
   { id: "project.build", title: "menu.project.build", menu: "project", keys: ["F7", "Ctrl+Shift+B"], run: () => void runActive("build", true) },
   { id: "project.cleanAndBuild", title: "menu.project.cleanAndBuild", menu: "project", keys: ["Shift+F7"], run: () => void actions.cleanAndBuild() },
   { id: "project.clean", title: "menu.project.clean", menu: "project", run: () => void actions.cleanProject() },
+  { id: "project.properties", title: "menu.project.properties", menu: "project", group: 2, run: () => void actions.showProjectProperties() },
 
   // Run and debug
   { id: "run.run", title: "menu.run.run", menu: "run", group: 1, keys: ["Ctrl+F5"], run: () => void runActive("run") },

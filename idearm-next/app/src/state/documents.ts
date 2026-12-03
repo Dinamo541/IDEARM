@@ -50,6 +50,15 @@ export function isWithin(path: string, entry: string): boolean {
   return samePath(path, entry) || samePath(path.slice(0, entry.length + 1), `${entry}/`);
 }
 
+/**
+ * An absolute path as seen from the folder `root`, with forward slashes; null when it is not inside it.
+ */
+export function relativeTo(root: string, path: string): string | null {
+  const base = root.replace(/[\\/]+$/, "");
+  if (!samePath(path.slice(0, base.length), base) || !/^[\\/]/.test(path.slice(base.length))) return null;
+  return path.slice(base.length + 1).replace(/\\/g, "/");
+}
+
 /** Where a path is after `from` was renamed to `to`: the entry itself and what lies below it move. */
 export function pathAfterRename(path: string, from: string, to: string): string {
   return isWithin(path, from) ? to + path.slice(from.length) : path;
@@ -57,9 +66,9 @@ export function pathAfterRename(path: string, from: string, to: string): string 
 
 /**
  * Makes the documents of a project follow a file or a folder renamed in the explorer. Each one keeps its
- * place among the tabs and its unsaved changes.
+ * place among the tabs and its unsaved changes. In a plain folder `projectRoot` is null and the paths absolute.
  */
-export function renameDocuments(state: DocumentsState, projectRoot: string, from: string, to: string): DocumentsState {
+export function renameDocuments(state: DocumentsState, projectRoot: string | null, from: string, to: string): DocumentsState {
   const documents = state.documents.map((document) => {
     if (document.projectRoot !== projectRoot || document.untitled || !isWithin(document.path, from)) return document;
     const path = pathAfterRename(document.path, from, to);

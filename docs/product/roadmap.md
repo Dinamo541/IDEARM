@@ -205,7 +205,9 @@ Done when every step of the check passes and the three ADRs are accepted.
       commands. Read-only subagents, one per area, can build it. The owner decides which features may be
       dropped. First version written on 2026-12-01:
       [`docs/dev/parity-checklist.md`](../dev/parity-checklist.md), six areas. On 2026-12-03 the owner
-      accepted the recommendations of P1 to P18 as written, with the order P4, P3, P1. The box stays open
+      accepted the recommendations of P1 to P18 as written, with the order P4, P3, P1. Built and tested,
+      waiting for the owner's hand check: P4, P3, P1, then P2 and P6
+      ([ADR-023](../adr/ADR-023-project-setup-from-the-app.md), hand check section 8). The box stays open
       until the rows marked Unknown are settled and the rows without a test get one or a hand-check step.
 - [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:
@@ -216,7 +218,8 @@ Done when every step of the check passes and the three ADRs are accepted.
 
   The Rust product has the same four limits today (checklist section 7); the owner settles them in P15.
 - [ ] What the shortcuts page marks as not done: F12 and Shift+F12 (the backend already answers definition
-      and references), Esc to leave full screen, and Ctrl+Shift+N with a new project wizard.
+      and references), Esc to leave full screen, and Ctrl+Shift+N with a new project wizard. Done on
+      2026-12-03: Ctrl+Shift+N and the New Project dialog (P2, ADR-023).
 - [ ] Two gaps of package 3.0: the build timeout is only the environment variable
       `IDEARM_BUILD_TIMEOUT_SECONDS`, so decide whether it becomes a project or app setting; the symbol index
       is not refreshed when files change outside the editor.

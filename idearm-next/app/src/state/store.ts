@@ -10,9 +10,12 @@ import type { DebugCapability } from "../contract/generated/DebugCapability";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { DisasmLine } from "../contract/generated/DisasmLine";
 import type { FileEntry } from "../contract/generated/FileEntry";
+import type { FolderSurvey } from "../contract/generated/FolderSurvey";
+import type { LoadedProjectProperties } from "../contract/generated/LoadedProjectProperties";
 import type { MemoryAddressing } from "../contract/generated/MemoryAddressing";
 import type { MemoryView } from "../contract/generated/MemoryView";
 import type { OutlineItem } from "../contract/generated/OutlineItem";
+import type { ProjectOptions } from "../contract/generated/ProjectOptions";
 import type { ProjectSummary } from "../contract/generated/ProjectSummary";
 import type { RecentItem } from "../contract/generated/RecentItem";
 import type { StackFrame } from "../contract/generated/StackFrame";
@@ -97,14 +100,33 @@ export type Dialog =
    */
   | { kind: "toolDoctor"; tools: ToolStatus[] | null; feedback?: string }
   | { kind: "addToolsFolder" }
+  /** The three dialogs of ADR-023. `error` is why the last attempt failed, in the UI's language. */
+  | { kind: "newProject"; options: ProjectOptions; error?: string }
+  | { kind: "folderSetup"; folder: string; survey: FolderSurvey; options: ProjectOptions; error?: string }
+  /** `sources` are the `.asm` files of the project, for its main file. */
+  | { kind: "projectProperties"; root: string; options: ProjectOptions; sources: string[]; loaded: LoadedProjectProperties; error?: string }
+  /**
+   * An `idearm.toml` that cannot be read: `reason` is what is wrong, `line` where, when it is known.
+   * `recoverable` says the backend still has the values it last read, so Properties can write them again.
+   */
+  | { kind: "brokenDescription"; root: string; reason: string; file: string; line: number | null; recoverable: boolean }
   | { kind: "about" };
+
+/** A folder the explorer shows that is not a project: it has no `idearm.toml`. */
+export interface PlainFolder {
+  root: string;
+  name: string;
+}
 
 export interface WorkbenchState extends DocumentsState, SessionState {
   theme: ThemeName;
   locale: Locale;
   layout: Layout;
   appInfo: AppInfo | null;
+  /** The open project, or null; with one open, `folder` is null. */
   project: ProjectSummary | null;
+  /** The open folder that is not a project (ADR-023): its files open as files on their own. */
+  folder: PlainFolder | null;
   configuration: string;
   /** Live-validation diagnostics by document key. */
   lintDiagnostics: Record<string, Diagnostic[]>;
@@ -141,6 +163,7 @@ export const useWorkbench = create<WorkbenchState>()(
       layout: defaultLayout,
       appInfo: null,
       project: null,
+      folder: null,
       configuration: "debug",
       lintDiagnostics: {},
       outline: [],

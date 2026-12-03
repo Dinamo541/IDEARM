@@ -1604,6 +1604,139 @@ button.status-item:hover {
   width: min(960px, calc(100vw - 32px));
 }
 
+/* ---- Forms in a dialog: New Project, Set up this folder, Project Properties ---- */
+
+.dialog:has(.form) {
+  max-height: calc(100vh - 100px);
+  overflow: auto;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form p {
+  margin: 0;
+}
+
+.form .dialog-actions {
+  margin-top: 6px;
+}
+
+.form select {
+  padding: 3px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  color: inherit;
+  font: inherit;
+}
+
+.form select:focus {
+  border-color: var(--focus-border);
+  outline: none;
+}
+
+.form input[type="checkbox"],
+.form input[type="radio"] {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent-emphasis);
+}
+
+.form-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-legend {
+  color: var(--fg-muted);
+}
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form-section:disabled {
+  opacity: 0.5;
+}
+
+.dialog label.check-row {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  color: inherit;
+}
+
+.form-inline {
+  display: flex;
+  gap: 8px;
+}
+
+.form-inline input {
+  flex: 1;
+  min-width: 0;
+}
+
+.form-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.form-note .button {
+  flex: none;
+}
+
+.form-warning {
+  color: var(--warning-fg);
+}
+
+.form-error {
+  color: var(--danger-fg);
+  user-select: text;
+}
+
+.include-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1px 0;
+}
+
+/* What the explorer says of a folder that is not a project, with the way to set it up. */
+.explorer-notice {
+  margin: 0;
+  padding: 4px 12px 8px;
+  color: var(--fg-subtle);
+}
+
+.link-button {
+  color: var(--accent-fg);
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
 .tool-list {
   max-height: min(360px, calc(100vh - 320px));
   margin-top: 12px;

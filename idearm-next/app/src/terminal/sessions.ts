@@ -111,7 +111,8 @@ async function launch(key: number) {
     });
     await listening;
     const started = screen.size();
-    const id = await api.terminalStart(useWorkbench.getState().project?.root ?? null, started.columns, started.rows);
+    const workspace = useWorkbench.getState().project ?? useWorkbench.getState().folder;
+    const id = await api.terminalStart(workspace?.root ?? null, started.columns, started.rows);
     if (!tabOf(key)) {
       // The tab was closed while its shell was starting.
       unclaimed.delete(id);

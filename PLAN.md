@@ -160,14 +160,33 @@ IDEARM/
 
 Latest entries only, newest first. Add each new entry at the top. Everything older, from the phase 0
 checklist of the Java product to its release 2.0.0 and the rewrite's phase 0, waves 1 and 2 and vertical
-slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-11-30), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
+slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
 
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
 done, except the items of phase 1 that wait for the push. Phase 5 waits for the owner's second look at six
-steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3 and P1, then P2 and P5 to P13 of
+steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 and P6, then P5 and P7 to P13 of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md)**; the work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Roadmap phase 6: P2 and P6, project setup from the app — 2026-12-03 (Claude)
+
+- Why: a person who tried the app from nothing could not create a project or its `idearm.toml`.
+- [ADR-023](docs/adr/ADR-023-project-setup-from-the-app.md), written before the code: six commands
+  (`project_options`, `create_project`, `survey_folder`, `set_up_folder`, `get_project_properties`,
+  `save_project_properties`) over the existing use cases. `create_in_directory` takes a `FolderSetup`
+  and writes only what is asked; it never replaces or moves a file. The CLI behaves as before.
+- New Project (`Ctrl+Shift+N`, File, the welcome page) creates and opens the project and its starter.
+- Open Project on a folder without `idearm.toml` asks quietly which files to write; "Not now" opens it as
+  a plain folder whose files run on their own (ADR-019). Import is not offered in the app.
+- Project Properties (Project menu, the explorer) checks before it saves and reloads the project.
+- A description broken by hand: the message names the line; Properties is offered when the backend still
+  holds the last description it read. Saving it replaces the broken file, with no backup: open for the
+  owner. Other limits are in the ADR's "As built".
+- Two subagents built it, Rust first, then the frontend. Nothing was watched in the running app; hand
+  check section 8 (P1 to P18) is new.
+- Checks: `cargo test --workspace -q` 1245 passed, 0 failed, 18 ignored; `pnpm test` 271 passed;
+  `pnpm build`; link check 269 links, 0 missing. `cargo fmt --check` still cannot run (rustfmt is not installed).
 
 ### Roadmap phase 6: owner's answers, P4, P3 and P1 — 2026-12-03 (Claude)
 
@@ -193,28 +212,6 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3 and P1, 
 - Checks: `cargo test --workspace -q` 1198 passed, 0 failed, 18 ignored; `pnpm test` 241 passed;
   `pnpm build`; link check 267 links, 0 missing. `cargo fmt --check` did not run: rustfmt is not
   installed for the toolchain.
-
-### Roadmap phase 5 second look, phase 6 parity checklist — 2026-12-01 (Claude)
-
-- The owner's second look passed C16 and C17 (DOSBox shows "Hello from IDEARM!" at the top, waits for a
-  key and keeps its status console, in Run and Debug, for a file and a project), W16, W17 (the hexagon,
-  in the taskbar too), B12 in the production build, and S4 (the cards stay, rounded 4 px). The "Hello
-  missing" item is closed as resolved.
-- Phase 5 stays open for: W10 (`Ctrl+Shift+Z`), T4, T5, T6 and the C11 and C14 tooltips, which the owner
-  has not looked at again; ADR-018, ADR-020 and ADR-021, still Proposed until the owner's explicit yes;
-  and the push with its draft pull request, after the owner's `gh auth login`.
-- Found: `pnpm tauri build` compiles the `.exe`, but the MSI bundle rejects the version `3.0.0-alpha.0`.
-  Recorded in phase 7, where the owner chooses the version or NSIS.
-- Phase 6 started: six read-only subagents (shell, editor, projects and build, debugger, Academic Center,
-  CLI) built `docs/dev/parity-checklist.md`. The Java application was not touched. The agents read code and
-  ran nothing; a few of their claims were spot-checked against the Tauri command list.
-- Main finding: the language, the toolchains, the emulator, the corpus and the CLI are at parity. The gaps
-  are ways in from the app: many use cases are ported and tested but have no Tauri command or screen (tool
-  doctor, new project, explorer file operations, properties, package, watches, "Open example"). Also
-  missing: the question about unsaved files when the window closes, and session restore.
-- The four known limits of the Java product are the same in Rust today.
-- Checks: `cargo test --workspace -q` 1184 passed, 0 failed, 18 ignored; `pnpm test` 214 passed; link check 261 links, 0
-  missing.
 
 ## 8. Verified facts
 

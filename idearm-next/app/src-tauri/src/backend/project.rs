@@ -21,10 +21,26 @@ static RECENT_ITEMS: Mutex<()> = Mutex::new(());
 
 impl Backend {
     pub fn open_project(&self, root: String) -> Result<ProjectSummary, CommandError> {
-        let project = self.services.projects.load(Path::new(&root)).map_err(wire::error)?;
+        let project = self.load_project(Path::new(&root)).map_err(wire::error)?;
         // Its sources are read again by the next editor query, in case they changed while it was closed.
         self.forget_symbols(&root);
         Ok(summary(root, project))
+    }
+
+    /// Reads the description of a project and remembers it for [`Self::last_read`].
+    pub(super) fn load_project(&self, root: &Path) -> Result<model::Project, CodedError> {
+        let project = self.services.projects.load(root)?;
+        self.remember_project(root, &project);
+        Ok(project)
+    }
+
+    pub(super) fn remember_project(&self, root: &Path, project: &model::Project) {
+        locked(&self.descriptions).insert(absolute_normalized(root), project.clone());
+    }
+
+    /// The description of the project as it was last read or written in this session.
+    pub(super) fn last_read(&self, root: &Path) -> Option<model::Project> {
+        locked(&self.descriptions).get(&absolute_normalized(root)).cloned()
     }
 
     pub fn list_directory(&self, project_root: &str, path: &str) -> Result<Vec<FileEntry>, CommandError> {
@@ -103,6 +119,7 @@ impl Backend {
         let mut project = self.services.projects.load(root).ok()?;
         project.sources = sources_after_rename(&project.sources, from, to)?;
         self.services.projects.save(root, &project).ok()?;
+        self.remember_project(root, &project);
         Some(summary(project_root.into(), project))
     }
 
@@ -189,7 +206,7 @@ impl Backend {
     }
 }
 
-fn summary(root: String, project: model::Project) -> ProjectSummary {
+pub(super) fn summary(root: String, project: model::Project) -> ProjectSummary {
     ProjectSummary {
         root,
         name: project.info.name,

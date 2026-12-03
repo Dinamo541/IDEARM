@@ -527,7 +527,7 @@ impl<'a> SourceClassifier<'a> {
 }
 
 /// The least a provider needs to say whether its tools are here.
-fn draft(toolchain: &str, dialect: &SourceDialect, profile: &TargetProfile) -> Project {
+pub(crate) fn draft(toolchain: &str, dialect: &SourceDialect, profile: &TargetProfile) -> Project {
     Project {
         target: TargetSelection::new(&profile.id, &profile.cpu_baseline),
         toolchain: ToolchainSelection::new(toolchain, dialect.default_version),

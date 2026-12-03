@@ -145,7 +145,7 @@ impl ImportProject<'_> {
 }
 
 /// Every `.asm` file of the folder, in path order, outside the folders that never hold sources.
-fn discover_sources(root: &Path) -> std::io::Result<Vec<PathBuf>> {
+pub(crate) fn discover_sources(root: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut sources: Vec<PathBuf> = paths::walk_files(root, usize::MAX)?
         .into_iter()
         .filter(|file| {
@@ -161,16 +161,18 @@ fn discover_sources(root: &Path) -> std::io::Result<Vec<PathBuf>> {
 fn entry_point(sources: &[PathBuf]) -> Option<&PathBuf> {
     let named_main =
         |file: &&PathBuf| file.file_name().is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("main.asm"));
-    let declares_start = |file: &&PathBuf| {
-        paths::read_source(file).is_ok_and(|content| {
-            let words = words(&content);
-            words.iter().any(|word| word.text == ".STARTUP")
-                || words.windows(2).any(|pair| {
-                    ENTRY_PROCEDURES.contains(&pair[0].text.as_str()) && pair[1].text == "PROC" && pair[1].spaced
-                })
-        })
-    };
-    sources.iter().find(named_main).or_else(|| sources.iter().find(declares_start)).or(sources.first())
+    sources.iter().find(named_main).or_else(|| sources.iter().find(|file| declares_start(file))).or(sources.first())
+}
+
+/// Whether the source says a program starts in it: with `.STARTUP`, or with a procedure of a usual name.
+pub(crate) fn declares_start(file: &Path) -> bool {
+    paths::read_source(file).is_ok_and(|content| {
+        let words = words(&content);
+        words.iter().any(|word| word.text == ".STARTUP")
+            || words.windows(2).any(|pair| {
+                ENTRY_PROCEDURES.contains(&pair[0].text.as_str()) && pair[1].text == "PROC" && pair[1].spaced
+            })
+    })
 }
 
 /// One identifier of a source, in upper case.

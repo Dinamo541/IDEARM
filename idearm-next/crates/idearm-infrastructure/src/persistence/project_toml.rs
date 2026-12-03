@@ -14,13 +14,14 @@ use idearm_domain::model::{
 use idearm_domain::port::ProjectRepository;
 use toml::{Table, Value};
 
-use crate::failure::{Failure, reason};
+use crate::failure::reason;
 use crate::is_configuration_name;
 use crate::workspace::safe_paths::is_link_free;
 
 pub const CURRENT_SCHEMA: u32 = 1;
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 const FILE_NAME: &str = "idearm.toml";
+const INVALID: &str = "project.toml.invalid";
 
 #[derive(Debug, Default)]
 pub struct TomlProjectRepository;
@@ -32,26 +33,53 @@ impl TomlProjectRepository {
 }
 
 impl ProjectRepository for TomlProjectRepository {
+    /// A description that cannot be read fails with `project.toml.invalid`, whose arguments are what is
+    /// wrong (the parser's words, or the name of the field), the file, and the 1-based line it is on,
+    /// empty when the line is not known.
     fn load(&self, project_root: &Path) -> Result<Project, CodedError> {
         let file = project_root.join(FILE_NAME);
-        read(&file).map_err(|failure| {
-            failure.coded_or(|error| {
-                let (reason, file) = (error.to_string(), file.display().to_string());
-                CodedError::new("project.toml.invalid", format!("Cannot read project {file}: {reason}"))
-                    .with_arguments([reason, file])
-            })
+        let shown = file.display().to_string();
+        let unreadable = |reason: String, line: Option<usize>| {
+            let place = line.map_or(String::new(), |line| format!(", line {line}"));
+            CodedError::new(INVALID, format!("Cannot read project {shown}{place}: {reason}")).with_arguments([
+                reason,
+                shown.clone(),
+                line.map_or(String::new(), |line| line.to_string()),
+            ])
+        };
+        let text = read(&file).map_err(|error| unreadable(error.to_string(), None))?;
+        let root: Table = text.parse().map_err(|error: toml::de::Error| {
+            let line = error.span().map(|span| text[..span.start.min(text.len())].matches('\n').count() + 1);
+            unreadable(error.message().to_string(), line)
+        })?;
+        describe(&root).map_err(|failure| {
+            // Any other failure, such as a schema of a later version, is not about one line.
+            let Some(field) = failure.arguments.first().filter(|_| failure.code == INVALID).cloned() else {
+                return failure;
+            };
+            let line = line_of_field(&text, &field);
+            let place = line.map_or(String::new(), |line| format!(" (line {line})"));
+            CodedError::new(INVALID, format!("{}{place}", failure.message)).with_arguments([
+                field,
+                shown.clone(),
+                line.map_or(String::new(), |line| line.to_string()),
+            ])
         })
     }
 
     fn save(&self, project_root: &Path, project: &Project) -> Result<(), CodedError> {
+        // Do not overwrite unknown future settings or malformed hand-authored data.
+        if fs::symlink_metadata(project_root.join(FILE_NAME)).is_ok() {
+            self.load(project_root)?;
+        }
+        self.replace(project_root, project)
+    }
+
+    fn replace(&self, project_root: &Path, project: &Project) -> Result<(), CodedError> {
         if project.schema != CURRENT_SCHEMA {
             return Err(unsupported_schema(i64::from(project.schema)));
         }
         let file = project_root.join(FILE_NAME);
-        // Do not overwrite unknown future settings or malformed hand-authored data.
-        if fs::symlink_metadata(&file).is_ok() {
-            self.load(project_root)?;
-        }
         write(project_root, &file, project).map_err(|failure| {
             let file = file.display().to_string();
             CodedError::new("project.save.failed", format!("Cannot save project: {file} ({failure})"))
@@ -65,39 +93,60 @@ impl ProjectRepository for TomlProjectRepository {
     }
 }
 
-fn read(file: &Path) -> Result<Project, Failure> {
+/// The text of the description file.
+fn read(file: &Path) -> io::Result<String> {
     let metadata = fs::symlink_metadata(file).ok().filter(|metadata| metadata.is_file());
     let Some(metadata) = metadata.filter(|_| is_link_free(file).unwrap_or(false)) else {
-        return Err(reason("project.file.unsafeOrMissing").into());
+        return Err(reason("project.file.unsafeOrMissing"));
     };
     if metadata.len() > MAX_FILE_BYTES {
-        return Err(CodedError::new("project.toml.invalid", "Project file exceeds the 1 MiB limit.").into());
+        return Err(reason("Project file exceeds the 1 MiB limit."));
     }
-    let root: Table = fs::read_to_string(file)?.parse().map_err(|error: toml::de::Error| reason(error.to_string()))?;
+    fs::read_to_string(file)
+}
 
-    let schema = integer(&root, "schema", -1)?;
+/// The 1-based line that sets `field` or opens the table of that name, when exactly one line does: a name
+/// two sections share, such as `version`, has no line of its own.
+fn line_of_field(text: &str, field: &str) -> Option<usize> {
+    let names = |line: &str| {
+        let line = line.trim();
+        if let Some(header) = line.strip_prefix('[') {
+            let header = header.trim_start_matches('[').split(']').next().unwrap_or_default().trim();
+            return header.rsplit('.').next().is_some_and(|last| last.trim().trim_matches(['"', '\'']) == field);
+        }
+        let key = line.split('=').next().unwrap_or_default().trim().trim_matches(['"', '\'']);
+        line.contains('=') && key == field
+    };
+    let mut lines = text.lines().enumerate().filter(|(_, line)| names(line)).map(|(index, _)| index + 1);
+    let first = lines.next()?;
+    lines.next().is_none().then_some(first)
+}
+
+/// The project a parsed description holds.
+fn describe(root: &Table) -> Result<Project, CodedError> {
+    let schema = integer(root, "schema", -1)?;
     if schema != i64::from(CURRENT_SCHEMA) {
-        return Err(unsupported_schema(schema).into());
+        return Err(unsupported_schema(schema));
     }
     const SECTIONS: [&str; 10] =
         ["schema", "project", "target", "toolchain", "sources", "resources", "build", "run", "debug", "dist"];
-    fields(&root, &SECTIONS)?;
-    let project = table(&root, "project", true)?;
+    fields(root, &SECTIONS)?;
+    let project = table(root, "project", true)?;
     fields(&project, &["name", "version"])?;
-    let target = table(&root, "target", true)?;
+    let target = table(root, "target", true)?;
     fields(&target, &["profile", "cpu"])?;
-    let toolchain = table(&root, "toolchain", true)?;
+    let toolchain = table(root, "toolchain", true)?;
     fields(&toolchain, &["id", "version"])?;
-    let sources = table(&root, "sources", true)?;
+    let sources = table(root, "sources", true)?;
     fields(&sources, &["entry", "modules", "include", "exclude"])?;
-    let resources = table(&root, "resources", false)?;
+    let resources = table(root, "resources", false)?;
     fields(&resources, &["files"])?;
 
-    let build = table(&root, "build", false)?;
+    let build = table(root, "build", false)?;
     let mut configurations = BTreeMap::new();
     for name in build.keys() {
         if !is_configuration_name(name) {
-            return Err(invalid(format!("Invalid build configuration: {name}"), name).into());
+            return Err(invalid(format!("Invalid build configuration: {name}"), name));
         }
         let configuration = table(&build, name, true)?;
         fields(&configuration, &["debug-info", "listing", "map", "defines", "extra-args"])?;
@@ -120,11 +169,11 @@ fn read(file: &Path) -> Result<Project, Failure> {
         configurations = default_build_configurations();
     }
 
-    let run = table(&root, "run", false)?;
+    let run = table(root, "run", false)?;
     fields(&run, &["environment", "isolation", "keep-open", "cycles", "memsize", "args"])?;
-    let debug = table(&root, "debug", false)?;
+    let debug = table(root, "debug", false)?;
     fields(&debug, &["backend"])?;
-    let dist = table(&root, "dist", false)?;
+    let dist = table(root, "dist", false)?;
     fields(&dist, &["launcher", "zip"])?;
     let memsize = integer(&run, "memsize", 16)?;
 
@@ -241,7 +290,7 @@ fn unsupported_schema(schema: i64) -> CodedError {
 }
 
 fn invalid(message: String, argument: &str) -> CodedError {
-    CodedError::new("project.toml.invalid", message).with_arguments([argument])
+    CodedError::new(INVALID, message).with_arguments([argument])
 }
 
 /// A sub-table; a missing optional one reads as empty.
@@ -382,9 +431,49 @@ entry = "src/MAIN.ASM"
 
         let failure = repository.load(temp.path()).unwrap_err();
         assert_eq!(failure.code, "project.toml.invalid");
-        assert_eq!(failure.arguments, ["unknown_root_key"]);
+        let file = temp.file("idearm.toml").display().to_string();
+        assert_eq!(failure.arguments, ["unknown_root_key", file.as_str(), "3"]);
         // A file with settings this version does not know is never overwritten.
         assert_eq!(repository.save(temp.path(), &Project::hello("demo")).unwrap_err().code, "project.toml.invalid");
+    }
+
+    #[test]
+    fn a_description_that_cannot_be_read_names_the_line() {
+        let temp = TempDir::new();
+        let repository = TomlProjectRepository::new();
+        let file = temp.file("idearm.toml").display().to_string();
+        let arguments = |content: String| {
+            temp.write("idearm.toml", content);
+            let failure = repository.load(temp.path()).unwrap_err();
+            assert_eq!(failure.code, "project.toml.invalid");
+            assert_eq!(failure.arguments[1], file);
+            (failure.arguments[2].clone(), failure.message)
+        };
+
+        // A line that is not TOML: `profile = "dos-exe-16"` is the seventh line of the file.
+        let (line, message) = arguments(MINIMAL.replace("profile = \"dos-exe-16\"", "profile = \"dos-exe-16"));
+        assert_eq!(line, "7");
+        assert!(message.contains("line 7"), "{message}");
+        // A value of the wrong kind, and a section this version does not know.
+        assert_eq!(arguments(MINIMAL.replace("entry = \"src/MAIN.ASM\"", "entry = 5")).0, "13");
+        assert_eq!(arguments(format!("{MINIMAL}[build.\"my build\"]\n")).0, "14");
+        // `version` is a field of two sections, so its name alone does not say which line is wrong.
+        assert_eq!(arguments(MINIMAL.replace("version = \">=3.2\"", "version = 3")).0, "");
+        // A section that is missing is on no line.
+        assert_eq!(arguments(MINIMAL.replace("[sources]\nentry = \"src/MAIN.ASM\"\n", "")).0, "");
+    }
+
+    #[test]
+    fn a_description_that_cannot_be_read_is_only_written_over_when_asked_to() {
+        let temp = TempDir::new();
+        let repository = TomlProjectRepository::new();
+        temp.write("idearm.toml", "not toml at all [");
+
+        assert_eq!(repository.save(temp.path(), &Project::hello("demo")).unwrap_err().code, "project.toml.invalid");
+        assert_eq!(fs::read_to_string(temp.file("idearm.toml")).unwrap(), "not toml at all [");
+
+        repository.replace(temp.path(), &Project::hello("demo")).unwrap();
+        assert_eq!(repository.load(temp.path()).unwrap(), Project::hello("demo"));
     }
 
     #[test]

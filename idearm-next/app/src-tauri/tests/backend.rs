@@ -7,14 +7,17 @@
 #[path = "../src/backend/mod.rs"]
 mod backend;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use idearm_contract::{Deletion, DocumentRef, EntryKind, RecentKind, Severity, TextPosition};
+use idearm_contract::{
+    Deletion, DocumentRef, EntryKind, FolderSetup, LoadedProjectProperties, ProjectChoices, ProjectProperties,
+    RecentKind, Severity, TargetFamily, TextPosition,
+};
 use idearm_domain::model::{HostKind, ToolInstallation};
 use idearm_infrastructure::tools::DefaultToolRegistry;
 
@@ -381,6 +384,272 @@ fn a_watched_project_reports_what_changes_on_disk_until_the_watch_stops() {
     fs::write(sandbox.0.join("project/src/later.asm"), "; later\n").unwrap();
     // The stopped watch drops its sender, so nothing arrives and the channel closes.
     assert!(changes.recv_timeout(Duration::from_secs(2)).is_err());
+}
+
+/// Every file under the folder with what it holds, by its path with forward slashes.
+fn snapshot(folder: &Path) -> BTreeMap<String, Vec<u8>> {
+    fn visit(root: &Path, folder: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
+        for entry in fs::read_dir(folder).unwrap().map(Result::unwrap) {
+            if entry.file_type().unwrap().is_dir() {
+                visit(root, &entry.path(), files);
+            } else {
+                let relative = entry.path().strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                files.insert(relative, fs::read(entry.path()).unwrap());
+            }
+        }
+    }
+    let mut files = BTreeMap::new();
+    visit(folder, folder, &mut files);
+    files
+}
+
+const STUDENT_PROGRAM: &str = ".model small\r\n.code\r\nmain proc\r\n    ret\r\nmain endp\r\nend main\r\n";
+
+impl Sandbox {
+    /// A folder a student already works in: sources at its root, one in a folder, and a `.gitignore`.
+    fn student_folder(&self) -> PathBuf {
+        let folder = self.0.join("mis tareas");
+        fs::create_dir_all(folder.join("lib")).unwrap();
+        fs::write(folder.join("TAREA1.ASM"), STUDENT_PROGRAM).unwrap();
+        fs::write(folder.join("util.asm"), "; helpers\n").unwrap();
+        fs::write(folder.join("lib/io.asm"), "; io\n").unwrap();
+        fs::write(folder.join(".gitignore"), "*.bak\n").unwrap();
+        folder
+    }
+}
+
+#[test]
+fn the_project_options_list_every_target_with_what_this_machine_has_for_it() {
+    let sandbox = Sandbox::new();
+    let options = sandbox.backend_without_tools().project_options();
+
+    let profiles: Vec<&str> = options.targets.iter().map(|target| target.profile.as_str()).collect();
+    assert_eq!(profiles, ["dos-exe-16", "win-pe64-console", "win-pe32-console", "linux-elf64"]);
+    assert_eq!(options.default_target, "dos-exe-16");
+
+    let dos = &options.targets[0];
+    assert_eq!((dos.family, dos.platform.as_str(), dos.bits), (TargetFamily::Dos, "DOS", 16));
+    assert_eq!((dos.default_cpu.as_str(), dos.cpus.len()), ("8086", 4));
+    let toolchains: Vec<&str> = dos.toolchains.iter().map(|toolchain| toolchain.id.as_str()).collect();
+    assert_eq!(toolchains, ["borland-tasm", "microsoft-masm"]);
+    // The sandbox has no tool at all: everything is offered, and nothing but the emulator is installed.
+    assert!(dos.toolchains.iter().all(|toolchain| !toolchain.installed));
+    assert_eq!((dos.default_toolchain.as_str(), dos.default_debugger.as_str()), ("borland-tasm", "emu8086"));
+    let debuggers: Vec<(&str, Option<&str>, bool)> = dos.toolchains[0]
+        .debuggers
+        .iter()
+        .map(|debugger| (debugger.id.as_str(), debugger.name.as_deref(), debugger.installed))
+        .collect();
+    assert_eq!(debuggers, [("emu8086", None, true), ("external", Some("Turbo Debugger"), false)]);
+    assert_eq!(dos.run_environments, ["dosbox"]);
+
+    let native = &options.targets[1];
+    assert_eq!((native.family, native.bits, native.default_cpu.as_str()), (TargetFamily::Native, 64, "x86-64"));
+    assert_eq!((native.default_toolchain.as_str(), native.default_debugger.as_str()), ("nasm", "gdb"));
+    assert_eq!(native.run_environments, ["host"]);
+    assert!(native.toolchains.iter().all(|toolchain| toolchain.debuggers.iter().all(|debugger| debugger.id == "gdb")));
+}
+
+#[test]
+fn a_project_is_created_with_its_starter_and_opens() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+    let parent = wire::path(&sandbox.0);
+    let choices = ProjectChoices { target_profile: Some("win-pe64-console".into()), ..ProjectChoices::default() };
+
+    let created = backend.create_project(&parent, " Hola64 ", &choices).unwrap();
+
+    let root = sandbox.0.join("Hola64");
+    assert_eq!(created.starter, "src/main.asm");
+    assert_eq!((created.project.name.as_str(), created.project.toolchain.as_str()), ("Hola64", "nasm"));
+    assert_eq!(Path::new(&created.project.root), root);
+    assert!(root.join("idearm.toml").is_file() && root.join(".gitignore").is_file());
+    assert!(fs::read_to_string(root.join("src/main.asm")).unwrap().contains("ExitProcess"));
+    assert_eq!(backend.open_project(created.project.root.clone()).unwrap(), created.project);
+
+    // The defaults of the target, when nothing is chosen.
+    let dos = backend.create_project(&parent, "HolaDos", &ProjectChoices::default()).unwrap().project;
+    assert_eq!((dos.target_profile.as_str(), dos.toolchain.as_str()), ("dos-exe-16", "borland-tasm"));
+    assert_eq!(dos.cpu, "8086");
+    let properties = backend.get_project_properties(&dos.root).unwrap().properties;
+    assert_eq!((properties.debugger.as_str(), properties.run_environment.as_str()), ("emu8086", "dosbox"));
+
+    let code = |name: &str, parent: &str| backend.create_project(parent, name, &choices).unwrap_err().code;
+    assert_eq!(code("Hola64", &parent), "project.already.exists");
+    assert_eq!(code("mi proyecto", &parent), "project.name.invalid");
+    assert_eq!(code("Otro", &wire::path(&sandbox.0.join("nowhere"))), "project.parent.invalid");
+    let unknown = ProjectChoices { target_profile: Some("amiga-68k".into()), ..ProjectChoices::default() };
+    assert_eq!(backend.create_project(&parent, "Otro", &unknown).unwrap_err().code, "target.profile.unsupported");
+    assert!(!sandbox.0.join("Otro").exists());
+}
+
+#[test]
+fn a_folder_is_surveyed_without_writing_into_it() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+    let folder = sandbox.student_folder();
+    let before = snapshot(&folder);
+
+    let survey = backend.survey_folder(&wire::path(&folder)).unwrap();
+
+    assert_eq!(snapshot(&folder), before);
+    assert_eq!((survey.has_description, survey.has_gitignore, survey.name.as_str()), (false, true, "mis_tareas"));
+    assert_eq!(survey.sources, ["TAREA1.ASM", "lib/io.asm", "util.asm"]);
+    assert_eq!(survey.main_file.as_deref(), Some("TAREA1.ASM"));
+    assert_eq!(survey.target_profile.as_deref(), Some("dos-exe-16"));
+    assert_eq!(survey.toolchain.as_deref(), Some("borland-tasm"));
+
+    // A project is surveyed too: Project Properties lists its sources.
+    let project = backend.survey_folder(&sandbox.project()).unwrap();
+    assert_eq!((project.has_description, project.has_gitignore), (true, false));
+    assert_eq!(project.sources, ["src/main.asm"]);
+    assert_eq!(project.main_file.as_deref(), Some("src/main.asm"));
+    let missing = backend.survey_folder(&wire::path(&sandbox.0.join("nowhere"))).unwrap_err();
+    assert_eq!(missing.code, "project.folder.invalid");
+}
+
+#[test]
+fn setting_up_a_folder_leaves_every_file_it_had_untouched() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+    let folder = sandbox.student_folder();
+    let root = wire::path(&folder);
+    let before = snapshot(&folder);
+    let choices = ProjectChoices { toolchain: Some("microsoft-masm".into()), ..ProjectChoices::default() };
+
+    // Without the description nothing makes the folder a project, and here nothing else is left to write.
+    let plain = FolderSetup { gitignore: true, entry: Some("TAREA1.ASM".into()), ..FolderSetup::default() };
+    assert_eq!(backend.set_up_folder(&root, None, &plain, &choices).unwrap(), None);
+    assert_eq!(snapshot(&folder), before);
+
+    let setup = FolderSetup { description: true, gitignore: true, starter: true, entry: Some("TAREA1.ASM".into()) };
+    let project = backend.set_up_folder(&root, None, &setup, &choices).unwrap().expect("the description was asked for");
+
+    let mut after = snapshot(&folder);
+    assert!(after.remove("idearm.toml").is_some());
+    assert_eq!(after, before, "every file is where it was, byte for byte, and only the description is new");
+    assert_eq!((project.name.as_str(), project.entry.as_str()), ("mis_tareas", "TAREA1.ASM"));
+    assert_eq!((project.toolchain.as_str(), project.root.as_str()), ("microsoft-masm", root.as_str()));
+    assert_eq!(backend.open_project(root.clone()).unwrap(), project);
+    let described = fs::read_to_string(folder.join("idearm.toml")).unwrap();
+    assert!(described.contains("modules = [\"lib/io.asm\", \"util.asm\"]"), "{described}");
+
+    assert_eq!(backend.set_up_folder(&root, None, &setup, &choices).unwrap_err().code, "project.already.exists");
+}
+
+#[test]
+fn an_empty_folder_is_set_up_with_a_starter_and_a_main_file_must_exist() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+    let folder = sandbox.0.join("vacia");
+    fs::create_dir_all(&folder).unwrap();
+    let root = wire::path(&folder);
+
+    let gone = FolderSetup { description: true, entry: Some("gone.asm".into()), ..FolderSetup::default() };
+    let refused = backend.set_up_folder(&root, None, &gone, &ProjectChoices::default()).unwrap_err();
+    assert_eq!((refused.code.as_str(), refused.arguments), ("project.entry.missing", vec!["gone.asm".to_string()]));
+    assert_eq!(snapshot(&folder), BTreeMap::new());
+
+    let everything = FolderSetup { description: true, gitignore: true, starter: true, entry: None };
+    let set_up = backend.set_up_folder(&root, Some("Primero"), &everything, &ProjectChoices::default());
+    let project = set_up.unwrap().expect("the description was asked for");
+    assert_eq!((project.name.as_str(), project.entry.as_str()), ("Primero", "src/main.asm"));
+    let files: Vec<String> = snapshot(&folder).into_keys().collect();
+    assert_eq!(files, [".gitignore", "idearm.toml", "src/main.asm"]);
+}
+
+#[test]
+fn the_properties_of_a_project_are_read_checked_and_saved() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+    let root = sandbox.project();
+    let description = sandbox.0.join("project/idearm.toml");
+    fs::create_dir_all(sandbox.0.join("project/inc")).unwrap();
+    fs::write(sandbox.0.join("project/src/other.asm"), "; another\n").unwrap();
+
+    let loaded = backend.get_project_properties(&root).unwrap();
+    let opened = backend.open_project(root.clone()).unwrap();
+    assert!(!loaded.recovered);
+    let read = loaded.properties;
+    assert_eq!((&read.target_profile, &read.cpu), (&opened.target_profile, &opened.cpu));
+    assert_eq!((read.toolchain.as_str(), read.entry.as_str()), (opened.toolchain.as_str(), opened.entry.as_str()));
+
+    // Each check names its field, and a refused change writes nothing.
+    let before = fs::read(&description).unwrap();
+    let refused = |change: fn(&mut ProjectProperties)| {
+        let mut changed = read.clone();
+        change(&mut changed);
+        let failure = backend.save_project_properties(&root, &changed).unwrap_err();
+        assert_eq!(fs::read(&description).unwrap(), before, "{}", failure.code);
+        (failure.code, failure.arguments)
+    };
+    let one = |argument: &str| vec![argument.to_string()];
+    let unknown = refused(|p| p.target_profile = "amiga-68k".into());
+    assert_eq!(unknown, ("properties.profile.unknown".into(), one("amiga-68k")));
+    assert_eq!(refused(|p| p.toolchain = "gas".into()), ("properties.toolchain.unknown".into(), one("gas")));
+    assert_eq!(refused(|p| p.toolchain = "nasm".into()).0, "properties.toolchain.unsupported");
+    assert_eq!(refused(|p| p.entry = "src/gone.asm".into()), ("properties.entry.missing".into(), one("src/gone.asm")));
+    assert_eq!(refused(|p| p.entry = "../x.asm".into()).0, "properties.entry.invalid");
+    assert_eq!(refused(|p| p.include = vec!["gone".into()]), ("properties.include.missing".into(), one("gone")));
+
+    let changed = ProjectProperties {
+        cpu: "80286".into(),
+        toolchain: "microsoft-masm".into(),
+        debugger: "external".into(),
+        entry: "src/other.asm".into(),
+        include: vec!["inc".into()],
+        ..read.clone()
+    };
+    let saved = backend.save_project_properties(&root, &changed).unwrap();
+
+    assert_eq!((saved.cpu.as_str(), saved.toolchain.as_str()), ("80286", "microsoft-masm"));
+    assert_eq!(saved.entry, "src/other.asm");
+    assert_eq!((saved.name.as_str(), saved.root.as_str()), (opened.name.as_str(), root.as_str()));
+    // Another session reads what this one wrote.
+    let later = sandbox.backend_without_tools();
+    assert_eq!(later.open_project(root.clone()).unwrap(), saved);
+    let reread = later.get_project_properties(&root).unwrap();
+    assert_eq!(reread, LoadedProjectProperties { properties: changed, recovered: false });
+}
+
+#[test]
+fn a_description_broken_by_hand_names_its_line_and_is_written_again_from_the_properties_last_read() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+    let root = sandbox.project();
+    let description = sandbox.0.join("project/idearm.toml");
+    let opened = backend.open_project(root.clone()).unwrap();
+    let read = backend.get_project_properties(&root).unwrap().properties;
+
+    // The second line stops being TOML.
+    let text = fs::read_to_string(&description).unwrap();
+    let mut lines: Vec<&str> = text.lines().collect();
+    lines.insert(1, "cpu = = oops");
+    fs::write(&description, lines.join("\n")).unwrap();
+
+    let broken = backend.open_project(root.clone()).unwrap_err();
+    assert_eq!(broken.code, "project.toml.invalid");
+    assert_eq!(broken.arguments[1..], [wire::path(&Path::new(&root).join("idearm.toml")), "2".to_string()]);
+    assert!(broken.message.contains("line 2"), "{}", broken.message);
+    // A session that never read the project has nothing to offer but the file.
+    let fresh = sandbox.backend_without_tools();
+    assert_eq!(fresh.get_project_properties(&root).unwrap_err(), broken);
+    assert_eq!(fresh.save_project_properties(&root, &read).unwrap_err(), broken);
+
+    let recovered = backend.get_project_properties(&root).unwrap();
+    assert_eq!(recovered, LoadedProjectProperties { properties: read.clone(), recovered: true });
+    // A check still refuses, and leaves the broken file as it is.
+    let wrong = ProjectProperties { entry: "src/gone.asm".into(), ..read.clone() };
+    assert_eq!(backend.save_project_properties(&root, &wrong).unwrap_err().code, "properties.entry.missing");
+    assert!(fs::read_to_string(&description).unwrap().contains("= oops"));
+
+    let changed = ProjectProperties { cpu: "80186".into(), ..read };
+    let saved = backend.save_project_properties(&root, &changed).unwrap();
+
+    assert_eq!(saved, idearm_contract::ProjectSummary { cpu: "80186".into(), ..opened });
+    assert_eq!(fresh.open_project(root.clone()).unwrap(), saved);
+    let reread = fresh.get_project_properties(&root).unwrap();
+    assert_eq!(reread, LoadedProjectProperties { properties: changed, recovered: false });
 }
 
 #[test]

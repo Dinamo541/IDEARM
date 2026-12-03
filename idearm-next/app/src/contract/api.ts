@@ -10,6 +10,7 @@ import type { Breakpoint } from "./generated/Breakpoint";
 import type { BuildEvent } from "./generated/BuildEvent";
 import type { CallFrame } from "./generated/CallFrame";
 import type { CompletionItem } from "./generated/CompletionItem";
+import type { CreatedProject } from "./generated/CreatedProject";
 import type { DebugCapability } from "./generated/DebugCapability";
 import type { DebugEvent } from "./generated/DebugEvent";
 import type { Deletion } from "./generated/Deletion";
@@ -19,17 +20,23 @@ import type { DocumentRef } from "./generated/DocumentRef";
 import type { EntryKind } from "./generated/EntryKind";
 import type { FileContent } from "./generated/FileContent";
 import type { FileEntry } from "./generated/FileEntry";
+import type { FolderSetup } from "./generated/FolderSetup";
+import type { FolderSurvey } from "./generated/FolderSurvey";
 import type { HoverInfo } from "./generated/HoverInfo";
 import type { KnowledgeCatalog } from "./generated/KnowledgeCatalog";
 import type { KnowledgeEntry } from "./generated/KnowledgeEntry";
 import type { KnowledgeFilter } from "./generated/KnowledgeFilter";
 import type { KnowledgeSearchResult } from "./generated/KnowledgeSearchResult";
+import type { LoadedProjectProperties } from "./generated/LoadedProjectProperties";
 import type { Location } from "./generated/Location";
 import type { MemoryAddress } from "./generated/MemoryAddress";
 import type { MemoryAddressing } from "./generated/MemoryAddressing";
 import type { MemoryView } from "./generated/MemoryView";
 import type { NameCheck } from "./generated/NameCheck";
 import type { OutlineItem } from "./generated/OutlineItem";
+import type { ProjectChoices } from "./generated/ProjectChoices";
+import type { ProjectOptions } from "./generated/ProjectOptions";
+import type { ProjectProperties } from "./generated/ProjectProperties";
 import type { ProjectSummary } from "./generated/ProjectSummary";
 import type { RecentItem } from "./generated/RecentItem";
 import type { RecentKind } from "./generated/RecentKind";
@@ -77,14 +84,35 @@ const tauriApi = {
     invoke<void>("set_maximize_button_bounds", { x, y, width, height }),
 
   // Project and files
+  /** Rejects with `project.toml.invalid` for a description that cannot be read: what is wrong, the file, the line. */
   openProject: (root: string) => invoke<ProjectSummary>("open_project", { root }),
+
+  // Creating, setting up and changing a project (ADR-023).
+  /** What the three dialogs offer on this machine. */
+  projectOptions: () => invoke<ProjectOptions>("project_options"),
+  /** Creates the project in a new folder named after it, inside `parent`. */
+  createProject: (parent: string, name: string, choices: ProjectChoices) =>
+    invoke<CreatedProject>("create_project", { parent, name, choices }),
+  /** What a folder holds; it writes nothing, and answers for a project too. */
+  surveyFolder: (folder: string) => invoke<FolderSurvey>("survey_folder", { folder }),
+  /** Writes what `setup` asks for. The project comes back when `idearm.toml` was written, null otherwise. */
+  setUpFolder: (folder: string, name: string | null, setup: FolderSetup, choices: ProjectChoices) =>
+    invoke<ProjectSummary | null>("set_up_folder", { folder, name, setup, choices }),
+  /** `recovered` says the file cannot be read and these are the values last read in this session. */
+  getProjectProperties: (projectRoot: string) =>
+    invoke<LoadedProjectProperties>("get_project_properties", { projectRoot }),
+  /** Checks, then writes; a failed check names its field in the code and nothing is written. */
+  saveProjectProperties: (projectRoot: string, properties: ProjectProperties) =>
+    invoke<ProjectSummary>("save_project_properties", { projectRoot, properties }),
+
   listDirectory: (projectRoot: string, path: string) =>
     invoke<FileEntry[]>("list_directory", { projectRoot, path }),
   readFile: (projectRoot: Root, path: string) => invoke<FileContent>("read_file", { projectRoot, path }),
   writeFile: (projectRoot: Root, path: string, text: string, encoding: string) =>
     invoke<void>("write_file", { projectRoot, path, text, encoding }),
 
-  // Explorer: the entries of the open project. Paths are relative to it, and `""` is its folder.
+  // Explorer: the entries of the open project, or of a plain folder. Paths are relative to it, and `""` is
+  // its folder.
   /** Checks a name while it is typed: null when it is fine. `renamed` is the entry being renamed, null when creating. */
   checkEntryName: (projectRoot: string, parent: string, name: string, kind: EntryKind, renamed: string | null) =>
     invoke<NameCheck | null>("check_entry_name", { projectRoot, parent, name, kind, renamed }),

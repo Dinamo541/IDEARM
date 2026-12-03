@@ -10,14 +10,17 @@ mod editor;
 mod knowledge;
 mod project;
 mod run_file;
+mod setup;
 mod tasks;
 mod terminal;
 mod tools;
 pub mod wire;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use idearm_domain::model::Project;
 use idearm_domain::port::FileWatch;
 use idearm_language::index::ProjectSymbolIndex;
 
@@ -30,6 +33,9 @@ pub struct Backend {
     terminals: terminal::Terminals,
     /// The symbols of each project a document was asked about, by project root.
     symbols: Mutex<HashMap<String, Arc<Mutex<ProjectSymbolIndex>>>>,
+    /// The description of each project as it was last read or written in this session, by project root:
+    /// what Project Properties falls back on when `idearm.toml` cannot be read any more (ADR-023).
+    descriptions: Mutex<HashMap<PathBuf, Project>>,
     /// The mirrors of the implicit projects used in this session, to tell their paths from the user's folders.
     mirrors: run_file::Mirrors,
     /// Follows the changes on disk of the open project; dropping it stops.
@@ -43,6 +49,7 @@ impl Backend {
             tasks: tasks::Tasks::default(),
             terminals: terminal::Terminals::default(),
             symbols: Mutex::default(),
+            descriptions: Mutex::default(),
             mirrors: run_file::Mirrors::default(),
             watch: Mutex::default(),
         }

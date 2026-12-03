@@ -271,7 +271,7 @@ function useMaximizeButton(shown: boolean) {
 /** Left to right: logo, menus, the Command Center in the middle, the layout toggles and the window buttons. */
 export function TitleBar() {
   const layout = useWorkbench((state) => state.layout);
-  const project = useWorkbench((state) => state.project);
+  const workspace = useWorkbench((state) => state.project ?? state.folder);
   const appName = useWorkbench((state) => state.appInfo?.name ?? "IDEARM");
   const compact = useMediaQuery(COMPACT_MENU_QUERY);
   const maximized = useWindowMaximized();
@@ -289,7 +289,7 @@ export function TitleBar() {
         <img className="brand-mark" src={mark16} srcSet={`${mark16} 1x, ${mark24} 1.5x, ${mark16} 2x`} alt={appName} />
         <MenuBar compact={compact} onOpenChange={setMenuOpen} />
       </div>
-      <CommandCenter label={project?.name ?? appName} />
+      <CommandCenter label={workspace?.name ?? appName} />
       <div className="title-right" {...drag}>
         {!compact && (
           <div className="title-layout">

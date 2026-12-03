@@ -78,7 +78,7 @@ export async function resolveRunTarget(path: string, questions: TargetQuestions)
 }
 
 /** The text under `prefix.id`, or the id itself when the bundles do not name it. */
-function named(locale: Locale, prefix: string, id: string, ...args: string[]): string {
+export function named(locale: Locale, prefix: string, id: string, ...args: string[]): string {
   const key = `${prefix}.${id}`;
   return key in en ? translate(locale, key as MessageKey, ...args) : id;
 }

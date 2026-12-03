@@ -7,10 +7,45 @@
 pub const APP_INFO: &str = "app_info";
 
 // Project and files
+/// Reads the project of the folder `root`. A description that cannot be read fails with
+/// `project.toml.invalid`, whose arguments are what is wrong (the parser's words, or the name of the
+/// field), the absolute path of `idearm.toml`, and the 1-based line it is on, empty when not known.
 pub const OPEN_PROJECT: &str = "open_project";
 pub const LIST_DIRECTORY: &str = "list_directory";
 pub const READ_FILE: &str = "read_file";
 pub const WRITE_FILE: &str = "write_file";
+
+// Creating, setting up and changing a project (ADR-023). Folders are absolute paths.
+/// What the project dialogs offer on this machine, as a [`crate::ProjectOptions`]; takes no argument and
+/// writes nothing.
+pub const PROJECT_OPTIONS: &str = "project_options";
+/// Creates a project in a new folder `name` inside the folder `parent`, with the [`crate::ProjectChoices`]
+/// `choices`: its description, a starter source and `.gitignore`. Returns a [`crate::CreatedProject`].
+/// Fails with `project.name.invalid`, `project.parent.invalid`, `project.already.exists`,
+/// `target.profile.unsupported`, `project.create.io_error` or `project.save.failed`.
+pub const CREATE_PROJECT: &str = "create_project";
+/// Reads what `folder` holds and returns a [`crate::FolderSurvey`]; writes nothing. It answers for a
+/// folder that is a project too, whose sources Project Properties lists. Fails with
+/// `project.folder.invalid` or `project.folder.scan_failed`.
+pub const SURVEY_FOLDER: &str = "survey_folder";
+/// Writes into `folder` what the [`crate::FolderSetup`] `setup` asks for, with the
+/// [`crate::ProjectChoices`] `choices`; `name` is the project name, the folder's own when absent. Nothing
+/// that exists is replaced or moved. Returns the [`crate::ProjectSummary`] when `idearm.toml` was
+/// written, nothing otherwise. Fails as [`CREATE_PROJECT`] does, and with `project.entry.missing` or
+/// `project.folder.scan_failed`.
+pub const SET_UP_FOLDER: &str = "set_up_folder";
+/// Returns the [`crate::LoadedProjectProperties`] of the project at `projectRoot`. When its
+/// `idearm.toml` cannot be read, they are the ones last read in this session, marked as recovered;
+/// without any, it fails as [`OPEN_PROJECT`] does.
+pub const GET_PROJECT_PROPERTIES: &str = "get_project_properties";
+/// Checks the [`crate::ProjectProperties`] `properties` that changed and writes them to the
+/// `idearm.toml` of `projectRoot`; a description that could not be read is written again from the one
+/// last read in this session. Returns the new [`crate::ProjectSummary`]. A check that fails writes
+/// nothing and names its field: `properties.profile.unknown`, `properties.toolchain.unknown`,
+/// `properties.toolchain.unsupported`, `properties.entry.invalid`, `properties.entry.missing`,
+/// `properties.entry.dos-name`, `properties.include.invalid`, `properties.include.missing` or
+/// `properties.include.dos-name`.
+pub const SAVE_PROJECT_PROPERTIES: &str = "save_project_properties";
 
 // Explorer: creating, renaming and deleting the entries of the open project. Paths are relative to it.
 /// Checks a name while it is typed; returns a [`crate::NameCheck`], or nothing when the name is fine.

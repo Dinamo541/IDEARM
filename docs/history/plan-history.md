@@ -9,6 +9,28 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 5 second look, phase 6 parity checklist — 2026-12-01 (Claude)
+
+- The owner's second look passed C16 and C17 (DOSBox shows "Hello from IDEARM!" at the top, waits for a
+  key and keeps its status console, in Run and Debug, for a file and a project), W16, W17 (the hexagon,
+  in the taskbar too), B12 in the production build, and S4 (the cards stay, rounded 4 px). The "Hello
+  missing" item is closed as resolved.
+- Phase 5 stays open for: W10 (`Ctrl+Shift+Z`), T4, T5, T6 and the C11 and C14 tooltips, which the owner
+  has not looked at again; ADR-018, ADR-020 and ADR-021, still Proposed until the owner's explicit yes;
+  and the push with its draft pull request, after the owner's `gh auth login`.
+- Found: `pnpm tauri build` compiles the `.exe`, but the MSI bundle rejects the version `3.0.0-alpha.0`.
+  Recorded in phase 7, where the owner chooses the version or NSIS.
+- Phase 6 started: six read-only subagents (shell, editor, projects and build, debugger, Academic Center,
+  CLI) built `docs/dev/parity-checklist.md`. The Java application was not touched. The agents read code and
+  ran nothing; a few of their claims were spot-checked against the Tauri command list.
+- Main finding: the language, the toolchains, the emulator, the corpus and the CLI are at parity. The gaps
+  are ways in from the app: many use cases are ported and tested but have no Tauri command or screen (tool
+  doctor, new project, explorer file operations, properties, package, watches, "Open example"). Also
+  missing: the question about unsaved files when the window closes, and session restore.
+- The four known limits of the Java product are the same in Rust today.
+- Checks: `cargo test --workspace -q` 1184 passed, 0 failed, 18 ignored; `pnpm test` 214 passed; link check 261 links, 0
+  missing.
+
 ### Roadmap phase 5, fixes after the hand check — 2026-11-30 (Claude)
 
 - The hand check and its PLAN.md entry are committed as they were (`ddce475`). Its failures are the fix
