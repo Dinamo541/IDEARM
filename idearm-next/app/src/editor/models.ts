@@ -4,11 +4,10 @@ import * as monaco from "monaco-editor/editor/editor.api";
 
 import type { DocumentRef } from "../contract/generated/DocumentRef";
 import { documentKey, documentRef, type DocumentId } from "../state/documents";
-import { ASM_EXTENSIONS, ASM_LANGUAGE_ID } from "./asmLanguage";
+import { ASM_LANGUAGE_ID, isAssemblyPath } from "./asmLanguage";
 
 export function languageForPath(path: string): string {
-  const lower = path.toLowerCase();
-  return ASM_EXTENSIONS.some((extension) => lower.endsWith(extension)) ? ASM_LANGUAGE_ID : "plaintext";
+  return isAssemblyPath(path) ? ASM_LANGUAGE_ID : "plaintext";
 }
 
 const documents = new Map<string, DocumentId>();

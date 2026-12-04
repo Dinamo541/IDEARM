@@ -7,6 +7,11 @@ export const ASM_LANGUAGE_ID = "asm";
 /** File extensions the editor opens as Assembly. */
 export const ASM_EXTENSIONS = [".asm", ".inc", ".mac", ".s"];
 
+export const isAssemblyPath = (path: string) => {
+  const lower = path.toLowerCase();
+  return ASM_EXTENSIONS.some((extension) => lower.endsWith(extension));
+};
+
 export const INSTRUCTIONS = [
   // Data transfer
   "mov", "movsx", "movzx", "movsxd", "xchg", "lea", "lds", "les", "lfs", "lgs", "lss", "push", "pop", "pusha",

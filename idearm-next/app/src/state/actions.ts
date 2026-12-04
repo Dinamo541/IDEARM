@@ -14,6 +14,7 @@ import type { ProjectSummary } from "../contract/generated/ProjectSummary";
 import type { RecentItem } from "../contract/generated/RecentItem";
 import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { CodeEditorHandle } from "../editor/CodeEditor";
+import { isAssemblyPath } from "../editor/asmLanguage";
 import { disposeModel, documentText, renameModel } from "../editor/models";
 import { THEMES } from "../editor/themes";
 import { isMessageKey, translate, translateCode, type MessageKey } from "../i18n";
@@ -487,12 +488,16 @@ let analysisRun = 0;
 
 /**
  * Asks the backend for the diagnostics and the outline of a document once typing pauses. A reply that
- * arrives after a newer request is dropped, and a command that rejects leaves the view empty.
+ * arrives after a newer request is dropped, and a command that rejects leaves the view empty. Only Assembly
+ * files are analyzed: a `.gitignore` or a text file is not Assembly and gets no diagnostics.
  */
 export function analyzeSoon(document: OpenDocument | null) {
   window.clearTimeout(analysisTimer);
   const run = ++analysisRun;
   if (!document) return set({ outline: [] });
+  if (!isAssemblyPath(document.path)) {
+    return set((state) => ({ outline: [], lintDiagnostics: { ...state.lintDiagnostics, [document.key]: [] } }));
+  }
   analysisTimer = window.setTimeout(async () => {
     const text = documentText(document);
     if (text === null) return;
