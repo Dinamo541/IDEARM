@@ -55,6 +55,7 @@ const document = (name: string, changes: Partial<OpenDocument> = {}): OpenDocume
   path: `src/${name}`,
   name,
   encoding: "utf-8",
+  lineEnding: "LF",
   untitled: false,
   savedText: "",
   dirty: false,

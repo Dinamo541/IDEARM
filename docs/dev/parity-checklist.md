@@ -108,7 +108,7 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | File, Open File, Open Project, Open Recent (`Ctrl+R`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
 | File, Import Project | `WorkbenchMenuBar` | Missing | none | The CLI has `import`. |
 | File, Save, Save As, Save All (`Ctrl+K S`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | The key is tested, the save itself in section 4. |
-| File, Reopen with Encoding and Save with Encoding; the status bar's encoding badge opens the same menu | `WorkbenchMenuBar`, `StatusBarView` | Missing | none | Rust shows the encoding as text only. |
+| File, Reopen with Encoding and Save with Encoding; the status bar's encoding badge opens the same menu | `WorkbenchMenuBar`, `StatusBarView` | Different | `app/src-tauri/tests/backend.rs::a_file_tells_its_line_ending_and_is_reopened_and_checked_in_a_chosen_encoding`; `analysis.test.ts` "keeps the encoding of a document only when saving in it worked" | Since 2026-12-04 (P12): two File commands and the badge open one dialog with both actions, not a submenu. Reopening is refused while the document has unsaved changes. Hand check W21 and W22. |
 | File, Exit; closing the window asks about unsaved files | `WorkbenchMenuBar` | Done | `app/src/workbench/workbench.test.tsx` "lets the window close only when no document has unsaved changes" | P4, 2026-12-03: File, Exit, the close button and `Alt+F4` all ask (Save All, Don't Save, Cancel). Hand check E1 to E4. |
 | Close editor (`Ctrl+W`, `Ctrl+F4`) with Save, Don't Save, Cancel | `EditorAreaView` | Done | `shortcuts.test.ts` "reach their commands" | The prompt has no test. |
 | View, Command Palette (`Ctrl+Shift+P`, `F1`) | `CommandPaletteDialog` | Done | `app/src/commands/registry.test.ts` "matches every word, in any order and case" | |
@@ -165,7 +165,7 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | Breadcrumbs | `EditorAreaView` | Done | `workbench.test.tsx` "read folder, file, segment, procedure" | Rust adds the segment and the procedure. |
 | The encoding (UTF-8 or Windows-1252) is detected and kept on save | `EditorDocumentViewModel` | Done | `crates/idearm-domain/src/files/text_decoding.rs::an_ansi_file_with_accents_opens_as_windows_1252` | |
 | The line endings are kept on save | `EditorDocumentViewModel` | Done | `crates/idearm-application/src/documents.rs::saving_keeps_the_line_separator_and_changes_the_encoding` | |
-| The status bar shows the encoding and the line ending (`UTF-8 · LF`) | `StatusBarView` | Partial | none | The encoding only. |
+| The status bar shows the encoding and the line ending (`UTF-8 · LF`) | `StatusBarView` | Done | the same backend test (the line ending the file tells); `state.test.ts` "takes the text, the encoding and the line ending of a file reopened in another encoding" | Since 2026-12-04 (P12). Hand check W21. |
 | Undo, redo, clipboard, move, duplicate and delete line, indent, comment with `;`, go to line | `EditorCommand`, `LineEditing` | Done | hand check W10 (open for `Ctrl+Shift+Z`) | Monaco's own commands; none has an automated test. `Ctrl+Shift+Z` is taken by `CodeEditor.tsx` since 2026-12-03. |
 | Find and replace | `EditorActions` | Done | none | Monaco's widget also has regular expressions, whole word and case. |
 | Word wrap (`Alt+Z`) | `EditorCommand.WRAP` | Done | `shortcuts.test.ts` "reach their commands" | |
@@ -177,7 +177,7 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | Syntax highlighting for TASM, MASM and NASM | `AssemblySyntaxHighlighter` | Different | `app/src/editor/asmLanguage.test.ts` "cover the three dialects" | One grammar for the three dialects, with word lists written by hand. Java takes the words from the instruction catalog (ADR-011), so the colour and the linter cannot disagree there. |
 | Live lint while typing | `LiveLintCoordinator` (400 ms) | Done | `crates/idearm-application/src/editor/lint_source.rs::reports_a_mistyped_mnemonic_on_every_target` | 300 ms in Rust. |
 | The 13 lint codes: `lint.unknown-instruction` and `-suggestion`, `lint.missing-exit`, `lint.undefined-target`, `lint.addressing.invalid`, `lint.cpu-baseline` and its five variants, `lint.long-mode-invalid`, `lint.dos-non-ascii-string` | the rules of `idearm-language` | Done | `linter.rs::reports_a_mistyped_mnemonic_and_suggests_the_real_one`, `::warns_on_missing_program_termination`, `::warns_on_undefined_jump_target`, `::rejects_two_bases_with_explicit_reason`, `::warns_on_cpu_baseline_violations`, `::long_mode_detects_invalid_instructions`, `::warns_on_non_ascii_in_a_string_literal_data_definition` | The same 13 codes on both sides. |
-| The linter knows the file's encoding | `LintSource` | Different | none | `app/src-tauri/src/backend/editor.rs` always passes UTF-8, so `lint.dos-non-ascii-string` does not see a Windows-1252 file as such. What Java passes was not confirmed. |
+| The linter knows the file's encoding | `LintSource` | Done | the same backend test; `analysis.test.ts` "tells the linter the encoding the file is saved in" | Since 2026-12-04 (P12) the editor passes the document's encoding, so `lint.dos-non-ascii-string` is silent for a file saved as CP437. What Java passes was not confirmed. |
 | Squiggles by severity, the whole line when the tool gives no column | `DiagnosticMarks` | Done | `asmLanguage.test.ts` "covers the whole line when the tool gives no column" | |
 | Problems panel: build and lint problems | `DiagnosticItemViewModel` | Partial | none | The panel has no test. A row opens on one click, not two; the tooltip with the original English text was not found. |
 | Outline: segments, procedures, labels, nested | `DocumentOutlineView` | Done | `crates/idearm-application/src/editor/outline.rs::nests_the_labels_of_a_procedure_inside_it` | In the Explorer; `Ctrl+Shift+O` also works. |
@@ -331,7 +331,7 @@ Work the student would lose today:
   result (recommended: keep as it is).
 - **P12. Encoding: Reopen with Encoding, Save with Encoding, and the line ending in the status bar.**
   Recommended: port, since course files in Windows-1252 are common; also pass the file's encoding to the
-  linter.
+  linter. Ported on 2026-12-04; waiting for the owner's hand check W21 and W22.
 - **P13. Smaller items.** Open Recent's filter and remove-one (port); lint of the whole project after a
   build (port); `Esc` leaves full screen (port, already in the roadmap); the symbol index follows saved and
   external changes (port, already in the roadmap); the minimap's debug marks (drop). `Esc` was ported on

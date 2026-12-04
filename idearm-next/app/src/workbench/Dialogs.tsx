@@ -5,7 +5,8 @@ import logo from "../assets/logo/idearm-full.svg";
 import { api } from "../contract/api";
 import { useT, type MessageKey } from "../i18n";
 import * as actions from "../state/actions";
-import { useWorkbench, type Dialog } from "../state/store";
+import { ENCODINGS, sameEncoding } from "../state/documents";
+import { activeDocument, useWorkbench, type Dialog } from "../state/store";
 import { BrokenDescription, FolderSetup, NewProject, ProjectPropertiesDialog } from "./ProjectDialogs";
 
 export const close = () => useWorkbench.setState({ dialog: null });
@@ -111,6 +112,51 @@ function OpenRecent() {
         </button>
         <button className="button accent" onClick={close}>
           {t("dialog.close")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Reopen with Encoding and Save with Encoding in one dialog: the two tabs choose what a click on an encoding
+ * does. Reopening reads the file again, so it is not offered while the document has unsaved changes or no file.
+ */
+function Encodings({ mode: initial }: { mode: "reopen" | "save" }) {
+  const t = useT();
+  const document = useWorkbench(activeDocument);
+  const [mode, setMode] = useState(initial);
+  if (!document) return null;
+  const blocked = mode === "reopen" ? (document.untitled ? "encoding.reopen.noFile" : document.dirty ? "encoding.reopen.unsaved" : null) : null;
+  const choose = (encoding: string) => {
+    close();
+    void (mode === "reopen" ? actions.reopenWithEncoding(encoding) : actions.saveWithEncoding(encoding));
+  };
+  return (
+    <Modal title={t("encoding.title", document.name)}>
+      <div className="segmented" role="tablist">
+        {(["reopen", "save"] as const).map((each) => (
+          <button key={each} role="tab" aria-selected={mode === each} className={mode === each ? "active" : ""} onClick={() => setMode(each)}>
+            {t(each === "reopen" ? "menu.file.reopenWithEncoding" : "menu.file.saveWithEncoding")}
+          </button>
+        ))}
+      </div>
+      <p className="hint">{t(blocked ?? (mode === "reopen" ? "encoding.reopen.help" : "encoding.save.help"))}</p>
+      <ul className="result-list">
+        {ENCODINGS.map((encoding) => (
+          <li key={encoding}>
+            <button className="result-row" disabled={blocked !== null} onClick={() => choose(encoding)}>
+              <span className="result-title">
+                <span>{encoding}</span>
+                {sameEncoding(encoding, document.encoding) && <span className="badge">{t("encoding.current")}</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="dialog-actions">
+        <button className="button" onClick={close}>
+          {t("explorer.cancel")}
         </button>
       </div>
     </Modal>
@@ -337,6 +383,8 @@ export function DialogHost({ dialog }: { dialog: Dialog }) {
       );
     case "confirmClose":
       return <ConfirmClose documentKey={dialog.documentKey} />;
+    case "encoding":
+      return <Encodings mode={dialog.mode} />;
     case "confirmQuit":
       return <ConfirmQuit {...dialog} />;
     case "confirmDelete":

@@ -107,7 +107,9 @@ const tauriApi = {
 
   listDirectory: (projectRoot: string, path: string) =>
     invoke<FileEntry[]>("list_directory", { projectRoot, path }),
-  readFile: (projectRoot: Root, path: string) => invoke<FileContent>("read_file", { projectRoot, path }),
+  /** With an `encoding` the file is read in it; without one the backend tells the encoding from the bytes. */
+  readFile: (projectRoot: Root, path: string, encoding?: string) =>
+    invoke<FileContent>("read_file", { projectRoot, path, encoding: encoding ?? null }),
   writeFile: (projectRoot: Root, path: string, text: string, encoding: string) =>
     invoke<void>("write_file", { projectRoot, path, text, encoding }),
 
@@ -130,7 +132,8 @@ const tauriApi = {
   watchProject: (projectRoot: string | null) => invoke<void>("watch_project", { projectRoot }),
 
   // Editor queries. `locale` is the language of the texts that come back, such as `en` or `es`.
-  lintDocument: (document: DocumentRef) => invoke<Diagnostic[]>("lint_document", { document }),
+  /** `encoding` is the one the document's file is saved in. */
+  lintDocument: (document: DocumentRef, encoding: string) => invoke<Diagnostic[]>("lint_document", { document, encoding }),
   complete: (document: DocumentRef, position: TextPosition, locale: string) =>
     invoke<CompletionItem[]>("complete", { document, position, locale }),
   hover: (document: DocumentRef, position: TextPosition, locale: string) =>

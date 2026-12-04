@@ -2,6 +2,10 @@
 
 export type FileContent = { path: string, text: string, 
 /**
- * Encoding the text was decoded from, such as `utf-8` or `cp437`.
+ * Encoding the text was decoded from, such as `UTF-8` or `CP437`.
  */
-encoding: string, };
+encoding: string, 
+/**
+ * How the lines of the file end: `LF`, `CRLF` or `CR`. Saving keeps it.
+ */
+lineEnding: string, };

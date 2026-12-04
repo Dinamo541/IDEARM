@@ -47,9 +47,9 @@ export function StatusBar() {
       {active && (
         <>
           <span className="status-item">{t("status.caret", cursor.line, cursor.column)}</span>
-          <span className="status-item" title={t("status.encoding")}>
-            {active.encoding.toUpperCase()}
-          </span>
+          <button className="status-item" title={t("status.encoding")} onClick={() => runCommand("file.reopenWithEncoding")}>
+            {`${active.encoding.toUpperCase()} · ${active.lineEnding}`}
+          </button>
         </>
       )}
       <button className="status-item" title={t("action.switchLanguage")} onClick={() => runCommand("view.switchLanguage")}>

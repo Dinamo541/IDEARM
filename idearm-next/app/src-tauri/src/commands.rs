@@ -48,8 +48,13 @@ pub fn list_directory(backend: Shared<'_>, project_root: String, path: String) -
 }
 
 #[tauri::command(async)]
-pub fn read_file(backend: Shared<'_>, project_root: Option<String>, path: String) -> Answer<FileContent> {
-    backend.read_file(project_root.as_deref(), path)
+pub fn read_file(
+    backend: Shared<'_>,
+    project_root: Option<String>,
+    path: String,
+    encoding: Option<String>,
+) -> Answer<FileContent> {
+    backend.read_file(project_root.as_deref(), path, encoding.as_deref())
 }
 
 #[tauri::command(async)]
@@ -161,8 +166,8 @@ pub fn watch_project(app: AppHandle, backend: Shared<'_>, project_root: Option<S
 // ---------------------------------------------------------------- editor queries
 
 #[tauri::command(async)]
-pub fn lint_document(backend: Shared<'_>, document: DocumentRef) -> Vec<Diagnostic> {
-    backend.lint_document(&document)
+pub fn lint_document(backend: Shared<'_>, document: DocumentRef, encoding: Option<String>) -> Vec<Diagnostic> {
+    backend.lint_document(&document, encoding.as_deref())
 }
 
 #[tauri::command(async)]

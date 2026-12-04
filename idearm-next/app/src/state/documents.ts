@@ -14,6 +14,8 @@ export interface OpenDocument extends DocumentId {
   key: string;
   name: string;
   encoding: string;
+  /** How the lines of the file end: `LF`, `CRLF` or `CR`. Saving keeps it. */
+  lineEnding: string;
   /** A new document that has no file yet; saving it asks where. */
   untitled: boolean;
   /** The text last read from or written to disk. */
@@ -86,7 +88,7 @@ export function renameDocuments(state: DocumentsState, projectRoot: string | nul
 /** Opens a document, or activates it when it is already open. */
 export function openDocument(
   state: DocumentsState,
-  file: DocumentId & { text: string; encoding: string },
+  file: DocumentId & { text: string; encoding: string; lineEnding?: string },
 ): DocumentsState {
   const key = documentKey(file);
   if (state.documents.some((document) => document.key === key)) return { ...state, activeKey: key };
@@ -96,6 +98,8 @@ export function openDocument(
     path: file.path,
     name: fileName(file.path),
     encoding: file.encoding,
+    // A file that is new has the line ending new files are written with.
+    lineEnding: file.lineEnding ?? "LF",
     untitled: false,
     savedText: file.text,
     dirty: false,
@@ -135,6 +139,26 @@ export function documentEdited(state: DocumentsState, key: string, text: string)
 export function documentSaved(state: DocumentsState, key: string, text: string): DocumentsState {
   const current = state.documents.find((document) => document.key === key);
   return current ? replaceDocument(state, { ...current, savedText: text, dirty: false }) : state;
+}
+
+/** The encodings a file can be reopened or saved in, by the names the backend gives them (`Charset::COMMON`). */
+export const ENCODINGS = ["UTF-8", "Windows-1252", "CP437", "CP850"] as const;
+
+export function sameEncoding(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+/** The document as its file reads in another encoding: the text is the file's, so nothing is unsaved. */
+export function documentReopened(state: DocumentsState, key: string, file: { text: string; encoding: string; lineEnding: string }): DocumentsState {
+  const current = state.documents.find((document) => document.key === key);
+  if (!current) return state;
+  return replaceDocument(state, { ...current, savedText: file.text, encoding: file.encoding, lineEnding: file.lineEnding, dirty: false });
+}
+
+/** Names the encoding the document is saved in from now on. */
+export function documentEncoded(state: DocumentsState, key: string, encoding: string): DocumentsState {
+  const current = state.documents.find((document) => document.key === key);
+  return current ? replaceDocument(state, { ...current, encoding }) : state;
 }
 
 /** Activates the next (`1`) or previous (`-1`) tab, wrapping around. */

@@ -7,9 +7,6 @@ use idearm_domain::files::absolute_normalized;
 use idearm_domain::files::text_decoding::{self, Charset, DecodedText, TextFormat};
 use idearm_domain::port::DocumentFiles;
 
-const CHARSETS: [Charset; 6] =
-    [Charset::Utf8, Charset::Utf16Le, Charset::Utf16Be, Charset::Windows1252, Charset::Cp437, Charset::Cp850];
-
 /// Reads and writes documents as text.
 ///
 /// A document of a project is named by its path relative to the project folder, and the file it really is
@@ -30,6 +27,15 @@ impl<'a> ManageDocuments<'a> {
         Ok(text_decoding::decode(&self.files.read(&self.location(project_root, path)?)?))
     }
 
+    /// The text of a document read in the encoding with this name, whatever its bytes look like. An unknown
+    /// name is refused, so a file is never shown in an encoding nobody chose.
+    pub fn read_as(&self, project_root: Option<&Path>, path: &str, encoding: &str) -> Result<DecodedText, CodedError> {
+        let charset = Charset::named(encoding).ok_or_else(|| {
+            CodedError::new("file.encoding.unknown", format!("Unknown encoding: {encoding}")).with_arguments([encoding])
+        })?;
+        Ok(text_decoding::decode_as(&self.files.read(&self.location(project_root, path)?)?, charset))
+    }
+
     /// Writes the text in the encoding with this name (UTF-8 when the name is unknown), keeping the byte
     /// order mark and the line separator the file had.
     pub fn write(
@@ -40,10 +46,7 @@ impl<'a> ManageDocuments<'a> {
         encoding: &str,
     ) -> Result<(), CodedError> {
         let file = self.location(project_root, path)?;
-        let charset = CHARSETS
-            .into_iter()
-            .find(|charset| charset.display_name().eq_ignore_ascii_case(encoding.trim()))
-            .unwrap_or(Charset::Utf8);
+        let charset = Charset::named(encoding).unwrap_or(Charset::Utf8);
         // Only a file that is not there is a new one; one that cannot be read is not overwritten blindly.
         let stored = if self.files.exists(&file) {
             text_decoding::decode(&self.files.read(&file)?).format
@@ -227,6 +230,21 @@ mod tests {
         ManageDocuments::new(&files).write(Some(&root()), "main.asm", "; \u{f1}\n", "cp437").unwrap();
 
         assert_eq!(files.get(&file).unwrap(), b"; \xA4\r\n");
+    }
+
+    #[test]
+    fn a_file_is_reopened_in_the_encoding_the_user_names() {
+        let files = MemoryFiles::default();
+        // 0xA4 is U+00F1 in CP437 and U+00A4 in Windows-1252, the guess for bytes that are not UTF-8.
+        files.put(&root().join("main.asm"), b"; a\xA4o\r\n");
+        let documents = ManageDocuments::new(&files);
+
+        assert_eq!(documents.read(Some(&root()), "main.asm").unwrap().text, "; a\u{a4}o\n");
+        let reopened = documents.read_as(Some(&root()), "main.asm", "cp437").unwrap();
+        assert_eq!(reopened.text, "; a\u{f1}o\n");
+        assert_eq!(reopened.format.charset, Charset::Cp437);
+        assert_eq!(reopened.format.line_separator.name(), "CRLF");
+        assert_eq!(documents.read_as(Some(&root()), "main.asm", "klingon").unwrap_err().code, "file.encoding.unknown");
     }
 
     #[test]

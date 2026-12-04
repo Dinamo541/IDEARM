@@ -152,11 +152,26 @@ impl Backend {
     }
 
     /// `path` is relative to the project, or absolute when there is none; it never leaves the project.
-    pub fn read_file(&self, project_root: Option<&str>, path: String) -> Result<FileContent, CommandError> {
-        let decoded = ManageDocuments::new(&self.services.documents)
-            .read(project_root.map(Path::new), &path)
-            .map_err(wire::error)?;
-        Ok(FileContent { path, text: decoded.text, encoding: decoded.format.charset.display_name().into() })
+    /// With an `encoding` the file is read in it; without one the encoding is told from its bytes.
+    pub fn read_file(
+        &self,
+        project_root: Option<&str>,
+        path: String,
+        encoding: Option<&str>,
+    ) -> Result<FileContent, CommandError> {
+        let documents = ManageDocuments::new(&self.services.documents);
+        let root = project_root.map(Path::new);
+        let decoded = match encoding {
+            Some(encoding) => documents.read_as(root, &path, encoding),
+            None => documents.read(root, &path),
+        }
+        .map_err(wire::error)?;
+        Ok(FileContent {
+            path,
+            text: decoded.text,
+            encoding: decoded.format.charset.display_name().into(),
+            line_ending: decoded.format.line_separator.name().into(),
+        })
     }
 
     /// Writes the text in the given encoding, keeping the byte order mark and the line separator the file had.

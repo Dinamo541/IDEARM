@@ -53,9 +53,11 @@ impl Backend {
         answer(&DocumentQuery { text, path, project: project.as_ref(), index: &index, language })
     }
 
-    /// The text is checked as the editor holds it, so how the file is stored on disk is not known here.
-    pub fn lint_document(&self, document: &DocumentRef) -> Vec<Diagnostic> {
-        wire::diagnostics(self.query(document, "", |query| query.lint(&LintSource::default(), Charset::Utf8)))
+    /// The text is checked as the editor holds it. `encoding` is the one its file is saved in, which decides
+    /// what a character outside ASCII becomes for a DOS program; an unknown or missing name counts as UTF-8.
+    pub fn lint_document(&self, document: &DocumentRef, encoding: Option<&str>) -> Vec<Diagnostic> {
+        let charset = encoding.and_then(Charset::named).unwrap_or(Charset::Utf8);
+        wire::diagnostics(self.query(document, "", |query| query.lint(&LintSource::default(), charset)))
     }
 
     pub fn complete(&self, document: &DocumentRef, position: TextPosition, locale: &str) -> Vec<CompletionItem> {

@@ -91,6 +91,7 @@ const document = (path: string, projectRoot: string | null, dirty = false): Open
   path,
   name: path.split("/").pop()!,
   encoding: "utf-8",
+  lineEnding: "LF",
   untitled: false,
   savedText: "",
   dirty,

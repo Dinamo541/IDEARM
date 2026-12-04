@@ -24,6 +24,8 @@ import {
   cycleDocument,
   documentAt,
   documentEdited,
+  documentEncoded,
+  documentReopened,
   documentKey,
   documentRef,
   documentSaved,
@@ -540,7 +542,7 @@ export async function openFile(projectRoot: string | null, path: string, positio
   } else {
     try {
       const file = await api.readFile(projectRoot, path);
-      set((state) => openDocument(state, { projectRoot, path, text: file.text, encoding: file.encoding }));
+      set((state) => openDocument(state, { projectRoot, path, text: file.text, encoding: file.encoding, lineEnding: file.lineEnding }));
     } catch (error) {
       setStatus("status.openFailed", errorMessage(error));
       return;
@@ -592,7 +594,7 @@ export function analyzeSoon(document: OpenDocument | null) {
     if (text === null) return;
     const reference = documentRef(document, text);
     const [diagnostics, outline] = await Promise.all([
-      api.lintDocument(reference).catch(() => []),
+      api.lintDocument(reference, document.encoding).catch(() => []),
       api.outline(reference).catch(() => []),
     ]);
     if (run !== analysisRun) return;
@@ -655,6 +657,38 @@ export async function saveDocument(document: OpenDocument | null = activeDocumen
     setStatus("status.saveFailed", document.name, errorMessage(error));
     return false;
   }
+}
+
+/** Opens the dialog that reopens or saves the active document in another encoding. */
+export function showEncodings(mode: "reopen" | "save") {
+  if (activeDocument(get())) set({ dialog: { kind: "encoding", mode } });
+}
+
+/**
+ * Reads the active document's file again in the encoding the user names, for a file whose encoding was
+ * guessed wrong. Unsaved changes would be lost, so a changed document and one without a file are left alone.
+ */
+export async function reopenWithEncoding(encoding: string) {
+  const document = activeDocument(get());
+  if (!document || document.untitled || document.dirty) return;
+  try {
+    const file = await api.readFile(document.projectRoot, document.path, encoding);
+    replaceDocumentText(document, file.text);
+    set((state) => documentReopened(state, document.key, file));
+    setStatus("status.reopened", document.name, file.encoding);
+    analyzeSoon(activeDocument(get()));
+  } catch (error) {
+    setStatus("status.openFailed", errorMessage(error));
+  }
+}
+
+/** Saves the active document in another encoding, which it keeps only when the save worked. */
+export async function saveWithEncoding(encoding: string) {
+  const document = activeDocument(get());
+  if (!document) return;
+  set((state) => documentEncoded(state, document.key, encoding));
+  if (await saveDocument({ ...document, encoding })) return analyzeSoon(activeDocument(get()));
+  set((state) => documentEncoded(state, document.key, document.encoding));
 }
 
 /**

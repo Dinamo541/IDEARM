@@ -31,6 +31,8 @@ export const commands: Command[] = [
   { id: "file.save", title: "menu.file.save", menu: "file", group: 2, keys: ["Ctrl+S"], run: () => void actions.saveDocument() },
   { id: "file.saveAs", title: "menu.file.saveAs", menu: "file", group: 2, keys: ["Ctrl+Shift+S"], run: () => void actions.requestSaveAs() },
   { id: "file.saveAll", title: "menu.file.saveAll", menu: "file", group: 2, keys: ["Ctrl+K S"], run: () => void actions.saveAll() },
+  { id: "file.reopenWithEncoding", title: "menu.file.reopenWithEncoding", menu: "file", group: 2, run: () => actions.showEncodings("reopen") },
+  { id: "file.saveWithEncoding", title: "menu.file.saveWithEncoding", menu: "file", group: 2, run: () => actions.showEncodings("save") },
   { id: "file.close", title: "menu.file.close", menu: "file", group: 3, keys: ["Ctrl+W", "Ctrl+F4"], run: () => actions.requestClose() },
   // The window asks about unsaved changes when it is told to close, whoever tells it.
   { id: "file.exit", title: "menu.file.exit", menu: "file", group: 4, run: () => void api.windowClose() },

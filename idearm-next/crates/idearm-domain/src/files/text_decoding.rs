@@ -29,6 +29,14 @@ impl Charset {
     /// The encodings the editor offers when the user reopens a file with another one.
     pub const COMMON: [Charset; 4] = [Charset::Utf8, Charset::Windows1252, Charset::Cp437, Charset::Cp850];
 
+    const ALL: [Charset; 6] =
+        [Charset::Utf8, Charset::Utf16Le, Charset::Utf16Be, Charset::Windows1252, Charset::Cp437, Charset::Cp850];
+
+    /// The encoding with this user-facing name, whatever its letter case.
+    pub fn named(name: &str) -> Option<Charset> {
+        Self::ALL.into_iter().find(|charset| charset.display_name().eq_ignore_ascii_case(name.trim()))
+    }
+
     /// User-facing name, e.g. "CP437" rather than "IBM437".
     pub fn display_name(self) -> &'static str {
         match self {

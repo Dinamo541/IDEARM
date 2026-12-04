@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RegisterState } from "../contract/generated/RegisterState";
 import { buildSummary } from "../panels/buildSummary";
-import { closeDocument, cycleDocument, documentAt, documentEdited, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
+import { closeDocument, cycleDocument, documentAt, documentEdited, documentReopened, sameEncoding, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
 import {
   applyBuildEvent,
   applyDebugEvent,
@@ -29,6 +29,15 @@ describe("documents", () => {
     const loose = openDocument(empty, { ...file("C:\\work\\Loose.asm"), projectRoot: null });
     expect(documentAt(loose.documents, "/hello", "c:/work/loose.asm")).toMatchObject({ projectRoot: null, path: "C:\\work\\Loose.asm" });
     expect(documentAt(three.documents, "/hello", "src/util.asm")).toEqual({ projectRoot: "/hello", path: "src/util.asm" });
+  });
+
+  it("takes the text, the encoding and the line ending of a file reopened in another encoding", () => {
+    const edited = documentEdited(three, keyOf("a.asm"), "changed");
+    const reopened = documentReopened(edited, keyOf("a.asm"), { text: "; año", encoding: "CP437", lineEnding: "CRLF" });
+    expect(reopened.documents[0]).toMatchObject({ savedText: "; año", encoding: "CP437", lineEnding: "CRLF", dirty: false });
+    expect(reopened.documents[1]).toBe(three.documents[1]);
+    expect(three.documents[0].lineEnding).toBe("LF");
+    expect(sameEncoding("utf-8", " UTF-8")).toBe(true);
   });
 
   it("tells the same path inside and outside a project apart", () => {

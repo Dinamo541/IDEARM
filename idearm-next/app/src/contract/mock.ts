@@ -608,10 +608,11 @@ export const mockApi: Api = {
         .sort((left, right) => Number(right.directory) - Number(left.directory) || left.name.localeCompare(right.name)),
     );
   },
-  readFile: (projectRoot, path) => {
+  readFile: (projectRoot, path, encoding) => {
     const text = files.get(projectRoot === null ? sampleFile(path) : path);
     if (text === undefined) return reject("file.notFound", `${path} does not exist in the sample project`);
-    return Promise.resolve({ path, text, encoding: "utf-8" });
+    // The sample files are text in memory: the encoding asked for is only named back.
+    return Promise.resolve({ path, text, encoding: encoding ?? "UTF-8", lineEnding: "LF" });
   },
   writeFile: (projectRoot, path, text) => {
     files.set(projectRoot === null ? sampleFile(path) : path, text);

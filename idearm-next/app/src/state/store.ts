@@ -95,6 +95,8 @@ export type Dialog =
   | { kind: "openRecent" }
   | { kind: "saveAs"; documentKey: string }
   | { kind: "confirmClose"; documentKey: string }
+  /** Reopen or save the active document in another encoding; `mode` is the one the dialog starts in. */
+  | { kind: "encoding"; mode: "reopen" | "save" }
   /** `then` is what follows instead of closing the window, such as opening another project. */
   | { kind: "confirmQuit"; then?: () => void }
   /** `trash` says whether the entry goes to the recycle bin; `trashFailed`, that it was tried and could not. */

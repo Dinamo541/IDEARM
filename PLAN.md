@@ -172,6 +172,18 @@ restore), P7 with P11 (Package and Open example), P9 (debugger views), then the 
 symbol index**, all of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed
 in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### Roadmap phase 6, group 5: P12, encodings and line endings — 2026-12-04 (Claude)
+
+- Contract: `read_file` takes an optional `encoding` and answers with the file's `lineEnding`;
+  `lint_document` takes the document's encoding. An unknown encoding name is refused when reading.
+- File, Reopen with Encoding... and Save with Encoding... open one dialog with both actions and the four
+  common encodings; the status bar's badge (`UTF-8 · LF`) opens it too. Reopening is not offered for a
+  document with unsaved changes or without a file. A save that fails leaves the encoding as it was.
+- The linter now knows the encoding, so `lint.dos-non-ascii-string` is silent for a CP437 file.
+- Hand check: W21 and W22. Seen with `pnpm dev`: the dialog, and the badge and status after a reopen.
+- Checks: `cargo test --workspace -q` 1252 passed, 0 failed, 18 ignored; `pnpm test` 302 passed;
+  `pnpm build`.
+
 ### The owner's decisions of 2026-12-04 — 2026-12-04 (Claude)
 
 - ADR-020 is Accepted; steps T4 to T13 stay open in the hand check as follow-ups.

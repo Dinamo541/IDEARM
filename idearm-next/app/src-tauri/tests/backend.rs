@@ -111,26 +111,53 @@ fn a_project_file_is_read_and_written_and_a_path_outside_it_is_refused() {
     fs::write(sandbox.0.join("outside.txt"), "private").unwrap();
 
     let opened = backend.open_project(root.clone()).unwrap();
-    let entry = backend.read_file(Some(&root), opened.entry.clone()).unwrap();
+    let entry = backend.read_file(Some(&root), opened.entry.clone(), None).unwrap();
     assert!(entry.text.contains("END main"));
     backend.write_file(Some(&root), "src/extra.inc", "; extra\n", "utf-8").unwrap();
-    assert_eq!(backend.read_file(Some(&root), "src/extra.inc".into()).unwrap().text, "; extra\n");
+    assert_eq!(backend.read_file(Some(&root), "src/extra.inc".into(), None).unwrap().text, "; extra\n");
     let listed = backend.list_directory(&root, "src").unwrap();
     assert_eq!(listed.iter().map(|entry| entry.path.as_str()).collect::<Vec<_>>(), ["src/extra.inc", "src/main.asm"]);
 
-    let read = backend.read_file(Some(&root), "../outside.txt".into()).unwrap_err();
+    let read = backend.read_file(Some(&root), "../outside.txt".into(), None).unwrap_err();
     assert_eq!(read.code, "file.outside-project");
     let written = backend.write_file(Some(&root), "../outside.txt", "changed", "utf-8").unwrap_err();
     assert_eq!(written.code, "file.outside-project");
     assert_eq!(fs::read_to_string(sandbox.0.join("outside.txt")).unwrap(), "private");
     // Windows finds the project under any letter case, so the check must too.
     if cfg!(windows) {
-        let shouted = backend.read_file(Some(&root.to_uppercase()), "SRC/MAIN.ASM".into()).unwrap();
+        let shouted = backend.read_file(Some(&root.to_uppercase()), "SRC/MAIN.ASM".into(), None).unwrap();
         assert_eq!(shouted.text, entry.text);
     }
     // A file opened on its own is named by its absolute path.
     let alone = wire::path(&sandbox.0.join("outside.txt"));
-    assert_eq!(backend.read_file(None, alone).unwrap().text, "private");
+    assert_eq!(backend.read_file(None, alone, None).unwrap().text, "private");
+}
+
+#[test]
+fn a_file_tells_its_line_ending_and_is_reopened_and_checked_in_a_chosen_encoding() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend();
+    let root = sandbox.project();
+    // The word for "year" in Spanish, as CP437 writes its second letter.
+    fs::write(sandbox.0.join("project/src/dos.asm"), b".DATA\r\nyear DB 'a\xA4o', 36\r\n").unwrap();
+    let read = |encoding| backend.read_file(Some(&root), "src/dos.asm".into(), encoding);
+
+    let guessed = read(None).unwrap();
+    assert_eq!((guessed.encoding.as_str(), guessed.line_ending.as_str()), ("Windows-1252", "CRLF"));
+    let reopened = read(Some("CP437")).unwrap();
+    assert_eq!((reopened.encoding.as_str(), reopened.line_ending.as_str()), ("CP437", "CRLF"));
+    assert!(reopened.text.contains("a\u{f1}o"), "{}", reopened.text);
+    assert_eq!(read(Some("klingon")).unwrap_err().code, "file.encoding.unknown");
+
+    // The same text is a problem for DOS as UTF-8 and none as CP437.
+    let mut document = sandbox.document(&reopened.text);
+    document.path = Some("src/dos.asm".into());
+    let warned = |encoding| {
+        backend.lint_document(&document, encoding).iter().any(|warning| warning.code == "lint.dos-non-ascii-string")
+    };
+    assert!(warned(None));
+    assert!(warned(Some("UTF-8")));
+    assert!(!warned(Some("CP437")));
 }
 
 #[test]
@@ -153,7 +180,7 @@ END main
     let document = sandbox.document(text);
     let at = |line, column| TextPosition { line, column };
 
-    let warnings = backend.lint_document(&document);
+    let warnings = backend.lint_document(&document, None);
     assert!(warnings.iter().any(|warning| warning.code == "lint.missing-exit"), "{warnings:?}");
     assert_eq!(warnings[0].location.as_ref().unwrap().path, "src/main.asm");
     let outline = backend.outline(&document);
@@ -261,7 +288,7 @@ fn a_file_the_user_opens_becomes_a_recent_item_and_a_file_that_is_only_read_does
     let root = sandbox.project();
     fs::write(sandbox.0.join("loose.asm"), "; loose\n").unwrap();
 
-    backend.read_file(Some(&root), "idearm.toml".into()).unwrap();
+    backend.read_file(Some(&root), "idearm.toml".into(), None).unwrap();
     assert_eq!(backend.list_recent_items().unwrap(), []);
     backend.remember_opened_file(Some(&root), "src/main.asm").unwrap();
     backend.remember_opened_file(None, &wire::path(&sandbox.0.join("loose.asm"))).unwrap();

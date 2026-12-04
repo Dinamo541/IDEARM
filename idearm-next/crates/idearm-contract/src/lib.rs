@@ -332,8 +332,10 @@ pub enum Deletion {
 pub struct FileContent {
     pub path: String,
     pub text: String,
-    /// Encoding the text was decoded from, such as `utf-8` or `cp437`.
+    /// Encoding the text was decoded from, such as `UTF-8` or `CP437`.
     pub encoding: String,
+    /// How the lines of the file end: `LF`, `CRLF` or `CR`. Saving keeps it.
+    pub line_ending: String,
 }
 
 // ---------------------------------------------------------------- editor

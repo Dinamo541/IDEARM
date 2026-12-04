@@ -268,6 +268,30 @@ svg {
   filter: brightness(1.1);
 }
 
+/* Two or three choices side by side, one of them chosen. */
+.segmented {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.segmented button {
+  flex: 1;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.segmented button.active {
+  background: var(--accent-emphasis);
+  border-color: var(--accent-emphasis);
+  color: var(--button-fg);
+}
+
+.result-row:disabled {
+  opacity: 0.5;
+}
+
 input {
   padding: 3px 8px;
   border: 1px solid var(--border-strong);
