@@ -11,7 +11,7 @@ const backend = vi.hoisted(() => ({
   asked: [] as string[],
 }));
 
-vi.mock("../editor/models", () => ({ disposeModel: vi.fn(), documentText: vi.fn() }));
+vi.mock("../editor/models", () => ({ disposeModel: vi.fn(), documentText: vi.fn(), replaceDocumentText: vi.fn() }));
 vi.mock("../contract/api", () => {
   const answer = <T,>(command: string, value: T) => () => {
     backend.asked.push(command);

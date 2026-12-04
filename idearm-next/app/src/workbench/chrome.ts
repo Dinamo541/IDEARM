@@ -42,6 +42,17 @@ export function maximizeButtonShown(state: { fullScreen: boolean; paletteOpen: b
   return !state.fullScreen && !state.paletteOpen && !state.dialogOpen && !state.menuOpen;
 }
 
+/** Where a right click keeps the menu of the system: text boxes, the editor and the terminal, which use it to copy and paste. */
+const NATIVE_MENU = "input, textarea, [contenteditable='true'], .monaco-editor, .xterm";
+
+/**
+ * Whether a right click there shows the WebView's own menu. Anywhere else it would offer Back, Reload and
+ * Inspect over the app, so only the app's own menus open.
+ */
+export function keepsNativeMenu(target: { closest(selector: string): unknown } | null): boolean {
+  return target !== null && target.closest(NATIVE_MENU) !== null;
+}
+
 /**
  * One way of dragging the window per system. On Windows the bar is a CSS drag region that WebView2 hands to
  * the system; elsewhere Tauri's `data-tauri-drag-region` moves the window. Both together could maximize

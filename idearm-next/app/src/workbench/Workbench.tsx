@@ -14,7 +14,7 @@ import { ActivityBar, DebugBar, SideBar } from "./SideBars";
 import { Splitter } from "./Splitter";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
-import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, fitLayout } from "./chrome";
+import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, fitLayout, keepsNativeMenu } from "./chrome";
 import { useViewportSize, useWindowFocused } from "./windowState";
 
 /** Routes every key press through the command registry before the editor or the WebView sees it. */
@@ -32,6 +32,17 @@ function useKeyBindings() {
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+}
+
+/** Leaves the WebView's own context menu to the editor, the terminal and the text boxes. */
+function useOwnContextMenus() {
+  useEffect(() => {
+    const onContextMenu = (event: MouseEvent) => {
+      if (!keepsNativeMenu(event.target instanceof Element ? event.target : null)) event.preventDefault();
+    };
+    window.addEventListener("contextmenu", onContextMenu);
+    return () => window.removeEventListener("contextmenu", onContextMenu);
   }, []);
 }
 
@@ -53,6 +64,7 @@ export function Workbench() {
   const fitted = fitLayout(layout, useViewportSize());
 
   useKeyBindings();
+  useOwnContextMenus();
   useEffect(() => {
     void actions.loadAppInfo();
     void actions.loadRecentItems();

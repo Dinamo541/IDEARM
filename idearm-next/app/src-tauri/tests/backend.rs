@@ -272,6 +272,14 @@ fn a_file_the_user_opens_becomes_a_recent_item_and_a_file_that_is_only_read_does
     assert!(recent.iter().all(|item| item.kind == RecentKind::File));
     // The file of the project is kept by its place on disk, so it opens again without the project.
     assert!(Path::new(&recent[1].path).is_absolute() && recent[1].path.replace('\\', "/").ends_with("project/src/main.asm"));
+
+    // Hand check N11: a file that was deleted is no longer offered, now or later.
+    fs::remove_file(sandbox.0.join("loose.asm")).unwrap();
+    let names = |backend: &Backend| -> Vec<String> {
+        backend.list_recent_items().unwrap().into_iter().map(|item| item.name).collect()
+    };
+    assert_eq!(names(&backend), ["main.asm"]);
+    assert_eq!(names(&sandbox.backend()), ["main.asm"]);
 }
 
 #[test]

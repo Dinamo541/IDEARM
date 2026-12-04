@@ -169,6 +169,27 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md)**; the work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### Roadmap phase 6, group 2b: what the 2026-12-03 hand check found — 2026-12-03 (Claude)
+
+- The hand check another session ran by computer use is recorded in `docs/dev/hand-check.md` (`d29a70b`).
+  Its findings, fixed here ([ADR-023](docs/adr/ADR-023-project-setup-from-the-app.md), amendment 2):
+- E8: a file written behind the editor is read again into a tab without unsaved changes (on the watcher's
+  event, after a rename and after Properties, one function); a tab with them is left alone and the status
+  bar says so.
+- N6: a source that names its own start is not put in `modules`; a test sets up the two-programs sample.
+- N14: a dialog's failure message leaves when a field changes. N18: the broken description is reported
+  in the UI's language with its line, the parser's words as a detail; the buttons of the form dialogs stay
+  in view in a short window (sticky footer, less top margin under 640 px).
+- E6: the WebView's context menu is off except in the editor, the terminal and text boxes; the header of
+  the Explorer opens the app's menu.
+- The Tool Doctor returns to New Project or Set up this folder with what was typed and fresh toolchains.
+- N2: leaving a project closes its tabs, after the question about unsaved changes. N11: Open Recent
+  forgets what is no longer on disk (`list_existing`), read again each time it opens.
+- W10 untouched: the owner is checking whether another program takes `Ctrl+Shift+Z`.
+- Hand check: N5 and N16 corrected, N19 to N32 and E20 to E22 added, E6 and E8 rewritten.
+- Checks: `cargo test --workspace -q` 1249 passed, 0 failed, 18 ignored; `pnpm test` 285 passed;
+  `pnpm build`. Nothing was watched in the running app; the CSS of the sticky footer least of all.
+
 ### Roadmap phase 6, group 2: the owner's decisions on project setup — 2026-12-03 (Claude)
 
 - [ADR-023](docs/adr/ADR-023-project-setup-from-the-app.md), amendment 1.
@@ -206,25 +227,6 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
   the narrow status bar. The `Alt+F4` line left "Known not done". T7 expects the system menu at the
   pointer for a right click, as Windows does; no code changed.
 - The checklist rows name the new steps. Link check: 270 links, 0 missing. No code, so no test run.
-
-### Roadmap phase 6: P2 and P6, project setup from the app — 2026-12-03 (Claude)
-
-- Why: a person who tried the app from nothing could not create a project or its `idearm.toml`.
-- [ADR-023](docs/adr/ADR-023-project-setup-from-the-app.md), written before the code: six commands
-  (`project_options`, `create_project`, `survey_folder`, `set_up_folder`, `get_project_properties`,
-  `save_project_properties`) over the existing use cases. `create_in_directory` takes a `FolderSetup`
-  and writes only what is asked; it never replaces or moves a file. The CLI behaves as before.
-- New Project (`Ctrl+Shift+N`, File, the welcome page) creates and opens the project and its starter.
-- Open Project on a folder without `idearm.toml` asks quietly which files to write; "Not now" opens it as
-  a plain folder whose files run on their own (ADR-019). Import is not offered in the app.
-- Project Properties (Project menu, the explorer) checks before it saves and reloads the project.
-- A description broken by hand: the message names the line; Properties is offered when the backend still
-  holds the last description it read. Saving it replaces the broken file, with no backup: open for the
-  owner. Other limits are in the ADR's "As built".
-- Two subagents built it, Rust first, then the frontend. Nothing was watched in the running app; hand
-  check section 8 (N1 to N18 since the renaming) is new.
-- Checks: `cargo test --workspace -q` 1245 passed, 0 failed, 18 ignored; `pnpm test` 271 passed;
-  `pnpm build`; link check 269 links, 0 missing. `cargo fmt --check` still cannot run (rustfmt is not installed).
 
 ## 8. Verified facts
 

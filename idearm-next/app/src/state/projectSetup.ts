@@ -66,6 +66,15 @@ export function initialChoice(options: ProjectOptions, profile: string | null = 
   return chooseProfile(options, known ? profile : options.defaultTarget, toolchain);
 }
 
+/**
+ * A choice made before the tools of this machine were read again: kept while its toolchain is ready, else
+ * what the profile now offers.
+ */
+export function resumedChoice(options: ProjectOptions, choice: TargetChoice): TargetChoice {
+  const ready = installedToolchains(targetOf(options, choice.profile)).some((toolchain) => toolchain.id === choice.toolchain);
+  return ready ? choice : chooseProfile(options, choice.profile);
+}
+
 export interface TargetView {
   /** The families that have a profile. */
   families: TargetFamily[];

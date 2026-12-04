@@ -151,11 +151,16 @@ function ConfirmClose({ documentKey }: { documentKey: string }) {
 }
 
 /** Asked when the window is closing with unsaved changes; it names the documents that have them. */
-function ConfirmQuit() {
+function ConfirmQuit({ then }: Extract<Dialog, { kind: "confirmQuit" }>) {
   const t = useT();
   const documents = useWorkbench((state) => state.documents);
+  // Without `then` the window closes; with it the documents are left for something else, such as another project.
+  const leave = () => {
+    close();
+    then?.();
+  };
   return (
-    <Modal title={t("dialog.quit.title")}>
+    <Modal title={t(then ? "dialog.leave.title" : "dialog.quit.title")}>
       <ul className="hint">
         {documents
           .filter((document) => document.dirty)
@@ -167,7 +172,7 @@ function ConfirmQuit() {
         <button className="button" onClick={close}>
           {t("explorer.cancel")}
         </button>
-        <button className="button" onClick={() => void api.windowDestroy()}>
+        <button className="button" onClick={then ? leave : () => void api.windowDestroy()}>
           {t("editor.discard")}
         </button>
         <button
@@ -175,7 +180,7 @@ function ConfirmQuit() {
           className="button accent"
           onClick={() => {
             close();
-            void actions.saveAllAndQuit();
+            void actions.saveAllAndQuit(then);
           }}
         >
           {t("menu.file.saveAll")}
@@ -225,7 +230,7 @@ function ToolDoctor({ tools, feedback }: Extract<Dialog, { kind: "toolDoctor" }>
   const t = useT();
   const scanning = tools === null;
   return (
-    <Modal title={t("dialog.doctor.title")} wide>
+    <Modal title={t("dialog.doctor.title")} wide onDismiss={() => void actions.closeToolDoctor()}>
       <p className="hint">{t("dialog.doctor.hint")}</p>
       {scanning ? (
         <p>{t("dialog.doctor.scanning")}</p>
@@ -267,7 +272,7 @@ function ToolDoctor({ tools, feedback }: Extract<Dialog, { kind: "toolDoctor" }>
         <button className="button" disabled={scanning} onClick={() => void actions.rescanTools()}>
           {t("dialog.doctor.rescan")}
         </button>
-        <button autoFocus className="button" onClick={close}>
+        <button autoFocus className="button" onClick={() => void actions.closeToolDoctor()}>
           {t("dialog.close")}
         </button>
       </div>
@@ -333,7 +338,7 @@ export function DialogHost({ dialog }: { dialog: Dialog }) {
     case "confirmClose":
       return <ConfirmClose documentKey={dialog.documentKey} />;
     case "confirmQuit":
-      return <ConfirmQuit />;
+      return <ConfirmQuit {...dialog} />;
     case "confirmDelete":
       return <ConfirmDelete {...dialog} />;
     case "toolDoctor":

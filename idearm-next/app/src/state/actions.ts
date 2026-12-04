@@ -15,7 +15,7 @@ import type { RecentItem } from "../contract/generated/RecentItem";
 import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { CodeEditorHandle } from "../editor/CodeEditor";
 import { isAssemblyPath } from "../editor/asmLanguage";
-import { disposeModel, documentText, renameModel } from "../editor/models";
+import { disposeModel, documentText, renameModel, replaceDocumentText } from "../editor/models";
 import { THEMES } from "../editor/themes";
 import { isMessageKey, translate, translateCode, type MessageKey } from "../i18n";
 import {
@@ -36,7 +36,7 @@ import {
   type DocumentsState,
   type OpenDocument,
 } from "./documents";
-import { folderSetupRequest, projectChoices, STARTER, type FolderSetupForm, type TargetChoice } from "./projectSetup";
+import { folderSetupRequest, projectChoices, resumedChoice, STARTER, type FolderSetupForm, type TargetChoice } from "./projectSetup";
 import {
   applyBuildEvent,
   applyDebugEvent,
@@ -104,6 +104,12 @@ export function toggleFullScreen() {
 
 export async function loadAppInfo() {
   set({ appInfo: await api.appInfo().catch(() => null) });
+}
+
+/** Open Recent: the list is read again first, so what is no longer on disk is not offered. */
+export async function showOpenRecent() {
+  await loadRecentItems();
+  set({ dialog: { kind: "openRecent" } });
 }
 
 export async function loadRecentItems() {
@@ -175,9 +181,23 @@ async function loadTools(list: () => Promise<ToolStatus[]>): Promise<boolean> {
   }
 }
 
-export function showToolDoctor() {
-  set({ dialog: { kind: "toolDoctor", tools: null } });
+/** `resume` is the dialog that sent the user here; closing the Tool Doctor returns to it. */
+export function showToolDoctor(resume?: Dialog) {
+  set({ dialog: { kind: "toolDoctor", tools: null, resume } });
   return loadTools(() => api.listTools());
+}
+
+/**
+ * Closes the Tool Doctor. Opened from New Project or Set up this folder, it gives way to that dialog again,
+ * with what was typed and with the toolchains read anew, since a tool may have been registered meanwhile.
+ */
+export async function closeToolDoctor() {
+  const { dialog } = get();
+  const resume = dialog?.kind === "toolDoctor" ? dialog.resume : undefined;
+  if (resume?.kind !== "newProject" && resume?.kind !== "folderSetup") return set({ dialog: null });
+  const options = await api.projectOptions().catch(() => resume.options);
+  const draft = resume.draft && { ...resume.draft, choice: resumedChoice(options, resume.draft.choice) };
+  set({ dialog: { ...resume, options, draft, error: undefined } as Dialog });
 }
 
 export async function rescanTools() {
@@ -192,7 +212,8 @@ export async function chooseToolsFolder() {
 
 /** Registers the tools of a folder and says in the Tool Doctor which ones, or why none. */
 export async function addToolsFolder(folder: string) {
-  set({ dialog: { kind: "toolDoctor", tools: null } });
+  const { dialog } = get();
+  set({ dialog: { kind: "toolDoctor", tools: null, resume: dialog?.kind === "toolDoctor" ? dialog.resume : undefined } });
   let feedback: string;
   try {
     const added = await api.addToolsFolder(folder);
@@ -230,7 +251,31 @@ function workspaceRoot(): string | null {
  * Opens a folder. One that has an `idearm.toml` opens as a project; any other one is asked about first,
  * and opens all the same (ADR-023).
  */
-export async function openProject(root: string) {
+export function openProject(root: string): Promise<void> {
+  return root === workspaceRoot() ? openFolder(root) : afterUnsavedChanges(() => openFolder(root));
+}
+
+/**
+ * Runs `proceed` when leaving the open documents loses nothing: at once when none has unsaved changes, else
+ * after the user answered the question the window asks before it closes.
+ */
+function afterUnsavedChanges(proceed: () => Promise<void>): Promise<void> {
+  if (!get().documents.some((document) => document.dirty)) return proceed();
+  set({ dialog: { kind: "confirmQuit", then: () => void proceed() } });
+  return Promise.resolve();
+}
+
+/**
+ * Closes the documents that do not belong to the folder that becomes the workspace, as VS Code does when
+ * its folder changes. The user was asked about unsaved changes before.
+ */
+function closeDocumentsOutside(belongs: (document: OpenDocument) => boolean) {
+  get()
+    .documents.filter((document) => !belongs(document))
+    .forEach((document) => discardDocument(document.key));
+}
+
+async function openFolder(root: string) {
   let survey: FolderSurvey;
   try {
     survey = await api.surveyFolder(root);
@@ -252,6 +297,7 @@ async function loadProject(root: string) {
 
 /** Makes a project the open one and opens `opened`, its main file unless another one is given. */
 async function showProject(project: ProjectSummary, opened = project.entry) {
+  if (workspaceRoot() !== project.root) closeDocumentsOutside((document) => document.projectRoot === project.root);
   set({ project, folder: null, configuration: project.configurations[0] ?? "debug", breakpoints: [] });
   setStatus("status.project.opened", project.name);
   await rememberRecent("project", project.root);
@@ -267,6 +313,7 @@ async function showProject(project: ProjectSummary, opened = project.entry) {
 /** Shows a folder that is not a project: the explorer works in it and its files open on their own. */
 async function showFolder(root: string) {
   if (get().folder?.root !== root) {
+    closeDocumentsOutside((document) => !document.untitled && document.projectRoot === null && relativeTo(root, document.path) !== null);
     set({ folder: { root, name: fileName(root.replace(/[/\\]+$/, "")) }, project: null, breakpoints: [] });
     setStatus("status.folder.opened", get().folder?.name ?? root);
     await rememberRecent("project", root);
@@ -283,7 +330,11 @@ export function browseFolder(title: MessageKey): Promise<string | null> {
   return api.pickFolder(dialogTitle(title)).catch(() => null);
 }
 
-export async function showNewProject() {
+export function showNewProject(): Promise<void> {
+  return afterUnsavedChanges(openNewProject);
+}
+
+async function openNewProject() {
   try {
     set({ dialog: { kind: "newProject", options: await api.projectOptions() } });
   } catch (error) {
@@ -378,7 +429,7 @@ export async function saveProjectProperties(properties: ProjectProperties) {
     // Saved from the offer of a description that could not be read, the project was not open yet.
     if (get().project?.root === project.root) projectChanged(project);
     else await showProject(project);
-    await reloadDescription(project.root);
+    await reloadChangedDocuments(project.root);
     setStatus("status.project.saved", project.name);
   } catch (error) {
     updateDialog("projectProperties", { error: errorMessage(error) });
@@ -397,14 +448,44 @@ function projectChanged(project: ProjectSummary) {
 
 const DESCRIPTION = "idearm.toml";
 
-/** Reads again an open `idearm.toml` that was written behind the editor, unless it has unsaved changes. */
-async function reloadDescription(root: string) {
-  const { documents, activeKey } = get();
-  const open = documents.find((document) => document.projectRoot === root && samePath(document.path, DESCRIPTION));
-  if (!open || open.dirty) return;
-  discardDocument(open.key);
-  await openFile(root, open.path);
-  if (activeKey !== null && activeKey !== open.key) set({ activeKey });
+let reloads: Promise<void> = Promise.resolve();
+
+/**
+ * Reads again the open documents of a folder whose files were written behind the editor: by Properties, by
+ * a rename that rewrites `idearm.toml`, or by another program. A tab without unsaved changes takes the new
+ * text. A tab with them is left alone and the status bar says so; saving it writes over the file.
+ */
+export function reloadChangedDocuments(root: string): Promise<void> {
+  // One at a time: the watcher reports a burst of changes as several events.
+  reloads = reloads.then(() => readChangedDocuments(root));
+  return reloads;
+}
+
+async function readChangedDocuments(root: string) {
+  const inside = (document: OpenDocument) =>
+    !document.untitled && (document.projectRoot === root || (document.projectRoot === null && relativeTo(root, document.path) !== null));
+  for (const opened of get().documents.filter(inside)) {
+    const file = await api.readFile(opened.projectRoot, opened.path).catch(() => null);
+    const document = get().documents.find((candidate) => candidate.key === opened.key);
+    // A file that is gone or cannot be read keeps its tab as it is.
+    if (!file || !document || file.text === document.savedText) continue;
+    const live = documentText(document);
+    if (document.dirty && live !== file.text) {
+      // The file is what the tab is compared with from now on, so this is said once for each change.
+      set((state) => ({ documents: state.documents.map((each) => (each.key === document.key ? { ...each, savedText: file.text } : each)) }));
+      setStatus("status.changedOnDisk", document.name);
+      continue;
+    }
+    set((state) => documentSaved(state, document.key, file.text));
+    if (live !== file.text) replaceDocumentText(document, file.text);
+    if (get().activeKey === document.key) analyzeSoon(get().documents.find((candidate) => candidate.key === document.key) ?? null);
+  }
+}
+
+/** Takes away the reason the open dialog shows for its last failure, once the user changes something in it. */
+export function clearDialogError() {
+  const { dialog } = get();
+  if (dialog && "error" in dialog && dialog.error !== undefined) set({ dialog: { ...dialog, error: undefined } as Dialog });
 }
 
 /** Reads the open project again after its `idearm.toml` was saved in the editor. */
@@ -600,10 +681,13 @@ export function requestQuit(): boolean {
   return false;
 }
 
-/** Saves every changed document and closes the window, which stays open when one could not be saved. */
-export async function saveAllAndQuit() {
+/**
+ * Saves every changed document and closes the window, or does what `then` says instead. Neither happens
+ * when a document could not be saved.
+ */
+export async function saveAllAndQuit(then: () => void | Promise<void> = api.windowDestroy) {
   await saveAll();
-  if (!get().documents.some((candidate) => candidate.dirty)) await api.windowDestroy();
+  if (!get().documents.some((candidate) => candidate.dirty)) await then();
 }
 
 export function discardDocument(key: string) {
@@ -690,6 +774,8 @@ export async function renameEntry(path: string, name: string): Promise<FileEntry
     const to = entryDocument(entry.path);
     if (to && entry.path !== path) moveDocuments(renameDocuments(get(), from.projectRoot, from.path, to.path));
     if (project) set({ project });
+    // The rename rewrote idearm.toml; a tab that shows it follows.
+    if (project) void reloadChangedDocuments(root);
     if (get().project) reloadBreakpoints(root);
     refreshExplorer();
     if (project) setStatus("status.project.updated", entry.path);
@@ -935,7 +1021,9 @@ export function connectBackendEvents(): () => void {
     }),
     events.onWindowCloseRequested(requestQuit),
     events.onProjectFilesChanged((root) => {
-      if (root === workspaceRoot()) refreshExplorer();
+      if (root !== workspaceRoot()) return;
+      refreshExplorer();
+      void reloadChangedDocuments(root);
     }),
   ];
   return () => subscriptions.forEach((subscription) => void subscription.then((unlisten) => unlisten(), () => undefined));

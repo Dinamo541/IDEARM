@@ -9,10 +9,11 @@ import type { ProjectProperties } from "../contract/generated/ProjectProperties"
 import type { TargetOption } from "../contract/generated/TargetOption";
 
 // The editor's models load Monaco, which needs a browser.
-const models = vi.hoisted(() => ({ disposeModel: vi.fn(), documentText: vi.fn((): string | null => null), renameModel: vi.fn() }));
+const models = vi.hoisted(() => ({ disposeModel: vi.fn(), documentText: vi.fn((): string | null => null), renameModel: vi.fn(), replaceDocumentText: vi.fn() }));
 vi.mock("../editor/models", () => models);
 
 const { api } = await import("../contract/api");
+const { translate } = await import("../i18n");
 const { commands } = await import("../commands/workbenchCommands");
 const { DialogHost } = await import("../workbench/Dialogs");
 const actions = await import("./actions");
@@ -487,7 +488,11 @@ describe("project properties dialog", () => {
         recoverable: true,
       });
       const markup = renderToStaticMarkup(<DialogHost dialog={get().dialog!} />);
-      expect(markup).toContain("Line 3: expected a table, a key or a comment");
+      expect(markup).toContain("Line 3 is not written correctly.");
+      expect(markup).toContain("Technical detail: expected a table, a key or a comment");
+      // The sentence follows the language of the UI; what the reader of the file said stays as it came.
+      expect(translate("es", "dialog.broken.atLine", 3)).toBe("La línea 3 no está bien escrita.");
+      expect(translate("es", "dialog.broken.detail", "expected a table")).toBe("Detalle técnico: expected a table");
       expect(markup).toContain("Open idearm.toml");
       expect(markup).toContain(">Properties<");
 

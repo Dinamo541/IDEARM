@@ -38,6 +38,17 @@ impl<'a> ManageRecentItems<'a> {
         self.add(RecentItem::new(RecentKind::File, place))
     }
 
+    /// The list without the items `exists` denies, which are also taken out of the history: a file that
+    /// was renamed or deleted, a folder that is gone.
+    pub fn list_existing(&self, exists: impl Fn(&RecentItem) -> bool) -> io::Result<Vec<RecentItem>> {
+        let items = self.list()?;
+        let kept: Vec<RecentItem> = items.iter().filter(|item| exists(item)).cloned().collect();
+        if kept.len() != items.len() {
+            self.store.save(&kept)?;
+        }
+        Ok(kept)
+    }
+
     pub fn clear(&self) -> io::Result<()> {
         self.store.save(&[])
     }
@@ -95,6 +106,17 @@ mod tests {
         assert_eq!(recent.list().unwrap(), after);
         recent.clear().unwrap();
         assert_eq!(recent.list().unwrap(), []);
+    }
+
+    #[test]
+    fn items_that_no_longer_exist_leave_the_list_and_the_history() {
+        let store = MemoryStore(Mutex::new(Some(vec![file("kept.asm"), file("gone.asm")])));
+        let recent = ManageRecentItems::new(&store);
+
+        let listed = recent.list_existing(|item| item.path().ends_with("kept.asm")).unwrap();
+
+        assert_eq!(listed, [file("kept.asm")]);
+        assert_eq!(recent.list().unwrap(), [file("kept.asm")]);
     }
 
     #[test]

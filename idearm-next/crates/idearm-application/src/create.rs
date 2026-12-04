@@ -12,6 +12,7 @@ use idearm_domain::model::{
 };
 use idearm_domain::port::ProjectRepository;
 
+use crate::classify::names_its_start;
 use crate::import::discover_sources;
 use crate::paths::{self, fold};
 
@@ -199,6 +200,8 @@ fn sources_of(project_root: &Path, entry: Option<&str>) -> Result<Sources, Coded
     let found = discover_sources(project_root).map_err(|failure| scan_failed(project_root, &failure))?;
     let mut modules: Vec<String> = found
         .iter()
+        // A source that names its own start is another program of the folder, not a module of this one.
+        .filter(|file| !names_its_start(file))
         .filter_map(|file| paths::relative_slashed(project_root, file))
         .filter(|module| fold(module) != fold(&entry))
         .collect();
@@ -573,6 +576,22 @@ mod tests {
         assert_eq!(project.sources.modules, ["lib/io.asm", "util.asm"]);
         assert_eq!(project.info.name, "Tarea");
         assert_eq!(repository.saved_roots(), [folder.path()]);
+    }
+
+    /// Hand check N6: SECOND.ASM of the sample is a program of its own and was assembled as a module.
+    #[test]
+    fn another_program_of_the_folder_is_not_a_module() {
+        let (folder, repository) = (TempDir::new("setup-two-programs"), FakeRepository::empty());
+        let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/one-click/two-programs");
+        for name in ["FIRST.ASM", "SECOND.ASM", "SHARED.ASM", "CODES.INC"] {
+            folder.write(name, &fs::read_to_string(sample.join(name)).unwrap());
+        }
+        let setup = FolderSetup { entry: Some("FIRST.ASM".into()), ..FolderSetup::everything() };
+
+        let project = set_up(&folder, &repository, &setup).unwrap().unwrap();
+
+        assert_eq!(project.sources.entry, "FIRST.ASM");
+        assert_eq!(project.sources.modules, ["SHARED.ASM"]);
     }
 
     #[test]

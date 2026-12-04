@@ -23,6 +23,7 @@ import type { TextPosition } from "../contract/generated/TextPosition";
 import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { ThemeName } from "../editor/themes";
 import type { Locale } from "../i18n";
+import type { FolderSetupForm, TargetChoice } from "./projectSetup";
 import type { DocumentsState } from "./documents";
 import { initialSession, type SessionState } from "./session";
 
@@ -91,18 +92,20 @@ export type Dialog =
   | { kind: "openRecent" }
   | { kind: "saveAs"; documentKey: string }
   | { kind: "confirmClose"; documentKey: string }
-  | { kind: "confirmQuit" }
+  /** `then` is what follows instead of closing the window, such as opening another project. */
+  | { kind: "confirmQuit"; then?: () => void }
   /** `trash` says whether the entry goes to the recycle bin; `trashFailed`, that it was tried and could not. */
   | { kind: "confirmDelete"; entry: FileEntry; trash: boolean; trashFailed?: boolean }
   /**
    * `tools` is null while they are being scanned; `feedback` is what the last rescan or registered folder
-   * came to, in the UI's language.
+   * came to, in the UI's language. `resume` is the dialog it was opened from, which closing it returns to.
    */
-  | { kind: "toolDoctor"; tools: ToolStatus[] | null; feedback?: string }
+  | { kind: "toolDoctor"; tools: ToolStatus[] | null; feedback?: string; resume?: Dialog }
   | { kind: "addToolsFolder" }
   /** The three dialogs of ADR-023. `error` is why the last attempt failed, in the UI's language. */
-  | { kind: "newProject"; options: ProjectOptions; error?: string }
-  | { kind: "folderSetup"; folder: string; survey: FolderSurvey; options: ProjectOptions; error?: string }
+  /** `draft` is what was typed before the dialog gave way to the Tool Doctor. */
+  | { kind: "newProject"; options: ProjectOptions; error?: string; draft?: { name: string; parent: string; choice: TargetChoice } }
+  | { kind: "folderSetup"; folder: string; survey: FolderSurvey; options: ProjectOptions; error?: string; draft?: FolderSetupForm }
   /** `sources` are the `.asm` files of the project, for its main file. */
   | { kind: "projectProperties"; root: string; options: ProjectOptions; sources: string[]; loaded: LoadedProjectProperties; error?: string }
   /**

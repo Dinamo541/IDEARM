@@ -1,7 +1,7 @@
 // The dialogs that create a project, set up a folder and change a project (ADR-023). What they offer and
 // send is worked out in state/projectSetup.ts; here it is only laid out.
 import { X } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import type { DebuggerOption } from "../contract/generated/DebuggerOption";
 import type { ProjectOptions } from "../contract/generated/ProjectOptions";
@@ -65,6 +65,8 @@ interface TargetFieldsProps {
   options: ProjectOptions;
   choice: TargetChoice;
   onChange: (choice: TargetChoice) => void;
+  /** Opens the Tool Doctor in a way that returns to this dialog as it is. */
+  onDoctor: () => void;
   /** More fields of the same grid. */
   children?: ReactNode;
 }
@@ -73,7 +75,7 @@ interface TargetFieldsProps {
  * The target in two steps, one of the families and then a profile of it, with the toolchains this machine
  * has for it and their debuggers.
  */
-function TargetFields({ options, choice, onChange, children }: TargetFieldsProps) {
+function TargetFields({ options, choice, onChange, onDoctor, children }: TargetFieldsProps) {
   const t = useT();
   const locale = useWorkbench((state) => state.locale);
   const view = targetView(options, choice);
@@ -118,7 +120,7 @@ function TargetFields({ options, choice, onChange, children }: TargetFieldsProps
       {!view.ready && (
         <p className="form-note">
           <span className="hint">{t("project.toolchain.none")}</span>
-          <button type="button" className="button" onClick={() => void actions.showToolDoctor()}>
+          <button type="button" className="button" onClick={onDoctor}>
             {t("project.toolchain.doctor")}
           </button>
         </p>
@@ -128,6 +130,11 @@ function TargetFields({ options, choice, onChange, children }: TargetFieldsProps
 }
 
 const Failure = ({ error }: { error?: string }) => (error ? <p className="form-error" role="alert">{error}</p> : null);
+
+/** The reason of the last failure leaves as soon as the user changes what the dialog holds. */
+function useClearedError(...edited: unknown[]) {
+  useEffect(() => actions.clearDialogError(), edited);
+}
 
 /** Runs a submit that waits for the backend, with the form held meanwhile. */
 function useSubmit(run: () => Promise<void>): [busy: boolean, submit: (event: FormEvent) => void] {
@@ -141,11 +148,13 @@ function useSubmit(run: () => Promise<void>): [busy: boolean, submit: (event: Fo
   return [busy, submit];
 }
 
-export function NewProject({ options, error }: Extract<Dialog, { kind: "newProject" }>) {
+export function NewProject({ options, error, draft }: Extract<Dialog, { kind: "newProject" }>) {
   const t = useT();
-  const [name, setName] = useState("");
-  const [parent, setParent] = useState("");
-  const [choice, setChoice] = useState(() => initialChoice(options));
+  const [name, setName] = useState(draft?.name ?? "");
+  const [parent, setParent] = useState(draft?.parent ?? "");
+  const [choice, setChoice] = useState(() => draft?.choice ?? initialChoice(options));
+  useClearedError(name, parent, choice);
+  const doctor = () => void actions.showToolDoctor({ kind: "newProject", options, draft: { name, parent, choice } });
   const [busy, submit] = useSubmit(() => actions.createProject(parent, name, choice));
   const browse = async () => {
     const folder = await actions.browseFolder("dialog.newProject.parent.choose");
@@ -168,7 +177,7 @@ export function NewProject({ options, error }: Extract<Dialog, { kind: "newProje
           </span>
           <span className="hint">{t("dialog.newProject.parent.hint")}</span>
         </label>
-        <TargetFields options={options} choice={choice} onChange={setChoice} />
+        <TargetFields options={options} choice={choice} onChange={setChoice} onDoctor={doctor} />
         <Failure error={error} />
         <div className="dialog-actions">
           <button type="button" className="button" onClick={close}>
@@ -205,9 +214,11 @@ function FileCheck({ file, detail, checked, onChange }: FileCheckProps) {
 }
 
 /** Asked when a folder without `idearm.toml` is opened: which files to create in it, if any. */
-export function FolderSetup({ folder, survey, options, error }: Extract<Dialog, { kind: "folderSetup" }>) {
+export function FolderSetup({ folder, survey, options, error, draft }: Extract<Dialog, { kind: "folderSetup" }>) {
   const t = useT();
-  const [form, setForm] = useState(() => initialFolderSetup(options, survey));
+  const [form, setForm] = useState(() => draft ?? initialFolderSetup(options, survey));
+  useClearedError(form);
+  const doctor = () => void actions.showToolDoctor({ kind: "folderSetup", folder, survey, options, draft: form });
   const [busy, submit] = useSubmit(() => actions.setUpFolder(form));
   const view = folderSetupView(options, form, survey);
   const notNow = () => void actions.openFolderAsIs();
@@ -227,7 +238,7 @@ export function FolderSetup({ folder, survey, options, error }: Extract<Dialog, 
         </div>
         {!form.description && <p className="form-warning">{t("dialog.setup.description.warning")}</p>}
         <fieldset className="form-section" disabled={!form.description}>
-          <TargetFields options={options} choice={form.choice} onChange={(choice) => setForm({ ...form, choice })}>
+          <TargetFields options={options} choice={form.choice} onChange={(choice) => setForm({ ...form, choice })} onDoctor={doctor}>
             {view.offersStarter ? (
               <label>
                 {t("dialog.setup.mainFile")}
@@ -264,6 +275,7 @@ export function ProjectPropertiesDialog({ root, options, sources, loaded, error 
   const locale = useWorkbench((state) => state.locale);
   const [properties, setProperties] = useState(() => initialProperties(options, loaded.properties));
   const [folder, setFolder] = useState("");
+  useClearedError(properties);
   const [busy, submit] = useSubmit(() => actions.saveProjectProperties(properties));
   const view = propertiesView(options, sources, properties, loaded.properties);
   const change = (changed: Partial<typeof properties>) => setProperties({ ...properties, ...changed });
@@ -369,8 +381,10 @@ export function BrokenDescription({ root, reason, file, line, recoverable }: Ext
   const t = useT();
   return (
     <Modal title={t("dialog.broken.title")}>
-      <p>{line === null ? reason : t("dialog.broken.atLine", line, reason)}</p>
+      <p>{line === null ? t("dialog.broken.somewhere") : t("dialog.broken.atLine", line)}</p>
       <p className="hint mono">{file}</p>
+      {/* What the reader of the file said, which comes in English whatever the language of the UI. */}
+      <p className="hint">{t("dialog.broken.detail", reason)}</p>
       <p className="hint">{t(recoverable ? "dialog.broken.recoverable" : "dialog.broken.hint")}</p>
       <div className="dialog-actions">
         <button className="button" onClick={close}>

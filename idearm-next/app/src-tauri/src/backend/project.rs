@@ -176,9 +176,16 @@ impl Backend {
         ManageRecentItems::new(&self.services.recent_items)
     }
 
-    /// The projects and files the user opened, most recent first.
+    /// The projects and files the user opened, most recent first. The ones that are no longer on disk are
+    /// forgotten: a file that was renamed or deleted, a folder that is gone.
     pub fn list_recent_items(&self) -> Result<Vec<RecentItem>, CommandError> {
-        let items = self.recent_items().list().map_err(|cause| recent_failure("recent.load.failed", cause))?;
+        let _one_at_a_time = RECENT_ITEMS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let on_disk = |item: &model::RecentItem| match item.kind() {
+            model::RecentKind::Project => item.path().is_dir(),
+            model::RecentKind::File => item.path().is_file(),
+        };
+        let items =
+            self.recent_items().list_existing(on_disk).map_err(|cause| recent_failure("recent.load.failed", cause))?;
         Ok(items.iter().map(wire::recent_item).collect())
     }
 

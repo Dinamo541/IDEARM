@@ -332,6 +332,7 @@ export function ExplorerPanel({ folder, plain, activePath, revision, loadDirecto
       title={folder.name}
       open={open}
       onToggle={() => setOpen(!open)}
+      onContextMenu={(event) => showMenu(event, null)}
       grow
       actions={
         <>

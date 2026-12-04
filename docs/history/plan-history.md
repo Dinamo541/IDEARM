@@ -9,6 +9,25 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 6: P2 and P6, project setup from the app — 2026-12-03 (Claude)
+
+- Why: a person who tried the app from nothing could not create a project or its `idearm.toml`.
+- [ADR-023](../adr/ADR-023-project-setup-from-the-app.md), written before the code: six commands
+  (`project_options`, `create_project`, `survey_folder`, `set_up_folder`, `get_project_properties`,
+  `save_project_properties`) over the existing use cases. `create_in_directory` takes a `FolderSetup`
+  and writes only what is asked; it never replaces or moves a file. The CLI behaves as before.
+- New Project (`Ctrl+Shift+N`, File, the welcome page) creates and opens the project and its starter.
+- Open Project on a folder without `idearm.toml` asks quietly which files to write; "Not now" opens it as
+  a plain folder whose files run on their own (ADR-019). Import is not offered in the app.
+- Project Properties (Project menu, the explorer) checks before it saves and reloads the project.
+- A description broken by hand: the message names the line; Properties is offered when the backend still
+  holds the last description it read. Saving it replaces the broken file, with no backup: open for the
+  owner. Other limits are in the ADR's "As built".
+- Two subagents built it, Rust first, then the frontend. Nothing was watched in the running app; hand
+  check section 8 (N1 to N18 since the renaming) is new.
+- Checks: `cargo test --workspace -q` 1245 passed, 0 failed, 18 ignored; `pnpm test` 271 passed;
+  `pnpm build`; link check 269 links, 0 missing. `cargo fmt --check` still cannot run (rustfmt is not installed).
+
 ### Roadmap phase 6: owner's answers, P4, P3 and P1 — 2026-12-03 (Claude)
 
 - The owner accepted ADR-018, and ADR-021 with its known differences. ADR-020 stays Proposed: its yes

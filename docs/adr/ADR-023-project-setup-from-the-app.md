@@ -109,6 +109,21 @@ They replace the matching lines of "As built" above.
   or several do so does it fall back to the only source with a `MAIN`, `START` or `INICIO` procedure, and
   then to the only source. Several programs in one folder still get no proposal: the user chooses.
 
+## Amendment 2 (2026-12-03): what the hand check found
+
+- **Another program is not a module.** `create_in_directory` with an entry leaves out of `modules` every
+  source that names its own start, by the test of amendment 1. A folder with two programs that share a
+  module gives a project of the chosen program and the module.
+- **Leaving a folder closes its tabs.** When another project or folder becomes the open one, the documents
+  that do not belong to it close, as in VS Code. With unsaved changes the user is asked first, with the
+  question the window asks before it closes; New Project asks before it opens. Opening the folder that is
+  already open asks nothing.
+- **The Tool Doctor returns.** Opened from New Project or Set up this folder it keeps that dialog with
+  what was typed, and closing it shows the dialog again with the toolchains read anew.
+- **A failure's message** leaves the dialog as soon as the user changes a field.
+- **The broken description** is reported with a sentence in the UI's language that names the line; what
+  the TOML reader said, in English, follows as a detail.
+
 ## Alternatives
 
 - **A second use case for existing folders.** It would repeat the defaults, the name check and the starter

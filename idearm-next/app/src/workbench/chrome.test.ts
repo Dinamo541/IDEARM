@@ -7,7 +7,7 @@ const { api } = await import("../contract/api");
 const actions = await import("../state/actions");
 const { defaultLayout, migratePersisted, useWorkbench } = await import("../state/store");
 const chrome = await import("./chrome");
-const { activityTarget, dragRegionProps, fitLayout, maximizeButtonBounds, maximizeButtonShown, toggleOutlineSection } = chrome;
+const { activityTarget, dragRegionProps, fitLayout, keepsNativeMenu, maximizeButtonBounds, maximizeButtonShown, toggleOutlineSection } = chrome;
 
 describe("the place of the maximize button", () => {
   // The button of a 1264 px wide window: 46 px wide, 35 high, second from the right.
@@ -31,6 +31,15 @@ describe("the place of the maximize button", () => {
     for (const cover of ["fullScreen", "paletteOpen", "dialogOpen", "menuOpen"] as const) {
       expect(maximizeButtonShown({ ...free, [cover]: true }), cover).toBe(false);
     }
+  });
+});
+
+describe("the context menu of the system", () => {
+  it("is kept for text boxes, the editor and the terminal, and nowhere else", () => {
+    const inside = (selectors: string[]) => ({ closest: (wanted: string) => (selectors.some((selector) => wanted.includes(selector)) ? {} : null) });
+    for (const place of ["input", "textarea", ".monaco-editor", ".xterm"]) expect(keepsNativeMenu(inside([place])), place).toBe(true);
+    expect(keepsNativeMenu(inside([".side-section-header"]))).toBe(false);
+    expect(keepsNativeMenu(null)).toBe(false);
   });
 });
 

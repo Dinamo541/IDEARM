@@ -35,6 +35,11 @@ export function documentText(id: DocumentId): string | null {
   return monaco.editor.getModel(uriFor(id))?.getValue() ?? null;
 }
 
+/** Replaces the live text of an open document with what its file now holds. One without a model has none to replace. */
+export function replaceDocumentText(id: DocumentId, text: string): void {
+  monaco.editor.getModel(uriFor(id))?.setValue(text);
+}
+
 /** Gives the live text of a renamed document to the model of its new name. The undo history stays behind. */
 export function renameModel(from: DocumentId, to: DocumentId): void {
   const text = documentText(from);

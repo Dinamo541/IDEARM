@@ -1621,8 +1621,24 @@ button.status-item:hover {
   margin: 0;
 }
 
+/* The buttons stay in view while the fields above them scroll: they cover the dialog's bottom padding. */
 .form .dialog-actions {
-  margin-top: 6px;
+  position: sticky;
+  bottom: 0;
+  margin: 6px 0 -20px;
+  padding: 10px 0 20px;
+  background: var(--raised);
+}
+
+/* A short window gives the dialog its height back. */
+@media (max-height: 640px) {
+  .dialog {
+    margin-top: 12px;
+  }
+
+  .dialog:has(.form) {
+    max-height: calc(100vh - 32px);
+  }
 }
 
 .form select {

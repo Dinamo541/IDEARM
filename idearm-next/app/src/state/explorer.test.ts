@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileEntry } from "../contract/generated/FileEntry";
 
 // The editor's models load Monaco, which needs a browser.
-const models = vi.hoisted(() => ({ disposeModel: vi.fn(), documentText: vi.fn(() => null), renameModel: vi.fn() }));
+const models = vi.hoisted(() => ({ disposeModel: vi.fn(), documentText: vi.fn(() => null), renameModel: vi.fn(), replaceDocumentText: vi.fn() }));
 vi.mock("../editor/models", () => models);
 
 const { api } = await import("../contract/api");
