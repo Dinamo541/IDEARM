@@ -876,6 +876,29 @@ pub struct RecentItem {
     pub name: String,
 }
 
+/// What the workbench shows, kept between two runs of the app.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SessionState {
+    /// The project or plain folder that is open, as an absolute path.
+    pub folder: Option<String>,
+    /// The documents that have a file, in the order of their tabs.
+    pub documents: Vec<SessionDocument>,
+    /// The index in `documents` of the one that is showing.
+    pub active: Option<u32>,
+}
+
+/// An open document of a [`SessionState`], named as for `read_file`, with its caret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SessionDocument {
+    pub project_root: Option<String>,
+    pub path: String,
+    pub caret: TextPosition,
+}
+
 // ---------------------------------------------------------------- tools
 
 /// A tool of this machine as the Tool Doctor lists it.

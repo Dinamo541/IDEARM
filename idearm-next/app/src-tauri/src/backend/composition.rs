@@ -12,7 +12,8 @@ use idearm_application::{
 use idearm_domain::port::{DebugEnvironmentProvider, ExecutionEnvironmentProvider, ProcessLauncher, ToolchainProvider};
 use idearm_emu8086::Emu8086DebugEnvironmentProvider;
 use idearm_infrastructure::persistence::{
-    FileBreakpointStore, FileImplicitChoiceStore, FileRecentItemsStore, TomlProjectRepository,
+    FileBreakpointStore, FileImplicitChoiceStore, FileRecentItemsStore, FileSessionStore, FileWindowPlacementStore,
+    TomlProjectRepository,
 };
 use idearm_infrastructure::process::{
     CompositeToolRunner, GdbDebugEnvironmentProvider, HostExecutionEnvironmentProvider, HostProcessToolRunner,
@@ -44,6 +45,9 @@ pub struct Composition {
     pub documents: LocalDocumentFiles,
     pub breakpoints: FileBreakpointStore,
     pub recent_items: FileRecentItemsStore,
+    /// The folder, documents and carets of the last session, and where its window was.
+    pub session: FileSessionStore,
+    pub window_placement: FileWindowPlacementStore,
     /// How the user said to build the loose sources of a folder (ADR-019).
     implicit_choices: FileImplicitChoiceStore,
     /// Holds one mirror per folder whose sources run without a project.
@@ -90,6 +94,8 @@ impl Composition {
             documents: LocalDocumentFiles::new(),
             breakpoints: FileBreakpointStore::new(),
             recent_items: FileRecentItemsStore::new(user_data.join("recent.json")),
+            session: FileSessionStore::new(user_data.join("session.json")),
+            window_placement: FileWindowPlacementStore::new(user_data.join("window.json")),
             implicit_choices: FileImplicitChoiceStore::new(user_data.join("implicit-projects.json")),
             implicit_mirrors: user_data.join("implicit"),
             source_mirror: FileSourceMirror::new(),

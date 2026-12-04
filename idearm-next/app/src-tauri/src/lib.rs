@@ -7,6 +7,7 @@
 mod backend;
 mod commands;
 mod window_chrome;
+mod window_placement;
 
 use std::sync::Arc;
 
@@ -23,6 +24,7 @@ pub fn run() {
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 window_chrome::install(&window);
+                window_placement::install(&window);
             }
             Ok(())
         })
@@ -86,6 +88,8 @@ pub fn run() {
             commands::add_recent_item,
             commands::remember_opened_file,
             commands::clear_recent_items,
+            commands::load_session,
+            commands::save_session,
             commands::list_tools,
             commands::rescan_tools,
             commands::add_tools_folder,

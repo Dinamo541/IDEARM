@@ -76,7 +76,7 @@ export function Workbench() {
   useOwnContextMenus();
   useEffect(() => {
     void actions.loadAppInfo();
-    void actions.loadRecentItems();
+    void actions.loadRecentItems().then(actions.restoreSession);
     return actions.connectBackendEvents();
   }, []);
   useEffect(() => {

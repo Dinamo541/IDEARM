@@ -166,11 +166,22 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
 done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
 pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
-the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P4, P6, P8, P10, P15, P17 and the `Esc` of P13 are built
-and wait for the owner's hand check. **Next, one group each: P12 (encodings and line endings), P5 (session
-restore), P7 with P11 (Package and Open example), P9 (debugger views), then the rest of P13 with the
+the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P6, P8, P10, P12, P15, P17 and the `Esc` of P13 are
+built and wait for the owner's hand check. **Next, one group each: P7 with P11 (Package and Open example), P9 (debugger views), then the rest of P13 with the
 symbol index**, all of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed
 in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Roadmap phase 6, group 6: P5, the last session — 2026-12-04 (Claude)
+
+- Contract: `load_session` and `save_session` with `SessionState`. The settings folder gets
+  `session.json` (folder, tabs with a file, carets, the tab showing) and `window.json`.
+- The workbench restores the session at start and writes it half a second after a change and before the
+  window closes. What is gone is left out silently. No per-project `.idearm/workspace.properties`.
+- The shell puts the window back and follows it; a place that no screen shows is not used.
+- Hand check: W23 and W24. Seen with `pnpm dev`: project, two tabs and both carets back after a reload.
+  The window's place was not watched anywhere.
+- Checks: `cargo test --workspace -q` 1259 passed, 0 failed, 18 ignored; `pnpm test` 305 passed;
+  `pnpm build`.
 
 ### Roadmap phase 6, group 5: P12, encodings and line endings — 2026-12-04 (Claude)
 
@@ -216,20 +227,6 @@ in [`docs/product/roadmap.md`](docs/product/roadmap.md).
   `pnpm build`. Seen in a browser with `pnpm dev` (mock backend): `F12` in one file and into another,
   the peek view with a file that had no tab, typing refused inside it, and `Esc` marked as used only
   while the peek view was open. Nothing was watched in the app's window; full screen least of all.
-
-### Roadmap phase 6, group 3: P8, the debugger's missing controls — 2026-12-03 (Claude)
-
-- Contract: `set_breakpoint_enabled`, `clear_breakpoints` and `debug_evaluate`. The first two answer with
-  the project's breakpoints and hand them to its running debug sessions, as `toggle_breakpoint` does.
-- Debugger tab of the bottom panel: a check box per breakpoint, a Clear All button, and WATCHES between
-  the breakpoints and the call stack. A watch is read at every stop with the other views; one the
-  debugger cannot read says so. The list of watches lasts as long as the window, as in Java.
-- A disabled breakpoint has a hollow mark in the margin. Run menu: Restart Debugging (`Ctrl+Shift+F5`,
-  also in the debug side bar), Clear All Breakpoints, and `F6` for Pause.
-- Restart stops the session, waits for the backend to say it ended and debugs the active file again.
-- Hand check: D13 to D17. Checklist: the five rows are Done; the margin row is Partial (no ghost mark).
-- Checks: `cargo test --workspace -q` 1250 passed, 0 failed, 18 ignored; `pnpm test` 296 passed;
-  `pnpm build`. Nothing was watched in the running app.
 
 ## 8. Verified facts
 

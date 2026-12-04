@@ -215,7 +215,7 @@ Done when every step of the check passes and the three ADRs are accepted.
       accepted the recommendations of P1 to P18 as written, with the order P4, P3, P1. Built and tested,
       waiting for the owner's hand check: P4, P3, P1, then P2 and P6
       ([ADR-023](../adr/ADR-023-project-setup-from-the-app.md), hand check section 8), then P8 (hand check
-      D13 to D17), then P10, P15, P17 and the `Esc` of P13 (hand check W18 to W20 and E23), then P12 (W21, W22). The box stays open
+      D13 to D17), then P10, P15, P17 and the `Esc` of P13 (hand check W18 to W20 and E23), then P12 (W21, W22), then P5 (W23, W24). The box stays open
       until the rows marked Unknown are settled and the rows without a test get one or a hand-check step.
 - [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:

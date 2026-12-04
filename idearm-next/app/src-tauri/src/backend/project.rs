@@ -7,7 +7,7 @@ use idearm_application::recent_items::ManageRecentItems;
 use idearm_application::{ManageBreakpoints, ManageDocuments, ManageProjectFiles, sources_after_rename};
 use idearm_contract::{
     CommandError, Deletion, EntryKind, FileContent, FileEntry, NameCheck, ProjectSummary, RecentItem, RecentKind,
-    RenamedEntry,
+    RenamedEntry, SessionDocument, SessionState, TextPosition,
 };
 use idearm_domain::CodedError;
 use idearm_domain::files::absolute_normalized;
@@ -225,6 +225,59 @@ impl Backend {
 
     pub fn clear_recent_items(&self) -> Result<(), CommandError> {
         self.recent_items().clear().map_err(|cause| recent_failure("recent.save.failed", cause))
+    }
+
+    /// What the workbench showed when it was last closed. A session that cannot be read is not worth
+    /// stopping the start for: the workbench then opens empty, as the first time.
+    pub fn load_session(&self) -> SessionState {
+        let session = self.services.session.load().unwrap_or_default();
+        SessionState {
+            folder: session.folder,
+            documents: session
+                .documents
+                .into_iter()
+                .map(|document| SessionDocument {
+                    project_root: document.project_root,
+                    path: document.path,
+                    caret: TextPosition { line: document.line, column: document.column },
+                })
+                .collect(),
+            active: session.active.and_then(|active| u32::try_from(active).ok()),
+        }
+    }
+
+    pub fn save_session(&self, session: SessionState) -> Result<(), CommandError> {
+        let session = model::WorkSession {
+            folder: session.folder,
+            documents: session
+                .documents
+                .into_iter()
+                .map(|document| model::SessionDocument {
+                    project_root: document.project_root,
+                    path: document.path,
+                    line: document.caret.line,
+                    column: document.caret.column,
+                })
+                .collect(),
+            active: session.active.map(|active| active as usize),
+        };
+        self.services.session.save(&session).map_err(|cause| {
+            let reason = cause.to_string();
+            wire::error(
+                CodedError::new("session.save.failed", format!("The session could not be saved: {reason}"))
+                    .with_arguments([reason]),
+            )
+        })
+    }
+
+    /// Where the window was when it was last closed; `None` the first time and when that cannot be read.
+    pub fn window_placement(&self) -> Option<model::WindowPlacement> {
+        self.services.window_placement.load().ok().flatten()
+    }
+
+    /// Remembers where the window is. Nothing can be done about a failure while the window closes.
+    pub fn save_window_placement(&self, placement: &model::WindowPlacement) {
+        let _ = self.services.window_placement.save(placement);
     }
 }
 

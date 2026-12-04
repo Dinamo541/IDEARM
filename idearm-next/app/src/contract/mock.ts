@@ -27,6 +27,7 @@ import type { RunCandidate } from "./generated/RunCandidate";
 import type { RunChoice } from "./generated/RunChoice";
 import type { RunEvent } from "./generated/RunEvent";
 import type { RunTarget } from "./generated/RunTarget";
+import type { SessionState } from "./generated/SessionState";
 import type { TaskEvent } from "./generated/TaskEvent";
 import type { TargetOption } from "./generated/TargetOption";
 import type { TaskId } from "./generated/TaskId";
@@ -380,6 +381,10 @@ function outline(document: DocumentRef): OutlineItem[] {
 
 const RECENT_LIMIT_PER_KIND = 20;
 let recentItems: RecentItem[] = [];
+
+// The session outlives a reload of the page, as it outlives a restart of the app. Tests start clean.
+const SESSION_KEY = "idearm.mock.session";
+const sessionShelf = import.meta.env.MODE === "test" ? null : window.localStorage;
 
 function remember(items: RecentItem[], opened: RecentItem): RecentItem[] {
   const all = [opened, ...items.filter((item) => item.kind !== opened.kind || item.path !== opened.path)];
@@ -791,6 +796,15 @@ export const mockApi: Api = {
   },
   clearRecentItems: () => {
     recentItems = [];
+    return Promise.resolve();
+  },
+
+  loadSession: () => {
+    const saved = sessionShelf?.getItem(SESSION_KEY);
+    return Promise.resolve(saved ? (JSON.parse(saved) as SessionState) : { folder: null, documents: [], active: null });
+  },
+  saveSession: (session) => {
+    sessionShelf?.setItem(SESSION_KEY, JSON.stringify(session));
     return Promise.resolve();
   },
 

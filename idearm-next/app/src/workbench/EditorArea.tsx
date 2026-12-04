@@ -99,7 +99,7 @@ export function EditorArea() {
           wordWrap={wordWrap}
           minimap={minimap}
           onChange={(text) => actions.documentChanged(active, text)}
-          onCursorChange={(cursor) => useWorkbench.setState({ cursor })}
+          onCursorChange={(cursor) => actions.caretMoved(active.key, cursor)}
           onToggleBreakpoint={(line) => actions.toggleBreakpointAt(active, line)}
         />
       </div>

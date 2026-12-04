@@ -16,9 +16,9 @@ use std::time::Duration;
 
 use idearm_contract::{
     Deletion, DocumentRef, EntryKind, FolderSetup, LoadedProjectProperties, ProjectChoices, ProjectProperties,
-    RecentKind, Severity, TargetFamily, TextPosition,
+    RecentKind, SessionDocument, SessionState, Severity, TargetFamily, TextPosition,
 };
-use idearm_domain::model::{HostKind, ToolInstallation};
+use idearm_domain::model::{HostKind, ToolInstallation, WindowPlacement};
 use idearm_infrastructure::tools::DefaultToolRegistry;
 
 use backend::composition::Composition;
@@ -131,6 +131,34 @@ fn a_project_file_is_read_and_written_and_a_path_outside_it_is_refused() {
     // A file opened on its own is named by its absolute path.
     let alone = wire::path(&sandbox.0.join("outside.txt"));
     assert_eq!(backend.read_file(None, alone, None).unwrap().text, "private");
+}
+
+#[test]
+fn the_session_is_empty_the_first_time_and_is_kept_for_the_next_backend() {
+    let sandbox = Sandbox::new();
+    assert_eq!(sandbox.backend().load_session(), SessionState::default());
+
+    let document = |project_root: Option<&str>, path: &str, line| SessionDocument {
+        project_root: project_root.map(str::to_string),
+        path: path.into(),
+        caret: TextPosition { line, column: 3 },
+    };
+    let session = SessionState {
+        folder: Some(sandbox.project()),
+        documents: vec![document(Some(&sandbox.project()), "src/main.asm", 9), document(None, "C:/x/alone.asm", 1)],
+        active: Some(1),
+    };
+    sandbox.backend().save_session(session.clone()).unwrap();
+    assert_eq!(sandbox.backend().load_session(), session);
+
+    // A file nobody can read as a session does not stop the start.
+    fs::write(sandbox.0.join("settings/session.json"), "{ not json").unwrap();
+    assert_eq!(sandbox.backend().load_session(), SessionState::default());
+
+    assert_eq!(sandbox.backend().window_placement(), None);
+    let placement = WindowPlacement { x: -900, y: 20, width: 1000, height: 700, maximized: true };
+    sandbox.backend().save_window_placement(&placement);
+    assert_eq!(sandbox.backend().window_placement(), Some(placement));
 }
 
 #[test]

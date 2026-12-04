@@ -46,6 +46,7 @@ import type { RenamedEntry } from "./generated/RenamedEntry";
 import type { RunChoice } from "./generated/RunChoice";
 import type { RunEvent } from "./generated/RunEvent";
 import type { RunTarget } from "./generated/RunTarget";
+import type { SessionState } from "./generated/SessionState";
 import type { StackFrame } from "./generated/StackFrame";
 import type { TaskEvent } from "./generated/TaskEvent";
 import type { TaskId } from "./generated/TaskId";
@@ -223,6 +224,11 @@ const tauriApi = {
     invoke<RecentItem[]>("remember_opened_file", { projectRoot, path }),
   clearRecentItems: () => invoke<void>("clear_recent_items"),
 
+  // The last session
+  /** What the workbench showed when it was last closed; empty the first time. */
+  loadSession: () => invoke<SessionState>("load_session"),
+  saveSession: (session: SessionState) => invoke<void>("save_session", { session }),
+
   // Tool Doctor: the tools of this machine, by the role each one fills.
   listTools: () => invoke<ToolStatus[]>("list_tools"),
   /** Detects again and reloads the registered tools. Returns the list after it. */
@@ -265,9 +271,9 @@ const tauriEvents = {
    * The window was asked to close, from its bar, the taskbar or the keyboard. It closes when the handler
    * answers true and stays open when it answers false.
    */
-  onWindowCloseRequested: (handler: () => boolean): Promise<UnlistenFn> =>
-    getCurrentWindow().onCloseRequested((event) => {
-      if (!handler()) event.preventDefault();
+  onWindowCloseRequested: (handler: () => boolean | Promise<boolean>): Promise<UnlistenFn> =>
+    getCurrentWindow().onCloseRequested(async (event) => {
+      if (!(await handler())) event.preventDefault();
     }),
   /** The pointer entered or left the maximize button, which the shell covers to offer the Snap Layouts. */
   onMaximizeButtonHover: (handler: (hovered: boolean) => void): Promise<UnlistenFn> =>

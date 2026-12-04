@@ -1,6 +1,8 @@
 // Open documents as pure state transitions. The live text lives in the editor's models; this tracks which
 // documents are open, which one is active and whether each differs from what is on disk.
 import type { DocumentRef } from "../contract/generated/DocumentRef";
+import type { SessionState } from "../contract/generated/SessionState";
+import type { TextPosition } from "../contract/generated/TextPosition";
 
 /** What identifies a document: its project root (null outside a project) and its path. */
 export interface DocumentId {
@@ -86,6 +88,28 @@ export function renameDocuments(state: DocumentsState, projectRoot: string | nul
 }
 
 /** Opens a document, or activates it when it is already open. */
+/**
+ * What the next start needs to show the same tabs: the documents that have a file, the caret of each and
+ * the one that is showing.
+ */
+export function sessionOf(
+  state: DocumentsState,
+  folder: string | null,
+  caretOf: (key: string) => TextPosition | undefined,
+): SessionState {
+  const kept = state.documents.filter((document) => !document.untitled);
+  const active = kept.findIndex((document) => document.key === state.activeKey);
+  return {
+    folder,
+    documents: kept.map((document) => ({
+      projectRoot: document.projectRoot,
+      path: document.path,
+      caret: caretOf(document.key) ?? { line: 1, column: 1 },
+    })),
+    active: active < 0 ? null : active,
+  };
+}
+
 export function openDocument(
   state: DocumentsState,
   file: DocumentId & { text: string; encoding: string; lineEnding?: string },

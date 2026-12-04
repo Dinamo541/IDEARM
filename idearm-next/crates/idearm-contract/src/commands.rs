@@ -127,6 +127,13 @@ pub const ADD_RECENT_ITEM: &str = "add_recent_item";
 pub const REMEMBER_OPENED_FILE: &str = "remember_opened_file";
 pub const CLEAR_RECENT_ITEMS: &str = "clear_recent_items";
 
+// The last session
+/// What the workbench showed when it was last closed, as a [`crate::SessionState`]: an empty one the
+/// first time, and when what was saved cannot be read.
+pub const LOAD_SESSION: &str = "load_session";
+/// Remembers what the workbench shows, for the next start.
+pub const SAVE_SESSION: &str = "save_session";
+
 // Tool Doctor: the tools this machine offers, as the build will use them.
 /// Lists every registered or detected tool as a [`crate::ToolStatus`], by role.
 pub const LIST_TOOLS: &str = "list_tools";

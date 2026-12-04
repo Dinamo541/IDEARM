@@ -7,7 +7,7 @@ import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { TextPosition } from "../contract/generated/TextPosition";
 import { diagnosticToMarker } from "./markers";
 import { documentKey, type DocumentId } from "../state/documents";
-import { modelFor } from "./models";
+import { caretOf, modelFor } from "./models";
 import { monaco } from "./monacoSetup";
 import { MONACO_THEME, type ThemeName } from "./themes";
 import "./editor.css";
@@ -121,8 +121,15 @@ export function CodeEditor(props: CodeEditorProps) {
     const editor = editorRef.current;
     if (!editor) return;
     const states = viewStates.current;
+    // A document restored from the last session was never shown here: it has a caret and no view state.
+    // Read before the model changes, because the change itself reports a caret.
+    const restored = states.get(key) ? undefined : caretOf(key);
     editor.setModel(modelFor(shown, shown.text));
     editor.restoreViewState(states.get(key) ?? null);
+    if (restored) {
+      editor.setPosition({ lineNumber: restored.line, column: restored.column });
+      editor.revealLineInCenter(restored.line);
+    }
     const position = editor.getPosition();
     if (position) latest.current.onCursorChange?.({ line: position.lineNumber, column: position.column });
     return () => {

@@ -13,10 +13,11 @@ import type { NameCheck } from "../contract/generated/NameCheck";
 import type { ProjectProperties } from "../contract/generated/ProjectProperties";
 import type { ProjectSummary } from "../contract/generated/ProjectSummary";
 import type { RecentItem } from "../contract/generated/RecentItem";
+import type { TextPosition } from "../contract/generated/TextPosition";
 import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { CodeEditorHandle } from "../editor/CodeEditor";
 import { isAssemblyPath } from "../editor/asmLanguage";
-import { disposeModel, documentText, renameModel, replaceDocumentText } from "../editor/models";
+import { caretOf, disposeModel, documentText, renameModel, replaceDocumentText, setCaret } from "../editor/models";
 import { THEMES } from "../editor/themes";
 import { isMessageKey, translate, translateCode, type MessageKey } from "../i18n";
 import {
@@ -36,6 +37,7 @@ import {
   relativeTo,
   renameDocuments,
   samePath,
+  sessionOf,
   type DocumentId,
   type DocumentsState,
   type OpenDocument,
@@ -297,16 +299,16 @@ async function openFolder(root: string) {
 }
 
 /** Reads the description of a project and shows it, or offers what can be done about one that cannot be read. */
-async function loadProject(root: string) {
+async function loadProject(root: string, opened?: string | null) {
   try {
-    await showProject(await api.openProject(root));
+    await showProject(await api.openProject(root), opened);
   } catch (error) {
     if (!(await offerBrokenDescription(root, error))) setStatus("status.openFailed", errorMessage(error));
   }
 }
 
-/** Makes a project the open one and opens `opened`, its main file unless another one is given. */
-async function showProject(project: ProjectSummary, opened = project.entry) {
+/** Makes a project the open one and opens `opened`: its main file unless another one, or none, is given. */
+async function showProject(project: ProjectSummary, opened: string | null = project.entry) {
   if (workspaceRoot() !== project.root) closeDocumentsOutside((document) => document.projectRoot === project.root);
   set({ project, folder: null, configuration: project.configurations[0] ?? "debug", breakpoints: [] });
   setStatus("status.project.opened", project.name);
@@ -317,7 +319,7 @@ async function showProject(project: ProjectSummary, opened = project.entry) {
   void api.listBreakpoints(project.root).then((breakpoints) => set({ breakpoints }), () => undefined);
   // Without a watch the explorer still follows what the IDE itself does, and its Refresh button.
   void api.watchProject(project.root).catch(() => undefined);
-  await openFile(project.root, opened);
+  if (opened !== null) await openFile(project.root, opened);
 }
 
 /** Shows a folder that is not a project: the explorer works in it and its files open on their own. */
@@ -331,6 +333,77 @@ async function showFolder(root: string) {
   }
   showSideView("explorer");
   refreshExplorer();
+}
+
+// ---- The last session ----
+
+/** How long the workbench is left alone before what it shows is written down. */
+const SESSION_SAVE_DELAY = 500;
+let restoring: Promise<void> | null = null;
+/** False until the last session is back, so the empty workbench of a start is never saved over it. */
+let sessionRestored = false;
+let savedSession = "";
+let sessionTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** The editor's caret moved in the document `key`. */
+export function caretMoved(key: string, cursor: TextPosition) {
+  setCaret(key, cursor);
+  set({ cursor });
+}
+
+/** Writes down the folder, the tabs and the carets when they changed since they were last written. */
+export async function saveSession() {
+  clearTimeout(sessionTimer);
+  sessionTimer = undefined;
+  if (!sessionRestored) return;
+  const session = sessionOf(get(), workspaceRoot(), caretOf);
+  const written = JSON.stringify(session);
+  if (written === savedSession) return;
+  savedSession = written;
+  await api.saveSession(session).catch(() => undefined);
+}
+
+/**
+ * Shows what the workbench showed when it was last closed: its folder, its tabs with their carets and the
+ * tab that was showing. What is gone since then is left out without a word. From then on the session is
+ * kept up to date. Asked twice, it restores once.
+ */
+export function restoreSession(): Promise<void> {
+  return (restoring ??= (async () => {
+    const session = await api.loadSession().catch(() => null);
+    if (session?.folder) await reopenFolder(session.folder);
+    for (const saved of session?.documents ?? []) {
+      // A document of a project that did not open again has no project to belong to.
+      if (saved.projectRoot !== null && saved.projectRoot !== get().project?.root) continue;
+      try {
+        const file = await api.readFile(saved.projectRoot, saved.path);
+        setCaret(documentKey(saved), saved.caret);
+        set((state) => openDocument(state, { ...saved, text: file.text, encoding: file.encoding, lineEnding: file.lineEnding }));
+      } catch {
+        // The file is gone.
+      }
+    }
+    const shown = session?.active == null ? undefined : session.documents[session.active];
+    const activeKey = shown && documentKey(shown);
+    if (activeKey && get().documents.some((document) => document.key === activeKey)) set({ activeKey });
+    savedSession = JSON.stringify(session);
+    sessionRestored = true;
+    useWorkbench.subscribe(() => {
+      sessionTimer ??= setTimeout(() => void saveSession(), SESSION_SAVE_DELAY);
+    });
+    // What came back may be less than what was saved.
+    await saveSession();
+  })());
+}
+
+async function reopenFolder(root: string) {
+  try {
+    const survey = await api.surveyFolder(root);
+    if (survey.hasDescription) await loadProject(root, null);
+    else await showFolder(root);
+  } catch {
+    // The folder is gone: the workbench starts empty.
+  }
 }
 
 // ---- Creating, setting up and changing a project (ADR-023) ----
@@ -1098,7 +1171,12 @@ export function connectBackendEvents(): () => void {
         showBottomTab("problems");
       }
     }),
-    events.onWindowCloseRequested(requestQuit),
+    // The window waits for the session to be written before it goes.
+    events.onWindowCloseRequested(async () => {
+      if (!requestQuit()) return false;
+      await saveSession();
+      return true;
+    }),
     events.onProjectFilesChanged((root) => {
       if (root !== workspaceRoot()) return;
       refreshExplorer();

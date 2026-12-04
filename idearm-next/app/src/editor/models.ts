@@ -3,7 +3,8 @@
 import * as monaco from "monaco-editor/editor/editor.api";
 
 import type { DocumentRef } from "../contract/generated/DocumentRef";
-import { documentRef, type DocumentId } from "../state/documents";
+import type { TextPosition } from "../contract/generated/TextPosition";
+import { documentKey, documentRef, type DocumentId } from "../state/documents";
 import { ASM_LANGUAGE_ID, isAssemblyPath } from "./asmLanguage";
 
 export function languageForPath(path: string): string {
@@ -13,6 +14,17 @@ export function languageForPath(path: string): string {
 const documents = new Map<string, DocumentId>();
 /** Models of files that are not open, made so a peek view can show them. */
 const previews = new Set<string>();
+
+/** Where the caret of each document is, by document key: what the next start puts back. */
+const carets = new Map<string, TextPosition>();
+
+export function caretOf(key: string): TextPosition | undefined {
+  return carets.get(key);
+}
+
+export function setCaret(key: string, position: TextPosition): void {
+  carets.set(key, position);
+}
 
 /** The path is the file's own, because the peek view titles itself with its last part; the project tells two such files apart. */
 function uriFor(id: DocumentId): monaco.Uri {
@@ -63,6 +75,7 @@ export function disposeModel(id: DocumentId): void {
   const uri = uriFor(id);
   documents.delete(uri.toString());
   previews.delete(uri.toString());
+  carets.delete(documentKey(id));
   monaco.editor.getModel(uri)?.dispose();
 }
 

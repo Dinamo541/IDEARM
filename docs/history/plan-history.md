@@ -9,6 +9,20 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 6, group 3: P8, the debugger's missing controls — 2026-12-03 (Claude)
+
+- Contract: `set_breakpoint_enabled`, `clear_breakpoints` and `debug_evaluate`. The first two answer with
+  the project's breakpoints and hand them to its running debug sessions, as `toggle_breakpoint` does.
+- Debugger tab of the bottom panel: a check box per breakpoint, a Clear All button, and WATCHES between
+  the breakpoints and the call stack. A watch is read at every stop with the other views; one the
+  debugger cannot read says so. The list of watches lasts as long as the window, as in Java.
+- A disabled breakpoint has a hollow mark in the margin. Run menu: Restart Debugging (`Ctrl+Shift+F5`,
+  also in the debug side bar), Clear All Breakpoints, and `F6` for Pause.
+- Restart stops the session, waits for the backend to say it ended and debugs the active file again.
+- Hand check: D13 to D17. Checklist: the five rows are Done; the margin row is Partial (no ghost mark).
+- Checks: `cargo test --workspace -q` 1250 passed, 0 failed, 18 ignored; `pnpm test` 296 passed;
+  `pnpm build`. Nothing was watched in the running app.
+
 ### Roadmap phase 6, group 2b: what the 2026-12-03 hand check found — 2026-12-03 (Claude)
 
 - The hand check another session ran by computer use is recorded in `docs/dev/hand-check.md` (`d29a70b`).

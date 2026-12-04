@@ -12,7 +12,7 @@ use idearm_contract::{
     KnowledgeCatalog, KnowledgeEntry, KnowledgeFilter, KnowledgeSearchResult, LoadedProjectProperties, Location,
     MemoryAddress, MemoryAddressing, MemoryView, NameCheck, OutlineItem, ProjectChoices, ProjectOptions,
     ProjectProperties, ProjectSummary, RecentItem, RecentKind, ReferenceWork, RegisterState, RenamedEntry,
-    RunChoice, RunTarget, StackFrame, TaskId, TerminalId, TextPosition, ToolStatus,
+    RunChoice, RunTarget, SessionState, StackFrame, TaskId, TerminalId, TextPosition, ToolStatus,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -448,6 +448,18 @@ pub fn remember_opened_file(backend: Shared<'_>, project_root: Option<String>, p
 #[tauri::command]
 pub fn clear_recent_items(backend: Shared<'_>) -> Answer<()> {
     backend.clear_recent_items()
+}
+
+// ---------------------------------------------------------------- the last session
+
+#[tauri::command(async)]
+pub fn load_session(backend: Shared<'_>) -> SessionState {
+    backend.load_session()
+}
+
+#[tauri::command(async)]
+pub fn save_session(backend: Shared<'_>, session: SessionState) -> Answer<()> {
+    backend.save_session(session)
 }
 
 // ---------------------------------------------------------------- tools

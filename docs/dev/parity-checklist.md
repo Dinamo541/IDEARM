@@ -138,10 +138,10 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | Recent items kept, newest first, opened files only | `RecentItemsViewModel` | Done | `crates/idearm-application/src/recent_items.rs::opened_items_are_kept_most_recent_first_until_cleared`; `app/src-tauri/tests/backend.rs::recent_items_are_kept_in_the_settings_folder_of_the_user` | The limit of 20 per kind has no test. |
 | Themes dark and light | `WorkbenchTheme` | Done | `app/src/styles/tokens.test.ts` "define the same colour tokens in dark, light and Midnight" | Rust adds Midnight. |
 | Theme, language and layout are remembered | `WorkbenchSession` (`session.properties`) | Different | `chrome.test.ts` "keeps the look of whoever saved `dark` when it meant Midnight" | Rust keeps them in the WebView's local storage, not in the settings folder that the user guide §9 names. |
-| Window position, size and maximized state are restored | `WindowSession` (`window.properties`) | Missing | none | |
-| The last project is reopened at start | `App.java:109` | Missing | none | |
-| The open files and their carets are reopened | `WorkbenchSession` | Missing | none | |
-| Per-project `.idearm/workspace.properties` | `WorkbenchSession` | Missing | none | In Rust `.idearm/` holds the breakpoints only. |
+| Window position, size and maximized state are restored | `WindowSession` (`window.properties`) | Done | `crates/idearm-domain/src/model.rs::a_window_is_reachable_when_enough_of_its_top_edge_is_on_a_screen`; `infrastructure/persistence/session.rs::a_window_placement_round_trips_with_negative_coordinates` | P5, 2026-12-04: `window.json` in the settings folder. A place no screen shows any more is not used. Full screen and minimized are not restored. Hand check W24. |
+| The last project is reopened at start | `App.java:109` | Done | `app/src/state/session.test.ts` "comes back with its project, the tabs that still exist, their carets and the tab that was showing" | P5, 2026-12-04: a plain folder comes back too; one that is gone is left out without a message. Hand check W23. |
+| The open files and their carets are reopened | `WorkbenchSession` | Done | `app/src/state/session.test.ts` "comes back with its project, the tabs that still exist, their carets and the tab that was showing"; `app/src-tauri/tests/backend.rs::the_session_is_empty_the_first_time_and_is_kept_for_the_next_backend` | P5, 2026-12-04: `session.json` in the settings folder, written half a second after a change and before the window closes. Documents without a file are not kept. Hand check W23. |
+| Per-project `.idearm/workspace.properties` | `WorkbenchSession` | Dropped | none | P5, 2026-12-04: one session for the app, in the settings folder. In Rust `.idearm/` holds the breakpoints only. |
 | Settings folder `%APPDATA%/IDEARM` or `~/.idearm`, `IDEARM_USER_DATA_DIR` | `WorkbenchBootstrap` | Done | `app/src-tauri/tests/backend.rs::recent_items_are_kept_in_the_settings_folder_of_the_user` | |
 | Smoke runs: `IDEARM_SMOKE` and its six variants | `App.java:36` | Missing | none | The mock backend (`pnpm dev`) and Vitest do that job in Rust. |
 | Tooltips after 450 ms that name the shortcut | `HoverHelp` | Partial | none | Plain `title` tooltips. |
@@ -314,6 +314,7 @@ Work the student would lose today:
 - **P4. Closing the window with unsaved files.** Recommended: port the question. Today the work is lost.
 - **P5. Session restore: the window's place and size, the last project, the open files and carets.**
   Recommended: port, kept in the settings folder; drop the per-project `.idearm/workspace.properties`.
+  Ported so on 2026-12-04; waiting for the owner's hand check (W23, W24).
 - **P6. Project properties** (run environment, debugger, main file, include folders). Recommended: port a
   small dialog.
 - **P7. Package (dist) in the Project menu.** Recommended: port; the packagers are tested.

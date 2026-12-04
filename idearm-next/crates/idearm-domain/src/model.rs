@@ -158,6 +158,58 @@ impl RecentItem {
     }
 }
 
+/// What the workbench showed when it was last closed, so the next start can show it again.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WorkSession {
+    /// The project or plain folder that was open, as an absolute path.
+    pub folder: Option<String>,
+    /// The documents that had a file, in the order of their tabs.
+    pub documents: Vec<SessionDocument>,
+    /// Which of `documents` was showing.
+    pub active: Option<usize>,
+}
+
+/// One open document of a [`WorkSession`], named as the editor names it, with its caret (1-based).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionDocument {
+    /// `None` for a file opened on its own; its `path` is then absolute.
+    pub project_root: Option<String>,
+    pub path: String,
+    pub line: u32,
+    pub column: u32,
+}
+
+/// Where the window was when it was last closed, in physical pixels: the place and size it has when it
+/// is not maximized, and whether it was maximized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowPlacement {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub maximized: bool,
+}
+
+impl WindowPlacement {
+    /// How much of the window's top edge must be on a screen for the window to count as reachable.
+    const REACHABLE: (i64, i64) = (120, 40);
+
+    /// Whether the window can still be reached with the pointer on one of these screens, each given as
+    /// its left, top, width and height. A window saved on a monitor that is gone would open out of sight.
+    pub fn reachable_on(&self, screens: &[(i32, i32, u32, u32)]) -> bool {
+        if self.width == 0 || self.height == 0 {
+            return false;
+        }
+        let (left, top) = (i64::from(self.x), i64::from(self.y));
+        let right = left + i64::from(self.width);
+        screens.iter().any(|&(x, y, width, height)| {
+            let (x, y) = (i64::from(x), i64::from(y));
+            let shared = right.min(x + i64::from(width)) - left.max(x);
+            shared >= Self::REACHABLE.0 && top >= y && top + Self::REACHABLE.1 <= y + i64::from(height)
+        })
+    }
+}
+
 /// How one loose source is built when its folder has no project description: what the user answered
 /// when the source alone did not say. Kept by folder, one answer per file (ADR-019).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -496,5 +548,21 @@ mod tests {
         let item = RecentItem::new(RecentKind::File, Path::new("project").join("src").join("..").join("main.asm"));
         assert_eq!(item.name(), "main.asm");
         assert_eq!(item, RecentItem::new(RecentKind::File, Path::new("project").join("main.asm")));
+    }
+
+    #[test]
+    fn a_window_is_reachable_when_enough_of_its_top_edge_is_on_a_screen() {
+        let screens = [(0, 0, 1920, 1080), (1920, 0, 1280, 1024)];
+        let window = |x, y| WindowPlacement { x, y, width: 1280, height: 800, maximized: false };
+        assert!(window(100, 50).reachable_on(&screens));
+        assert!(window(2000, 100).reachable_on(&screens));
+        // A strip of the left edge of the second screen is enough to drag it back.
+        assert!(window(-1100, 10).reachable_on(&screens));
+        // Saved on a monitor that is gone, above every screen, or under the bottom edge.
+        assert!(!window(4000, 100).reachable_on(&screens));
+        assert!(!window(100, -30).reachable_on(&screens));
+        assert!(!window(100, 1070).reachable_on(&screens));
+        assert!(!window(100, 50).reachable_on(&[]));
+        assert!(!WindowPlacement { width: 0, ..window(100, 50) }.reachable_on(&screens));
     }
 }
