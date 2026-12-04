@@ -231,6 +231,8 @@ const tauriApi = {
   /** Remembers a file the user opened in the editor, named as for `readFile`. Returns the list after it. */
   rememberOpenedFile: (projectRoot: Root, path: string) =>
     invoke<RecentItem[]>("remember_opened_file", { projectRoot, path }),
+  /** Forgets one recent item. Returns the list after it. */
+  removeRecentItem: (kind: RecentKind, path: string) => invoke<RecentItem[]>("remove_recent_item", { kind, path }),
   clearRecentItems: () => invoke<void>("clear_recent_items"),
 
   // The last session

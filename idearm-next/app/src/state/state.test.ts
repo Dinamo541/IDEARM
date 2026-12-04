@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RegisterState } from "../contract/generated/RegisterState";
 import { buildSummary } from "../panels/buildSummary";
-import { closeDocument, cycleDocument, documentAt, documentEdited, documentReopened, sameEncoding, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
+import { buildProblemsShown, recentItemsShown, sessionOf, closeDocument, cycleDocument, documentAt, documentEdited, documentReopened, sameEncoding, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
 import {
   applyBuildEvent,
   applyDebugEvent,
@@ -87,6 +87,48 @@ describe("documents", () => {
 
 const registers = { ax: 1 } as RegisterState;
 const exit = (exitCode: number, wasStopped: boolean) => ({ exitCode, durationMs: 1, wasStopped, message: "" });
+
+describe("what the lists show", () => {
+  it("Open Recent narrows by kind and by what is typed, in the name or the path", () => {
+    const items = [
+      { kind: "project", name: "hello", path: "C:/cursos/hello" },
+      { kind: "file", name: "main.asm", path: "C:/cursos/hello/src/main.asm" },
+      { kind: "file", name: "notes.asm", path: "C:/tareas/notes.asm" },
+    ];
+    const names = (kind: "all" | "project" | "file", query: string) => recentItemsShown(items, kind, query).map((item) => item.name);
+    expect(names("all", "")).toEqual(["hello", "main.asm", "notes.asm"]);
+    expect(names("project", "")).toEqual(["hello"]);
+    expect(names("file", " HELLO ")).toEqual(["main.asm"]);
+    expect(names("project", "tareas")).toEqual([]);
+  });
+
+  it("Problems leaves out the build's lint warnings about open documents, which the editor reports itself", () => {
+    const problem = (tool: string, path: string | null) => ({ tool, location: path === null ? null : { path } });
+    const build = [problem("tasm", "src/main.asm"), problem("idearm-linter", "src/main.asm"), problem("idearm-linter", "src/io.asm"), problem("idearm-linter", null)];
+    const open = [{ projectRoot: "/hello", path: "src/main.asm" }];
+    expect(buildProblemsShown(build, open)).toEqual([build[0], build[2], build[3]]);
+    // A loose file of the same name is not the project's source.
+    expect(buildProblemsShown(build, [{ projectRoot: null, path: "src/main.asm" }])).toEqual(build);
+  });
+
+  it("the session keeps the documents that have a file, with their carets and which one shows", () => {
+    let state: DocumentsState = { documents: [], activeKey: null };
+    state = openDocument(state, { projectRoot: "/hello", path: "src/main.asm", text: "", encoding: "UTF-8" });
+    state = openUntitled(state);
+    state = openDocument(state, { projectRoot: null, path: "/notes/a.asm", text: "", encoding: "UTF-8" });
+    const carets: Record<string, { line: number; column: number }> = { "/hello|src/main.asm": { line: 7, column: 2 } };
+
+    expect(sessionOf(state, "/hello", (key) => carets[key])).toEqual({
+      folder: "/hello",
+      documents: [
+        { projectRoot: "/hello", path: "src/main.asm", caret: { line: 7, column: 2 } },
+        { projectRoot: null, path: "/notes/a.asm", caret: { line: 1, column: 1 } },
+      ],
+      active: 1,
+    });
+    expect(sessionOf({ ...state, activeKey: state.documents[1].key }, null, () => undefined).active).toBeNull();
+  });
+});
 
 describe("session events", () => {
   it("follows a build from start to a failed finish", () => {

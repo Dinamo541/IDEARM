@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use idearm_application::LintProject;
 use idearm_application::editor::{self as queries, DocumentQuery, LintSource, VariableEvaluator, index_project};
 use idearm_contract::{
     CompletionItem, Diagnostic, DocumentRef, HoverInfo, Location, OutlineItem, TextPosition,
@@ -28,6 +29,18 @@ impl Backend {
         let read = index_project(&services.files, &services.documents, Path::new(project_root));
         let mut indexes = locked(&self.symbols);
         Arc::clone(indexes.entry(project_root.to_string()).or_insert_with(|| Arc::new(Mutex::new(read))))
+    }
+
+    /// The educational warnings for every source of the project, as its files are on disk: what a build adds
+    /// to its own diagnostics, as in the Java product. None for a project that cannot be read.
+    pub(super) fn project_warnings(&self, project_root: &str) -> Vec<idearm_domain::diagnostic::Diagnostic> {
+        let root = Path::new(project_root);
+        let Ok(project) = self.services.projects.load(root) else {
+            return Vec::new();
+        };
+        let symbols = self.symbols_of(project_root);
+        let index = locked(&symbols);
+        LintProject::default().execute(root, &project, Some(&index))
     }
 
     pub(super) fn forget_symbols(&self, project_root: &str) {

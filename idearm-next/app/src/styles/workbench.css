@@ -1852,3 +1852,12 @@ button.status-item:hover {
 .debug-bar .data-table th {
   background: var(--sidebar);
 }
+
+.recent-list .row-with-action .result-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.dialog .search-field + .segmented {
+  margin-top: 8px;
+}

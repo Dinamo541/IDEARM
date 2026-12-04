@@ -4,7 +4,7 @@ import { CodeEditor } from "../editor/CodeEditor";
 import { localizeDiagnostic } from "../editor/markers";
 import { RunToolbar } from "../run/RunToolbar";
 import * as actions from "../state/actions";
-import { samePath } from "../state/documents";
+import { buildProblemsShown, samePath } from "../state/documents";
 import { breakpointLines } from "../state/session";
 import { activeDocument, useWorkbench } from "../state/store";
 import { Breadcrumbs } from "./Breadcrumbs";
@@ -32,9 +32,12 @@ export function EditorArea() {
     () =>
       [
         ...(lint ?? []),
-        ...buildDiagnostics.filter((diagnostic) => activePath && diagnostic.location && samePath(diagnostic.location.path, activePath)),
+        // The linter's warnings about this document are the live ones above.
+        ...buildProblemsShown(buildDiagnostics, active ? [active] : []).filter(
+          (diagnostic) => activePath && diagnostic.location && samePath(diagnostic.location.path, activePath),
+        ),
       ].map((diagnostic) => localizeDiagnostic(locale, diagnostic)),
-    [lint, buildDiagnostics, activePath, locale],
+    [lint, buildDiagnostics, active, activePath, locale],
   );
   const breakpoints = useMemo(() => (activePath ? breakpointLines(allBreakpoints, activePath) : []), [allBreakpoints, activePath]);
   const disabledBreakpoints = useMemo(

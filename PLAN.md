@@ -166,9 +166,23 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
 done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
 pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
-the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P12, P15, P17 and the `Esc` of P13 are
-built and wait for the owner's hand check. **Next: the rest of P13 with the symbol index**, all of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed
-in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P13, P15 and P17
+are built and wait for the owner's hand check. **Next: that hand check and what it finds, P14 (the
+differences to confirm) and the rows still marked Unknown**, all of
+[`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Roadmap phase 6, group 9: the rest of P13 — 2026-12-04 (Claude)
+
+- Open Recent: an All, Projects, Files filter and an X per row (`remove_recent_item`).
+- Project, Build adds the linter's warnings for every source after its own problems, unless it was
+  stopped. Problems and the editor leave out the ones about open documents, which are checked live.
+- A change on disk under the open project drops its symbol index, so the next editor query reads the
+  sources again. The minimap's debug marks are dropped.
+- Hand check: W25, W26 and C21. Seen with `pnpm dev`: the filter and removing an entry.
+- Checks: `cargo test --workspace -q` 1265 passed, 0 failed, 19 ignored; `pnpm test` 319 passed;
+  `pnpm build`.
+- Of the checklist's decision list, P1 to P13, P15, P17 and P18 are built or decided. Open: P14 (the
+  differences to confirm, with its guide note and grammar test) and P16 (the scripts, in phase 8).
 
 ### Roadmap phase 6, group 8: P9, the debugger's views — 2026-12-04 (Claude)
 
@@ -202,18 +216,6 @@ in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 - Hand check: W23 and W24. Seen with `pnpm dev`: project, two tabs and both carets back after a reload.
   The window's place was not watched anywhere.
 - Checks: `cargo test --workspace -q` 1259 passed, 0 failed, 18 ignored; `pnpm test` 305 passed;
-  `pnpm build`.
-
-### Roadmap phase 6, group 5: P12, encodings and line endings — 2026-12-04 (Claude)
-
-- Contract: `read_file` takes an optional `encoding` and answers with the file's `lineEnding`;
-  `lint_document` takes the document's encoding. An unknown encoding name is refused when reading.
-- File, Reopen with Encoding... and Save with Encoding... open one dialog with both actions and the four
-  common encodings; the status bar's badge (`UTF-8 · LF`) opens it too. Reopening is not offered for a
-  document with unsaved changes or without a file. A save that fails leaves the encoding as it was.
-- The linter now knows the encoding, so `lint.dos-non-ascii-string` is silent for a CP437 file.
-- Hand check: W21 and W22. Seen with `pnpm dev`: the dialog, and the badge and status after a reopen.
-- Checks: `cargo test --workspace -q` 1252 passed, 0 failed, 18 ignored; `pnpm test` 302 passed;
   `pnpm build`.
 
 ## 8. Verified facts

@@ -49,6 +49,13 @@ impl<'a> ManageRecentItems<'a> {
         Ok(kept)
     }
 
+    /// Forgets one item and returns the list after it. Nothing on disk is touched but the history.
+    pub fn remove(&self, forgotten: &RecentItem) -> io::Result<Vec<RecentItem>> {
+        let items: Vec<RecentItem> = self.list()?.into_iter().filter(|item| item != forgotten).collect();
+        self.store.save(&items)?;
+        Ok(items)
+    }
+
     pub fn clear(&self) -> io::Result<()> {
         self.store.save(&[])
     }
@@ -106,6 +113,18 @@ mod tests {
         assert_eq!(recent.list().unwrap(), after);
         recent.clear().unwrap();
         assert_eq!(recent.list().unwrap(), []);
+    }
+
+    #[test]
+    fn one_item_is_forgotten_by_its_kind_and_place_and_the_others_stay() {
+        let project = RecentItem::new(RecentKind::Project, "work");
+        let store = MemoryStore(Mutex::new(Some(vec![file("one.asm"), project.clone(), file("work")])));
+        let recent = ManageRecentItems::new(&store);
+
+        assert_eq!(recent.remove(&project).unwrap(), [file("one.asm"), file("work")]);
+        // Forgetting what is not there changes nothing.
+        assert_eq!(recent.remove(&project).unwrap(), [file("one.asm"), file("work")]);
+        assert_eq!(recent.list().unwrap(), [file("one.asm"), file("work")]);
     }
 
     #[test]

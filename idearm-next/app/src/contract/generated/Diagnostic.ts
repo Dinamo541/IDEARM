@@ -8,6 +8,6 @@ export type Diagnostic = { severity: Severity,
  */
 code: string, message: string, location: Location | null, 
 /**
- * The tool that reported it: an assembler, a linker or `idearm-lint`.
+ * The tool that reported it: an assembler, a linker or `idearm-linter`.
  */
 tool: string, rawLine: string, arguments: Array<string>, };

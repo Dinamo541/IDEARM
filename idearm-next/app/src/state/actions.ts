@@ -133,6 +133,15 @@ function rememberRecent(kind: RecentItem["kind"], path: string) {
   return api.addRecentItem(kind, path).then((recentItems) => set({ recentItems }), () => undefined);
 }
 
+/** Forgets one recent item; nothing on disk is touched. */
+export async function removeRecentItem(item: RecentItem) {
+  try {
+    set({ recentItems: await api.removeRecentItem(item.kind, item.path) });
+  } catch (error) {
+    setStatus("status.task.failed", errorMessage(error));
+  }
+}
+
 export async function clearRecentItems() {
   try {
     await api.clearRecentItems();

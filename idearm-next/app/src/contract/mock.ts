@@ -812,6 +812,10 @@ export const mockApi: Api = {
     recentItems = remember(recentItems, { kind: "file", path, name: path.split(/[\\/]/).pop() ?? path });
     return Promise.resolve(recentItems);
   },
+  removeRecentItem: (kind, path) => {
+    recentItems = recentItems.filter((item) => item.kind !== kind || item.path !== path);
+    return Promise.resolve(recentItems);
+  },
   clearRecentItems: () => {
     recentItems = [];
     return Promise.resolve();

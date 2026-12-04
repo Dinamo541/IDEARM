@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use idearm_contract::{
@@ -305,6 +305,12 @@ fn recent_items_are_kept_in_the_settings_folder_of_the_user() {
     // Another session reads what the first one wrote.
     let later = sandbox.backend();
     assert_eq!(later.list_recent_items().unwrap(), added);
+    // One item is forgotten by itself; the folder it names stays.
+    let file = wire::path(&sandbox.0.join("project/src/main.asm"));
+    assert_eq!(later.add_recent_item(RecentKind::File, &file).unwrap().len(), 2);
+    assert_eq!(later.remove_recent_item(RecentKind::Project, &root).unwrap().len(), 1);
+    assert_eq!(later.list_recent_items().unwrap()[0].kind, RecentKind::File);
+    assert!(Path::new(&root).is_dir());
     later.clear_recent_items().unwrap();
     assert_eq!(later.list_recent_items().unwrap(), []);
 }
@@ -360,6 +366,52 @@ fn packaging_a_project_writes_its_distribution_into_dist() {
     assert_eq!(packaged.launcher.as_deref(), Some("run.bat"));
     assert!(distribution.join(&packaged.executable).is_file() && distribution.join("run.bat").is_file());
     assert!(packaged.files >= 3, "{packaged:?}");
+}
+
+#[test]
+fn a_symbol_written_by_another_program_is_found_once_the_watch_reports_it() {
+    let sandbox = Sandbox::new();
+    let backend = Arc::new(sandbox.backend());
+    let document = sandbox.document(".MODEL small\n.CODE\nmain PROC\n    call helper\nmain ENDP\nEND main\n");
+    let at = || TextPosition { line: 4, column: 11 };
+    // The sources are read now, and nothing in them is called helper.
+    assert_eq!(backend.definition(&document, at()), None);
+
+    let (sender, changes) = mpsc::channel();
+    let report = move || {
+        let _ = sender.send(());
+    };
+    backend.watch_project(Some(&sandbox.project()), Box::new(report)).unwrap();
+    fs::write(sandbox.0.join("project/src/extra.inc"), "helper PROC\n    ret\nhelper ENDP\n").unwrap();
+    changes.recv_timeout(Duration::from_secs(10)).expect("a change on disk must be reported");
+
+    let defined = backend.definition(&document, at()).expect("the new file is read");
+    assert_eq!((defined.path.as_str(), defined.line), ("src/extra.inc", Some(1)));
+}
+
+#[test]
+fn a_build_adds_the_warnings_of_every_source_to_its_own_problems() {
+    use idearm_contract::events::BuildEvent;
+
+    let sandbox = Sandbox::new();
+    // A module nobody has open, with a program that never returns to DOS.
+    let source = ".MODEL small\n.CODE\nmain PROC\n    mov ax, 1\nmain ENDP\nEND main\n";
+    fs::write(sandbox.0.join("project/src/main.asm"), source).unwrap();
+    let backend = Arc::new(sandbox.backend_without_tools());
+    let (sender, events) = mpsc::channel();
+
+    backend.build_project(sandbox.project(), "debug".into(), move |message| {
+        let _ = sender.send(message.event);
+    });
+    let result = loop {
+        if let BuildEvent::Finished { result } = events.recv_timeout(Duration::from_secs(60)).expect("the build ends") {
+            break result;
+        }
+    };
+
+    // Without tools the build fails with its own problem; the warning follows it.
+    let codes: Vec<&str> = result.diagnostics.iter().map(|diagnostic| diagnostic.code.as_str()).collect();
+    assert!(codes.len() >= 2 && codes.last() == Some(&"lint.missing-exit"), "{codes:?}");
 }
 
 #[test]
@@ -476,7 +528,7 @@ fn deleting_an_entry_drops_its_breakpoints() {
 #[test]
 fn a_watched_project_reports_what_changes_on_disk_until_the_watch_stops() {
     let sandbox = Sandbox::new();
-    let backend = sandbox.backend();
+    let backend = Arc::new(sandbox.backend());
     let (sender, changes) = mpsc::channel();
     let report = move || {
         let _ = sender.send(());

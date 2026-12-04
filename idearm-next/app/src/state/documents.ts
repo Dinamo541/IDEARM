@@ -89,6 +89,25 @@ export function renameDocuments(state: DocumentsState, projectRoot: string | nul
 
 /** Opens a document, or activates it when it is already open. */
 /**
+ * What a build reported, without the linter's warnings about the documents that are open: the editor checks
+ * those as they are typed and reports them itself, so they would show twice, or show what was already fixed.
+ */
+export function buildProblemsShown<T extends { tool: string; location: { path: string } | null }>(build: T[], documents: DocumentId[]): T[] {
+  const open = (path: string) => documents.some((document) => document.projectRoot !== null && samePath(document.path, path));
+  return build.filter((diagnostic) => diagnostic.tool !== "idearm-linter" || !diagnostic.location || !open(diagnostic.location.path));
+}
+
+/** What Open Recent lists: every item, or the ones of a kind, whose name or path holds what was typed. */
+export function recentItemsShown<T extends { kind: string; name: string; path: string }>(
+  items: T[],
+  kind: "all" | "project" | "file",
+  query: string,
+): T[] {
+  const wanted = query.trim().toLowerCase();
+  return items.filter((item) => (kind === "all" || item.kind === kind) && `${item.name} ${item.path}`.toLowerCase().includes(wanted));
+}
+
+/**
  * What the next start needs to show the same tabs: the documents that have a file, the caret of each and
  * the one that is showing.
  */

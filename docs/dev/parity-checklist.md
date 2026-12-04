@@ -133,8 +133,8 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | Status bar: message, target, toolchain, caret position | `StatusBarView` | Done | none | Target and toolchain hide below 700 px, as in Java (a media query, added 2026-12-03). Hand check E19. |
 | Welcome page: Open Project, Recent, Commands, Dictionary, tips | `WelcomeView` | Done | `workbench.test.tsx` "wraps its content in the block that scrolls from the logo down" | The test checks the layout, not each card. |
 | Open Recent: search, Clear history | `OpenRecentDialog` | Done | `crates/idearm-infrastructure/src/persistence/recent_items.rs::clearing_history_does_not_delete_any_referenced_file` | |
-| Open Recent: All, Projects, Files filter | `OpenRecentDialog` | Missing | none | |
-| Open Recent: remove one entry | `OpenRecentDialog` | Missing | none | The contract has no command for it. |
+| Open Recent: All, Projects, Files filter | `OpenRecentDialog` | Done | `app/src/state/state.test.ts` "Open Recent narrows by kind and by what is typed, in the name or the path" | P13, 2026-12-04. Hand check W25. |
+| Open Recent: remove one entry | `OpenRecentDialog` | Done | `crates/idearm-application/src/recent_items.rs::one_item_is_forgotten_by_its_kind_and_place_and_the_others_stay`; `app/src-tauri/tests/backend.rs::recent_items_are_kept_in_the_settings_folder_of_the_user` | P13, 2026-12-04: `remove_recent_item`, a button on each row. Hand check W25. |
 | Recent items kept, newest first, opened files only | `RecentItemsViewModel` | Done | `crates/idearm-application/src/recent_items.rs::opened_items_are_kept_most_recent_first_until_cleared`; `app/src-tauri/tests/backend.rs::recent_items_are_kept_in_the_settings_folder_of_the_user` | The limit of 20 per kind has no test. |
 | Themes dark and light | `WorkbenchTheme` | Done | `app/src/styles/tokens.test.ts` "define the same colour tokens in dark, light and Midnight" | Rust adds Midnight. |
 | Theme, language and layout are remembered | `WorkbenchSession` (`session.properties`) | Different | `chrome.test.ts` "keeps the look of whoever saved `dark` when it meant Midnight" | Rust keeps them in the WebView's local storage, not in the settings folder that the user guide §9 names. |
@@ -184,8 +184,8 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | Go to definition (`F12`) | `RichTextFxEditorComponent` | Done | `crates/idearm-application/src/editor/document.rs::definition_and_references_follow_the_symbol_under_the_cursor`; `shortcuts.test.ts` "leave the editor's own keys to the editor"; `state.test.ts` "finds the document a place from the backend names" | Since 2026-12-04 (P10) a Monaco provider asks the backend; a definition in another file opens it in a tab. Hand check W18. |
 | Find references (`Shift+F12`) and the References tab | `ReferenceItemViewModel` | Different | the same tests | Since 2026-12-04 (P10) Monaco's peek view lists the references, read-only, files without a tab included. The References tab is dropped, as decided. Hand check W19. |
 | Editor context menu: Show in Academic Center, Go to definition, Find references | `setupContextMenu` | Different | none | Monaco's default menu. |
-| The symbol index follows the files | `ProjectSymbolIndex` | Partial | `document.rs::a_project_index_holds_its_sources_and_skips_generated_folders` | Read once per project; only the document being asked about is updated. Changes made outside the editor are not seen. Java's behaviour was not confirmed. |
-| Minimap, with the breakpoints and the execution line drawn on it | `CodeMinimap` | Partial | none | Monaco's minimap; the debug marks were not found. |
+| The symbol index follows the files | `ProjectSymbolIndex` | Done | `document.rs::a_project_index_holds_its_sources_and_skips_generated_folders`; `app/src-tauri/tests/backend.rs::a_symbol_written_by_another_program_is_found_once_the_watch_reports_it` | P13, 2026-12-04: a change on disk under the open project, saved here or made by another program, makes the next editor query read the sources again. Only the open project is watched. Java's behaviour was not confirmed. Hand check W26. |
+| Minimap, with the breakpoints and the execution line drawn on it | `CodeMinimap` | Different | none | Monaco's minimap. P13, 2026-12-04: the debug marks on it are dropped. |
 | Spaces and tabs drawn inside the selection | `WhitespaceSelectionRenderer` | Done | none | `renderWhitespace: "selection"` is set in `CodeEditor.tsx` since 2026-12-03. Hand check: select a line with spaces. |
 | Breakpoint margin: click to toggle | `RichTextFxEditorComponent` | Done | `state.test.ts` "toggles a line on and off, whatever the spelling of the path" | The click itself is untested. |
 | Breakpoint margin: hollow mark for a disabled breakpoint, ghost mark under the pointer | `RichTextFxEditorComponent` | Partial | `app/src/state/state.test.ts` "lists the enabled lines of one document" | P8, 2026-12-03: a disabled breakpoint has a hollow mark (hand check D14). No ghost mark under the pointer. |
@@ -228,7 +228,7 @@ app's commands are the ones in `app/src-tauri/src/commands.rs`.
 | A build that is up to date is reused | `idearm-application` | Done | `application/fresh_build.rs::editing_an_included_file_makes_the_build_stale` | |
 | A folder with accents or spaces is built from a staging folder | `idearm-infrastructure` | Done | `infrastructure/workspace/staging_location.rs::an_accented_user_folder_without_short_names_uses_program_data` | |
 | Tool messages become problems with file and line (TASM, TLINK, MASM, LINK, NASM, ld) | the diagnostics parsers | Done | `toolchain-dos/borland/tasm_diagnostics.rs::parses_syntax_error_from_fixture`; `toolchain-dos/microsoft/masm_diagnostics.rs::parses_undefined_symbol_error`; `toolchain-nasm/diagnostics.rs::parses_standard_error_with_line` | |
-| Lint warnings of the whole project after a build | `LintProject` | Missing | `application/lint_project.rs` (the use case only) | Nothing calls `LintProject`: the app lints open documents only. |
+| Lint warnings of the whole project after a build | `LintProject` | Done | `application/lint_project.rs`; `app/src-tauri/tests/backend.rs::a_build_adds_the_warnings_of_every_source_to_its_own_problems`; `app/src/state/state.test.ts` "Problems leaves out the build's lint warnings about open documents" | P13, 2026-12-04: Project, Build adds them after its own problems, unless it was stopped. A build started by Run or Debug, or of a loose file, does not. Hand check C21. |
 | Build timeout of 60 s, changed with `IDEARM_BUILD_TIMEOUT_SECONDS` | `Main.java:556` | Done | `app/src-tauri/src/backend/composition.rs::the_build_timeout_is_the_configured_number_of_seconds` | The variable is the only way in both products. |
 | Package (dist): release build, `dosbox.conf`, `run.bat`, zip | `menu.project.package` | Done | `infrastructure/workspace/dos_dist_packager.rs::the_zip_holds_the_whole_distribution`; `app/src-tauri/tests/backend.rs::packaging_a_project_writes_its_distribution_into_dist` (ignored without tools) | P7, 2026-12-04: Project, Package (dist/)... Hand check C20. |
 | Run in DOSBox, Stop, the exit code shown | `menu.run.run` | Done | `toolchain-dos/execution/run_provider.rs::the_batch_records_the_exact_exit_code_and_closes_the_emulator`; `app/src/run/run.test.ts`; hand check C3, C16, C17 | |
@@ -338,7 +338,8 @@ Work the student would lose today:
 - **P13. Smaller items.** Open Recent's filter and remove-one (port); lint of the whole project after a
   build (port); `Esc` leaves full screen (port, already in the roadmap); the symbol index follows saved and
   external changes (port, already in the roadmap); the minimap's debug marks (drop). `Esc` was ported on
-  2026-12-04 (hand check W20); the other three are open.
+  2026-12-04 (hand check W20), and the other three later that day (hand check W25, W26 and C21); the
+  minimap's debug marks are dropped.
 
 Differences to confirm as intended (recommended: keep all):
 

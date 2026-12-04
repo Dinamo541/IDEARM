@@ -1,4 +1,4 @@
-import { FileText, FolderOpen, Search } from "lucide-react";
+import { FileText, FolderOpen, Search, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import logo from "../assets/logo/idearm-full.svg";
@@ -6,7 +6,7 @@ import { api } from "../contract/api";
 import type { PackagedProject } from "../contract/generated/PackagedProject";
 import { useT, type MessageKey } from "../i18n";
 import * as actions from "../state/actions";
-import { ENCODINGS, sameEncoding } from "../state/documents";
+import { ENCODINGS, recentItemsShown, sameEncoding } from "../state/documents";
 import { activeDocument, useWorkbench, type Dialog } from "../state/store";
 import { BrokenDescription, FolderSetup, NewProject, ProjectPropertiesDialog } from "./ProjectDialogs";
 
@@ -75,20 +75,27 @@ function OpenRecent() {
   const t = useT();
   const items = useWorkbench((state) => state.recentItems);
   const [query, setQuery] = useState("");
-  const wanted = query.trim().toLowerCase();
-  const shown = items.filter((item) => `${item.name} ${item.path}`.toLowerCase().includes(wanted));
+  const [kind, setKind] = useState<"all" | "project" | "file">("all");
+  const shown = recentItemsShown(items, kind, query);
   return (
     <Modal title={t("recent.title")}>
       <label className="search-field">
         <Search size={14} />
         <input autoFocus value={query} placeholder={t("recent.search")} aria-label={t("recent.search")} onChange={(event) => setQuery(event.target.value)} />
       </label>
+      <div className="segmented" role="tablist">
+        {(["all", "project", "file"] as const).map((each) => (
+          <button key={each} role="tab" aria-selected={kind === each} className={kind === each ? "active" : ""} onClick={() => setKind(each)}>
+            {t(`recent.filter.${each}`)}
+          </button>
+        ))}
+      </div>
       {shown.length === 0 ? (
         <p className="hint">{t("recent.empty")}</p>
       ) : (
         <ul className="result-list recent-list">
           {shown.map((item) => (
-            <li key={`${item.kind}|${item.path}`}>
+            <li key={`${item.kind}|${item.path}`} className="row-with-action">
               <button
                 className="result-row"
                 onClick={() => {
@@ -102,6 +109,14 @@ function OpenRecent() {
                   <span className="badge">{t(item.kind === "project" ? "recent.project" : "recent.file")}</span>
                 </span>
                 <span className="result-summary mono">{item.path}</span>
+              </button>
+              <button
+                className="icon-button"
+                title={t("recent.remove", item.name)}
+                aria-label={t("recent.remove", item.name)}
+                onClick={() => void actions.removeRecentItem(item)}
+              >
+                <X size={14} />
               </button>
             </li>
           ))}

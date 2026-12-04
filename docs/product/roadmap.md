@@ -215,7 +215,7 @@ Done when every step of the check passes and the three ADRs are accepted.
       accepted the recommendations of P1 to P18 as written, with the order P4, P3, P1. Built and tested,
       waiting for the owner's hand check: P4, P3, P1, then P2 and P6
       ([ADR-023](../adr/ADR-023-project-setup-from-the-app.md), hand check section 8), then P8 (hand check
-      D13 to D17), then P10, P15, P17 and the `Esc` of P13 (hand check W18 to W20 and E23), then P12 (W21, W22), then P5 (W23, W24), then P7 and P11 (C20, A10, A11), then P9 (D18 to D20). The box stays open
+      D13 to D17), then P10, P15, P17 and the `Esc` of P13 (hand check W18 to W20 and E23), then P12 (W21, W22), then P5 (W23, W24), then P7 and P11 (C20, A10, A11), then P9 (D18 to D20), then the rest of P13 (W25, W26, C21). The box stays open
       until the rows marked Unknown are settled and the rows without a test get one or a hand-check step.
 - [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:
@@ -234,7 +234,8 @@ Done when every step of the check passes and the three ADRs are accepted.
 - [ ] Two gaps of package 3.0: the build timeout is only the environment variable
       `IDEARM_BUILD_TIMEOUT_SECONDS`, so decide whether it becomes a project or app setting; the symbol index
       is not refreshed when files change outside the editor. Decided on 2026-12-04 (P18): the timeout stays
-      an environment variable, with no setting in the UI. The index is open (P13).
+      an environment variable, with no setting in the UI. The index follows the open project's files since
+      2026-12-04 (P13, hand check W26).
 - [ ] Domain gaps:
   - ports for the staging root and for tool detection;
   - public names for `HostKind`, `BuildStatus`, `SessionState` and `Severity`, which are copied three times

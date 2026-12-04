@@ -132,6 +132,8 @@ pub const LIST_RECENT_ITEMS: &str = "list_recent_items";
 pub const ADD_RECENT_ITEM: &str = "add_recent_item";
 /// Remembers a file the user opened in the editor, named as for [`READ_FILE`].
 pub const REMEMBER_OPENED_FILE: &str = "remember_opened_file";
+/// Forgets one recent item, named by its kind and path. Answers with the list after it.
+pub const REMOVE_RECENT_ITEM: &str = "remove_recent_item";
 pub const CLEAR_RECENT_ITEMS: &str = "clear_recent_items";
 
 // The last session

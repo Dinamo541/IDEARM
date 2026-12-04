@@ -1,7 +1,7 @@
 //! Opening a project, reading and writing its files, and the recent items.
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use idearm_application::recent_items::ManageRecentItems;
 use idearm_application::{ManageBreakpoints, ManageDocuments, ManageProjectFiles, sources_after_rename};
@@ -139,13 +139,22 @@ impl Backend {
     /// Follows the changes on disk of a project, in place of the one followed before. `on_change` runs once
     /// for each burst of them. Without a project it only stops.
     pub fn watch_project(
-        &self,
+        self: &Arc<Self>,
         project_root: Option<&str>,
         on_change: Box<dyn Fn() + Send + Sync>,
     ) -> Result<(), CommandError> {
         let mut watch = locked(&self.watch);
         *watch = None;
         if let Some(root) = project_root {
+            // A change on disk, made here or by another program, may add, move or remove a symbol: the next
+            // editor query reads the sources again. The watch lives in the backend it tells, hence weakly.
+            let (backend, changed) = (Arc::downgrade(self), root.to_string());
+            let on_change: Box<dyn Fn() + Send + Sync> = Box::new(move || {
+                if let Some(backend) = backend.upgrade() {
+                    backend.forget_symbols(&changed);
+                }
+                on_change();
+            });
             *watch = Some(self.project_files().watch(Path::new(root), on_change).map_err(wire::error)?);
         }
         Ok(())
@@ -209,6 +218,15 @@ impl Backend {
         let opened = model::RecentItem::new(wire::recent_kind(kind), path);
         let _one_at_a_time = RECENT_ITEMS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let items = self.recent_items().add(opened).map_err(|cause| recent_failure("recent.save.failed", cause))?;
+        Ok(items.iter().map(wire::recent_item).collect())
+    }
+
+    /// Forgets one recent item. Returns the list after the change.
+    pub fn remove_recent_item(&self, kind: RecentKind, path: &str) -> Result<Vec<RecentItem>, CommandError> {
+        let forgotten = model::RecentItem::new(wire::recent_kind(kind), path);
+        let _one_at_a_time = RECENT_ITEMS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let items =
+            self.recent_items().remove(&forgotten).map_err(|cause| recent_failure("recent.save.failed", cause))?;
         Ok(items.iter().map(wire::recent_item).collect())
     }
 

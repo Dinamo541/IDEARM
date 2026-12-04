@@ -69,7 +69,7 @@ pub struct Diagnostic {
     pub code: String,
     pub message: String,
     pub location: Option<Location>,
-    /// The tool that reported it: an assembler, a linker or `idearm-lint`.
+    /// The tool that reported it: an assembler, a linker or `idearm-linter`.
     pub tool: String,
     pub raw_line: String,
     pub arguments: Vec<String>,

@@ -10,6 +10,7 @@ import { ProblemsPanel } from "../panels/ProblemsPanel";
 import { TerminalPanel } from "../panels/TerminalPanel";
 import { useRunNote } from "../run/RunToolbar";
 import * as actions from "../state/actions";
+import { buildProblemsShown } from "../state/documents";
 import { useWorkbench, type BottomTab, type WorkbenchState } from "../state/store";
 import { Tabs } from "./Tabs";
 
@@ -17,7 +18,8 @@ import { Tabs } from "./Tabs";
 export function useAllDiagnostics(): Diagnostic[] {
   const lint = useWorkbench((state: WorkbenchState) => state.lintDiagnostics);
   const build = useWorkbench((state: WorkbenchState) => state.buildDiagnostics);
-  return useMemo(() => [...Object.values(lint).flat(), ...build], [lint, build]);
+  const documents = useWorkbench((state: WorkbenchState) => state.documents);
+  return useMemo(() => [...Object.values(lint).flat(), ...buildProblemsShown(build, documents)], [lint, build, documents]);
 }
 
 /** Problems, Build Log, Debug Console and Terminal, as text tabs. */

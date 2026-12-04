@@ -457,6 +457,11 @@ pub fn remember_opened_file(backend: Shared<'_>, project_root: Option<String>, p
 }
 
 #[tauri::command]
+pub fn remove_recent_item(backend: Shared<'_>, kind: RecentKind, path: String) -> Answer<Vec<RecentItem>> {
+    backend.remove_recent_item(kind, &path)
+}
+
+#[tauri::command]
 pub fn clear_recent_items(backend: Shared<'_>) -> Answer<()> {
     backend.clear_recent_items()
 }

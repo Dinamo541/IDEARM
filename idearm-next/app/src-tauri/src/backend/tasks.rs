@@ -8,14 +8,14 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
-use idearm_application::{CleanProject, ManageBreakpoints, RunEvent, RunEventSink, RunResult};
+use idearm_application::{BuildEvent, CleanProject, ManageBreakpoints, RunEvent, RunEventSink, RunResult};
 use idearm_contract::events::{self, TaskEvent};
 use idearm_contract::{
     Breakpoint, CallFrame, CommandError, DebugCapability, DisasmLine, MemoryAddress, MemoryAddressing, MemoryView,
     PackagedProject, RegisterState, StackFrame, TaskId,
 };
 use idearm_domain::CodedError;
-use idearm_domain::build::CancellationToken;
+use idearm_domain::build::{BuildStatus, CancellationToken};
 use idearm_domain::debug::DebugEvent;
 use idearm_domain::diagnostic::{Diagnostic, Severity};
 use idearm_domain::execution::{ExecutionSession, SessionState};
@@ -206,7 +206,17 @@ impl Backend {
         self.spawn(
             &project_root.clone(),
             move |backend, task, cancellation| {
-                let report = |event| report(TaskEvent { task, event: wire::build_event(event) });
+                let report = |event| {
+                    // The warnings of every source follow the build's own problems, unless it was stopped.
+                    let event = match event {
+                        BuildEvent::Finished(mut result) if result.status != BuildStatus::Cancelled => {
+                            result.diagnostics.extend(backend.project_warnings(&project_root));
+                            BuildEvent::Finished(result)
+                        }
+                        other => other,
+                    };
+                    report(TaskEvent { task, event: wire::build_event(event) })
+                };
                 let builder = backend.services.build_project();
                 builder.execute(Path::new(&project_root), &configuration, cancellation, &report);
             },

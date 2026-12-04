@@ -89,6 +89,7 @@ pub fn run() {
             commands::list_recent_items,
             commands::add_recent_item,
             commands::remember_opened_file,
+            commands::remove_recent_item,
             commands::clear_recent_items,
             commands::load_session,
             commands::save_session,
