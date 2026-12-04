@@ -14,8 +14,8 @@ import { ActivityBar, DebugBar, SideBar } from "./SideBars";
 import { Splitter } from "./Splitter";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
-import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, fitLayout, keepsNativeMenu } from "./chrome";
-import { useViewportSize, useWindowFocused } from "./windowState";
+import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, escapeIsFree, fitLayout, keepsNativeMenu } from "./chrome";
+import { useViewportSize, useWindowFocused, windowCovered } from "./windowState";
 
 /** Routes every key press through the command registry before the editor or the WebView sees it. */
 function useKeyBindings() {
@@ -25,7 +25,16 @@ function useKeyBindings() {
       const stroke = strokeOf(event);
       if (!stroke || terminalKeepsKey(event.target, stroke)) return;
       const match = dispatch(stroke);
-      if (match.kind === "none") return;
+      if (match.kind === "none") {
+        const { dialog, paletteOpen } = useWorkbench.getState();
+        const target = event.target instanceof Element ? event.target : null;
+        if (stroke === "Escape" && escapeIsFree(target, windowCovered() || dialog !== null || paletteOpen)) {
+          // Esc leaves full screen unless something used it on its way: the editor closing its find box,
+          // a suggestion list or a peek view marks the key as handled.
+          setTimeout(() => !event.defaultPrevented && actions.leaveFullScreen());
+        }
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       if (match.kind === "command") runFromKeyboard(match.command);

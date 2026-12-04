@@ -22,6 +22,7 @@ import { isMessageKey, translate, translateCode, type MessageKey } from "../i18n
 import {
   closeDocument,
   cycleDocument,
+  documentAt,
   documentEdited,
   documentKey,
   documentRef,
@@ -100,6 +101,11 @@ export function switchLanguage() {
 
 export function toggleFullScreen() {
   void api.toggleFullScreen().catch((error) => setStatus("status.task.failed", errorMessage(error)));
+}
+
+/** Leaves full screen; a window that is not in it stays as it is. */
+export function leaveFullScreen() {
+  void api.windowIsFullScreen().then((fullScreen) => fullScreen && toggleFullScreen(), () => undefined);
 }
 
 // ---- Project and documents ----
@@ -553,8 +559,8 @@ export async function openFile(projectRoot: string | null, path: string, positio
 /** Opens the place a diagnostic, an outline entry or a stack frame points at. */
 export function openLocation(location: Location) {
   const { project, documents } = get();
-  const open = documents.find((document) => samePath(document.path, location.path));
-  void openFile(open ? open.projectRoot : (project?.root ?? null), open ? open.path : location.path, {
+  const target = documentAt(documents, project?.root ?? null, location.path);
+  void openFile(target.projectRoot, target.path, {
     line: location.line ?? 1,
     column: location.column ?? 1,
   });

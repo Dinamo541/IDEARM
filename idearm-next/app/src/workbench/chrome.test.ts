@@ -43,6 +43,33 @@ describe("the context menu of the system", () => {
   });
 });
 
+describe("Esc in full screen", () => {
+  const inside = (selectors: string[]) => ({ closest: (wanted: string) => (selectors.some((selector) => wanted.includes(selector)) ? {} : null) });
+
+  it("is free to leave it from the editor and from the panels, not from a text box, a terminal or under a dialog", () => {
+    expect(chrome.escapeIsFree(inside([".explorer"]), false)).toBe(true);
+    expect(chrome.escapeIsFree(null, false)).toBe(true);
+    // The editor types into a text box of its own.
+    expect(chrome.escapeIsFree(inside(["textarea", ".monaco-editor"]), false)).toBe(true);
+    for (const place of ["input", "textarea", "select", ".xterm"]) expect(chrome.escapeIsFree(inside([place]), false), place).toBe(false);
+    expect(chrome.escapeIsFree(inside([".explorer"]), true)).toBe(false);
+  });
+
+  it("leaves full screen and never enters it", async () => {
+    const toggle = vi.spyOn(api, "toggleFullScreen").mockResolvedValue(undefined);
+    const fullScreen = vi.spyOn(api, "windowIsFullScreen").mockResolvedValue(false);
+    actions.leaveFullScreen();
+    await Promise.resolve();
+    expect(toggle).not.toHaveBeenCalled();
+
+    fullScreen.mockResolvedValue(true);
+    actions.leaveFullScreen();
+    await Promise.resolve();
+    expect(toggle).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+});
+
 describe("dragging the window", () => {
   it("uses one mechanism per system", () => {
     expect(dragRegionProps("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/141.0")).toEqual({});

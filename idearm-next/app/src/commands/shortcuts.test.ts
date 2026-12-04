@@ -60,7 +60,7 @@ describe("documented shortcuts", () => {
 
   it("leave the editor's own keys to the editor", () => {
     const dispatch = createKeyDispatcher(commands);
-    for (const keys of ["Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z", "Ctrl+A", "Ctrl+F", "Ctrl+H", "Ctrl+G", "Ctrl+/"]) {
+    for (const keys of ["Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z", "Ctrl+A", "Ctrl+F", "Ctrl+H", "Ctrl+G", "Ctrl+/", "F12", "Shift+F12"]) {
       expect(dispatch(keys).kind, keys).toBe("none");
       expect(commands.some((command) => command.editorOwned && command.keys?.includes(keys)), keys).toBe(true);
     }

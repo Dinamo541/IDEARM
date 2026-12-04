@@ -87,7 +87,8 @@ needs `dpkg-deb` and `fakeroot`). The files land in `dist/release`.
 
 ## 2. A tour of the workbench
 
-- **Explorer** (left): every file and folder of the project, as on disk. Right-click, or use the buttons at the
+- **Explorer** (left): every file and folder of the project, as on disk; the Rust app leaves out
+  only the project's `.idearm/` folder, which holds the IDE's own files (§9). Right-click, or use the buttons at the
   top, to create, rename or delete files and folders. Files the IDE creates always get lower-case extensions.
 - **Document outline** (below the explorer): the segments, procedures and labels of the open file.
 - **Editor** (center): syntax highlighting for MASM/TASM and NASM, completion (`Ctrl+Space`), hover help for
@@ -721,7 +722,7 @@ in the terminal and passes what you type to it.
 
 | Command | What it does |
 |---|---|
-| `build <dir> [--config debug\|release] [--json]` | Builds (release by default) |
+| `build <dir> [--config debug\|release] [--json]` | Builds (debug by default) |
 | `run <dir> [--release] [--json]` | Builds if needed and runs the program |
 | `dist <dir> [--json]` | Builds the release configuration and fills `dist/` |
 | `clean <dir> [--json]` | Removes `build/` and `dist/` |

@@ -119,7 +119,7 @@ Reference: [VS Code's Windows shortcut sheet](https://code.visualstudio.com/shor
 
 ## Status in the Rust app (`idearm-next/`)
 
-Updated 2026-11-27. Everything above describes the Java product. This section says which of those bindings
+Updated 2026-12-04. Everything above describes the Java product. This section says which of those bindings
 work in the Rust and React app. "Done" bindings are checked by `app/src/commands/shortcuts.test.ts`, which
 fails when one stops reaching its command. "Editor" bindings are Monaco's own and were not each tried by
 hand.
@@ -132,7 +132,7 @@ hand.
 | Tab / Shift+Tab, Ctrl+] / Ctrl+[ | Editor |
 | Ctrl+F / Ctrl+H, F3 / Shift+F3, Ctrl+G, Ctrl+Space | Editor |
 | Alt+Z | Done |
-| F12 / Shift+F12 | Not done yet: the backend answers definition and references, the editor does not ask |
+| F12 / Shift+F12 | Editor, answered by the backend: Go to Definition, and Find References in Monaco's peek view. A definition in another file opens that file in a tab. The peek view is read-only, and there is no References tab. Both are also in the Edit menu and the palette |
 | Ctrl+O, Ctrl+R, Ctrl+S / Ctrl+Shift+S, Ctrl+K then S, Ctrl+K then Ctrl+O | Done |
 | Ctrl+W / Ctrl+F4, Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+1 | Done |
 | Ctrl+B / Ctrl+J, Ctrl+Shift+E, Ctrl+Shift+M / Ctrl+Shift+U / Ctrl+Shift+D | Done |
@@ -142,7 +142,7 @@ hand.
 | F6 (Pause), Ctrl+Shift+F5 (Restart Debugging) | Done |
 | F11 | Done: the key toggles full screen outside a debug session and steps into during one; Run, Step Into only steps |
 | Ctrl+Alt+F11 | Done |
-| Esc to exit full screen | Not done yet: use F11 or Ctrl+Alt+F11 |
+| Esc to exit full screen | Done, when nothing else wants the key: an open dialog, menu, palette, find box, suggestion list or peek view closes first, and a text box or the terminal keeps it |
 | View menu: Toggle Activity Bar, Toggle Status Bar, Toggle Editor Area | Done, without a shortcut. Every area but the title bar can be hidden and the choice is saved. The editor area can only be hidden while no editor is open. With nothing left in the centre, a line says how to bring the areas back |
 | Ctrl+backtick, Ctrl+Ñ | Shows the Terminal panel and gives it the keyboard; pressed in the terminal, hides the panel. The binding is the physical key left of `1`, labelled `º` on a Spanish keyboard; `Ctrl+Ñ` is the same command, where VS Code puts it on that layout. While a terminal has the keyboard, Ctrl with one letter goes to its shell, except Ctrl+B and Ctrl+J |
 | Alt+Space | Windows' own: the system menu opened in the spike of ADR-020; with the caret in the editor it is still in that ADR's hand check |

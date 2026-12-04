@@ -80,6 +80,10 @@ export function CodeEditor(props: CodeEditorProps) {
     });
     editorRef.current = editor;
     decorations.current = editor.createDecorationsCollection();
+    // Every editor made after this one is the inside of a peek view. It is for reading: what is typed there
+    // would reach no tab, and a file without a tab would lose it. The option is set once the inner editor is
+    // built: while it is being built it still takes its options from this one.
+    const peekViews = monaco.editor.onDidCreateEditor((inner) => queueMicrotask(() => inner.updateOptions({ readOnly: true })));
 
     editor.onDidChangeModelContent(() => latest.current.onChange?.(editor.getValue()));
     editor.onDidChangeCursorPosition((event) =>
@@ -106,6 +110,7 @@ export function CodeEditor(props: CodeEditorProps) {
 
     return () => {
       node.removeEventListener("keydown", redo, true);
+      peekViews.dispose();
       editor.dispose();
       editorRef.current = null;
     };

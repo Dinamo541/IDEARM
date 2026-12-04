@@ -50,6 +50,11 @@ export function isWithin(path: string, entry: string): boolean {
   return samePath(path, entry) || samePath(path.slice(0, entry.length + 1), `${entry}/`);
 }
 
+/** The document a path from the backend names: the open one with that path, or else a file of the project. */
+export function documentAt(documents: readonly DocumentId[], projectRoot: string | null, path: string): DocumentId {
+  return documents.find((document) => samePath(document.path, path)) ?? { projectRoot, path };
+}
+
 /**
  * An absolute path as seen from the folder `root`, with forward slashes; null when it is not inside it.
  */

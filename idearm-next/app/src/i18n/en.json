@@ -54,6 +54,8 @@
   "editor.command.find": "Find",
   "editor.command.replace": "Replace",
   "editor.command.goToLine": "Go to Line…",
+  "editor.command.goToDefinition": "Go to Definition",
+  "editor.command.findReferences": "Find References",
   "editor.command.comment": "Toggle Line Comment",
   "editor.command.wrap": "Toggle Word Wrap",
   "editor.discard": "Don't Save",

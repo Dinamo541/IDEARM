@@ -53,6 +53,18 @@ export function keepsNativeMenu(target: { closest(selector: string): unknown } |
   return target !== null && target.closest(NATIVE_MENU) !== null;
 }
 
+/** Where Esc belongs to what has the keyboard: a text box cancels its edit and a terminal sends it to the shell. */
+const ESCAPE_OWNERS = "input, textarea, select, [contenteditable='true'], .xterm";
+
+/**
+ * Whether an Esc pressed there may leave full screen, as far as can be told before the key travels: not
+ * while a dialog, the palette or a menu is open, which it closes, and not in a text box or a terminal. The
+ * editor is no exception to ask for here: it says by itself when it used the key.
+ */
+export function escapeIsFree(target: { closest(selector: string): unknown } | null, covered: boolean): boolean {
+  return !covered && (target === null || target.closest(".monaco-editor") !== null || target.closest(ESCAPE_OWNERS) === null);
+}
+
 /**
  * One way of dragging the window per system. On Windows the bar is a CSS drag region that WebView2 hands to
  * the system; elsewhere Tauri's `data-tauri-drag-region` moves the window. Both together could maximize

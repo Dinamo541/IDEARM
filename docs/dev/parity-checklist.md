@@ -27,7 +27,7 @@ commands, flags, defaults, exit codes and message texts are the same in both; wh
 | No arguments, `--help`, `-h`: help, exit 0 | `Main.java:54` | Done | `prints_help_when_no_args_or_help_flag` | The test checks `Usage:` only. |
 | `--version`, `-v` | `Main.java:59` | Done | `prints_version` | |
 | Unknown command: message and help on stderr, exit 2; names are case-insensitive | `Main.java:64`, `:76` | Done | `rejects_unknown_command` | |
-| `build [dir]`, configuration `debug` by default, `--config`, `--release`, `--debug` | `Main.java:85` | Done | `build_defaults_to_debug_configuration_and_accepts_release_flag`; `src/commands.rs::a_build_reads_its_folder_configuration_and_format` | The user guide says "release by default": the guide is wrong, see the decisions. |
+| `build [dir]`, configuration `debug` by default, `--config`, `--release`, `--debug` | `Main.java:85` | Done | `build_defaults_to_debug_configuration_and_accepts_release_flag`; `src/commands.rs::a_build_reads_its_folder_configuration_and_format` | The user guide said "release by default"; corrected on 2026-12-04 (P17). |
 | `build` without `idearm.toml`: exit 2, text or JSON | `Main.java:104` | Done | `rejects_build_when_project_file_missing`; `build_rejects_missing_project_with_valid_json_output` | |
 | `build` result text, `BUILD SUCCEEDED [cfg]` and artifacts | `Main.java:136`, `:569` | Done | `tests/local_tools.rs::builds_and_cleans_hello_project_end_to_end` (ignored without tools) | No default test pins the text. |
 | Failed build: `BUILD <STATUS> [cfg]` on stderr, exit 1 | `Main.java:577` | Done | none | |
@@ -114,7 +114,7 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | View, Command Palette (`Ctrl+Shift+P`, `F1`) | `CommandPaletteDialog` | Done | `app/src/commands/registry.test.ts` "matches every word, in any order and case" | |
 | View, Terminal (`` Ctrl+` ``) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | Rust adds `Ctrl+Ñ`. |
 | View, Toggle Minimap | `WorkbenchMenuBar` | Done | none | |
-| View, Full Screen (`Ctrl+Alt+F11`, and `F11` outside a debug session) | `WindowChrome` | Done | `shortcuts.test.ts` "make the F11 key toggle full screen outside a debug session and step into during one" | `Esc` does not leave full screen; roadmap phase 6 lists it. |
+| View, Full Screen (`Ctrl+Alt+F11`, and `F11` outside a debug session) | `WindowChrome` | Done | `shortcuts.test.ts` "make the F11 key toggle full screen outside a debug session and step into during one" | `Esc` leaves full screen since 2026-12-04, when nothing else wants the key: `chrome.test.ts` "Esc in full screen"; hand check W20. |
 | Project, Build (`F7`), Clean and Build (`Shift+F7`), Clean | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
 | Project, Package (dist) | `WorkbenchMenuBar` | Missing | none | The CLI has `dist`. |
 | Project, Properties | `ProjectPropertiesDialog` | Done | `app/src/state/projectSetup.test.tsx` | P6, 2026-12-03. See section 5. |
@@ -181,8 +181,8 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | Squiggles by severity, the whole line when the tool gives no column | `DiagnosticMarks` | Done | `asmLanguage.test.ts` "covers the whole line when the tool gives no column" | |
 | Problems panel: build and lint problems | `DiagnosticItemViewModel` | Partial | none | The panel has no test. A row opens on one click, not two; the tooltip with the original English text was not found. |
 | Outline: segments, procedures, labels, nested | `DocumentOutlineView` | Done | `crates/idearm-application/src/editor/outline.rs::nests_the_labels_of_a_procedure_inside_it` | In the Explorer; `Ctrl+Shift+O` also works. |
-| Go to definition (`F12`) | `RichTextFxEditorComponent` | Partial | `crates/idearm-application/src/editor/document.rs::definition_and_references_follow_the_symbol_under_the_cursor` | The backend answers; the editor registers no provider, so `F12` does nothing. |
-| Find references (`Shift+F12`) and the References tab | `ReferenceItemViewModel` | Missing | the same backend test | No provider and no tab. |
+| Go to definition (`F12`) | `RichTextFxEditorComponent` | Done | `crates/idearm-application/src/editor/document.rs::definition_and_references_follow_the_symbol_under_the_cursor`; `shortcuts.test.ts` "leave the editor's own keys to the editor"; `state.test.ts` "finds the document a place from the backend names" | Since 2026-12-04 (P10) a Monaco provider asks the backend; a definition in another file opens it in a tab. Hand check W18. |
+| Find references (`Shift+F12`) and the References tab | `ReferenceItemViewModel` | Different | the same tests | Since 2026-12-04 (P10) Monaco's peek view lists the references, read-only, files without a tab included. The References tab is dropped, as decided. Hand check W19. |
 | Editor context menu: Show in Academic Center, Go to definition, Find references | `setupContextMenu` | Different | none | Monaco's default menu. |
 | The symbol index follows the files | `ProjectSymbolIndex` | Partial | `document.rs::a_project_index_holds_its_sources_and_skips_generated_folders` | Read once per project; only the document being asked about is updated. Changes made outside the editor are not seen. Java's behaviour was not confirmed. |
 | Minimap, with the breakpoints and the execution line drawn on it | `CodeMinimap` | Partial | none | Monaco's minimap; the debug marks were not found. |
@@ -290,8 +290,8 @@ the choice is the owner's (decision P15).
 
 | Limit of the Java product | Rust today | Proof |
 |---|---|---|
-| Under GDB on Linux the program's input is empty | The same: `gdb_session.rs` starts the program with `< /dev/null` off Windows, and the GDB session does not announce program input. On Windows the program gets its own console. | none |
-| The explorer shows every file, including `.idearm/` | The same: no filter. | `crates/idearm-infrastructure/src/workspace/project_files.rs::lists_hidden_and_tool_entries_too` |
+| Under GDB on Linux the program's input is empty | The same: `gdb_session.rs` starts the program with `< /dev/null` off Windows, and the GDB session does not announce program input. On Windows the program gets its own console. Kept (P15) and documented: user guide §5.6 and the troubleshooting page. | none |
+| The explorer shows every file, including `.idearm/` | Fixed on 2026-12-04 (P15): the explorer leaves out the project's own `.idearm` folder and nothing else. | `crates/idearm-application/src/project_files.rs::shows_every_entry_on_disk_but_the_ide_folder_with_folders_first`; hand check E23 |
 | On Linux the window controls are unverified on a real desktop | The same. Off Windows the bar is dragged through Tauri's drag region; ADR-020 says that path was never run. | `app/src/workbench/chrome.test.ts` "uses one mechanism per system" (the choice of path only) |
 | macOS is untested | The same, and the window has no macOS controls of its own. | none |
 
@@ -323,7 +323,8 @@ Work the student would lose today:
 - **P9. Debugger views: binary column, hex for 32-bit and 64-bit registers, flag tooltips, a first memory
   view, controls that follow the backend.** Recommended: port; copy-in-a-base on right click can be dropped.
 - **P10. `F12`, `Shift+F12` and the References tab.** Recommended: port both keys with Monaco's own peek
-  view and drop the tab. Already listed in the roadmap.
+  view and drop the tab. Already listed in the roadmap. Ported on 2026-12-04; waiting for the owner's hand
+  check W18 and W19.
 - **P11. Academic Center: "Open example" as a project.** Recommended: port; only the command and the button
   are missing. Also: the "Copied" confirmation, the keys inside the Center (`Ctrl+K`, `Alt+Left`,
   `Alt+Right`), previous and next instruction (recommended: drop), and whether a search opens its first
@@ -333,7 +334,8 @@ Work the student would lose today:
   linter.
 - **P13. Smaller items.** Open Recent's filter and remove-one (port); lint of the whole project after a
   build (port); `Esc` leaves full screen (port, already in the roadmap); the symbol index follows saved and
-  external changes (port, already in the roadmap); the minimap's debug marks (drop).
+  external changes (port, already in the roadmap); the minimap's debug marks (drop). `Esc` was ported on
+  2026-12-04 (hand check W20); the other three are open.
 
 Differences to confirm as intended (recommended: keep all):
 
@@ -347,11 +349,12 @@ Differences to confirm as intended (recommended: keep all):
 Known limits and the command line:
 
 - **P15.** The four limits of section 7. Recommended: keep the GDB input limit and document it; hide
-  `.idearm/` in the explorer; leave Linux window controls to the check of phase 7; macOS stays unsupported.
+  `.idearm/` in the explorer; leave Linux window controls to the check of phase 7; macOS stays unsupported. Done on 2026-12-04:
+  `.idearm/` is hidden (hand check E23) and the user guide already told the GDB limit.
 - **P16.** `scripts/idearm.ps1` and `scripts/idearm.sh` start the Java jar. Recommended: point them at the
   Rust CLI in phase 8, when Rust becomes the product.
 - **P17.** The user guide says `build` is "release by default"; both products default to `debug`.
-  Recommended: fix the guide.
+  Recommended: fix the guide. Fixed on 2026-12-04.
 - **P18.** The build timeout stays an environment variable, as in Java. Recommended: keep.
 
 The five rows that were not confirmed from code (the suggestion in a problem's hover, spaces drawn inside

@@ -164,10 +164,33 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
-done, except the items of phase 1 that wait for the push. Phase 5 waits for the owner's second look at six
-steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 and P6, then P5 and P7 to P13 of
-[`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md)**; the work is listed in
-[`docs/product/roadmap.md`](docs/product/roadmap.md).
+done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
+pull request is not open yet, and sessions still do not push. Phase 5 waits for the owner's second look at
+six steps and the yes on ADR-020. Phase 6: P1 to P4, P6, P8, P10, P15, P17 and the `Esc` of P13 are built
+and wait for the owner's hand check. **Next, one group each: P12 (encodings and line endings), P5 (session
+restore), P7 with P11 (Package and Open example), P9 (debugger views), then the rest of P13 with the
+symbol index**, all of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed
+in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Roadmap phase 6, group 4: the small items of parity, P10, P15, P17 and Esc — 2026-12-04 (Claude)
+
+- The owner pushed the branch to `origin` on 2026-12-04 (121 commits, no pull request yet).
+- P10: Monaco definition and reference providers ask the backend. `F12` goes to the definition; in another
+  file it opens that file in a tab (`registerEditorOpener`). `Shift+F12` opens Monaco's peek view; a file
+  without a tab is read into a model of its own, replaced by the file's text when a tab opens it. The
+  inside of the peek view is read-only. Both are in the Edit menu and the palette. No References tab.
+- A model's address is now the file's path with the project as its query, so the peek view shows a name.
+- P15: the explorer leaves out the `.idearm` folder at the project's root, in `ManageProjectFiles::children`.
+  The user guide already told the GDB input limit on Linux (§5.6 and troubleshooting); nothing to add.
+- P17: the user guide says `build` defaults to `debug`.
+- `Esc` leaves full screen unless a dialog, a menu or the palette is open, the key is pressed in a text box
+  or a terminal, or the editor used it (find box, suggestions, peek view).
+- The mock backend answers definition and references by searching the sample sources.
+- Hand check: W18 to W20 and E23 added; the two "known not done" lines removed.
+- Checks: `cargo test --workspace -q` 1250 passed, 0 failed, 18 ignored; `pnpm test` 299 passed;
+  `pnpm build`. Seen in a browser with `pnpm dev` (mock backend): `F12` in one file and into another,
+  the peek view with a file that had no tab, typing refused inside it, and `Esc` marked as used only
+  while the peek view was open. Nothing was watched in the app's window; full screen least of all.
 
 ### Roadmap phase 6, group 3: P8, the debugger's missing controls — 2026-12-03 (Claude)
 
@@ -203,20 +226,6 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
 - Hand check: N5 and N16 corrected, N19 to N32 and E20 to E22 added, E6 and E8 rewritten.
 - Checks: `cargo test --workspace -q` 1249 passed, 0 failed, 18 ignored; `pnpm test` 285 passed;
   `pnpm build`. Nothing was watched in the running app; the CSS of the sticky footer least of all.
-
-### Roadmap phase 6, group 2: the owner's decisions on project setup — 2026-12-03 (Claude)
-
-- [ADR-023](docs/adr/ADR-023-project-setup-from-the-app.md), amendment 1.
-- Properties over an `idearm.toml` that cannot be read: `replace` first copies it to `idearm.toml.bak`
-  and writes nothing when the copy fails; the dialog's warning names the copy.
-- New Project and Set up this folder keep Create disabled while no toolchain for the chosen target is
-  ready, with the note and the Tool Doctor button. Only the dialogs enforce it; the CLI is unchanged.
-  Opening the Tool Doctor from there still closes the dialog and what was typed is lost.
-- The proposed main file is the only source that names its start (`END label`, `.STARTUP`, a public
-  `main` or `_start`), by the classifier's own test; the procedure-name guess is the fallback.
-- Checks: `cargo test --workspace -q` 1247 passed, 0 failed, 18 ignored; `pnpm test` 274 passed;
-  `pnpm build`. Not watched in the running app. The hand-check steps for it wait: another session is
-  editing `docs/dev/hand-check.md`, so the file was not touched; the steps are in this group's report.
 
 ## 8. Verified facts
 

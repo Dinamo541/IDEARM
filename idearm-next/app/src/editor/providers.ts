@@ -1,16 +1,18 @@
-// Completion, hover and outline for `asm`, answered by the backend. Each provider returns nothing when the
+// Completion, hover, outline, definition and references for `asm`, answered by the backend. Each provider returns nothing when the
 // command rejects, so the editor keeps working while a command is not implemented yet.
 import * as monaco from "monaco-editor/editor/editor.api";
 
 import { api } from "../contract/api";
 import type { CompletionKind } from "../contract/generated/CompletionKind";
 import type { HoverInfo } from "../contract/generated/HoverInfo";
+import type { Location } from "../contract/generated/Location";
 import type { OutlineItem } from "../contract/generated/OutlineItem";
 import { translate } from "../i18n";
-import { openKnowledgeEntry } from "../state/actions";
+import { openFile, openKnowledgeEntry } from "../state/actions";
+import { documentAt } from "../state/documents";
 import { useWorkbench } from "../state/store";
 import { ASM_LANGUAGE_ID } from "./asmLanguage";
-import { documentRefOf } from "./models";
+import { documentOfUri, documentRefOf, openModelUri, previewModelUri } from "./models";
 
 const COMPLETION_KIND: Record<CompletionKind, monaco.languages.CompletionItemKind> = {
   instruction: monaco.languages.CompletionItemKind.Keyword,
@@ -73,8 +75,60 @@ function toSymbol(item: OutlineItem): monaco.languages.DocumentSymbol {
   };
 }
 
+/**
+ * A place the backend names, as Monaco wants it: on a model. A file without a tab is read from disk into a
+ * model of its own, because the peek view cannot show anything else. Null when the file cannot be read.
+ */
+async function toMonacoLocation(location: Location): Promise<monaco.languages.Location | null> {
+  const { documents, project } = useWorkbench.getState();
+  const id = documentAt(documents, project?.root ?? null, location.path);
+  let uri = openModelUri(id);
+  if (!uri) {
+    const file = await api.readFile(id.projectRoot, id.path).catch(() => null);
+    if (!file) return null;
+    uri = previewModelUri(id, file.text);
+  }
+  const line = location.line ?? 1;
+  const column = location.column ?? 1;
+  return { uri, range: new monaco.Range(line, column, line, column + (location.length ?? 0)) };
+}
+
+async function toMonacoLocations(locations: Location[]): Promise<monaco.languages.Location[]> {
+  return (await Promise.all(locations.map(toMonacoLocation))).filter((location) => location !== null);
+}
+
 export function registerAsmProviders(): void {
   monaco.editor.registerCommand(SHOW_IN_ACADEMIC_CENTER, (_accessor, id: string) => void openKnowledgeEntry(id));
+
+  // F12 and Shift+F12 are Monaco's own keys and its own peek view; the backend says where the symbol is.
+  monaco.languages.registerDefinitionProvider(ASM_LANGUAGE_ID, {
+    async provideDefinition(model, position) {
+      const document = documentRefOf(model);
+      if (!document) return null;
+      const found = await api.definition(document, { line: position.lineNumber, column: position.column }).catch(() => null);
+      return found && toMonacoLocation(found);
+    },
+  });
+
+  monaco.languages.registerReferenceProvider(ASM_LANGUAGE_ID, {
+    async provideReferences(model, position) {
+      const document = documentRefOf(model);
+      if (!document) return [];
+      const found = await api.references(document, { line: position.lineNumber, column: position.column }).catch(() => []);
+      return toMonacoLocations(found);
+    },
+  });
+
+  // An editor shows one document; a place in another file opens that file as a tab, as a click on a problem does.
+  monaco.editor.registerEditorOpener({
+    openCodeEditor(_source, resource, place) {
+      const id = documentOfUri(resource);
+      if (!id) return false;
+      const position = place && ("startLineNumber" in place ? { line: place.startLineNumber, column: place.startColumn } : { line: place.lineNumber, column: place.column });
+      void openFile(id.projectRoot, id.path, position);
+      return true;
+    },
+  });
 
   monaco.languages.registerCompletionItemProvider(ASM_LANGUAGE_ID, {
     async provideCompletionItems(model, position) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RegisterState } from "../contract/generated/RegisterState";
 import { buildSummary } from "../panels/buildSummary";
-import { closeDocument, cycleDocument, documentEdited, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
+import { closeDocument, cycleDocument, documentAt, documentEdited, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
 import {
   applyBuildEvent,
   applyDebugEvent,
@@ -23,6 +23,12 @@ describe("documents", () => {
     const reopened = openDocument(three, file("a.asm"));
     expect(reopened.documents).toHaveLength(3);
     expect(reopened.activeKey).toBe(keyOf("a.asm"));
+  });
+
+  it("finds the document a place from the backend names: the open one, or else a file of the project", () => {
+    const loose = openDocument(empty, { ...file("C:\\work\\Loose.asm"), projectRoot: null });
+    expect(documentAt(loose.documents, "/hello", "c:/work/loose.asm")).toMatchObject({ projectRoot: null, path: "C:\\work\\Loose.asm" });
+    expect(documentAt(three.documents, "/hello", "src/util.asm")).toEqual({ projectRoot: "/hello", path: "src/util.asm" });
   });
 
   it("tells the same path inside and outside a project apart", () => {

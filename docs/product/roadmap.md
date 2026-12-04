@@ -199,7 +199,9 @@ and the IDEARM screenshots are ready.
       depends on steps T4 to T13 passing at 150 %, and that result is not recorded yet.
 - [ ] **Owner:** run `gh auth login`. Then, with the owner's yes: push `feature/rust-react-migration`, open a
       draft pull request into `main`, and delete `origin/feature/midnight-dark-theme`, whose four commits
-      the push carries.
+      the push carries. On 2026-12-04 the owner pushed the branch to `origin` (121 commits). There is no
+      pull request yet, and nothing here says the old remote branch was deleted. Sessions still do not
+      push.
 
 Done when every step of the check passes and the three ADRs are accepted.
 
@@ -213,7 +215,7 @@ Done when every step of the check passes and the three ADRs are accepted.
       accepted the recommendations of P1 to P18 as written, with the order P4, P3, P1. Built and tested,
       waiting for the owner's hand check: P4, P3, P1, then P2 and P6
       ([ADR-023](../adr/ADR-023-project-setup-from-the-app.md), hand check section 8), then P8 (hand check
-      D13 to D17). The box stays open
+      D13 to D17), then P10, P15, P17 and the `Esc` of P13 (hand check W18 to W20 and E23). The box stays open
       until the rows marked Unknown are settled and the rows without a test get one or a hand-check step.
 - [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:
@@ -222,10 +224,13 @@ Done when every step of the check passes and the three ADRs are accepted.
   - on Linux the window controls are unverified on a real desktop;
   - macOS is untested.
 
-  The Rust product has the same four limits today (checklist section 7); the owner settles them in P15.
+  Settled by P15 on 2026-12-04: the GDB limit is kept and the user guide tells it; `.idearm/` is hidden in
+  the explorer (hand check E23); the Linux window controls wait for the check of phase 7; macOS stays
+  unsupported.
 - [ ] What the shortcuts page marks as not done: F12 and Shift+F12 (the backend already answers definition
       and references), Esc to leave full screen, and Ctrl+Shift+N with a new project wizard. Done on
-      2026-12-03: Ctrl+Shift+N and the New Project dialog (P2, ADR-023).
+      2026-12-03: Ctrl+Shift+N and the New Project dialog (P2, ADR-023). Done on 2026-12-04: F12 and
+      Shift+F12 with Monaco's peek view (P10) and Esc. The box waits for the hand check W18 to W20.
 - [ ] Two gaps of package 3.0: the build timeout is only the environment variable
       `IDEARM_BUILD_TIMEOUT_SECONDS`, so decide whether it becomes a project or app setting; the symbol index
       is not refreshed when files change outside the editor.

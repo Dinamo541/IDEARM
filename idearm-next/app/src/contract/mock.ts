@@ -32,6 +32,7 @@ import type { TargetOption } from "./generated/TargetOption";
 import type { TaskId } from "./generated/TaskId";
 import type { TerminalId } from "./generated/TerminalId";
 import type { TerminalMessage } from "./generated/TerminalMessage";
+import type { Location } from "./generated/Location";
 import type { TextPosition } from "./generated/TextPosition";
 import type { ToolchainOption } from "./generated/ToolchainOption";
 import type { ToolStatus } from "./generated/ToolStatus";
@@ -275,6 +276,27 @@ function wordAt(text: string, position: TextPosition): string {
   const left = line.slice(0, position.column - 1).match(/[\w@.]+$/)?.[0] ?? "";
   const right = line.slice(position.column - 1).match(/^[\w@.]+/)?.[0] ?? "";
   return left + right;
+}
+
+/**
+ * Every place the word under the cursor is written, in the document as typed and in the other sample
+ * sources. A line that starts with the word, as a label, a procedure or a variable does, defines it.
+ */
+function mentions(document: DocumentRef, position: TextPosition): { location: Location; defines: boolean }[] {
+  const word = wordAt(document.text, position);
+  if (!word) return [];
+  const own = document.path ?? document.name;
+  const sources = new Map([...files].filter(([path]) => /\.(asm|inc)$/.test(path) && !path.startsWith("loose/")));
+  sources.set(sampleFile(own), document.text);
+  const pattern = new RegExp(`(?<![\\w@.])${word.replace(/[.$]/g, "\\$&")}(?![\\w@.])`, "gi");
+  return [...sources].flatMap(([path, text]) =>
+    text.split("\n").flatMap((line, index) =>
+      [...line.split(";")[0].matchAll(pattern)].map((match) => ({
+        location: { path: path === sampleFile(own) ? own : path, line: index + 1, column: match.index + 1, length: word.length },
+        defines: line.slice(0, match.index).trim() === "" && /^\S+\s*(:|\s(PROC|MACRO|D[BWDQ]|EQU)\b)/i.test(line.slice(match.index)),
+      })),
+    ),
+  );
 }
 
 function lint(document: DocumentRef): Diagnostic[] {
@@ -632,8 +654,8 @@ export const mockApi: Api = {
   complete: (document, position) => Promise.resolve(complete(document, position)),
   hover: (document, position) => Promise.resolve(hover(document, position)),
   outline: (document) => Promise.resolve(outline(document)),
-  definition: () => Promise.resolve(null),
-  references: () => Promise.resolve([]),
+  definition: (document, position) => Promise.resolve(mentions(document, position).find((found) => found.defines)?.location ?? null),
+  references: (document, position) => Promise.resolve(mentions(document, position).map((found) => found.location)),
 
   buildProject: (projectRoot, configuration) => {
     const task = nextTask++;

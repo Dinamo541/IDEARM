@@ -42,6 +42,8 @@ export const commands: Command[] = [
   { id: "edit.find", title: "editor.command.find", menu: "edit", group: 3, keys: ["Ctrl+F"], editorOwned: true, run: editorAction("actions.find") },
   { id: "edit.replace", title: "editor.command.replace", menu: "edit", group: 3, keys: ["Ctrl+H"], editorOwned: true, run: editorAction("editor.action.startFindReplaceAction") },
   { id: "edit.goToLine", title: "editor.command.goToLine", menu: "edit", group: 3, keys: ["Ctrl+G"], editorOwned: true, run: editorAction("editor.action.gotoLine") },
+  { id: "edit.goToDefinition", title: "editor.command.goToDefinition", menu: "edit", group: 3, keys: ["F12"], editorOwned: true, run: editorAction("editor.action.revealDefinition") },
+  { id: "edit.findReferences", title: "editor.command.findReferences", menu: "edit", group: 3, keys: ["Shift+F12"], editorOwned: true, run: editorAction("editor.action.goToReferences") },
   { id: "edit.comment", title: "editor.command.comment", menu: "edit", group: 4, keys: ["Ctrl+/"], editorOwned: true, run: editorAction("editor.action.commentLine") },
   { id: "edit.wordWrap", title: "editor.command.wrap", menu: "edit", group: 4, keys: ["Alt+Z"], run: toggleLayout("wordWrap") },
 

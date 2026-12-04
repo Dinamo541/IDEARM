@@ -8,6 +8,9 @@ use idearm_domain::port::{Deletion, Entry, FileWatch, ProjectFiles};
 
 use crate::paths::{self, fold};
 
+/// The folder of a project where the IDE keeps its own files, such as the breakpoints.
+const IDE_FOLDER: &str = ".idearm";
+
 /// The explorer's file operations: what a folder shows, and creating, renaming and
 /// deleting entries the way VS Code does, with IDEARM's naming rules on top
 /// (lower-case extensions, DOS 8.3 warnings).
@@ -24,10 +27,15 @@ impl<'a> ManageProjectFiles<'a> {
     }
 
     /// Every child of a folder, hidden and tool files included, so the explorer
-    /// shows exactly what is on disk: folders first, then names in alphabetical
-    /// order.
+    /// shows what is on disk: folders first, then names in alphabetical order.
+    /// The one entry left out is the project's `.idearm` folder, which holds
+    /// what the IDE keeps for this machine and is not the student's to edit.
     pub fn children(&self, project_root: &Path, directory: &Path) -> Result<Vec<Entry>, CodedError> {
-        let mut entries = self.files.list(&inside(project_root, directory, true)?)?;
+        let directory = inside(project_root, directory, true)?;
+        let mut entries = self.files.list(&directory)?;
+        if directory == absolute_normalized(project_root) {
+            entries.retain(|entry| !(entry.directory && entry.name() == IDE_FOLDER));
+        }
         entries.sort_by_cached_key(|entry| (!entry.directory, entry.name().to_lowercase(), entry.name()));
         Ok(entries)
     }
@@ -307,9 +315,9 @@ mod tests {
     }
 
     #[test]
-    fn shows_every_entry_on_disk_with_folders_first() {
+    fn shows_every_entry_on_disk_but_the_ide_folder_with_folders_first() {
         let root = project("explorer-children");
-        for folder in [".git", ".idearm", "build"] {
+        for folder in [".git", ".idearm", "build", "src/.idearm"] {
             root.create_dir(folder);
         }
         for file in ["idearm.toml", "README.md", ".gitignore", "desktop.ini", "notes.TXT"] {
@@ -317,11 +325,14 @@ mod tests {
         }
         let disk = DiskFiles::default();
         let children = ManageProjectFiles::new(&disk).children(root.path(), root.path()).unwrap();
-        // Like VS Code, nothing in the project folder is left out, hidden and tool files included.
+        // Like VS Code, hidden and tool files are shown. Only the IDE's own folder of the project is not.
         assert_eq!(
             children.iter().map(Entry::name).collect::<Vec<_>>(),
-            [".git", ".idearm", "build", "src", ".gitignore", "desktop.ini", "idearm.toml", "notes.TXT", "README.md"]
+            [".git", "build", "src", ".gitignore", "desktop.ini", "idearm.toml", "notes.TXT", "README.md"]
         );
+        // A folder of that name anywhere else is the student's.
+        let nested = ManageProjectFiles::new(&disk).children(root.path(), &root.file("src")).unwrap();
+        assert_eq!(nested.iter().map(Entry::name).collect::<Vec<_>>(), [".idearm", "main.asm"]);
     }
 
     #[test]
