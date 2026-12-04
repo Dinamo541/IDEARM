@@ -355,7 +355,8 @@ Known limits and the command line:
   Rust CLI in phase 8, when Rust becomes the product.
 - **P17.** The user guide says `build` is "release by default"; both products default to `debug`.
   Recommended: fix the guide. Fixed on 2026-12-04.
-- **P18.** The build timeout stays an environment variable, as in Java. Recommended: keep.
+- **P18.** The build timeout stays an environment variable, as in Java. Recommended: keep. Decided by the
+  owner on 2026-12-04: it stays `IDEARM_BUILD_TIMEOUT_SECONDS`, with no setting in the UI.
 
 The five rows that were not confirmed from code (the suggestion in a problem's hover, spaces drawn inside
 the selection, the status bar in a narrow window, `idearm.toml` after a rename, the explorer's icons) were

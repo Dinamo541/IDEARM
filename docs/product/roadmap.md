@@ -74,7 +74,7 @@ are in [`docs/history/roadmap-to-phase-3.md`](../history/roadmap-to-phase-3.md).
 | A. Academic Center | Merged (`f9853a8`) | Tests | Audit of its boxes, owner's check |
 | B. Terminal | Merged (`07355ec`) | ADR-018 spike, automatic (Accepted 2026-12-03); review before the merge | Owner's check |
 | C. One-click Run | Merged (`6e203f5`), ADR-019 accepted | Tests | Owner's six checks |
-| D. VS Code-like editor | Merged (`9a23a5e`) | ADR-020 (Proposed) and ADR-021 (Accepted 2026-12-03), automatic part | IDEARM screenshots, owner's check and approval |
+| D. VS Code-like editor | Merged (`9a23a5e`) | ADR-020 (Accepted 2026-12-04) and ADR-021 (Accepted 2026-12-03), automatic part | IDEARM screenshots, owner's check and approval |
 | E. Debugger parity | Merged (`5f05593`) | Tests, the DX test included | Owner's check of the registers |
 
 Checks on `feature/rust-react-migration` at the end of phase 4, 2026-11-28: Rust 1181 passed, 0 failed, 17
@@ -195,13 +195,13 @@ and the IDEARM screenshots are ready.
         saw the hexagon in the taskbar too.
 - [ ] ADR-018, ADR-020 and ADR-021 become accepted once their steps pass and the owner approves the
       screenshots. Each needs the owner's explicit yes; none is changed without it. On 2026-12-03 the
-      owner accepted ADR-018, and ADR-021 with its known differences. ADR-020 stays Proposed: its yes
-      depends on steps T4 to T13 passing at 150 %, and that result is not recorded yet.
+      owner accepted ADR-018, and ADR-021 with its known differences. On 2026-12-04 the owner accepted
+      ADR-020; steps T4 to T13 without a result at 150 % stay open in the hand check as follow-ups.
 - [ ] **Owner:** run `gh auth login`. Then, with the owner's yes: push `feature/rust-react-migration`, open a
       draft pull request into `main`, and delete `origin/feature/midnight-dark-theme`, whose four commits
       the push carries. On 2026-12-04 the owner pushed the branch to `origin` (121 commits). There is no
       pull request yet, and nothing here says the old remote branch was deleted. Sessions still do not
-      push.
+      push. Decided on 2026-12-04: the draft pull request is opened when phase 6 closes, by the owner.
 
 Done when every step of the check passes and the three ADRs are accepted.
 
@@ -233,7 +233,8 @@ Done when every step of the check passes and the three ADRs are accepted.
       Shift+F12 with Monaco's peek view (P10) and Esc. The box waits for the hand check W18 to W20.
 - [ ] Two gaps of package 3.0: the build timeout is only the environment variable
       `IDEARM_BUILD_TIMEOUT_SECONDS`, so decide whether it becomes a project or app setting; the symbol index
-      is not refreshed when files change outside the editor.
+      is not refreshed when files change outside the editor. Decided on 2026-12-04 (P18): the timeout stays
+      an environment variable, with no setting in the UI. The index is open (P13).
 - [ ] Domain gaps:
   - ports for the staging root and for tool detection;
   - public names for `HostKind`, `BuildStatus`, `SessionState` and `Severity`, which are copied three times
@@ -242,6 +243,11 @@ Done when every step of the check passes and the three ADRs are accepted.
   - whether adapters may fail: `assemble` and `link` return no `Result`, so the Java adapter-level
     rejections are gone;
   - where `compatibility_context` lives: in Java it is in language, in Rust it is in application.
+
+  Written on 2026-12-04 as Proposed, each with its options and a recommendation:
+  [ADR-025](../adr/ADR-025-adapters-that-cannot-fail.md) (keep the ports infallible, refuse earlier) and
+  [ADR-026](../adr/ADR-026-where-the-compatibility-context-is-built.md) (leave it in application). The
+  box waits for the owner's yes on both.
 - [ ] Every gap the checklist finds is closed or dropped by the owner.
 
 Done when the owner approves the checklist.
@@ -256,7 +262,12 @@ Done when the owner approves the checklist.
   - Found on 2026-12-01: `pnpm tauri build` compiles the `.exe`, but the MSI bundle fails because the
     version `3.0.0-alpha.0` is not valid for MSI ("pre-release identifier must be numeric-only"). The
     owner decides here between a version MSI accepts and the NSIS bundler.
-- [ ] `rustfmt` is installed, with the owner's yes, and the code is formatted.
+  - Decided on 2026-12-04 ([ADR-024](../adr/ADR-024-msi-installer-with-a-numeric-version.md)): MSI, not
+    NSIS, and the official installer has a purely numeric version. For development builds
+    `bundle.windows.wix.version` is `3.0.0`; with it `pnpm tauri build --bundles msi` wrote an MSI of
+    7.37 MiB. It was not installed. The Linux package and the notices are still to do.
+- [ ] `rustfmt` is installed, with the owner's yes, and the code is formatted. The owner said yes on
+      2026-12-04, with two conditions: only after phase 6 closes, and in a commit that only formats.
 - [ ] The installed app passes the owner's check of phase 5 again on a clean Windows machine, and the
       terminal, build and run checks on Linux.
 

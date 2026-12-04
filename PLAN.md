@@ -165,12 +165,25 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
 done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
-pull request is not open yet, and sessions still do not push. Phase 5 waits for the owner's second look at
-six steps and the yes on ADR-020. Phase 6: P1 to P4, P6, P8, P10, P15, P17 and the `Esc` of P13 are built
+pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
+the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P4, P6, P8, P10, P15, P17 and the `Esc` of P13 are built
 and wait for the owner's hand check. **Next, one group each: P12 (encodings and line endings), P5 (session
 restore), P7 with P11 (Package and Open example), P9 (debugger views), then the rest of P13 with the
 symbol index**, all of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed
 in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### The owner's decisions of 2026-12-04 — 2026-12-04 (Claude)
+
+- ADR-020 is Accepted; steps T4 to T13 stay open in the hand check as follow-ups.
+- [ADR-024](docs/adr/ADR-024-msi-installer-with-a-numeric-version.md): the installer is an MSI with a
+  numeric version, never NSIS. `bundle.windows.wix.version` is `3.0.0` for development builds; with it
+  `pnpm tauri build --bundles msi` wrote an MSI (7.37 MiB), which was not installed.
+- `rustfmt`: yes, after phase 6 closes, in a format-only commit. The draft pull request: opened by the
+  owner when phase 6 closes. P18: the build timeout stays an environment variable.
+- Proposed, for the owner to approve: [ADR-025](docs/adr/ADR-025-adapters-that-cannot-fail.md) (keep
+  `assemble` and `link` infallible and refuse earlier) and
+  [ADR-026](docs/adr/ADR-026-where-the-compatibility-context-is-built.md) (leave `compatibility_context`
+  in application).
 
 ### Roadmap phase 6, group 4: the small items of parity, P10, P15, P17 and Esc — 2026-12-04 (Claude)
 
@@ -205,27 +218,6 @@ in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 - Hand check: D13 to D17. Checklist: the five rows are Done; the margin row is Partial (no ghost mark).
 - Checks: `cargo test --workspace -q` 1250 passed, 0 failed, 18 ignored; `pnpm test` 296 passed;
   `pnpm build`. Nothing was watched in the running app.
-
-### Roadmap phase 6, group 2b: what the 2026-12-03 hand check found — 2026-12-03 (Claude)
-
-- The hand check another session ran by computer use is recorded in `docs/dev/hand-check.md` (`d29a70b`).
-  Its findings, fixed here ([ADR-023](docs/adr/ADR-023-project-setup-from-the-app.md), amendment 2):
-- E8: a file written behind the editor is read again into a tab without unsaved changes (on the watcher's
-  event, after a rename and after Properties, one function); a tab with them is left alone and the status
-  bar says so.
-- N6: a source that names its own start is not put in `modules`; a test sets up the two-programs sample.
-- N14: a dialog's failure message leaves when a field changes. N18: the broken description is reported
-  in the UI's language with its line, the parser's words as a detail; the buttons of the form dialogs stay
-  in view in a short window (sticky footer, less top margin under 640 px).
-- E6: the WebView's context menu is off except in the editor, the terminal and text boxes; the header of
-  the Explorer opens the app's menu.
-- The Tool Doctor returns to New Project or Set up this folder with what was typed and fresh toolchains.
-- N2: leaving a project closes its tabs, after the question about unsaved changes. N11: Open Recent
-  forgets what is no longer on disk (`list_existing`), read again each time it opens.
-- W10 untouched: the owner is checking whether another program takes `Ctrl+Shift+Z`.
-- Hand check: N5 and N16 corrected, N19 to N32 and E20 to E22 added, E6 and E8 rewritten.
-- Checks: `cargo test --workspace -q` 1249 passed, 0 failed, 18 ignored; `pnpm test` 285 passed;
-  `pnpm build`. Nothing was watched in the running app; the CSS of the sticky footer least of all.
 
 ## 8. Verified facts
 

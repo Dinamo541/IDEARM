@@ -9,6 +9,27 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 6, group 2b: what the 2026-12-03 hand check found — 2026-12-03 (Claude)
+
+- The hand check another session ran by computer use is recorded in `docs/dev/hand-check.md` (`d29a70b`).
+  Its findings, fixed here ([ADR-023](../adr/ADR-023-project-setup-from-the-app.md), amendment 2):
+- E8: a file written behind the editor is read again into a tab without unsaved changes (on the watcher's
+  event, after a rename and after Properties, one function); a tab with them is left alone and the status
+  bar says so.
+- N6: a source that names its own start is not put in `modules`; a test sets up the two-programs sample.
+- N14: a dialog's failure message leaves when a field changes. N18: the broken description is reported
+  in the UI's language with its line, the parser's words as a detail; the buttons of the form dialogs stay
+  in view in a short window (sticky footer, less top margin under 640 px).
+- E6: the WebView's context menu is off except in the editor, the terminal and text boxes; the header of
+  the Explorer opens the app's menu.
+- The Tool Doctor returns to New Project or Set up this folder with what was typed and fresh toolchains.
+- N2: leaving a project closes its tabs, after the question about unsaved changes. N11: Open Recent
+  forgets what is no longer on disk (`list_existing`), read again each time it opens.
+- W10 untouched: the owner is checking whether another program takes `Ctrl+Shift+Z`.
+- Hand check: N5 and N16 corrected, N19 to N32 and E20 to E22 added, E6 and E8 rewritten.
+- Checks: `cargo test --workspace -q` 1249 passed, 0 failed, 18 ignored; `pnpm test` 285 passed;
+  `pnpm build`. Nothing was watched in the running app; the CSS of the sticky footer least of all.
+
 ### Roadmap phase 6, group 2: the owner's decisions on project setup — 2026-12-03 (Claude)
 
 - [ADR-023](../adr/ADR-023-project-setup-from-the-app.md), amendment 1.

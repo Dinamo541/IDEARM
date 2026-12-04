@@ -1,7 +1,8 @@
 # ADR-020: Frameless window with the app's own title bar
 
-Date: 2026-11-27. Status: Proposed. The automatic part of the spike passed; the decision is accepted once
-the owner has done the hand check at the end (100 % and 150 % scaling, two monitors). Follows
+Date: 2026-11-27. Status: Accepted (owner, 2026-12-04). The automatic part of the spike passed. The visual
+steps T4 to T13 of [`docs/dev/hand-check.md`](../dev/hand-check.md) that have no result at 150 % stay open
+there as follow-ups; they no longer hold the decision. Follows
 [ADR-015](ADR-015-native-windows-window-management.md), where the Java product met the same problem, and
 [ADR-017](ADR-017-rust-and-react-rewrite.md).
 
