@@ -13,3 +13,8 @@
   color: var(--warning-fg);
   font-weight: 700;
 }
+
+.debug-notice {
+  margin: 0;
+  padding: 8px 12px;
+}

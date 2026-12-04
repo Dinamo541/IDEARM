@@ -12,7 +12,10 @@ import "./debug.css";
 import {
   FLAG_BITS,
   GENERAL_REGISTERS,
+  MEMORY_LENGTH,
   NO_REGISTER_CHANGES,
+  binary16,
+  decimalOfHex,
   flatRowAddress,
   hex,
   parseMemoryAddress,
@@ -37,6 +40,7 @@ export function RegistersView({ registers, changes = NO_REGISTER_CHANGES }: Regi
             <th>{t("debugger.registers.name")}</th>
             <th>{t("debugger.registers.hex")}</th>
             <th>{t("debugger.registers.dec")}</th>
+            <th>{t("debugger.registers.bin")}</th>
           </tr>
         </thead>
         <tbody>
@@ -45,12 +49,14 @@ export function RegistersView({ registers, changes = NO_REGISTER_CHANGES }: Regi
               <td className="register-name">{name.toUpperCase()}</td>
               <td>{hex(registers[name], 4)}</td>
               <td>{registers[name]}</td>
+              <td>{binary16(registers[name])}</td>
             </tr>
           ))}
           {registers.extended.map(({ name, value }) => (
             <tr key={name} className={changed(name)}>
               <td className="register-name">{name.toUpperCase()}</td>
-              <td colSpan={2}>{value}</td>
+              <td>{value}</td>
+              <td colSpan={2}>{decimalOfHex(value)}</td>
             </tr>
           ))}
         </tbody>
@@ -60,7 +66,11 @@ export function RegistersView({ registers, changes = NO_REGISTER_CHANGES }: Regi
         {FLAG_BITS.map(([name, bit]) => {
           const on = (registers.flags >> bit) & 1;
           return (
-            <span key={name} className={`flag${on ? " on" : ""}${changes.flags.includes(name) ? " register-changed" : ""}`}>
+            <span
+              key={name}
+              title={t(`debugger.flags.${name}`)}
+              className={`flag${on ? " on" : ""}${changes.flags.includes(name) ? " register-changed" : ""}`}
+            >
               {name} {on}
             </span>
           );
@@ -79,7 +89,6 @@ export interface MemoryViewProps {
 }
 
 const BYTES_PER_ROW = 8;
-const MEMORY_LENGTH = 128;
 
 export function MemoryView({ memory, segmented, canRead, onRead }: MemoryViewProps) {
   const t = useT();

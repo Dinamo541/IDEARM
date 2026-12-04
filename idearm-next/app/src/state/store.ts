@@ -69,6 +69,8 @@ export const defaultLayout: Layout = {
 
 /** What the debug side bar shows beyond the registers that arrive with each pause. */
 export interface DebugViews {
+  /** Whether the session said what it can do; until then `capabilities` is empty and says nothing. */
+  attached: boolean;
   capabilities: DebugCapability[];
   /** How the session addresses memory; segmented until it says otherwise. */
   memoryAddressing: MemoryAddressing;
@@ -81,6 +83,7 @@ export interface DebugViews {
 }
 
 export const emptyDebugViews: DebugViews = {
+  attached: false,
   capabilities: [],
   memoryAddressing: "segmented",
   stack: [],

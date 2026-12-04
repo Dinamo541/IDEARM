@@ -23,6 +23,8 @@ vi.mock("../contract/api", () => {
       readFile: () => Promise.reject({ code: "file.missing", message: "", arguments: [] }),
       debugCapabilities: answer("capabilities", ["step", "memory"]),
       debugMemoryAddressing: answer("addressing", "flat"),
+      debugReadMemory: (_task: number, address: unknown, length: number) =>
+        answer("memory", { segment: 0x1000, offset: 0, address: null, bytes: Array.from({ length }, () => 0x90), asked: address })(),
       debugStack: answer("stack", [{ offsetFromSp: 0, segment: 0x1014, offset: 0x100, value: 7 }]),
       debugCallStack: answer("callStack", []),
       debugDisassemble: answer("disassembly", []),
@@ -45,7 +47,7 @@ vi.mock("../contract/api", () => {
 import { connectBackendEvents } from "./actions";
 import { useWorkbench } from "./store";
 
-const registers = { ax: 0, flags: 0x0202, extended: [] } as unknown as RegisterState;
+const registers = { ax: 0, ds: 0x1000, flags: 0x0202, extended: [] } as unknown as RegisterState;
 const send = (event: DebugEvent) => backend.debug({ task: 4, event } satisfies TaskEvent<DebugEvent>);
 /** Lets the promises of the handlers settle. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -73,6 +75,27 @@ describe("a debug session that gets attached", () => {
     expect(views.capabilities).toEqual(["step", "memory"]);
     expect(views.memoryAddressing).toBe("flat");
     expect(views.stack).toHaveLength(1);
+    expect(views.attached).toBe(true);
+  });
+
+  it("opens the memory view at the data segment on the first stop and reads the same bytes at the next", async () => {
+    backend.attached = true;
+    send({ type: "attached" });
+    send({ type: "paused", file: "src/main.asm", line: 11, registers });
+    await settled();
+
+    const first = useWorkbench.getState().debugViews.memory;
+    expect(first).toMatchObject({ asked: { kind: "segmented", segment: 0x1000, offset: 0 } });
+    expect(first?.bytes).toHaveLength(128);
+
+    // The user reads somewhere else; a step shows that place again, not the data segment.
+    useWorkbench.setState((state) => ({ debugViews: { ...state.debugViews, memory: { segment: 0x1014, offset: 0x20, address: null, bytes: [1, 2, 3, 4] } } }));
+    send({ type: "paused", file: "src/main.asm", line: 12, registers });
+    await settled();
+
+    const second = useWorkbench.getState().debugViews.memory;
+    expect(second).toMatchObject({ asked: { kind: "segmented", segment: 0x1014, offset: 0x20 } });
+    expect(second?.bytes).toHaveLength(4);
   });
 
   it("reads the watches at every stop, and says which ones the debugger cannot read", async () => {

@@ -9,6 +9,19 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### The owner's decisions of 2026-12-04 — 2026-12-04 (Claude)
+
+- ADR-020 is Accepted; steps T4 to T13 stay open in the hand check as follow-ups.
+- [ADR-024](../adr/ADR-024-msi-installer-with-a-numeric-version.md): the installer is an MSI with a
+  numeric version, never NSIS. `bundle.windows.wix.version` is `3.0.0` for development builds; with it
+  `pnpm tauri build --bundles msi` wrote an MSI (7.37 MiB), which was not installed.
+- `rustfmt`: yes, after phase 6 closes, in a format-only commit. The draft pull request: opened by the
+  owner when phase 6 closes. P18: the build timeout stays an environment variable.
+- Proposed, for the owner to approve: [ADR-025](../adr/ADR-025-adapters-that-cannot-fail.md) (keep
+  `assemble` and `link` infallible and refuse earlier) and
+  [ADR-026](../adr/ADR-026-where-the-compatibility-context-is-built.md) (leave `compatibility_context`
+  in application).
+
 ### Roadmap phase 6, group 4: the small items of parity, P10, P15, P17 and Esc — 2026-12-04 (Claude)
 
 - The owner pushed the branch to `origin` on 2026-12-04 (121 commits, no pull request yet).

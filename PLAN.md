@@ -166,10 +166,19 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
 done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
 pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
-the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P8, P10 to P12, P15, P17 and the `Esc` of
-P13 are built and wait for the owner's hand check. **Next, one group each: P9 (debugger views), then the
-rest of P13 with the symbol index**, all of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed
+the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P12, P15, P17 and the `Esc` of P13 are
+built and wait for the owner's hand check. **Next: the rest of P13 with the symbol index**, all of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed
 in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Roadmap phase 6, group 8: P9, the debugger's views — 2026-12-04 (Claude)
+
+- Registers: a binary column for the 16-bit ones, hex and decimal for the wide ones, a tooltip per flag.
+- Memory opens at `DS:0000`, or at the stack pointer of a 32/64-bit program, and is read again at every
+  stop. Pause, the steps and Read follow the session's capabilities; a session driven in DOSBox says so.
+- Copying a register in a chosen base is dropped. No change to the contract or to Rust.
+- Hand check: D18 to D20. Seen with `pnpm dev`: the four columns, the tooltips and the first memory view.
+- Checks: `cargo test --workspace -q` 1262 passed, 0 failed, 19 ignored; `pnpm test` 316 passed;
+  `pnpm build`.
 
 ### Roadmap phase 6, group 7: P7 and P11, Package and the Academic Center — 2026-12-04 (Claude)
 
@@ -206,19 +215,6 @@ in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 - Hand check: W21 and W22. Seen with `pnpm dev`: the dialog, and the badge and status after a reopen.
 - Checks: `cargo test --workspace -q` 1252 passed, 0 failed, 18 ignored; `pnpm test` 302 passed;
   `pnpm build`.
-
-### The owner's decisions of 2026-12-04 — 2026-12-04 (Claude)
-
-- ADR-020 is Accepted; steps T4 to T13 stay open in the hand check as follow-ups.
-- [ADR-024](docs/adr/ADR-024-msi-installer-with-a-numeric-version.md): the installer is an MSI with a
-  numeric version, never NSIS. `bundle.windows.wix.version` is `3.0.0` for development builds; with it
-  `pnpm tauri build --bundles msi` wrote an MSI (7.37 MiB), which was not installed.
-- `rustfmt`: yes, after phase 6 closes, in a format-only commit. The draft pull request: opened by the
-  owner when phase 6 closes. P18: the build timeout stays an environment variable.
-- Proposed, for the owner to approve: [ADR-025](docs/adr/ADR-025-adapters-that-cannot-fail.md) (keep
-  `assemble` and `link` infallible and refuse earlier) and
-  [ADR-026](docs/adr/ADR-026-where-the-compatibility-context-is-built.md) (leave `compatibility_context`
-  in application).
 
 ## 8. Verified facts
 

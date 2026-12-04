@@ -6,6 +6,7 @@ import { api } from "../contract/api";
 import { useT, type MessageKey } from "../i18n";
 import { AcademicPanel } from "../panels/AcademicPanel";
 import { DisassemblyView, MemoryView, RegistersView, StackView } from "../panels/DebugViews";
+import { drivenElsewhere, sessionCan } from "../panels/debugFormat";
 import { ExplorerPanel } from "../panels/ExplorerPanel";
 import { OutlinePanel } from "../panels/OutlinePanel";
 import * as actions from "../state/actions";
@@ -120,7 +121,10 @@ const DEBUG_TABS: Array<{ id: DebugTab; label: MessageKey }> = [
 function DebugControls() {
   const t = useT();
   const phase = useWorkbench((state) => state.debugPhase);
+  const views = useWorkbench((state) => state.debugViews);
+  // The buttons follow what the session can do, once it has said so.
   const paused = phase === "paused";
+  const steps = paused && sessionCan(views, "step");
   const control = (command: string, label: MessageKey, icon: ReactNode, enabled: boolean, className = "") => (
     <button className={`icon-button ${className}`} title={t(label)} aria-label={t(label)} disabled={!enabled} onClick={() => runCommand(command)}>
       {icon}
@@ -129,10 +133,10 @@ function DebugControls() {
   return (
     <div className="debug-controls">
       {control("run.debug", phase === "idle" ? "menu.run.debug" : "menu.run.resume", <Play size={16} />, phase !== "running", "run-action")}
-      {control("run.pause", "menu.run.pause", <Pause size={16} />, phase === "running")}
-      {control("run.stepOver", "menu.run.stepOver", <CornerDownRight size={16} />, paused)}
-      {control("run.stepInto", "menu.run.stepInto", <ArrowDownToLine size={16} />, paused)}
-      {control("run.stepOut", "menu.run.stepOut", <ArrowUpFromLine size={16} />, paused)}
+      {control("run.pause", "menu.run.pause", <Pause size={16} />, phase === "running" && sessionCan(views, "pause"))}
+      {control("run.stepOver", "menu.run.stepOver", <CornerDownRight size={16} />, steps)}
+      {control("run.stepInto", "menu.run.stepInto", <ArrowDownToLine size={16} />, steps)}
+      {control("run.stepOut", "menu.run.stepOut", <ArrowUpFromLine size={16} />, steps)}
       {control("run.restart", "menu.run.restart", <RotateCcw size={15} />, phase !== "idle")}
       {control("run.stop", "menu.run.stop", <Square size={14} />, phase !== "idle", "stop-action")}
     </div>
@@ -147,6 +151,7 @@ export function DebugBar() {
   const registerChanges = useWorkbench((state) => state.registerChanges);
   const views = useWorkbench((state) => state.debugViews);
   const paused = useWorkbench((state) => state.debugPhase === "paused");
+  const t = useT();
 
   return (
     <aside className="debug-bar">
@@ -154,10 +159,11 @@ export function DebugBar() {
         <Tabs tabs={DEBUG_TABS} active={tab} onSelect={(debugTab) => setLayout({ debugTab })} />
       </div>
       <DebugControls />
+      {drivenElsewhere(views) && <p className="hint debug-notice">{t("debugger.external.notice")}</p>}
       <div className="side-body">
         {tab === "registers" && <RegistersView registers={registers} changes={registerChanges} />}
         {tab === "memory" && (
-          <MemoryView memory={views.memory} segmented={views.memoryAddressing === "segmented"} canRead={paused} onRead={(address, length) => void actions.readMemory(address, length)} />
+          <MemoryView memory={views.memory} segmented={views.memoryAddressing === "segmented"} canRead={paused && sessionCan(views, "memory")} onRead={(address, length) => void actions.readMemory(address, length)} />
         )}
         {tab === "stack" && <StackView frames={views.stack} />}
         {tab === "disassembly" && <DisassemblyView lines={views.disassembly} />}

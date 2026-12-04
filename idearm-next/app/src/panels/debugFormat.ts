@@ -1,12 +1,16 @@
 // Formatting and parsing shared by the debugger views.
+import type { DebugCapability } from "../contract/generated/DebugCapability";
 import type { MemoryAddress } from "../contract/generated/MemoryAddress";
+import type { MemoryView } from "../contract/generated/MemoryView";
 import type { RegisterState } from "../contract/generated/RegisterState";
 
 /** The 16-bit registers the Registers view lists, as the fields of a register state. */
 export const GENERAL_REGISTERS = ["ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "ip", "cs", "ds", "es", "ss"] as const;
 
 /** Bits of the 8086 FLAGS register, in the order students read them. */
-export const FLAG_BITS: ReadonlyArray<readonly [name: string, bit: number]> = [
+export type FlagName = "OF" | "DF" | "IF" | "SF" | "ZF" | "AF" | "PF" | "CF";
+
+export const FLAG_BITS: ReadonlyArray<readonly [name: FlagName, bit: number]> = [
   ["OF", 11],
   ["DF", 10],
   ["IF", 9],
@@ -16,6 +20,8 @@ export const FLAG_BITS: ReadonlyArray<readonly [name: string, bit: number]> = [
   ["PF", 2],
   ["CF", 0],
 ];
+
+const HEX = /^[0-9a-f]+$/i;
 
 /** What a stop changed: the names of the registers (as the view lists them) and of the flags. */
 export interface RegisterChanges {
@@ -41,6 +47,50 @@ export function registerChanges(previous: RegisterState | null, current: Registe
   };
 }
 
+/** Sixteen bits in groups of four, as they are read aloud. */
+export function binary16(value: number): string {
+  const bits = value.toString(2).padStart(16, "0");
+  return [0, 4, 8, 12].map((start) => bits.slice(start, start + 4)).join(" ");
+}
+
+/** The decimal value of a wide register that came as hex digits; anything else is shown as it came. */
+export function decimalOfHex(value: string): string {
+  return HEX.test(value) ? BigInt(`0x${value}`).toString() : value;
+}
+
+/** How many bytes the memory view reads at a time. */
+export const MEMORY_LENGTH = 128;
+
+/**
+ * Where the memory view opens by itself, as in the Java product: the data segment of a DOS program, or the
+ * top of the stack of a 32/64-bit one. Null when the registers do not name a stack pointer.
+ */
+export function firstMemoryAddress(registers: RegisterState): MemoryAddress | null {
+  if (registers.extended.length === 0) return { kind: "segmented", segment: registers.ds, offset: 0 };
+  const pointer = registers.extended.find(({ name }) => /^[re]sp$/i.test(name));
+  return pointer ? { kind: "flat", address: pointer.name } : null;
+}
+
+/** The address a memory view starts at, to read the same bytes again after a step. */
+export function addressOfView(memory: MemoryView): MemoryAddress {
+  return memory.address === null
+    ? { kind: "segmented", segment: memory.segment, offset: memory.offset }
+    : { kind: "flat", address: memory.address };
+}
+
+/**
+ * Whether the session can do something. Until it says what it can do, everything is offered: the emulator
+ * stops on its first line before it is attached.
+ */
+export function sessionCan(views: { attached: boolean; capabilities: DebugCapability[] }, capability: DebugCapability): boolean {
+  return !views.attached || views.capabilities.includes(capability);
+}
+
+/** True for a session that does nothing from here: its debugger drives the program in a window of its own. */
+export function drivenElsewhere(views: { attached: boolean; capabilities: DebugCapability[] }): boolean {
+  return views.attached && views.capabilities.length === 0;
+}
+
 export function hex(value: number, width: number): string {
   return value.toString(16).toUpperCase().padStart(width, "0");
 }
@@ -53,8 +103,6 @@ export function flatRowAddress(address: string, offset: number): string {
   const row = BigInt(`0x${address}`) + BigInt(offset);
   return row.toString(16).toUpperCase().padStart(row > 0xffff_ffffn ? 16 : 8, "0");
 }
-
-const HEX = /^[0-9a-f]+$/i;
 
 /**
  * Parses what the user typed in the memory view. Segmented: `0B3F:0010` (hexadecimal). Flat: a hexadecimal

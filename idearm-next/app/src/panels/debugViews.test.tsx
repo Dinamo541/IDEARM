@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { RegisterState } from "../contract/generated/RegisterState";
 import { applyDebugEvent, initialSession, type SessionState } from "../state/session";
 import { RegistersView } from "./DebugViews";
-import { registerChanges } from "./debugFormat";
+import { addressOfView, binary16, decimalOfHex, drivenElsewhere, firstMemoryAddress, registerChanges, sessionCan } from "./debugFormat";
 
 const zero: RegisterState = {
   ax: 0, bx: 0, cx: 0, dx: 0, si: 0, di: 0, bp: 0, sp: 0x100, ip: 0, cs: 0x1010, ds: 0x1000, es: 0x1000, ss: 0x1014,
@@ -19,9 +19,48 @@ const paused = (state: SessionState, registers: RegisterState) =>
 function highlighted(state: SessionState): string[] {
   const html = renderToStaticMarkup(<RegistersView registers={state.registers} changes={state.registerChanges} />);
   const rows = [...html.matchAll(/<tr class="register-changed"><td class="register-name">(\w+)</g)].map((found) => found[1]);
-  const flags = [...html.matchAll(/<span class="flag[^"]* register-changed">(\w+) /g)].map((found) => found[1]);
+  const flags = [...html.matchAll(/<span title="[^"]*" class="flag[^"]* register-changed">(\w+) /g)].map((found) => found[1]);
   return [...rows, ...flags];
 }
+
+describe("the registers view", () => {
+  const wide: RegisterState = { ...zero, extended: [{ name: "RAX", value: "FFFFFFFFFFFFFFFF" }, { name: "RSP", value: "7FFE0" }] };
+
+  it("shows a 16-bit register in hex, decimal and binary", () => {
+    const html = renderToStaticMarkup(<RegistersView registers={{ ...zero, ax: 0x1012 }} />);
+    expect(html).toContain("<td class=\"register-name\">AX</td><td>1012</td><td>4114</td><td>0001 0000 0001 0010</td>");
+    expect(binary16(0xffff)).toBe("1111 1111 1111 1111");
+  });
+
+  it("shows a wide register in hex and decimal, however large", () => {
+    const html = renderToStaticMarkup(<RegistersView registers={wide} />);
+    expect(html).toContain("<td class=\"register-name\">RAX</td><td>FFFFFFFFFFFFFFFF</td><td colSpan=\"2\">18446744073709551615</td>");
+    expect(decimalOfHex("not hex")).toBe("not hex");
+  });
+
+  it("explains each flag where the pointer rests on it", () => {
+    const html = renderToStaticMarkup(<RegistersView registers={zero} />);
+    const explained = [...html.matchAll(/<span title="(\w\w) — [^"]+" class="flag/g)].map((found) => found[1]);
+    expect(explained).toEqual(["OF", "DF", "IF", "SF", "ZF", "AF", "PF", "CF"]);
+  });
+
+  it("opens the memory at the data segment of a DOS program and at the stack pointer of a wide one", () => {
+    expect(firstMemoryAddress(zero)).toEqual({ kind: "segmented", segment: 0x1000, offset: 0 });
+    expect(firstMemoryAddress(wide)).toEqual({ kind: "flat", address: "RSP" });
+    expect(firstMemoryAddress({ ...zero, extended: [{ name: "RAX", value: "0" }] })).toBeNull();
+    expect(addressOfView({ segment: 0, offset: 0, address: "7FFE0", bytes: [] })).toEqual({ kind: "flat", address: "7FFE0" });
+  });
+});
+
+describe("what a session can do", () => {
+  it("is everything until it says so, then what it names; a session that names nothing is driven elsewhere", () => {
+    const unknown = { attached: false, capabilities: [] };
+    const emulator = { attached: true, capabilities: ["step" as const, "memory" as const] };
+    const dosbox = { attached: true, capabilities: [] };
+    expect([sessionCan(unknown, "step"), sessionCan(emulator, "step"), sessionCan(emulator, "pause"), sessionCan(dosbox, "step")]).toEqual([true, true, false, false]);
+    expect([drivenElsewhere(unknown), drivenElsewhere(emulator), drivenElsewhere(dosbox)]).toEqual([false, false, true]);
+  });
+});
 
 describe("the registers a stop changed", () => {
   it("are highlighted until a stop that leaves them as they were", () => {

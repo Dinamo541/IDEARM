@@ -19,6 +19,7 @@ import type { CodeEditorHandle } from "../editor/CodeEditor";
 import { isAssemblyPath } from "../editor/asmLanguage";
 import { caretOf, disposeModel, documentText, renameModel, replaceDocumentText, setCaret } from "../editor/models";
 import { THEMES } from "../editor/themes";
+import { MEMORY_LENGTH, addressOfView, firstMemoryAddress } from "../panels/debugFormat";
 import { isMessageKey, translate, translateCode, type MessageKey } from "../i18n";
 import {
   closeDocument,
@@ -1130,6 +1131,10 @@ async function refreshDebugViews(task: number) {
     api.debugDisassemble(task, 24).catch(() => []),
   ]);
   set((state) => ({ debugViews: { ...state.debugViews, stack, callStack, disassembly } }));
+  // The memory view shows the same bytes after a step, and opens by itself at the first stop.
+  const { debugViews, registers } = get();
+  const address = debugViews.memory ? addressOfView(debugViews.memory) : registers && firstMemoryAddress(registers);
+  if (address) await readMemory(address, debugViews.memory?.bytes.length || MEMORY_LENGTH);
   await evaluateWatches(task, get().watches);
 }
 
@@ -1190,7 +1195,7 @@ export function connectBackendEvents(): () => void {
         // Only now does the backend answer for the session. Its first stop may have come before.
         if (get().debugPhase === "paused") void refreshDebugViews(task);
         void api.debugCapabilities(task).then(
-          (capabilities) => set((state) => ({ debugViews: { ...state.debugViews, capabilities } })),
+          (capabilities) => set((state) => ({ debugViews: { ...state.debugViews, capabilities, attached: true } })),
           () => undefined,
         );
         void api.debugMemoryAddressing(task).then(
