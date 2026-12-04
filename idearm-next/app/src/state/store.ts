@@ -15,6 +15,7 @@ import type { LoadedProjectProperties } from "../contract/generated/LoadedProjec
 import type { MemoryAddressing } from "../contract/generated/MemoryAddressing";
 import type { MemoryView } from "../contract/generated/MemoryView";
 import type { OutlineItem } from "../contract/generated/OutlineItem";
+import type { PackagedProject } from "../contract/generated/PackagedProject";
 import type { ProjectOptions } from "../contract/generated/ProjectOptions";
 import type { ProjectSummary } from "../contract/generated/ProjectSummary";
 import type { RecentItem } from "../contract/generated/RecentItem";
@@ -118,6 +119,8 @@ export type Dialog =
    * `recoverable` says the backend still has the values it last read, so Properties can write them again.
    */
   | { kind: "brokenDescription"; root: string; reason: string; file: string; line: number | null; recoverable: boolean }
+  /** What Package made. */
+  | { kind: "packaged"; result: PackagedProject }
   | { kind: "about" };
 
 /** A folder the explorer shows that is not a project: it has no `idearm.toml`. */

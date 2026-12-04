@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { KnowledgeFilter } from "../contract/generated/KnowledgeFilter";
 import {
   canGoBack,
+  centerKeyAction,
   canGoForward,
   createCenter,
   facetOf,
@@ -12,6 +13,7 @@ import {
   type CenterState,
   type KnowledgeApi,
 } from "./center";
+import { strokeOf } from "../commands/registry";
 import { mockKnowledgeApi } from "./mockKnowledge";
 
 /** A center over the sample knowledge base, with the calls it makes to the backend. */
@@ -396,6 +398,17 @@ describe("answers out of order", () => {
     await arrive("x86.instr.mov");
     await relocalizing;
     expect(state().page).toBe("sources");
+  });
+});
+
+describe("the keys inside the Center", () => {
+  it("are the ones of the Java Academic Center, and no other key is taken", () => {
+    // Named from the key presses themselves: an arrow key is not called "Left".
+    const press = (key: string, code: string, held: "ctrlKey" | "altKey") =>
+      strokeOf({ key, code, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, [held]: true });
+    const strokes = [press("k", "KeyK", "ctrlKey"), press("f", "KeyF", "ctrlKey"), press("ArrowLeft", "ArrowLeft", "altKey"), press("ArrowRight", "ArrowRight", "altKey")];
+    expect(strokes.map(centerKeyAction)).toEqual(["search", "search", "back", "forward"]);
+    expect(["Ctrl+S", "Escape", "F1", null].map(centerKeyAction)).toEqual([null, null, null, null]);
   });
 });
 

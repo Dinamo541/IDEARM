@@ -7,9 +7,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use idearm_application::{
-    BuildProject, DebugProject, EditProjectProperties, ImplicitProjects, ProjectSetup, RunProject, SourceClassifier,
+    BuildProject, DebugProject, EditProjectProperties, ImplicitProjects, PackageProject, ProjectSetup, RunProject,
+    SourceClassifier,
 };
-use idearm_domain::port::{DebugEnvironmentProvider, ExecutionEnvironmentProvider, ProcessLauncher, ToolchainProvider};
+use idearm_domain::port::{
+    DebugEnvironmentProvider, DistPackager, ExecutionEnvironmentProvider, ProcessLauncher, ToolchainProvider,
+};
 use idearm_emu8086::Emu8086DebugEnvironmentProvider;
 use idearm_infrastructure::persistence::{
     FileBreakpointStore, FileImplicitChoiceStore, FileRecentItemsStore, FileSessionStore, FileWindowPlacementStore,
@@ -21,7 +24,8 @@ use idearm_infrastructure::process::{
 };
 use idearm_infrastructure::tools::DefaultToolRegistry;
 use idearm_infrastructure::workspace::{
-    FileBuildWorkspace, FileSourceMirror, LocalDocumentFiles, LocalProjectFiles, staging_location,
+    DosDistPackager, FileBuildWorkspace, FileSourceMirror, LocalDocumentFiles, LocalProjectFiles,
+    NativeDistPackager, staging_location,
 };
 use idearm_toolchain_dos::HybridToolRunner;
 use idearm_toolchain_dos::borland::BorlandToolchainProvider;
@@ -64,6 +68,7 @@ pub struct Composition {
     toolchains: Vec<Box<dyn ToolchainProvider>>,
     execution_environments: Vec<Box<dyn ExecutionEnvironmentProvider>>,
     debug_environments: Vec<Box<dyn DebugEnvironmentProvider>>,
+    dist_packagers: Vec<Box<dyn DistPackager>>,
 }
 
 impl Composition {
@@ -119,6 +124,7 @@ impl Composition {
                 Box::new(GdbDebugEnvironmentProvider::new()),
                 Box::new(DosBoxDebugEnvironmentProvider::new(launcher)),
             ],
+            dist_packagers: vec![Box::new(NativeDistPackager::new()), Box::new(DosDistPackager::new())],
         }
     }
 
@@ -146,6 +152,12 @@ impl Composition {
             self.build_timeout,
         )
         .expect("the build timeout is positive")
+    }
+
+    /// Packages with `builder`, which makes the release build when it is not current.
+    pub fn package_project<'a>(&'a self, builder: &'a BuildProject<'a>) -> PackageProject<'a> {
+        let packagers = self.dist_packagers.iter().map(|packager| packager.as_ref()).collect();
+        PackageProject::new(&self.projects, &self.workspace, packagers, self.toolchains(), builder)
     }
 
     pub fn run_project<'a>(&'a self, builder: &'a BuildProject<'a>) -> RunProject<'a> {

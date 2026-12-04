@@ -15,7 +15,9 @@ async function shown(locale: Locale, steps: (center: Center) => Promise<unknown>
   await center.refresh();
   await steps(center);
   // Tags are dropped and entities decoded, so the assertions read the text a person sees.
-  const html = renderToStaticMarkup(<AcademicView state={state} locale={locale} center={center} onCopy={() => undefined} />);
+  const html = renderToStaticMarkup(
+    <AcademicView state={state} locale={locale} center={center} onCopy={() => undefined} onOpenExample={() => undefined} />,
+  );
   const text = html.replace(/<[^>]+>/g, "\n").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&gt;/g, ">");
   return { html, text, lines: text.split("\n").map((line) => line.trim()).filter(Boolean) };
 }
@@ -120,11 +122,11 @@ describe("an entry", () => {
   it("shows the entry a deep link opened, with its sections titled in the language of the UI", async () => {
     const english = await shown("en", (center) => center.open("mov"));
     expect(english.lines).toEqual(
-      expect.arrayContaining(["MOV", "Instruction", "Data Transfer", "16-bit ✓", "Operational Explanation", "The source is not changed and no flag is affected.", "Processor Flags Effect", "Flags are unaffected by this instruction.", "Assembly Code Example", "mov ax, bx", "Copy Example", "RELATED", "DIV"]),
+      expect.arrayContaining(["MOV", "Instruction", "Data Transfer", "16-bit ✓", "Operational Explanation", "The source is not changed and no flag is affected.", "Processor Flags Effect", "Flags are unaffected by this instruction.", "Assembly Code Example", "mov ax, bx", "Copy Example", "Open as Project", "RELATED", "DIV"]),
     );
     const spanish = await shown("es", (center) => center.open("mov"));
     expect(spanish.lines).toEqual(
-      expect.arrayContaining(["Instrucción", "Transferencia de Datos", "16 bits ✓", "Explicación del funcionamiento", "Esta instrucción no modifica ninguna bandera.", "Ejemplo de código ensamblador", "Copiar ejemplo", "RELACIONADO", "Volver a la lista"]),
+      expect.arrayContaining(["Instrucción", "Transferencia de Datos", "16 bits ✓", "Explicación del funcionamiento", "Esta instrucción no modifica ninguna bandera.", "Ejemplo de código ensamblador", "Copiar ejemplo", "Abrir como proyecto", "RELACIONADO", "Volver a la lista"]),
     );
   });
 

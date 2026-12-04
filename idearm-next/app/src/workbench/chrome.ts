@@ -66,6 +66,14 @@ export function escapeIsFree(target: { closest(selector: string): unknown } | nu
 }
 
 /**
+ * True when the key press belongs to the Academic Center: inside it `Ctrl+K` goes to its search box, as in
+ * the Java product, instead of starting a chord of the workbench.
+ */
+export function centerKeepsKey(target: { closest(selector: string): unknown } | null, stroke: string): boolean {
+  return stroke === "Ctrl+K" && target !== null && target.closest(".academic-center") !== null;
+}
+
+/**
  * One way of dragging the window per system. On Windows the bar is a CSS drag region that WebView2 hands to
  * the system; elsewhere Tauri's `data-tauri-drag-region` moves the window. Both together could maximize
  * twice on one double click.

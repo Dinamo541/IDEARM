@@ -45,6 +45,13 @@ vi.mock("../contract/api", () => {
         state.calls.push(`rememberRunChoice(${path}, ${toolchain}, ${targetProfile})`);
         return state.rememberFails ? failure("run.choice.unreadable") : Promise.resolve(state.target);
       },
+      packageProject: (root: string) => {
+        state.calls.push(`packageProject(${root})`);
+        return state.saveFails
+          ? failure("dist.build.failed")
+          : Promise.resolve({ directory: `${root}/dist`, executable: "main.exe", launcher: "run.bat", files: 4, warnings: [] });
+      },
+      listDirectory: () => Promise.resolve([]),
       buildFile: task("buildFile"),
       runFile: (path: string, configuration: string, choice: { targetProfile: string } | null) =>
         task("runFile")(path, configuration, choice?.targetProfile ?? null),
@@ -68,6 +75,7 @@ vi.mock("../contract/api", () => {
 const { RunToolbar, RunToolbarView } = await import("./RunToolbar");
 const { toolbarView } = await import("./runState");
 const { debugActiveOrContinue, restartDebugging, runActive, useRun } = await import("./runActions");
+const { packageProject } = await import("../state/actions");
 
 const TASM = { toolchain: "borland-tasm", targetProfile: "dos-exe-16", cpu: "8086", bits: 16, installed: true };
 const NASM32 = { toolchain: "nasm", targetProfile: "win-pe32-console", cpu: "80386", bits: 32, installed: true };
@@ -251,6 +259,47 @@ describe("pressing Run", () => {
     await runActive("run");
     expect(calls()).toEqual(["describeRunTarget(C:/tareas/UNSURE.ASM)"]);
     expect(status().key).toBe("run.button.noStart");
+  });
+});
+
+describe("Project, Package", () => {
+  beforeEach(() => useWorkbench.setState({ dialog: null, task: null }));
+
+  it("saves, packages the open project and shows what the distribution holds", async () => {
+    open([document("src/main.asm", PROJECT.root, true)], PROJECT);
+
+    await packageProject();
+
+    expect(calls()).toEqual(["writeFile(src/main.asm)", "packageProject(C:/hello)"]);
+    expect(useWorkbench.getState().dialog).toMatchObject({ kind: "packaged", result: { directory: "C:/hello/dist", launcher: "run.bat" } });
+    expect(status()).toMatchObject({ key: "status.package.done", args: ["C:/hello/dist"] });
+  });
+
+  it("packages nothing without a project, while a task runs, or when a document cannot be saved", async () => {
+    open([document("C:/tareas/HELLO.ASM", null)]);
+    await packageProject();
+    expect(status().key).toBe("status.needsProject");
+
+    open([document("src/main.asm", PROJECT.root, true)], PROJECT);
+    useWorkbench.setState({ task: { kind: "build", id: 7 } });
+    await packageProject();
+    useWorkbench.setState({ task: null });
+    backend.state.saveFails = true;
+    await packageProject();
+
+    expect(calls()).toEqual(["writeFile(src/main.asm)"]);
+    expect(useWorkbench.getState().dialog).toBeNull();
+  });
+
+  it("says why when the distribution cannot be made", async () => {
+    open([document("src/main.asm", PROJECT.root)], PROJECT);
+    backend.state.saveFails = true;
+
+    await packageProject();
+
+    expect(calls()).toEqual(["packageProject(C:/hello)"]);
+    expect(status().key).toBe("status.task.failed");
+    expect(useWorkbench.getState().dialog).toBeNull();
   });
 });
 

@@ -34,6 +34,7 @@ import type { MemoryAddressing } from "./generated/MemoryAddressing";
 import type { MemoryView } from "./generated/MemoryView";
 import type { NameCheck } from "./generated/NameCheck";
 import type { OutlineItem } from "./generated/OutlineItem";
+import type { PackagedProject } from "./generated/PackagedProject";
 import type { ProjectChoices } from "./generated/ProjectChoices";
 import type { ProjectOptions } from "./generated/ProjectOptions";
 import type { ProjectProperties } from "./generated/ProjectProperties";
@@ -92,6 +93,12 @@ const tauriApi = {
   /** What the three dialogs offer on this machine. */
   projectOptions: () => invoke<ProjectOptions>("project_options"),
   /** Creates the project in a new folder named after it, inside `parent`. */
+  /**
+   * Makes a project out of the code of an example, in a new folder next to the project `beside`, or in
+   * `IDEARM_Projects` under the user's home without one.
+   */
+  openExample: (beside: string | null, name: string, code: string) =>
+    invoke<CreatedProject>("open_example", { beside, name, code }),
   createProject: (parent: string, name: string, choices: ProjectChoices) =>
     invoke<CreatedProject>("create_project", { parent, name, choices }),
   /** What a folder holds; it writes nothing, and answers for a project too. */
@@ -152,6 +159,8 @@ const tauriApi = {
   runProject: (projectRoot: string, configuration: string) =>
     invoke<TaskId>("run_project", { projectRoot, configuration }),
   cleanProject: (projectRoot: string) => invoke<void>("clean_project", { projectRoot }),
+  /** Makes the distribution in `dist/`, building the release configuration first when it is not current. */
+  packageProject: (projectRoot: string) => invoke<PackagedProject>("package_project", { projectRoot }),
   stopTask: (task: TaskId) => invoke<void>("stop_task", { task }),
   sendProgramInput: (task: TaskId, text: string) => invoke<void>("send_program_input", { task, text }),
 

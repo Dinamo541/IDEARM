@@ -436,6 +436,21 @@ export async function createProject(parent: string, name: string, choice: Target
   }
 }
 
+/**
+ * Makes a project of its own out of an example of the Academic Center and opens it, after asking about
+ * unsaved changes. It goes next to the open project, so nothing of the user is written over.
+ */
+export function openExample(name: string, code: string): Promise<void> {
+  return afterUnsavedChanges(async () => {
+    try {
+      const created = await api.openExample(get().project?.root ?? null, name, code);
+      await showProject(created.project, created.starter);
+    } catch (error) {
+      setStatus("status.openFailed", errorMessage(error));
+    }
+  });
+}
+
 /** Asks which files to create in a folder that has no `idearm.toml`. `survey` is what the folder holds, when known. */
 export async function showFolderSetup(folder: string, survey?: FolderSurvey) {
   try {
@@ -999,6 +1014,26 @@ export async function cleanProject() {
   } catch (error) {
     setStatus("status.task.failed", errorMessage(error));
   }
+}
+
+/** Project, Package: saves, makes the distribution in `dist/` and shows what it holds. */
+export async function packageProject() {
+  const { project, task } = get();
+  if (!project) return setStatus("status.needsProject");
+  if (task) return;
+  await saveAll();
+  // A document that could not be saved has said so; the distribution would not hold what the user sees.
+  if (get().documents.some((document) => document.dirty)) return;
+  setStatus("status.package.running", project.name);
+  try {
+    const result = await api.packageProject(project.root);
+    setStatus("status.package.done", result.directory);
+    set({ dialog: { kind: "packaged", result } });
+  } catch (error) {
+    setStatus("status.task.failed", errorMessage(error));
+  }
+  // The dist folder is new, and so is build/release when the release build was made.
+  refreshExplorer();
 }
 
 export async function cleanAndBuild() {

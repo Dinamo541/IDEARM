@@ -85,6 +85,8 @@ Cut/copy/paste shortcuts in text fields and the terminal retain those controls' 
 | Ctrl+backtick | Show terminal |
 | Ctrl+Shift+P / F1 | Command palette |
 | Shift+F1 | Academic assistance: Assembly mnemonics dictionary |
+| Ctrl+K or Ctrl+F, inside the Academic Center | Go to its search box |
+| Alt+Left / Alt+Right, inside the Academic Center | Previous / next entry read |
 | Ctrl+Shift+B / F7 | Build project |
 | F11 | Full screen outside a debug session; Step Into during debugging |
 | Ctrl+Alt+F11 | Toggle full screen, including during debugging |

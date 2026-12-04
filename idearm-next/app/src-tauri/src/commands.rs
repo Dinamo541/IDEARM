@@ -10,7 +10,8 @@ use idearm_contract::{
     AppInfo, Breakpoint, CallFrame, CommandError, CompletionItem, CreatedProject, DebugCapability, Deletion,
     Diagnostic, DisasmLine, DocumentRef, EntryKind, FileContent, FileEntry, FolderSetup, FolderSurvey, HoverInfo,
     KnowledgeCatalog, KnowledgeEntry, KnowledgeFilter, KnowledgeSearchResult, LoadedProjectProperties, Location,
-    MemoryAddress, MemoryAddressing, MemoryView, NameCheck, OutlineItem, ProjectChoices, ProjectOptions,
+    MemoryAddress, MemoryAddressing, MemoryView, NameCheck, OutlineItem, PackagedProject, ProjectChoices,
+    ProjectOptions,
     ProjectProperties, ProjectSummary, RecentItem, RecentKind, ReferenceWork, RegisterState, RenamedEntry,
     RunChoice, RunTarget, SessionState, StackFrame, TaskId, TerminalId, TextPosition, ToolStatus,
 };
@@ -83,6 +84,11 @@ pub fn create_project(
     choices: ProjectChoices,
 ) -> Answer<CreatedProject> {
     backend.create_project(&parent, &name, &choices)
+}
+
+#[tauri::command(async)]
+pub fn open_example(backend: Shared<'_>, beside: Option<String>, name: String, code: String) -> Answer<CreatedProject> {
+    backend.open_example(beside.as_deref(), &name, &code)
 }
 
 #[tauri::command(async)]
@@ -220,6 +226,11 @@ pub fn run_project(
 #[tauri::command(async)]
 pub fn clean_project(backend: Shared<'_>, project_root: String) -> Answer<()> {
     backend.clean_project(&project_root)
+}
+
+#[tauri::command(async)]
+pub fn package_project(backend: Shared<'_>, project_root: String) -> Answer<PackagedProject> {
+    backend.package_project(&project_root)
 }
 
 #[tauri::command]

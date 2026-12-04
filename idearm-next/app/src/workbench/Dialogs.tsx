@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 
 import logo from "../assets/logo/idearm-full.svg";
 import { api } from "../contract/api";
+import type { PackagedProject } from "../contract/generated/PackagedProject";
 import { useT, type MessageKey } from "../i18n";
 import * as actions from "../state/actions";
 import { ENCODINGS, sameEncoding } from "../state/documents";
@@ -326,6 +327,35 @@ function ToolDoctor({ tools, feedback }: Extract<Dialog, { kind: "toolDoctor" }>
   );
 }
 
+function Packaged({ result }: { result: PackagedProject }) {
+  const t = useT();
+  return (
+    <Modal title={t("package.title")}>
+      <p>{t("package.folder", result.directory)}</p>
+      <ul className="hint">
+        <li>{t("package.program", result.executable)}</li>
+        {result.launcher && <li>{t("package.launcher", result.launcher)}</li>}
+        <li>{t("package.files", String(result.files))}</li>
+      </ul>
+      {result.warnings.length > 0 && (
+        <>
+          <p>{t("package.warnings")}</p>
+          <ul className="hint">
+            {result.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="dialog-actions">
+        <button className="button primary" autoFocus onClick={close}>
+          {t("dialog.close")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 function About() {
   const t = useT();
   const appInfo = useWorkbench((state) => state.appInfo);
@@ -408,6 +438,8 @@ export function DialogHost({ dialog }: { dialog: Dialog }) {
       return <ProjectPropertiesDialog {...dialog} />;
     case "brokenDescription":
       return <BrokenDescription {...dialog} />;
+    case "packaged":
+      return <Packaged result={dialog.result} />;
     case "about":
       return <About />;
   }

@@ -143,6 +143,9 @@ Students and instructors can access IDEARM's integrated **Academic Assistance** 
 - Or typing **Academic Assistance** in the Command Palette (`Ctrl+Shift+P` / `F1`).
 
 Features:
+- **Examples you can run**: under an entry's example, **Copy Example** puts the code on the clipboard and
+  **Open as Project** makes a new DOS project with it, in a folder of its own next to the open project (or in
+  `IDEARM_Projects` in your home folder), and opens it. Nothing of yours is written over.
 - **Three browsable layers**: the window opens the corpus as three tabs, so each kind of entity is reachable
   without having to know its name in advance.
   - *Mnemonics* — the instruction cards.

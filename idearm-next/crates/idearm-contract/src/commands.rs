@@ -73,6 +73,9 @@ pub const REFERENCES: &str = "references";
 pub const BUILD_PROJECT: &str = "build_project";
 pub const RUN_PROJECT: &str = "run_project";
 pub const CLEAN_PROJECT: &str = "clean_project";
+/// Makes the distribution of a project in its `dist/` folder, building its release configuration first when
+/// that is not current. Answers with a [`crate::PackagedProject`] when it is done.
+pub const PACKAGE_PROJECT: &str = "package_project";
 pub const STOP_TASK: &str = "stop_task";
 pub const SEND_PROGRAM_INPUT: &str = "send_program_input";
 
@@ -119,6 +122,10 @@ pub const KNOWLEDGE_ENTRY: &str = "knowledge_entry";
 pub const BROWSE_KNOWLEDGE: &str = "browse_knowledge";
 /// Lists the reference works behind the knowledge base.
 pub const KNOWLEDGE_SOURCES: &str = "knowledge_sources";
+/// Makes a project of its own out of the code of an example, in a new folder next to the project `beside`
+/// or, without one, in `IDEARM_Projects` under the home of the user. A fragment is wrapped into a program.
+/// Answers with a [`crate::CreatedProject`].
+pub const OPEN_EXAMPLE: &str = "open_example";
 
 // Recent items
 pub const LIST_RECENT_ITEMS: &str = "list_recent_items";

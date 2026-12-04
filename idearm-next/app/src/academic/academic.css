@@ -353,3 +353,14 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+
+.academic-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.academic-center:focus {
+  outline: none;
+}

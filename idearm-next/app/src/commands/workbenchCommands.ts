@@ -77,6 +77,7 @@ export const commands: Command[] = [
   { id: "project.build", title: "menu.project.build", menu: "project", keys: ["F7", "Ctrl+Shift+B"], run: () => void runActive("build", true) },
   { id: "project.cleanAndBuild", title: "menu.project.cleanAndBuild", menu: "project", keys: ["Shift+F7"], run: () => void actions.cleanAndBuild() },
   { id: "project.clean", title: "menu.project.clean", menu: "project", run: () => void actions.cleanProject() },
+  { id: "project.package", title: "menu.project.package", menu: "project", run: () => void actions.packageProject() },
   { id: "project.properties", title: "menu.project.properties", menu: "project", group: 2, run: () => void actions.showProjectProperties() },
 
   // Run and debug

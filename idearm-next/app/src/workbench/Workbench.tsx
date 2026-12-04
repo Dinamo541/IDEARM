@@ -14,7 +14,7 @@ import { ActivityBar, DebugBar, SideBar } from "./SideBars";
 import { Splitter } from "./Splitter";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
-import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, escapeIsFree, fitLayout, keepsNativeMenu } from "./chrome";
+import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, centerKeepsKey, escapeIsFree, fitLayout, keepsNativeMenu } from "./chrome";
 import { useViewportSize, useWindowFocused, windowCovered } from "./windowState";
 
 /** Routes every key press through the command registry before the editor or the WebView sees it. */
@@ -23,7 +23,8 @@ function useKeyBindings() {
     const dispatch = createKeyDispatcher(commands);
     const onKeyDown = (event: KeyboardEvent) => {
       const stroke = strokeOf(event);
-      if (!stroke || terminalKeepsKey(event.target, stroke)) return;
+      const from = event.target instanceof Element ? event.target : null;
+      if (!stroke || terminalKeepsKey(event.target, stroke) || centerKeepsKey(from, stroke)) return;
       const match = dispatch(stroke);
       if (match.kind === "none") {
         const { dialog, paletteOpen } = useWorkbench.getState();

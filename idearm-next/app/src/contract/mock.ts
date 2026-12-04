@@ -546,6 +546,16 @@ export const mockApi: Api = {
     const unknown = describe(root, name, choices, ENTRY);
     return unknown === null ? Promise.resolve({ project: project(root), starter: ENTRY }) : fail("target.profile.unsupported", unknown);
   },
+  openExample: (beside, name, code) => {
+    const parent = beside ? beside.replace(/[\\/][^\\/]*$/, "") : "/IDEARM_Projects";
+    const base = name.replace(/\W+/g, "_");
+    let root = `${parent}/${base}`;
+    for (let copy = 2; descriptions.has(root); copy++) root = `${parent}/${base}_${copy}`;
+    describe(root, fileName(root), { targetProfile: null, cpu: null, toolchain: null, debugger: null }, ENTRY);
+    // Every project of the mock shares its files, so the example shows in whichever is open.
+    files.set(ENTRY, code);
+    return Promise.resolve({ project: project(root), starter: ENTRY });
+  },
   surveyFolder: (folder) => {
     if (/missing/i.test(folder)) return fail("project.folder.invalid", folder);
     knownFolders.add(folder);
@@ -691,6 +701,14 @@ export const mockApi: Api = {
     return Promise.resolve(task);
   },
   cleanProject: () => Promise.resolve(),
+  packageProject: (projectRoot) =>
+    Promise.resolve({
+      directory: `${projectRoot}/dist`,
+      executable: "main.exe",
+      launcher: "run.bat",
+      files: 4,
+      warnings: ["Resource 'long-name.txt' exceeds DOS 8.3 naming and requires an LFN-enabled emulator."],
+    }),
   stopTask: (task) => {
     if (session?.task === task) {
       session = null;

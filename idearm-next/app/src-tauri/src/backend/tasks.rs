@@ -12,7 +12,7 @@ use idearm_application::{CleanProject, ManageBreakpoints, RunEvent, RunEventSink
 use idearm_contract::events::{self, TaskEvent};
 use idearm_contract::{
     Breakpoint, CallFrame, CommandError, DebugCapability, DisasmLine, MemoryAddress, MemoryAddressing, MemoryView,
-    RegisterState, StackFrame, TaskId,
+    PackagedProject, RegisterState, StackFrame, TaskId,
 };
 use idearm_domain::CodedError;
 use idearm_domain::build::CancellationToken;
@@ -221,6 +221,25 @@ impl Backend {
                 emit(TaskEvent { task, event: events::BuildEvent::Finished { result } });
             },
         )
+    }
+
+    /// Makes the distribution of the project in its `dist/` folder. Waits for the build that may be using
+    /// the project, and builds its release configuration when that is not current.
+    pub fn package_project(&self, project_root: &str) -> Result<PackagedProject, CommandError> {
+        let builder = self.services.build_project();
+        let packaged = self
+            .services
+            .package_project(&builder)
+            .execute(Path::new(project_root), &CancellationToken::new())
+            .map_err(wire::error)?;
+        let name = |file: &Path| file.file_name().unwrap_or(file.as_os_str()).to_string_lossy().into_owned();
+        Ok(PackagedProject {
+            directory: wire::path(&packaged.dist_directory),
+            executable: name(&packaged.main_executable),
+            launcher: packaged.launcher_script.as_deref().map(name),
+            files: u32::try_from(packaged.packaged_files.len()).unwrap_or(u32::MAX),
+            warnings: packaged.warnings,
+        })
     }
 
     /// Waits for the build that may be using the project.

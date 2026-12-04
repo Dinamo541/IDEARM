@@ -43,6 +43,17 @@ describe("the context menu of the system", () => {
   });
 });
 
+describe("Ctrl+K", () => {
+  const inside = (selector: string) => ({ closest: (wanted: string) => (wanted === selector ? {} : null) });
+
+  it("belongs to the Academic Center while the focus is inside it, and starts a chord everywhere else", () => {
+    expect(chrome.centerKeepsKey(inside(".academic-center"), "Ctrl+K")).toBe(true);
+    expect(chrome.centerKeepsKey(inside(".monaco-editor"), "Ctrl+K")).toBe(false);
+    expect(chrome.centerKeepsKey(inside(".academic-center"), "Ctrl+S")).toBe(false);
+    expect(chrome.centerKeepsKey(null, "Ctrl+K")).toBe(false);
+  });
+});
+
 describe("Esc in full screen", () => {
   const inside = (selectors: string[]) => ({ closest: (wanted: string) => (selectors.some((selector) => wanted.includes(selector)) ? {} : null) });
 

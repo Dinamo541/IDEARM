@@ -166,10 +166,22 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
 done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
 pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
-the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P6, P8, P10, P12, P15, P17 and the `Esc` of P13 are
-built and wait for the owner's hand check. **Next, one group each: P7 with P11 (Package and Open example), P9 (debugger views), then the rest of P13 with the
-symbol index**, all of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed
+the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P8, P10 to P12, P15, P17 and the `Esc` of
+P13 are built and wait for the owner's hand check. **Next, one group each: P9 (debugger views), then the
+rest of P13 with the symbol index**, all of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed
 in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Roadmap phase 6, group 7: P7 and P11, Package and the Academic Center — 2026-12-04 (Claude)
+
+- Contract: `package_project` (answers `PackagedProject`) and `open_example` (answers `CreatedProject`).
+- Project, Package (dist/)... saves, makes the distribution and shows what `dist/` holds. It runs to its end.
+- Academic Center: Open as Project beside Copy Example, which now reads Copied for two seconds; `Ctrl+K`,
+  `Ctrl+F`, `Alt+Left` and `Alt+Right` while the focus is inside. Previous and next instruction: dropped.
+- The example project is a DOS program for TASM next to the open project, or in `~/IDEARM_Projects`.
+- Hand check: C20, A10 and A11. Seen with `pnpm dev`: the Package dialog, Copied, the example opened as
+  a project and the four keys.
+- Checks: `cargo test --workspace -q` 1262 passed, 0 failed, 19 ignored; `pnpm test` 310 passed;
+  `pnpm build`. The packaging test that needs TASM and DOSBox passed on this machine.
 
 ### Roadmap phase 6, group 6: P5, the last session — 2026-12-04 (Claude)
 
@@ -207,26 +219,6 @@ in [`docs/product/roadmap.md`](docs/product/roadmap.md).
   `assemble` and `link` infallible and refuse earlier) and
   [ADR-026](docs/adr/ADR-026-where-the-compatibility-context-is-built.md) (leave `compatibility_context`
   in application).
-
-### Roadmap phase 6, group 4: the small items of parity, P10, P15, P17 and Esc — 2026-12-04 (Claude)
-
-- The owner pushed the branch to `origin` on 2026-12-04 (121 commits, no pull request yet).
-- P10: Monaco definition and reference providers ask the backend. `F12` goes to the definition; in another
-  file it opens that file in a tab (`registerEditorOpener`). `Shift+F12` opens Monaco's peek view; a file
-  without a tab is read into a model of its own, replaced by the file's text when a tab opens it. The
-  inside of the peek view is read-only. Both are in the Edit menu and the palette. No References tab.
-- A model's address is now the file's path with the project as its query, so the peek view shows a name.
-- P15: the explorer leaves out the `.idearm` folder at the project's root, in `ManageProjectFiles::children`.
-  The user guide already told the GDB input limit on Linux (§5.6 and troubleshooting); nothing to add.
-- P17: the user guide says `build` defaults to `debug`.
-- `Esc` leaves full screen unless a dialog, a menu or the palette is open, the key is pressed in a text box
-  or a terminal, or the editor used it (find box, suggestions, peek view).
-- The mock backend answers definition and references by searching the sample sources.
-- Hand check: W18 to W20 and E23 added; the two "known not done" lines removed.
-- Checks: `cargo test --workspace -q` 1250 passed, 0 failed, 18 ignored; `pnpm test` 299 passed;
-  `pnpm build`. Seen in a browser with `pnpm dev` (mock backend): `F12` in one file and into another,
-  the peek view with a file that had no tab, typing refused inside it, and `Esc` marked as used only
-  while the peek view was open. Nothing was watched in the app's window; full screen least of all.
 
 ## 8. Verified facts
 

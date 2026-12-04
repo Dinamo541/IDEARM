@@ -338,6 +338,31 @@ fn a_file_the_user_opens_becomes_a_recent_item_and_a_file_that_is_only_read_does
 }
 
 #[test]
+fn packaging_is_refused_when_the_release_build_cannot_be_made() {
+    let sandbox = Sandbox::new();
+
+    let refused = sandbox.backend_without_tools().package_project(&sandbox.project()).unwrap_err();
+
+    assert_eq!(refused.code, "dist.build.failed");
+    assert!(!sandbox.0.join("project/dist").exists());
+}
+
+#[test]
+#[ignore = "needs TASM, TLINK and DOSBox on this machine"]
+fn packaging_a_project_writes_its_distribution_into_dist() {
+    let sandbox = Sandbox::new();
+
+    let packaged = sandbox.backend().package_project(&sandbox.project()).unwrap();
+
+    let distribution = sandbox.0.join("project/dist");
+    assert_eq!(Path::new(&packaged.directory), distribution);
+    assert!(packaged.executable.eq_ignore_ascii_case("main.exe"), "{packaged:?}");
+    assert_eq!(packaged.launcher.as_deref(), Some("run.bat"));
+    assert!(distribution.join(&packaged.executable).is_file() && distribution.join("run.bat").is_file());
+    assert!(packaged.files >= 3, "{packaged:?}");
+}
+
+#[test]
 fn cleaning_a_project_removes_what_a_build_generated() {
     let sandbox = Sandbox::new();
     let backend = sandbox.backend();
@@ -530,6 +555,24 @@ fn the_project_options_list_every_target_with_what_this_machine_has_for_it() {
     assert_eq!((native.default_toolchain.as_str(), native.default_debugger.as_str()), ("nasm", "gdb"));
     assert_eq!(native.run_environments, ["host"]);
     assert!(native.toolchains.iter().all(|toolchain| toolchain.debuggers.iter().all(|debugger| debugger.id == "gdb")));
+}
+
+#[test]
+fn an_example_becomes_a_project_of_its_own_next_to_the_open_one() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend_without_tools();
+
+    let first = backend.open_example(Some(&sandbox.project()), "example mov", "mov ax, 5").unwrap();
+    let second = backend.open_example(Some(&sandbox.project()), "example mov", "mov ax, 6").unwrap();
+
+    // Beside the project, never inside it, and the second one does not write over the first.
+    let root = Path::new(&first.project.root);
+    assert_eq!(root.parent(), Some(sandbox.0.as_path()));
+    assert_ne!(first.project.root, second.project.root);
+    assert_eq!(first.project.target_profile, "dos-exe-16");
+    let source = fs::read_to_string(root.join(&first.starter)).unwrap();
+    assert!(source.contains("mov ax, 5") && source.to_ascii_lowercase().contains("end"), "{source}");
+    assert_eq!(backend.open_project(first.project.root.clone()).unwrap().name, first.project.name);
 }
 
 #[test]

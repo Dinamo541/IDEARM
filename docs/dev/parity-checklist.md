@@ -70,11 +70,11 @@ and the corpus in `idearm-language`. Rust: `app/src/academic/`, `crates/idearm-a
 | Register page: widths, bit offsets, partial writes, flag fields | `renderRegisterDetail` | Done | `knowledge/entry.rs::a_register_shows_every_width_of_its_storage_and_only_the_others_open`, `::the_64_bit_register_explains_what_a_partial_write_does`, `::the_flags_register_lists_its_fields` | |
 | Syntax item page, with badges that narrow the list | `renderSyntaxDetail` | Done | `knowledge/entry.rs::a_syntax_item_tells_its_class_and_the_dialects_that_have_it` | The badge click (`center.narrow`) has no test of its own. |
 | DOS and BIOS service page, CPU exception page, concept page | `renderServiceDetail`, `renderConceptDetail` | Done | `knowledge/entry.rs::a_dos_function_shows_its_contract`, `::a_cpu_exception_is_an_entry_of_its_own_kind_without_a_selector`, `::a_concept_links_what_it_builds_on_and_what_it_relates_to` | |
-| Example: copy the code, with a "Copied" confirmation | `renderExampleSection` | Partial | none | The button exists (`AcademicView.tsx`); no confirmation text and no test. |
-| Example: "Open example" creates a project from it | `WorkbenchView.java:309` | Partial | `crates/idearm-application/src/knowledge/instantiate_example.rs` (four tests) | The use case is written and tested, but no Tauri command and no button call it. The student cannot do it today. |
+| Example: copy the code, with a "Copied" confirmation | `renderExampleSection` | Done | `app/src/academic/AcademicView.test.tsx` (the button is on the example) | P11, 2026-12-04: the button reads Copied for two seconds. That change of text has no test; hand check A10. |
+| Example: "Open example" creates a project from it | `WorkbenchView.java:309` | Done | `crates/idearm-application/src/knowledge/instantiate_example.rs` (four tests); `app/src-tauri/tests/backend.rs::an_example_becomes_a_project_of_its_own_next_to_the_open_one` | P11, 2026-12-04: Open as Project, beside Copy Example. The project goes next to the open one, or into `IDEARM_Projects` in the user's home, as in Java. It is a DOS program for TASM, the default of the use case; Java asked for `dos-com-16` on its emulator. Hand check A10. |
 | History: back, forward, home | `navigateBack`, `navigateForward`, `navigateHome` | Done | `center.test.ts` "goes back and forward through the entries read, without repeating one opened twice", "returns to the lists with their filters, and home clears them" | |
-| Previous and next instruction buttons | `selectPrevious`, `selectNext` | Missing | none | |
-| Keys inside the Center: `Ctrl+K` or `Ctrl+F` to the search box, `Alt+Left` and `Alt+Right` for history, `Esc` to close | `setupKeyboardShortcuts` | Missing | none | `AcademicView.tsx` has no key handler. |
+| Previous and next instruction buttons | `selectPrevious`, `selectNext` | Dropped | none | P11, 2026-12-04: the lists and the history do it. |
+| Keys inside the Center: `Ctrl+K` or `Ctrl+F` to the search box, `Alt+Left` and `Alt+Right` for history, `Esc` to close | `setupKeyboardShortcuts` | Different | `app/src/academic/center.test.ts` "the keys inside the Center"; `app/src/workbench/chrome.test.ts` "Ctrl+K" | P11, 2026-12-04: the four keys work while the focus is inside the Center; there `Ctrl+K` does not start a chord. `Esc` does not apply: the Center is a side view, not a window. Hand check A11. |
 | Links between entries (`idearm://kb/...`) | `navigateTo` | Done | `knowledge/entry.rs::every_link_of_every_entry_opens_an_entry` | |
 | Hover: educational text, and a link that opens the entry | `HoverText`, `HoverCardPopup` | Partial | `crates/idearm-application/src/editor/hover.rs::registers_have_rich_educational_details`; hand check A7 | The click on the link has no automated test. |
 | `Shift+F1` on a word opens its entry | Java opens the dictionary | Partial | `app/src/commands/shortcuts.test.ts`; hand check A5, A6 | The binding is tested; taking the word under the caret is not. |
@@ -116,7 +116,7 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | View, Toggle Minimap | `WorkbenchMenuBar` | Done | none | |
 | View, Full Screen (`Ctrl+Alt+F11`, and `F11` outside a debug session) | `WindowChrome` | Done | `shortcuts.test.ts` "make the F11 key toggle full screen outside a debug session and step into during one" | `Esc` leaves full screen since 2026-12-04, when nothing else wants the key: `chrome.test.ts` "Esc in full screen"; hand check W20. |
 | Project, Build (`F7`), Clean and Build (`Shift+F7`), Clean | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
-| Project, Package (dist) | `WorkbenchMenuBar` | Missing | none | The CLI has `dist`. |
+| Project, Package (dist) | `WorkbenchMenuBar` | Done | `app/src/run/runActions.test.tsx` "Project, Package"; `app/src-tauri/tests/backend.rs::packaging_is_refused_when_the_release_build_cannot_be_made`, `::packaging_a_project_writes_its_distribution_into_dist` (ignored without tools) | P7, 2026-12-04: saves, packages and shows what `dist/` holds. It cannot be stopped once started. Hand check C20. |
 | Project, Properties | `ProjectPropertiesDialog` | Done | `app/src/state/projectSetup.test.tsx` | P6, 2026-12-03. See section 5. |
 | Run, Run (`Ctrl+F5`), Debug (`F5`), Stop (`Shift+F5`), the steps, Toggle Breakpoint (`F9`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
 | Run, Run (keep open) | `WorkbenchMenuBar` | Missing | none | In Rust a DOSBox run always waits for a key (hand check C16). |
@@ -139,8 +139,8 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | Themes dark and light | `WorkbenchTheme` | Done | `app/src/styles/tokens.test.ts` "define the same colour tokens in dark, light and Midnight" | Rust adds Midnight. |
 | Theme, language and layout are remembered | `WorkbenchSession` (`session.properties`) | Different | `chrome.test.ts` "keeps the look of whoever saved `dark` when it meant Midnight" | Rust keeps them in the WebView's local storage, not in the settings folder that the user guide §9 names. |
 | Window position, size and maximized state are restored | `WindowSession` (`window.properties`) | Done | `crates/idearm-domain/src/model.rs::a_window_is_reachable_when_enough_of_its_top_edge_is_on_a_screen`; `infrastructure/persistence/session.rs::a_window_placement_round_trips_with_negative_coordinates` | P5, 2026-12-04: `window.json` in the settings folder. A place no screen shows any more is not used. Full screen and minimized are not restored. Hand check W24. |
-| The last project is reopened at start | `App.java:109` | Done | `app/src/state/session.test.ts` "comes back with its project, the tabs that still exist, their carets and the tab that was showing" | P5, 2026-12-04: a plain folder comes back too; one that is gone is left out without a message. Hand check W23. |
-| The open files and their carets are reopened | `WorkbenchSession` | Done | `app/src/state/session.test.ts` "comes back with its project, the tabs that still exist, their carets and the tab that was showing"; `app/src-tauri/tests/backend.rs::the_session_is_empty_the_first_time_and_is_kept_for_the_next_backend` | P5, 2026-12-04: `session.json` in the settings folder, written half a second after a change and before the window closes. Documents without a file are not kept. Hand check W23. |
+| The last project is reopened at start | `App.java:109` | Done | `app/src/state/lastSession.test.ts` "comes back with its project, the tabs that still exist, their carets and the tab that was showing" | P5, 2026-12-04: a plain folder comes back too; one that is gone is left out without a message. Hand check W23. |
+| The open files and their carets are reopened | `WorkbenchSession` | Done | `app/src/state/lastSession.test.ts` "comes back with its project, the tabs that still exist, their carets and the tab that was showing"; `app/src-tauri/tests/backend.rs::the_session_is_empty_the_first_time_and_is_kept_for_the_next_backend` | P5, 2026-12-04: `session.json` in the settings folder, written half a second after a change and before the window closes. Documents without a file are not kept. Hand check W23. |
 | Per-project `.idearm/workspace.properties` | `WorkbenchSession` | Dropped | none | P5, 2026-12-04: one session for the app, in the settings folder. In Rust `.idearm/` holds the breakpoints only. |
 | Settings folder `%APPDATA%/IDEARM` or `~/.idearm`, `IDEARM_USER_DATA_DIR` | `WorkbenchBootstrap` | Done | `app/src-tauri/tests/backend.rs::recent_items_are_kept_in_the_settings_folder_of_the_user` | |
 | Smoke runs: `IDEARM_SMOKE` and its six variants | `App.java:36` | Missing | none | The mock backend (`pnpm dev`) and Vitest do that job in Rust. |
@@ -230,7 +230,7 @@ app's commands are the ones in `app/src-tauri/src/commands.rs`.
 | Tool messages become problems with file and line (TASM, TLINK, MASM, LINK, NASM, ld) | the diagnostics parsers | Done | `toolchain-dos/borland/tasm_diagnostics.rs::parses_syntax_error_from_fixture`; `toolchain-dos/microsoft/masm_diagnostics.rs::parses_undefined_symbol_error`; `toolchain-nasm/diagnostics.rs::parses_standard_error_with_line` | |
 | Lint warnings of the whole project after a build | `LintProject` | Missing | `application/lint_project.rs` (the use case only) | Nothing calls `LintProject`: the app lints open documents only. |
 | Build timeout of 60 s, changed with `IDEARM_BUILD_TIMEOUT_SECONDS` | `Main.java:556` | Done | `app/src-tauri/src/backend/composition.rs::the_build_timeout_is_the_configured_number_of_seconds` | The variable is the only way in both products. |
-| Package (dist): release build, `dosbox.conf`, `run.bat`, zip | `menu.project.package` | Partial | `infrastructure/workspace/dos_dist_packager.rs::the_zip_holds_the_whole_distribution` | No way in from the app. The CLI has `dist`. |
+| Package (dist): release build, `dosbox.conf`, `run.bat`, zip | `menu.project.package` | Done | `infrastructure/workspace/dos_dist_packager.rs::the_zip_holds_the_whole_distribution`; `app/src-tauri/tests/backend.rs::packaging_a_project_writes_its_distribution_into_dist` (ignored without tools) | P7, 2026-12-04: Project, Package (dist/)... Hand check C20. |
 | Run in DOSBox, Stop, the exit code shown | `menu.run.run` | Done | `toolchain-dos/execution/run_provider.rs::the_batch_records_the_exact_exit_code_and_closes_the_emulator`; `app/src/run/run.test.ts`; hand check C3, C16, C17 | |
 | Run (Pause on Exit) | `menu.run.runKeepOpen` | Different | none | No menu item. A DOSBox run of the app waits for a key before it closes (hand check C16). |
 | Run a native program | `idearm-infrastructure` | Done | `infrastructure/process/host_execution.rs::a_real_program_reads_a_line_and_answers` | On Windows it opens its own console window. |
@@ -317,7 +317,8 @@ Work the student would lose today:
   Ported so on 2026-12-04; waiting for the owner's hand check (W23, W24).
 - **P6. Project properties** (run environment, debugger, main file, include folders). Recommended: port a
   small dialog.
-- **P7. Package (dist) in the Project menu.** Recommended: port; the packagers are tested.
+- **P7. Package (dist) in the Project menu.** Recommended: port; the packagers are tested. Ported on
+  2026-12-04; waiting for the owner's hand check C20.
 - **P8. Debugger: watches, enable and disable a breakpoint, Clear All Breakpoints, Restart, `F6` for
   Pause.** Recommended: port all five; the sessions already support them. Ported on 2026-12-03; waiting
   for the owner's hand check D13 to D17.
@@ -329,7 +330,7 @@ Work the student would lose today:
 - **P11. Academic Center: "Open example" as a project.** Recommended: port; only the command and the button
   are missing. Also: the "Copied" confirmation, the keys inside the Center (`Ctrl+K`, `Alt+Left`,
   `Alt+Right`), previous and next instruction (recommended: drop), and whether a search opens its first
-  result (recommended: keep as it is).
+  result (recommended: keep as it is). Done so on 2026-12-04; waiting for the owner's hand check A10 and A11.
 - **P12. Encoding: Reopen with Encoding, Save with Encoding, and the line ending in the status bar.**
   Recommended: port, since course files in Windows-1252 are common; also pass the file's encoding to the
   linter. Ported on 2026-12-04; waiting for the owner's hand check W21 and W22.

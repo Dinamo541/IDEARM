@@ -1,7 +1,9 @@
 // What the Academic Center shows for a state: the lists with their filters, an entry, or the sources page.
 // These components only read their props, so a test renders them without a store or a backend.
-import { ArrowLeft, ArrowRight, Copy, Home, Library, RotateCcw, Search, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Check, Copy, FolderPlus, Home, Library, RotateCcw, Search, X } from "lucide-react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+
+import { strokeOf } from "../commands/registry";
 
 import type { KnowledgeEntry } from "../contract/generated/KnowledgeEntry";
 import type { KnowledgeItem } from "../contract/generated/KnowledgeItem";
@@ -18,6 +20,7 @@ import {
   LAYERS,
   SEARCH_LIMIT,
   canGoBack,
+  centerKeyAction,
   canGoForward,
   facetField,
   facetOf,
@@ -35,6 +38,8 @@ export interface AcademicViewProps {
   center: Center;
   /** Puts a text on the clipboard. */
   onCopy?: (text: string) => void;
+  /** Makes a project named `name` out of the code of an example and opens it. */
+  onOpenExample?: (name: string, code: string) => void;
 }
 
 type Text = (key: MessageKey, ...args: Array<string | number>) => string;
@@ -223,6 +228,32 @@ interface EntryProps {
   t: Text;
   center: Center;
   onCopy?: (text: string) => void;
+  /** Opens the code of an example of this entry as a project. */
+  onOpenExample?: (code: string) => void;
+}
+
+/** How long the copy button says that it copied. */
+const COPIED_FOR = 2000;
+
+function CopyButton({ text, t, onCopy }: { text: string; t: Text; onCopy: (text: string) => void }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_FOR);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <button
+      className="button"
+      onClick={() => {
+        onCopy(text);
+        setCopied(true);
+      }}
+    >
+      {copied ? <Check size={12} /> : <Copy size={12} />}
+      <span aria-live="polite">{t(copied ? "academic.example.copied" : "academic.example.copy")}</span>
+    </button>
+  );
 }
 
 function Badge({ badge, kind, locale, t, center }: { badge: KnowledgeItem; kind: string } & EntryProps) {
@@ -268,7 +299,7 @@ function Badge({ badge, kind, locale, t, center }: { badge: KnowledgeItem; kind:
 }
 
 function Item({ item, section, ...props }: { item: KnowledgeItem; section: string } & EntryProps) {
-  const { locale, t, center, onCopy } = props;
+  const { locale, t, center, onCopy, onOpenExample } = props;
   const children = item.items.map((child, index) => <Item key={index} item={child} section={section} {...props} />);
   switch (item.tag) {
     case "text":
@@ -277,11 +308,16 @@ function Item({ item, section, ...props }: { item: KnowledgeItem; section: strin
       return (
         <div className="academic-code">
           <pre className="mono">{item.text}</pre>
-          {section === "example" && onCopy && (
-            <button className="button" onClick={() => onCopy(item.text)}>
-              <Copy size={12} />
-              {t("academic.example.copy")}
-            </button>
+          {section === "example" && (onCopy || onOpenExample) && (
+            <div className="academic-code-actions">
+              {onCopy && <CopyButton text={item.text} t={t} onCopy={onCopy} />}
+              {onOpenExample && (
+                <button className="button" title={t("academic.example.open.hint")} onClick={() => onOpenExample(item.text)}>
+                  <FolderPlus size={12} />
+                  {t("academic.example.open")}
+                </button>
+              )}
+            </div>
           )}
         </div>
       );
@@ -506,13 +542,34 @@ function SourcesPage({ works, locale, t, center }: { works: ReferenceWork[] | nu
 }
 
 /** The Academic Center for one state, in one language. */
-export function AcademicView({ state, locale, center, onCopy }: AcademicViewProps) {
+export function AcademicView({ state, locale, center, onCopy, onOpenExample }: AcademicViewProps) {
   const t: Text = (key, ...args) => translate(locale, key, ...args);
+  const entry = state.entry;
+  // The keys of the Java Academic Center, while the focus is inside this one.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const action = centerKeyAction(strokeOf(event.nativeEvent));
+    if (!action) return;
+    event.preventDefault();
+    if (action === "back") return void (canGoBack(state) && center.back());
+    if (action === "forward") return void (canGoForward(state) && center.forward());
+    const root = event.currentTarget;
+    const focusSearch = () => root.querySelector<HTMLInputElement>(".search-field input")?.focus();
+    // The search box is on the lists; from an entry they are shown first.
+    if (state.page !== "browse") center.showLists();
+    setTimeout(focusSearch);
+  };
   return (
-    <div className="academic-center">
+    <div className="academic-center" tabIndex={-1} onKeyDown={onKeyDown}>
       <Toolbar state={state} t={t} center={center} />
       {state.page === "entry" && state.entry ? (
-        <EntryView entry={state.entry} locale={locale} t={t} center={center} onCopy={onCopy} />
+        <EntryView
+          entry={state.entry}
+          locale={locale}
+          t={t}
+          center={center}
+          onCopy={onCopy}
+          onOpenExample={onOpenExample && entry ? (code) => onOpenExample(`example_${entry.title.toLowerCase()}`, code) : undefined}
+        />
       ) : state.page === "sources" ? (
         <SourcesPage works={state.sources} locale={locale} t={t} center={center} />
       ) : (

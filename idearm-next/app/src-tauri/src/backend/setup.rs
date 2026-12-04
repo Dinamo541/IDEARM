@@ -1,8 +1,10 @@
 //! Creating a project, setting up a folder and changing the properties of a project (ADR-023).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::{env, fs};
 
 use idearm_application as application;
+use idearm_application::knowledge::{ExampleRequest, InstantiateExampleProject};
 use idearm_application::{CreateProject, ProjectSetup};
 use idearm_contract::{
     CommandError, CreatedProject, DebuggerOption, FolderSetup, FolderSurvey, LoadedProjectProperties, ProjectChoices,
@@ -13,6 +15,12 @@ use idearm_domain::model;
 
 use super::project::summary;
 use super::{Backend, wire};
+
+/// Where the examples go when no project is open: `IDEARM_Projects` in the home of the user, as in the Java
+/// product.
+fn examples_folder() -> PathBuf {
+    env::home_dir().unwrap_or_else(|| PathBuf::from(".")).join("IDEARM_Projects")
+}
 
 fn choices(choices: &ProjectChoices) -> application::ProjectOptions {
     application::ProjectOptions {
@@ -91,6 +99,31 @@ impl Backend {
         let root = absolute_normalized(Path::new(parent)).join(&project.info.name);
         self.remember_project(&root, &project);
         Ok(CreatedProject { starter: project.sources.entry.clone(), project: summary(wire::path(&root), project) })
+    }
+
+    /// Makes a project out of the code of an example of the Academic Center, in a folder of its own next
+    /// to the project `beside`, or in [`examples_folder`] when no project is open. Nothing that exists is
+    /// written over: the folder takes a name nobody has.
+    pub fn open_example(&self, beside: Option<&str>, name: &str, code: &str) -> Result<CreatedProject, CommandError> {
+        let parent = beside
+            .and_then(|root| absolute_normalized(Path::new(root)).parent().map(Path::to_path_buf))
+            .unwrap_or_else(examples_folder);
+        // A parent that cannot be made is reported by the creation itself.
+        let _ = fs::create_dir_all(&parent);
+        let request = ExampleRequest {
+            parent_directory: &parent,
+            base_project_name: name,
+            example_code: code,
+            target_profile: None,
+            cpu: None,
+            toolchain_id: None,
+        };
+        let example = InstantiateExampleProject::new(&self.services.projects).execute(&request).map_err(wire::error)?;
+        self.remember_project(&example.project_directory, &example.project);
+        Ok(CreatedProject {
+            starter: example.project.sources.entry.clone(),
+            project: summary(wire::path(&example.project_directory), example.project),
+        })
     }
 
     /// What a folder holds, for the dialog that sets it up. Nothing is written.

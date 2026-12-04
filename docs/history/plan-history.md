@@ -9,6 +9,26 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 6, group 4: the small items of parity, P10, P15, P17 and Esc — 2026-12-04 (Claude)
+
+- The owner pushed the branch to `origin` on 2026-12-04 (121 commits, no pull request yet).
+- P10: Monaco definition and reference providers ask the backend. `F12` goes to the definition; in another
+  file it opens that file in a tab (`registerEditorOpener`). `Shift+F12` opens Monaco's peek view; a file
+  without a tab is read into a model of its own, replaced by the file's text when a tab opens it. The
+  inside of the peek view is read-only. Both are in the Edit menu and the palette. No References tab.
+- A model's address is now the file's path with the project as its query, so the peek view shows a name.
+- P15: the explorer leaves out the `.idearm` folder at the project's root, in `ManageProjectFiles::children`.
+  The user guide already told the GDB input limit on Linux (§5.6 and troubleshooting); nothing to add.
+- P17: the user guide says `build` defaults to `debug`.
+- `Esc` leaves full screen unless a dialog, a menu or the palette is open, the key is pressed in a text box
+  or a terminal, or the editor used it (find box, suggestions, peek view).
+- The mock backend answers definition and references by searching the sample sources.
+- Hand check: W18 to W20 and E23 added; the two "known not done" lines removed.
+- Checks: `cargo test --workspace -q` 1250 passed, 0 failed, 18 ignored; `pnpm test` 299 passed;
+  `pnpm build`. Seen in a browser with `pnpm dev` (mock backend): `F12` in one file and into another,
+  the peek view with a file that had no tab, typing refused inside it, and `Esc` marked as used only
+  while the peek view was open. Nothing was watched in the app's window; full screen least of all.
+
 ### Roadmap phase 6, group 3: P8, the debugger's missing controls — 2026-12-03 (Claude)
 
 - Contract: `set_breakpoint_enabled`, `clear_breakpoints` and `debug_evaluate`. The first two answer with

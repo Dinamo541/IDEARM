@@ -461,6 +461,22 @@ pub enum BuildStatus {
     TimedOut,
 }
 
+/// The distribution Package made of a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PackagedProject {
+    /// The `dist` folder, as an absolute path.
+    pub directory: String,
+    /// The names of the program and of the script that starts it in its emulator, when one was written.
+    pub executable: String,
+    pub launcher: Option<String>,
+    /// How many files the distribution holds.
+    pub files: u32,
+    /// What the user should know about the distribution, in English.
+    pub warnings: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

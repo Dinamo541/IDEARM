@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import { AcademicView } from "../academic/AcademicView";
 import { center, useAcademic } from "../academic/store";
+import { openExample } from "../state/actions";
 import { useWorkbench } from "../state/store";
 
 /**
@@ -17,5 +18,13 @@ export function AcademicPanel() {
     if (!catalog && !results) void center.refresh();
   }, []);
 
-  return <AcademicView state={state} locale={locale} center={center} onCopy={(text) => void navigator.clipboard?.writeText(text)} />;
+  return (
+    <AcademicView
+      state={state}
+      locale={locale}
+      center={center}
+      onCopy={(text) => void navigator.clipboard?.writeText(text)}
+      onOpenExample={(name, code) => void openExample(name, code)}
+    />
+  );
 }

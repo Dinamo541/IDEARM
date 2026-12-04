@@ -116,6 +116,21 @@ export function entryOpened(state: CenterState, entry: KnowledgeEntry, record: b
   };
 }
 
+/** What a key pressed inside the Center asks for, as in the Java product. `stroke` is what `strokeOf` names it. */
+export function centerKeyAction(stroke: string | null): "search" | "back" | "forward" | null {
+  switch (stroke) {
+    case "Ctrl+K":
+    case "Ctrl+F":
+      return "search";
+    case "Alt+ArrowLeft":
+      return "back";
+    case "Alt+ArrowRight":
+      return "forward";
+    default:
+      return null;
+  }
+}
+
 export const canGoBack = (state: CenterState) => state.historyIndex > 0;
 export const canGoForward = (state: CenterState) => state.historyIndex < state.history.length - 1;
 
