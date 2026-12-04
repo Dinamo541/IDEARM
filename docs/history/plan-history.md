@@ -9,6 +9,30 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 6, group 1: the open hand-check failures W10, T11, C14 — 2026-12-03 (Claude)
+
+- T11 and C14 were fixed on 2026-12-01 for the cases then known; the hand-check notes were older. Three
+  holes were left and are closed now.
+- T11: the native window over the maximize button stayed live under the Explorer's context menu, the Run
+  arrow's menu and the question of one-click Run. Every backdrop now reports itself through its `ref`
+  (`coversWindow` in `windowState.ts`) and the title bar takes the button away while any is shown. The
+  Run menu's backdrop is also `no-drag`, so a click over the bar reaches it.
+- C14: the lexer did not know `EXTERNDEF`, so such a name was still reported. A test lints FIRST.ASM and
+  SECOND.ASM of the sample.
+- W10: never reproduced. `CodeEditor.tsx` now takes `Ctrl+Shift+Z` by the physical key before Monaco and
+  triggers redo. The handler has no test (Monaco does not run in the tests); the stroke and the listing do.
+- Checks: `cargo test --workspace -q` 1246 passed, 0 failed, 18 ignored; `pnpm test` 274 passed;
+  `pnpm build`. Nothing was watched in the running app: the owner repeats W10, T11 and C14.
+
+### Roadmap phase 6, group 0: hand-check steps for what was ported — 2026-12-03 (Claude)
+
+- `docs/dev/hand-check.md`: the steps of section 8 are now N1 to N18, so they are not taken for the
+  decisions P1 to P18 of the parity checklist. New section 9 (E1 to E19) covers closing with unsaved
+  changes (P4), the Explorer (P3), the Tool Doctor (P1), a `.gitignore` without diagnostics, the icons and
+  the narrow status bar. The `Alt+F4` line left "Known not done". T7 expects the system menu at the
+  pointer for a right click, as Windows does; no code changed.
+- The checklist rows name the new steps. Link check: 270 links, 0 missing. No code, so no test run.
+
 ### Roadmap phase 6: P2 and P6, project setup from the app — 2026-12-03 (Claude)
 
 - Why: a person who tried the app from nothing could not create a project or its `idearm.toml`.

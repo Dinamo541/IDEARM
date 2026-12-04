@@ -1401,8 +1401,52 @@ input::placeholder {
 
 .debug-panel {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   height: 100%;
+}
+
+.debug-panel .section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+}
+
+.debug-panel .row-with-action > input[type="checkbox"] {
+  flex: none;
+  margin: 0 0 0 13px;
+}
+
+.icon-breakpoint.disabled {
+  opacity: 0.45;
+}
+
+.watch-form {
+  display: flex;
+  gap: 6px;
+  padding: 2px 13px 6px;
+}
+
+.watch-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.watch-row {
+  gap: 8px;
+  padding-left: 13px;
+}
+
+.watch-row .tree-label {
+  flex: 0 1 auto;
+}
+
+.watch-row .watch-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .debug-panel section {

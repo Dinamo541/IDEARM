@@ -37,6 +37,10 @@ export function EditorArea() {
     [lint, buildDiagnostics, activePath, locale],
   );
   const breakpoints = useMemo(() => (activePath ? breakpointLines(allBreakpoints, activePath) : []), [allBreakpoints, activePath]);
+  const disabledBreakpoints = useMemo(
+    () => (activePath ? breakpointLines(allBreakpoints, activePath, false) : []),
+    [allBreakpoints, activePath],
+  );
   const executionLine = debugLocation && activePath && samePath(debugLocation.file, activePath) ? debugLocation.line : null;
 
   useEffect(() => {
@@ -90,6 +94,7 @@ export function EditorArea() {
           theme={theme}
           diagnostics={diagnostics}
           breakpoints={breakpoints}
+          disabledBreakpoints={disabledBreakpoints}
           executionLine={executionLine}
           wordWrap={wordWrap}
           minimap={minimap}

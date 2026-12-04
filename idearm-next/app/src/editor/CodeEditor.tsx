@@ -38,6 +38,8 @@ export interface CodeEditorProps {
   diagnostics: Diagnostic[];
   /** 1-based lines with a breakpoint in this document. */
   breakpoints: number[];
+  /** 1-based lines whose breakpoint is disabled: it keeps its line and does not stop the program. */
+  disabledBreakpoints?: number[];
   /** 1-based line the debugger is stopped on in this document, if any. */
   executionLine: number | null;
   wordWrap: boolean;
@@ -49,7 +51,7 @@ export interface CodeEditorProps {
 }
 
 export function CodeEditor(props: CodeEditorProps) {
-  const { ref, document: shown, theme, diagnostics, breakpoints, executionLine, wordWrap, minimap } = props;
+  const { ref, document: shown, theme, diagnostics, breakpoints, disabledBreakpoints, executionLine, wordWrap, minimap } = props;
   const container = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const decorations = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
@@ -143,12 +145,14 @@ export function CodeEditor(props: CodeEditorProps) {
 
   useEffect(() => {
     const lineCount = editorRef.current?.getModel()?.getLineCount() ?? 0;
-    const marks: monaco.editor.IModelDeltaDecoration[] = breakpoints
-      .filter((line) => line <= lineCount)
-      .map((line) => ({
-        range: new monaco.Range(line, 1, line, 1),
-        options: { glyphMarginClassName: "idearm-breakpoint-glyph", stickiness: 1 },
-      }));
+    const glyphs = (lines: number[], className: string): monaco.editor.IModelDeltaDecoration[] =>
+      lines
+        .filter((line) => line <= lineCount)
+        .map((line) => ({ range: new monaco.Range(line, 1, line, 1), options: { glyphMarginClassName: className, stickiness: 1 } }));
+    const marks = [
+      ...glyphs(breakpoints, "idearm-breakpoint-glyph"),
+      ...glyphs(disabledBreakpoints ?? [], "idearm-breakpoint-glyph disabled"),
+    ];
     if (executionLine !== null && executionLine <= lineCount) {
       marks.push({
         range: new monaco.Range(executionLine, 1, executionLine, 1),
@@ -160,7 +164,7 @@ export function CodeEditor(props: CodeEditorProps) {
       });
     }
     decorations.current?.set(marks);
-  }, [breakpoints, executionLine, key]);
+  }, [breakpoints, disabledBreakpoints, executionLine, key]);
 
   useImperativeHandle(ref, () => ({
     getText: () => editorRef.current?.getValue() ?? "",

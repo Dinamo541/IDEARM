@@ -105,6 +105,11 @@ pub const DEBUG_CALL_STACK: &str = "debug_call_stack";
 pub const DEBUG_DISASSEMBLE: &str = "debug_disassemble";
 pub const LIST_BREAKPOINTS: &str = "list_breakpoints";
 pub const TOGGLE_BREAKPOINT: &str = "toggle_breakpoint";
+/// Keeps a breakpoint on its line without the program stopping there. Returns the project's breakpoints.
+pub const SET_BREAKPOINT_ENABLED: &str = "set_breakpoint_enabled";
+pub const CLEAR_BREAKPOINTS: &str = "clear_breakpoints";
+/// The value of a watch expression at the current stop, or nothing when the debugger cannot read it there.
+pub const DEBUG_EVALUATE: &str = "debug_evaluate";
 
 // Knowledge base
 pub const SEARCH_KNOWLEDGE: &str = "search_knowledge";

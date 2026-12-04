@@ -21,6 +21,12 @@
   background: var(--danger-emphasis);
 }
 
+.idearm-breakpoint-glyph.disabled::before {
+  box-sizing: border-box;
+  border: 2px solid var(--danger-emphasis);
+  background: none;
+}
+
 .idearm-execution-glyph::before {
   border-style: solid;
   border-width: 6px 0 6px 9px;

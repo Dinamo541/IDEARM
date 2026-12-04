@@ -2,6 +2,7 @@
 // or in a panel, always through `api` and `events`.
 import { center, useAcademic } from "../academic/store";
 import { api, events } from "../contract/api";
+import type { Breakpoint } from "../contract/generated/Breakpoint";
 import type { CommandError } from "../contract/generated/CommandError";
 import type { EntryKind } from "../contract/generated/EntryKind";
 import type { FileEntry } from "../contract/generated/FileEntry";
@@ -43,6 +44,7 @@ import {
   applyRunEvent,
   startingSession,
   toggleBreakpoint,
+  withBreakpointEnabled,
   type TaskKind,
 } from "./session";
 import { activeDocument, emptyDebugViews, useWorkbench, type BottomTab, type Dialog, type SideView } from "./store";
@@ -923,6 +925,42 @@ export function toggleBreakpointAt(document: DocumentId, line: number) {
   }
 }
 
+/** The answer of the backend replaces what the UI showed at once; a file on its own has only the UI's list. */
+function saveBreakpoints(change: (projectRoot: string) => Promise<Breakpoint[]>) {
+  const root = get().project?.root;
+  if (root) void change(root).then((breakpoints) => set({ breakpoints }), () => undefined);
+}
+
+/** A disabled breakpoint keeps its line and does not stop the program. */
+export function setBreakpointEnabled({ path, line }: Breakpoint, enabled: boolean) {
+  set((state) => ({ breakpoints: withBreakpointEnabled(state.breakpoints, path, line, enabled) }));
+  saveBreakpoints((root) => api.setBreakpointEnabled(root, path, line, enabled));
+}
+
+export function clearBreakpoints() {
+  set({ breakpoints: [] });
+  saveBreakpoints(api.clearBreakpoints);
+}
+
+/** Watches an expression such as `AX` or `[SI]`: read now when the program is paused, and at every stop. */
+export function addWatch(expression: string) {
+  const watch = expression.trim();
+  const { watches, task, debugPhase } = get();
+  if (!watch || watches.includes(watch)) return;
+  set({ watches: [...watches, watch] });
+  if (task?.kind === "debug" && debugPhase === "paused") void evaluateWatches(task.id, [watch]);
+}
+
+export function removeWatch(expression: string) {
+  set((state) => ({ watches: state.watches.filter((watch) => watch !== expression) }));
+}
+
+async function evaluateWatches(task: number, watches: string[]) {
+  const values = await Promise.all(watches.map((watch) => api.debugEvaluate(task, watch).catch(() => null)));
+  const read = Object.fromEntries(watches.map((watch, index) => [watch, values[index]]));
+  set((state) => ({ debugViews: { ...state.debugViews, watchValues: { ...state.debugViews.watchValues, ...read } } }));
+}
+
 export function toggleBreakpointAtCursor() {
   const state = get();
   const document = activeDocument(state);
@@ -944,6 +982,7 @@ async function refreshDebugViews(task: number) {
     api.debugDisassemble(task, 24).catch(() => []),
   ]);
   set((state) => ({ debugViews: { ...state.debugViews, stack, callStack, disassembly } }));
+  await evaluateWatches(task, get().watches);
 }
 
 // ---- Academic Center ----

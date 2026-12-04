@@ -169,6 +169,20 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md)**; the work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### Roadmap phase 6, group 3: P8, the debugger's missing controls — 2026-12-03 (Claude)
+
+- Contract: `set_breakpoint_enabled`, `clear_breakpoints` and `debug_evaluate`. The first two answer with
+  the project's breakpoints and hand them to its running debug sessions, as `toggle_breakpoint` does.
+- Debugger tab of the bottom panel: a check box per breakpoint, a Clear All button, and WATCHES between
+  the breakpoints and the call stack. A watch is read at every stop with the other views; one the
+  debugger cannot read says so. The list of watches lasts as long as the window, as in Java.
+- A disabled breakpoint has a hollow mark in the margin. Run menu: Restart Debugging (`Ctrl+Shift+F5`,
+  also in the debug side bar), Clear All Breakpoints, and `F6` for Pause.
+- Restart stops the session, waits for the backend to say it ended and debugs the active file again.
+- Hand check: D13 to D17. Checklist: the five rows are Done; the margin row is Partial (no ghost mark).
+- Checks: `cargo test --workspace -q` 1250 passed, 0 failed, 18 ignored; `pnpm test` 296 passed;
+  `pnpm build`. Nothing was watched in the running app.
+
 ### Roadmap phase 6, group 2b: what the 2026-12-03 hand check found — 2026-12-03 (Claude)
 
 - The hand check another session ran by computer use is recorded in `docs/dev/hand-check.md` (`d29a70b`).
@@ -203,30 +217,6 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
 - Checks: `cargo test --workspace -q` 1247 passed, 0 failed, 18 ignored; `pnpm test` 274 passed;
   `pnpm build`. Not watched in the running app. The hand-check steps for it wait: another session is
   editing `docs/dev/hand-check.md`, so the file was not touched; the steps are in this group's report.
-
-### Roadmap phase 6, group 1: the open hand-check failures W10, T11, C14 — 2026-12-03 (Claude)
-
-- T11 and C14 were fixed on 2026-12-01 for the cases then known; the hand-check notes were older. Three
-  holes were left and are closed now.
-- T11: the native window over the maximize button stayed live under the Explorer's context menu, the Run
-  arrow's menu and the question of one-click Run. Every backdrop now reports itself through its `ref`
-  (`coversWindow` in `windowState.ts`) and the title bar takes the button away while any is shown. The
-  Run menu's backdrop is also `no-drag`, so a click over the bar reaches it.
-- C14: the lexer did not know `EXTERNDEF`, so such a name was still reported. A test lints FIRST.ASM and
-  SECOND.ASM of the sample.
-- W10: never reproduced. `CodeEditor.tsx` now takes `Ctrl+Shift+Z` by the physical key before Monaco and
-  triggers redo. The handler has no test (Monaco does not run in the tests); the stroke and the listing do.
-- Checks: `cargo test --workspace -q` 1246 passed, 0 failed, 18 ignored; `pnpm test` 274 passed;
-  `pnpm build`. Nothing was watched in the running app: the owner repeats W10, T11 and C14.
-
-### Roadmap phase 6, group 0: hand-check steps for what was ported — 2026-12-03 (Claude)
-
-- `docs/dev/hand-check.md`: the steps of section 8 are now N1 to N18, so they are not taken for the
-  decisions P1 to P18 of the parity checklist. New section 9 (E1 to E19) covers closing with unsaved
-  changes (P4), the Explorer (P3), the Tool Doctor (P1), a `.gitignore` without diagnostics, the icons and
-  the narrow status bar. The `Alt+F4` line left "Known not done". T7 expects the system menu at the
-  pointer for a right click, as Windows does; no code changed.
-- The checklist rows name the new steps. Link check: 270 links, 0 missing. No code, so no test run.
 
 ## 8. Verified facts
 

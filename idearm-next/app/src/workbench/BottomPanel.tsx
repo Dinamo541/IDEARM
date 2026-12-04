@@ -48,6 +48,9 @@ export function BottomPanel() {
   const waitingForInput = useWorkbench((state) => state.waitingForInput);
   const breakpoints = useWorkbench((state) => state.breakpoints);
   const callStack = useWorkbench((state) => state.debugViews.callStack);
+  const watches = useWorkbench((state) => state.watches);
+  const watchValues = useWorkbench((state) => state.debugViews.watchValues);
+  const paused = useWorkbench((state) => state.debugPhase === "paused");
   const projectRoot = useWorkbench((state) => state.project?.root);
   const diagnostics = useAllDiagnostics();
   const runNote = useRunNote();
@@ -91,7 +94,13 @@ export function BottomPanel() {
           <DebugPanel
             breakpoints={breakpoints}
             callStack={callStack}
+            watches={watches}
+            watchValues={paused ? watchValues : {}}
             onOpen={actions.openLocation}
+            onEnableBreakpoint={actions.setBreakpointEnabled}
+            onClearBreakpoints={actions.clearBreakpoints}
+            onAddWatch={actions.addWatch}
+            onRemoveWatch={actions.removeWatch}
             onRemoveBreakpoint={(breakpoint) =>
               actions.toggleBreakpointAt({ projectRoot: projectRoot ?? null, path: breakpoint.path }, breakpoint.line)
             }

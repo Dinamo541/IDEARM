@@ -188,7 +188,7 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | Minimap, with the breakpoints and the execution line drawn on it | `CodeMinimap` | Partial | none | Monaco's minimap; the debug marks were not found. |
 | Spaces and tabs drawn inside the selection | `WhitespaceSelectionRenderer` | Done | none | `renderWhitespace: "selection"` is set in `CodeEditor.tsx` since 2026-12-03. Hand check: select a line with spaces. |
 | Breakpoint margin: click to toggle | `RichTextFxEditorComponent` | Done | `state.test.ts` "toggles a line on and off, whatever the spelling of the path" | The click itself is untested. |
-| Breakpoint margin: hollow mark for a disabled breakpoint, ghost mark under the pointer | `RichTextFxEditorComponent` | Missing | none | See section 6: Rust cannot disable a breakpoint. |
+| Breakpoint margin: hollow mark for a disabled breakpoint, ghost mark under the pointer | `RichTextFxEditorComponent` | Partial | `app/src/state/state.test.ts` "lists the enabled lines of one document" | P8, 2026-12-03: a disabled breakpoint has a hollow mark (hand check D14). No ghost mark under the pointer. |
 
 Only in Rust: each tab keeps its own caret, scroll and undo history; regular expressions in find; the
 segment and procedure in the breadcrumbs; "Show in Academic Center" in the hover.
@@ -255,11 +255,11 @@ tests are in `crates/idearm-emu8086/tests/`.
 |---|---|---|---|---|
 | Start (`F5`), Continue, Stop (`Shift+F5`) | `DebugViewModel` | Done | `app/src/run/runActions.test.tsx` "starts one debug session of the project when F5 is pressed twice"; `emu8086_debug_session.rs::resume_to_breakpoint`, `::stop_ends_the_session` | Hand check D1, D11. |
 | Step Into, Step Over, Step Out | `DebugViewModel` | Done | `emu8086_debug_session.rs::initial_pause_and_step_into`, `::step_over_call`; `emu8086_conformance_regression.rs::nested_calls_and_step_into_over_out` | |
-| Pause (`F6`) | `pause()` | Partial | `emu8086_debug_session.rs::a_paused_endless_loop_reports_where_it_is` | The command exists, in the menu and the debug bar; it has no key. |
-| Restart debugging (`Ctrl+Shift+F5`) | `menu.run.restartDebug` | Missing | none | |
+| Pause (`F6`) | `pause()` | Done | `emu8086_debug_session.rs::a_paused_endless_loop_reports_where_it_is`; `app/src/commands/shortcuts.test.ts` | P8, 2026-12-03: `F6`. Hand check D13. |
+| Restart debugging (`Ctrl+Shift+F5`) | `menu.run.restartDebug` | Done | `app/src/run/runActions.test.tsx` "restarting the debug session"; `app/src/commands/shortcuts.test.ts` | P8, 2026-12-03: stops the session, waits for its end and debugs the active file again. Hand check D17. |
 | Breakpoints: `F9`, the list, remove one, saved in `.idearm/breakpoints.json` | `BreakpointItemViewModel` | Done | `crates/idearm-application/src/breakpoints.rs::toggles_breakpoint_on_and_off`; `crates/idearm-infrastructure/src/persistence/breakpoints.rs::saves_and_loads_breakpoints_round_trip` | Hand check D6. |
-| Enable and disable a breakpoint from the list | `BreakpointItemViewModel` | Missing | `emu8086_debug_session.rs::a_disabled_breakpoint_does_not_stop_the_program` (the sessions honour the flag) | No contract command and no checkbox. |
-| Clear All Breakpoints | `menu.run.clearBreakpoints` | Missing | none | The use case `clear_breakpoints` exists; nothing calls it. |
+| Enable and disable a breakpoint from the list | `BreakpointItemViewModel` | Done | `emu8086_debug_session.rs::a_disabled_breakpoint_does_not_stop_the_program`; `app/src-tauri/tests/backend.rs::a_breakpoint_is_disabled_in_place_and_all_of_them_are_cleared_at_once`; `app/src/state/debugger.test.tsx` | P8, 2026-12-03: a check box per breakpoint; a running session gets the change. Hand check D14. |
+| Clear All Breakpoints | `menu.run.clearBreakpoints` | Done | `app/src-tauri/tests/backend.rs::a_breakpoint_is_disabled_in_place_and_all_of_them_are_cleared_at_once`; `app/src/state/debugger.test.tsx` | P8, 2026-12-03: Run menu and a button in the list. Hand check D15. |
 | A breakpoint changed while paused counts from the next Continue | `DebugViewModel` | Done | `emu8086_debug_session.rs::a_breakpoint_set_while_paused_stops_on_the_next_resume` | |
 | Current line highlighted, with an arrow in the margin | `DebuggerPanelView` | Done | `app/src/state/state.test.ts` "tracks where the debugger is stopped and clears it when the session ends" | Hand check D1 to D3. |
 | Registers, 16-bit, in hex and decimal, changed ones highlighted | `RegisterItemViewModel` | Done | `app/src/panels/debugViews.test.tsx`; `crates/idearm-domain/src/debug.rs::detects_changed_registers_and_flags` | Hand check D2 to D4. |
@@ -270,7 +270,7 @@ tests are in `crates/idearm-emu8086/tests/`.
 | Memory dump | `refreshMemoryDump` | Partial | `emu8086_debug_session.rs::read_memory_and_stack`; `gdb_session.rs::reads_memory_at_a_flat_address` | Empty until an address is typed: Java opens at `DS:0000` or the stack pointer. Whether a register name is taken as an address was not confirmed. |
 | Stack words | `DebuggerPanelView` | Done | `emu8086_debug_session.rs::read_memory_and_stack` | Emulator sessions; empty under GDB. |
 | Call stack under GDB, a row opens its line | `CallFrameItemViewModel` | Different | `gdb_session.rs::parses_call_stack_frames` | In the bottom Debugger tab, not beside the stack. The emulator also shows frames in Rust. |
-| Watches: add, remove, evaluated at every stop | `WatchItemViewModel` | Missing | `gdb_session.rs::evaluates_an_expression`; `emu8086_debug_session.rs::evaluates_watches_written_as_in_the_source` | Both sessions evaluate expressions; no contract command and no view. |
+| Watches: add, remove, evaluated at every stop | `WatchItemViewModel` | Done | `gdb_session.rs::evaluates_an_expression`; `emu8086_debug_session.rs::evaluates_watches_written_as_in_the_source`; `app/src/state/debugger.test.tsx`; `app/src/state/actions.test.ts` "reads the watches at every stop" | P8, 2026-12-03: in the Debugger tab of the bottom panel, between the breakpoints and the call stack. As in Java, the list lasts as long as the window. Hand check D16. |
 | Disassembly | `DebuggerPanelView` | Done | `emu8086_debug_session.rs::disassembles_from_the_current_instruction`; `gdb_session.rs::disassembles_from_the_program_counter_while_paused` | |
 | Program output, and input typed in the console (emulator) | `DebugViewModel` | Done | `emu8086_faults_and_input.rs::a_program_reading_a_line_waits_for_the_user_to_type_it` | The input box of the panel has no test. |
 | Backend: the 8086 emulator for DOS programs | `idearm-emu8086` | Done | `emulator_debug_integration.rs::a_student_can_step_through_a_dos_program_and_read_its_registers` | Hand check section D. |
@@ -318,7 +318,8 @@ Work the student would lose today:
   small dialog.
 - **P7. Package (dist) in the Project menu.** Recommended: port; the packagers are tested.
 - **P8. Debugger: watches, enable and disable a breakpoint, Clear All Breakpoints, Restart, `F6` for
-  Pause.** Recommended: port all five; the sessions already support them.
+  Pause.** Recommended: port all five; the sessions already support them. Ported on 2026-12-03; waiting
+  for the owner's hand check D13 to D17.
 - **P9. Debugger views: binary column, hex for 32-bit and 64-bit registers, flag tooltips, a first memory
   view, controls that follow the backend.** Recommended: port; copy-in-a-base on right click can be dropped.
 - **P10. `F12`, `Shift+F12` and the References tab.** Recommended: port both keys with Monaco's own peek

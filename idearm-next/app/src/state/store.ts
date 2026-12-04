@@ -75,6 +75,8 @@ export interface DebugViews {
   callStack: CallFrame[];
   disassembly: DisasmLine[];
   memory: MemoryView | null;
+  /** What each watch read at the last stop: null when the debugger could not read it there. */
+  watchValues: Record<string, string | null>;
 }
 
 export const emptyDebugViews: DebugViews = {
@@ -84,6 +86,7 @@ export const emptyDebugViews: DebugViews = {
   callStack: [],
   disassembly: [],
   memory: null,
+  watchValues: {},
 };
 
 export type Dialog =
@@ -136,6 +139,8 @@ export interface WorkbenchState extends DocumentsState, SessionState {
   /** Outline of the active document. */
   outline: OutlineItem[];
   breakpoints: Breakpoint[];
+  /** The expressions the user watches, evaluated at every stop. They last as long as the window. */
+  watches: string[];
   /** Grows when the files of the project changed, so the explorer reads its folders again. */
   explorerRevision: number;
   cursor: TextPosition;
@@ -171,6 +176,7 @@ export const useWorkbench = create<WorkbenchState>()(
       lintDiagnostics: {},
       outline: [],
       breakpoints: [],
+      watches: [],
       explorerRevision: 0,
       cursor: { line: 1, column: 1 },
       debugViews: emptyDebugViews,

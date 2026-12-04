@@ -1,6 +1,6 @@
 // The workbench's commands and their shortcuts (docs/user/workbench-shortcuts.md).
 import { api } from "../contract/api";
-import { debugActiveOrContinue, runActive } from "../run/runActions";
+import { debugActiveOrContinue, restartDebugging, runActive } from "../run/runActions";
 import * as actions from "../state/actions";
 import { useWorkbench } from "../state/store";
 import { toggleTerminalPanel } from "../terminal/sessions";
@@ -79,11 +79,13 @@ export const commands: Command[] = [
   { id: "run.run", title: "menu.run.run", menu: "run", group: 1, keys: ["Ctrl+F5"], run: () => void runActive("run") },
   { id: "run.debug", title: "menu.run.debug", menu: "run", group: 1, keys: ["F5"], run: () => void debugActiveOrContinue() },
   { id: "run.stop", title: "menu.run.stop", menu: "run", group: 1, keys: ["Shift+F5"], run: actions.stopTask },
+  { id: "run.restart", title: "menu.run.restart", menu: "run", group: 1, keys: ["Ctrl+Shift+F5"], run: () => void restartDebugging() },
   { id: "run.stepOver", title: "menu.run.stepOver", menu: "run", group: 2, keys: ["F10"], run: actions.debugStepOver },
   { id: "run.stepInto", title: "menu.run.stepInto", menu: "run", group: 2, keys: ["F11"], run: () => actions.debugStepInto(), runFromKeys: stepIntoOrFullScreen },
   { id: "run.stepOut", title: "menu.run.stepOut", menu: "run", group: 2, keys: ["Shift+F11"], run: actions.debugStepOut },
-  { id: "run.pause", title: "menu.run.pause", menu: "run", group: 2, run: actions.debugPause },
+  { id: "run.pause", title: "menu.run.pause", menu: "run", group: 2, keys: ["F6"], run: actions.debugPause },
   { id: "run.toggleBreakpoint", title: "menu.run.toggleBreakpoint", menu: "run", group: 3, keys: ["F9"], run: actions.toggleBreakpointAtCursor },
+  { id: "run.clearBreakpoints", title: "menu.run.clearBreakpoints", menu: "run", group: 3, run: actions.clearBreakpoints },
 
   // Help
   { id: "help.doctor", title: "menu.help.doctor", menu: "help", group: 1, run: () => void actions.showToolDoctor() },

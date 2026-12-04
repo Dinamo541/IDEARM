@@ -14,6 +14,7 @@ const backend = vi.hoisted(() => {
     target: null as unknown,
     saveFails: false,
     rememberFails: false,
+    stopFails: false,
     nextTask: 1,
     /** When set, a task only starts once this is called. */
     hold: null as null | Promise<void>,
@@ -51,6 +52,10 @@ vi.mock("../contract/api", () => {
       buildProject: task("buildProject"),
       runProject: task("runProject"),
       debugStart: task("debugStart"),
+      stopTask: (id: number) => {
+        state.calls.push(`stopTask(${id})`);
+        return state.stopFails ? failure("task.unknown") : Promise.resolve();
+      },
       debugContinue: () => {
         state.calls.push("debugContinue");
         return Promise.resolve();
@@ -62,7 +67,7 @@ vi.mock("../contract/api", () => {
 
 const { RunToolbar, RunToolbarView } = await import("./RunToolbar");
 const { toolbarView } = await import("./runState");
-const { debugActiveOrContinue, runActive, useRun } = await import("./runActions");
+const { debugActiveOrContinue, restartDebugging, runActive, useRun } = await import("./runActions");
 
 const TASM = { toolchain: "borland-tasm", targetProfile: "dos-exe-16", cpu: "8086", bits: 16, installed: true };
 const NASM32 = { toolchain: "nasm", targetProfile: "win-pe32-console", cpu: "80386", bits: 32, installed: true };
@@ -102,7 +107,7 @@ const calls = () => backend.state.calls;
 const status = () => useWorkbench.getState().status;
 
 beforeEach(() => {
-  Object.assign(backend.state, { calls: [], target: target(), saveFails: false, rememberFails: false, nextTask: 1, hold: null });
+  Object.assign(backend.state, { calls: [], target: target(), saveFails: false, rememberFails: false, stopFails: false, nextTask: 1, hold: null });
   useRun.setState({ target: null, targetPath: null, starting: false, pick: null });
   open([]);
 });
@@ -295,5 +300,39 @@ describe("the toolbar", () => {
     expect(running).toContain('class="icon-button run-stop"');
     expect(running).toContain("Running in dosbox");
     expect(running).not.toContain("run-action");
+  });
+});
+
+describe("restarting the debug session", () => {
+  it("stops it, waits for it to end and debugs again from the start", async () => {
+    open([document("src/main.asm", PROJECT.root)], PROJECT);
+    await runActive("debug");
+    const session = useWorkbench.getState().task;
+
+    const restarted = restartDebugging();
+    // A second press while the first is served starts nothing more.
+    await restartDebugging();
+    expect(calls()).toEqual(["debugStart(C:/hello, debug)", "stopTask(1)"]);
+
+    // The session ends when the backend says so, not when it is asked to.
+    useWorkbench.setState({ task: null, lastEndedTask: session!.id });
+    await restarted;
+
+    expect(calls()).toEqual(["debugStart(C:/hello, debug)", "stopTask(1)", "debugStart(C:/hello, debug)"]);
+    expect(useWorkbench.getState().task).toEqual({ kind: "debug", id: 2 });
+  });
+
+  it("does nothing without a debug session, and starts nothing when the session cannot be stopped", async () => {
+    open([document("src/main.asm", PROJECT.root)], PROJECT);
+    await restartDebugging();
+    expect(calls()).toEqual([]);
+
+    await runActive("debug");
+    backend.state.stopFails = true;
+    await restartDebugging();
+
+    expect(calls()).toEqual(["debugStart(C:/hello, debug)", "stopTask(1)"]);
+    expect(status().key).toBe("status.task.failed");
+    expect(useRun.getState().starting).toBe(false);
   });
 });

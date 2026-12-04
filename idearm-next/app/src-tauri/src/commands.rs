@@ -369,6 +369,27 @@ pub fn toggle_breakpoint(
     backend.toggle_breakpoint(&project_root, &path, line)
 }
 
+#[tauri::command]
+pub fn set_breakpoint_enabled(
+    backend: Shared<'_>,
+    project_root: String,
+    path: String,
+    line: u32,
+    enabled: bool,
+) -> Answer<Vec<Breakpoint>> {
+    backend.set_breakpoint_enabled(&project_root, &path, line, enabled)
+}
+
+#[tauri::command]
+pub fn clear_breakpoints(backend: Shared<'_>, project_root: String) -> Answer<Vec<Breakpoint>> {
+    backend.clear_breakpoints(&project_root)
+}
+
+#[tauri::command]
+pub fn debug_evaluate(backend: Shared<'_>, task: TaskId, expression: String) -> Answer<Option<String>> {
+    backend.debug_evaluate(task, &expression)
+}
+
 // ---------------------------------------------------------------- knowledge base
 
 #[tauri::command(async)]

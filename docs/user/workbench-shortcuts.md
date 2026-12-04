@@ -139,6 +139,7 @@ hand.
 | Ctrl+Shift+P / F1, Shift+F1 | Done |
 | Ctrl+Shift+B / F7, Shift+F7 | Done |
 | F5, Ctrl+F5, Shift+F5, F9, F10, Shift+F11 | Done |
+| F6 (Pause), Ctrl+Shift+F5 (Restart Debugging) | Done |
 | F11 | Done: the key toggles full screen outside a debug session and steps into during one; Run, Step Into only steps |
 | Ctrl+Alt+F11 | Done |
 | Esc to exit full screen | Not done yet: use F11 or Ctrl+Alt+F11 |

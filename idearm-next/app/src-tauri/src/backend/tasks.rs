@@ -14,6 +14,7 @@ use idearm_contract::{
     Breakpoint, CallFrame, CommandError, DebugCapability, DisasmLine, MemoryAddress, MemoryAddressing, MemoryView,
     RegisterState, StackFrame, TaskId,
 };
+use idearm_domain::CodedError;
 use idearm_domain::build::CancellationToken;
 use idearm_domain::debug::DebugEvent;
 use idearm_domain::diagnostic::{Diagnostic, Severity};
@@ -404,21 +405,49 @@ impl Backend {
         Ok(breakpoints.iter().map(wire::breakpoint).collect())
     }
 
-    /// Returns the project's breakpoints after the change, and hands them to its running debug sessions.
     pub fn toggle_breakpoint(
         &self,
         project_root: &str,
         path: &str,
         line: u32,
     ) -> Result<Vec<Breakpoint>, CommandError> {
+        self.change_breakpoints(project_root, |manager, root| manager.toggle_breakpoint(root, path, line).map(drop))
+    }
+
+    /// A disabled breakpoint keeps its line and does not stop the program.
+    pub fn set_breakpoint_enabled(
+        &self,
+        project_root: &str,
+        path: &str,
+        line: u32,
+        enabled: bool,
+    ) -> Result<Vec<Breakpoint>, CommandError> {
+        self.change_breakpoints(project_root, |manager, root| manager.set_breakpoint_enabled(root, path, line, enabled))
+    }
+
+    pub fn clear_breakpoints(&self, project_root: &str) -> Result<Vec<Breakpoint>, CommandError> {
+        self.change_breakpoints(project_root, |manager, root| manager.clear_breakpoints(root))
+    }
+
+    /// Returns the project's breakpoints after the change, and hands them to its running debug sessions.
+    fn change_breakpoints(
+        &self,
+        project_root: &str,
+        change: impl FnOnce(&ManageBreakpoints, &Path) -> Result<(), CodedError>,
+    ) -> Result<Vec<Breakpoint>, CommandError> {
         let manager = ManageBreakpoints::new(&self.services.breakpoints);
         let root = Path::new(project_root);
-        manager.toggle_breakpoint(root, path, line).map_err(wire::error)?;
+        change(&manager, root).map_err(wire::error)?;
         let breakpoints = manager.breakpoints(root).map_err(wire::error)?;
         for session in self.tasks.debug_sessions_of(project_root) {
             session.set_breakpoints(&breakpoints);
         }
         Ok(breakpoints.iter().map(wire::breakpoint).collect())
+    }
+
+    /// A watch: `None` when the session cannot read the expression where the program stands.
+    pub fn debug_evaluate(&self, task: TaskId, expression: &str) -> Result<Option<String>, CommandError> {
+        Ok(self.tasks.debug_session(task)?.evaluate_expression(expression))
     }
 }
 
@@ -500,7 +529,6 @@ impl<F: Fn(events::DebugEvent)> DebugReport<F> {
 mod tests {
     use std::time::Duration;
 
-    use idearm_domain::CodedError;
     use idearm_domain::debug::{MemoryAddressing as Addressing, RegisterState as Registers};
     use idearm_domain::diagnostic::{Diagnostic, Severity};
     use idearm_domain::execution::ExitInfo;

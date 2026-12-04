@@ -212,7 +212,8 @@ Done when every step of the check passes and the three ADRs are accepted.
       [`docs/dev/parity-checklist.md`](../dev/parity-checklist.md), six areas. On 2026-12-03 the owner
       accepted the recommendations of P1 to P18 as written, with the order P4, P3, P1. Built and tested,
       waiting for the owner's hand check: P4, P3, P1, then P2 and P6
-      ([ADR-023](../adr/ADR-023-project-setup-from-the-app.md), hand check section 8). The box stays open
+      ([ADR-023](../adr/ADR-023-project-setup-from-the-app.md), hand check section 8), then P8 (hand check
+      D13 to D17). The box stays open
       until the rows marked Unknown are settled and the rows without a test get one or a hand-check step.
 - [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:

@@ -26,6 +26,7 @@ vi.mock("../contract/api", () => {
       debugStack: answer("stack", [{ offsetFromSp: 0, segment: 0x1014, offset: 0x100, value: 7 }]),
       debugCallStack: answer("callStack", []),
       debugDisassemble: answer("disassembly", []),
+      debugEvaluate: (_task: number, expression: string) => answer(`evaluate ${expression}`, expression === "AX" ? "0x0007" : null)(),
     },
     events: {
       onBuild: subscribed,
@@ -72,6 +73,17 @@ describe("a debug session that gets attached", () => {
     expect(views.capabilities).toEqual(["step", "memory"]);
     expect(views.memoryAddressing).toBe("flat");
     expect(views.stack).toHaveLength(1);
+  });
+
+  it("reads the watches at every stop, and says which ones the debugger cannot read", async () => {
+    backend.attached = true;
+    useWorkbench.setState({ watches: ["AX", "[nowhere]"] });
+    send({ type: "attached" });
+    send({ type: "paused", file: "src/main.asm", line: 11, registers });
+    await settled();
+
+    expect(useWorkbench.getState().debugViews.watchValues).toEqual({ AX: "0x0007", "[nowhere]": null });
+    useWorkbench.setState({ watches: [] });
   });
 
   it("does not read the views of a program that is running", async () => {

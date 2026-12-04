@@ -108,6 +108,32 @@ export function debugActiveOrContinue(): Promise<void> {
   return get().task?.kind === "debug" ? actions.debugStartOrContinue() : runActive("debug");
 }
 
+/**
+ * Ctrl+Shift+F5: stops the debug session and, once it has ended, debugs again from the start what the
+ * user is looking at.
+ */
+export async function restartDebugging() {
+  const { task } = get();
+  if (task?.kind !== "debug" || useRun.getState().starting) return;
+  useRun.setState({ starting: true });
+  try {
+    await api.stopTask(task.id);
+    await new Promise<void>((ended) => {
+      const leave = useWorkbench.subscribe((state) => {
+        if (state.task !== null) return;
+        leave();
+        ended();
+      });
+      if (get().task === null) (leave(), ended());
+    });
+  } catch (error) {
+    return actions.setStatus("status.task.failed", actions.errorMessage(error));
+  } finally {
+    useRun.setState({ starting: false });
+  }
+  await runActive("debug");
+}
+
 /** Asks again how the active file is built, and remembers the new answer. */
 export async function changeRunChoice() {
   const { target, targetPath, pick } = useRun.getState();

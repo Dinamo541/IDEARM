@@ -1,5 +1,5 @@
 // The activity bar, the side bar it switches and the debug side bar on the right.
-import { ArrowDownToLine, ArrowUpFromLine, BookOpen, Bug, CornerDownRight, Files, Languages, Pause, Play, Square, SunMoon } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, BookOpen, Bug, CornerDownRight, Files, Languages, Pause, Play, RotateCcw, Square, SunMoon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { api } from "../contract/api";
@@ -133,6 +133,7 @@ function DebugControls() {
       {control("run.stepOver", "menu.run.stepOver", <CornerDownRight size={16} />, paused)}
       {control("run.stepInto", "menu.run.stepInto", <ArrowDownToLine size={16} />, paused)}
       {control("run.stepOut", "menu.run.stepOut", <ArrowUpFromLine size={16} />, paused)}
+      {control("run.restart", "menu.run.restart", <RotateCcw size={15} />, phase !== "idle")}
       {control("run.stop", "menu.run.stop", <Square size={14} />, phase !== "idle", "stop-action")}
     </div>
   );

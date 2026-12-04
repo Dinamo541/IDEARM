@@ -188,6 +188,12 @@ const tauriApi = {
   /** Returns the project's breakpoints after the change. */
   toggleBreakpoint: (projectRoot: string, path: string, line: number) =>
     invoke<Breakpoint[]>("toggle_breakpoint", { projectRoot, path, line }),
+  /** A disabled breakpoint keeps its line and does not stop the program. */
+  setBreakpointEnabled: (projectRoot: string, path: string, line: number, enabled: boolean) =>
+    invoke<Breakpoint[]>("set_breakpoint_enabled", { projectRoot, path, line, enabled }),
+  clearBreakpoints: (projectRoot: string) => invoke<Breakpoint[]>("clear_breakpoints", { projectRoot }),
+  /** The value of a watch at the current stop; null when the debugger cannot read it there. */
+  debugEvaluate: (task: TaskId, expression: string) => invoke<string | null>("debug_evaluate", { task, expression }),
 
   // Knowledge base. A filter is what the lists of the Academic Center are narrowed by.
   /** The best matches of every layer; the search keeps the architecture and the dialect of the filter. */

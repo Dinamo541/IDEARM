@@ -259,9 +259,16 @@ export function toggleBreakpoint(breakpoints: Breakpoint[], path: string, line: 
     : [...breakpoints, { path, line, enabled: true }];
 }
 
-/** Lines of a document that carry an enabled breakpoint. */
-export function breakpointLines(breakpoints: Breakpoint[], path: string): number[] {
+/** Lines of a document that carry an enabled breakpoint, or the disabled ones. */
+export function breakpointLines(breakpoints: Breakpoint[], path: string, enabled = true): number[] {
   return breakpoints
-    .filter((breakpoint) => breakpoint.enabled && samePath(breakpoint.path, path))
+    .filter((breakpoint) => breakpoint.enabled === enabled && samePath(breakpoint.path, path))
     .map((breakpoint) => breakpoint.line);
+}
+
+/** Enables or disables the breakpoint of a line; it stays on its line either way. */
+export function withBreakpointEnabled(breakpoints: Breakpoint[], path: string, line: number, enabled: boolean): Breakpoint[] {
+  return breakpoints.map((breakpoint) =>
+    samePath(breakpoint.path, path) && breakpoint.line === line ? { ...breakpoint, enabled } : breakpoint,
+  );
 }

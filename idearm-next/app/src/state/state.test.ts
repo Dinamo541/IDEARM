@@ -10,6 +10,7 @@ import {
   breakpointLines,
   initialSession,
   toggleBreakpoint,
+  withBreakpointEnabled,
 } from "./session";
 
 const empty: DocumentsState = { documents: [], activeKey: null };
@@ -193,5 +194,16 @@ describe("breakpoints", () => {
       { path: "src/other.asm", line: 3, enabled: true },
     ];
     expect(breakpointLines(all, "src/main.asm")).toEqual([12]);
+    expect(breakpointLines(all, "src/main.asm", false)).toEqual([15]);
+  });
+
+  it("disables a breakpoint where it is, and enables it again", () => {
+    const all = [
+      { path: "src/main.asm", line: 12, enabled: true },
+      { path: "src/main.asm", line: 15, enabled: true },
+    ];
+    const disabled = withBreakpointEnabled(all, "SRC/main.asm", 15, false);
+    expect(disabled.map((breakpoint) => breakpoint.enabled)).toEqual([true, false]);
+    expect(withBreakpointEnabled(disabled, "src/main.asm", 15, true)).toEqual(all);
   });
 });

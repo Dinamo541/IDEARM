@@ -354,6 +354,25 @@ fn renaming_the_entry_source_takes_idearm_toml_and_the_breakpoints_along() {
 }
 
 #[test]
+fn a_breakpoint_is_disabled_in_place_and_all_of_them_are_cleared_at_once() {
+    let sandbox = Sandbox::new();
+    let backend = sandbox.backend();
+    let root = sandbox.project();
+    backend.toggle_breakpoint(&root, "src/main.asm", 11).unwrap();
+    backend.toggle_breakpoint(&root, "src/main.asm", 14).unwrap();
+
+    let disabled = backend.set_breakpoint_enabled(&root, "src/main.asm", 11, false).unwrap();
+    let flags: Vec<(u32, bool)> = disabled.iter().map(|breakpoint| (breakpoint.line, breakpoint.enabled)).collect();
+    assert_eq!(flags, [(11, false), (14, true)]);
+    // It is still there when the project is opened again.
+    assert!(!backend.list_breakpoints(&root).unwrap()[0].enabled);
+    assert!(backend.set_breakpoint_enabled(&root, "src/main.asm", 11, true).unwrap()[0].enabled);
+
+    assert_eq!(backend.clear_breakpoints(&root).unwrap(), []);
+    assert_eq!(backend.list_breakpoints(&root).unwrap(), []);
+}
+
+#[test]
 fn deleting_an_entry_drops_its_breakpoints() {
     let sandbox = Sandbox::new();
     let backend = sandbox.backend();

@@ -41,6 +41,8 @@ const DONE: Record<string, string> = {
   F5: "run.debug",
   "Ctrl+F5": "run.run",
   "Shift+F5": "run.stop",
+  "Ctrl+Shift+F5": "run.restart",
+  F6: "run.pause",
   F9: "run.toggleBreakpoint",
   F10: "run.stepOver",
   "Shift+F11": "run.stepOut",

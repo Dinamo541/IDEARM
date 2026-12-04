@@ -704,7 +704,7 @@ export const mockApi: Api = {
   debugStepOut: () => Promise.resolve(resume(nextBreakpoint)),
   debugPause: () => Promise.resolve(),
   debugCapabilities: () =>
-    Promise.resolve(["step", "pause", "breakpoints", "registers", "memory", "callStack", "disassembly"]),
+    Promise.resolve(["step", "pause", "breakpoints", "registers", "memory", "watches", "callStack", "disassembly"]),
   debugMemoryAddressing: () => Promise.resolve("segmented"),
   debugRegisters: () => Promise.resolve(registersAt(session?.step ?? 0)),
   debugReadMemory: (_task, address, length) => {
@@ -743,6 +743,16 @@ export const mockApi: Api = {
     const at = (point: Breakpoint) => point.path === path && point.line === line;
     breakpoints = breakpoints.some(at) ? breakpoints.filter((point) => !at(point)) : [...breakpoints, { path, line, enabled: true }];
     return Promise.resolve(breakpoints);
+  },
+  setBreakpointEnabled: (_projectRoot, path, line, enabled) => {
+    breakpoints = breakpoints.map((point) => (point.path === path && point.line === line ? { ...point, enabled } : point));
+    return Promise.resolve(breakpoints);
+  },
+  clearBreakpoints: () => Promise.resolve((breakpoints = [])),
+  // The sample debugger reads the 16-bit registers and nothing else.
+  debugEvaluate: (_task, expression) => {
+    const value = (registersAt(session?.step ?? 0) as unknown as Record<string, unknown>)[expression.trim().toLowerCase()];
+    return Promise.resolve(typeof value === "number" ? `0x${value.toString(16).toUpperCase().padStart(4, "0")}` : null);
   },
 
   ...mockKnowledgeApi,
