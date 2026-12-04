@@ -169,6 +169,20 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md)**; the work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### Roadmap phase 6, group 2: the owner's decisions on project setup — 2026-12-03 (Claude)
+
+- [ADR-023](docs/adr/ADR-023-project-setup-from-the-app.md), amendment 1.
+- Properties over an `idearm.toml` that cannot be read: `replace` first copies it to `idearm.toml.bak`
+  and writes nothing when the copy fails; the dialog's warning names the copy.
+- New Project and Set up this folder keep Create disabled while no toolchain for the chosen target is
+  ready, with the note and the Tool Doctor button. Only the dialogs enforce it; the CLI is unchanged.
+  Opening the Tool Doctor from there still closes the dialog and what was typed is lost.
+- The proposed main file is the only source that names its start (`END label`, `.STARTUP`, a public
+  `main` or `_start`), by the classifier's own test; the procedure-name guess is the fallback.
+- Checks: `cargo test --workspace -q` 1247 passed, 0 failed, 18 ignored; `pnpm test` 274 passed;
+  `pnpm build`. Not watched in the running app. The hand-check steps for it wait: another session is
+  editing `docs/dev/hand-check.md`, so the file was not touched; the steps are in this group's report.
+
 ### Roadmap phase 6, group 1: the open hand-check failures W10, T11, C14 — 2026-12-03 (Claude)
 
 - T11 and C14 were fixed on 2026-12-01 for the cases then known; the hand-check notes were older. Three

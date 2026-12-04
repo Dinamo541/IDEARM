@@ -21,6 +21,8 @@ use crate::workspace::safe_paths::is_link_free;
 pub const CURRENT_SCHEMA: u32 = 1;
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 const FILE_NAME: &str = "idearm.toml";
+/// The copy `replace` keeps of a description that could not be read.
+const BACKUP_NAME: &str = "idearm.toml.bak";
 const INVALID: &str = "project.toml.invalid";
 
 #[derive(Debug, Default)]
@@ -80,7 +82,10 @@ impl ProjectRepository for TomlProjectRepository {
             return Err(unsupported_schema(i64::from(project.schema)));
         }
         let file = project_root.join(FILE_NAME);
-        write(project_root, &file, project).map_err(|failure| {
+        let unreadable = fs::symlink_metadata(&file).is_ok() && self.load(project_root).is_err();
+        // What the user wrote by hand is kept beside the new file; an older copy gives way to it.
+        let kept = if unreadable { fs::copy(&file, project_root.join(BACKUP_NAME)).map(drop) } else { Ok(()) };
+        kept.and_then(|()| write(project_root, &file, project)).map_err(|failure| {
             let file = file.display().to_string();
             CodedError::new("project.save.failed", format!("Cannot save project: {file} ({failure})"))
                 .with_arguments([file])
@@ -474,6 +479,12 @@ entry = "src/MAIN.ASM"
 
         repository.replace(temp.path(), &Project::hello("demo")).unwrap();
         assert_eq!(repository.load(temp.path()).unwrap(), Project::hello("demo"));
+        assert_eq!(fs::read_to_string(temp.file("idearm.toml.bak")).unwrap(), "not toml at all [");
+
+        // A description that can be read needs no copy, so the one kept before stays as it is.
+        repository.replace(temp.path(), &Project::hello("other")).unwrap();
+        repository.save(temp.path(), &Project::hello("demo")).unwrap();
+        assert_eq!(fs::read_to_string(temp.file("idearm.toml.bak")).unwrap(), "not toml at all [");
     }
 
     #[test]

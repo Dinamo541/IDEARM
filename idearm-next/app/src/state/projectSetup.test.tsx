@@ -112,15 +112,24 @@ describe("new project dialog", () => {
     });
   });
 
-  it("says quietly that no toolchain of the target is installed, and offers the Tool Doctor", () => {
+  it("does not create a project while no toolchain of the target is ready, and offers the Tool Doctor", () => {
     const choice = setup.chooseFamily(WITHOUT_NASM, "native");
     expect(choice).toEqual({ profile: "win-pe64-console", toolchain: null, debugger: null });
-    expect(setup.targetView(WITHOUT_NASM, choice)).toMatchObject({ toolchains: [], debuggers: [], usualToolchain: "nasm" });
+    expect(setup.targetView(WITHOUT_NASM, choice)).toMatchObject({ toolchains: [], debuggers: [], ready: false });
 
     const onlyNative = renderToStaticMarkup(<DialogHost dialog={{ kind: "newProject", options: { ...WITHOUT_NASM, targets: [WITHOUT_NASM.targets[1]], defaultTarget: "win-pe64-console" } }} />);
     expect(optionTexts(onlyNative)).toEqual([]);
-    expect(onlyNative).toContain("No toolchain for this target is installed. The project will use NASM");
+    expect(onlyNative).toContain("No toolchain for this target is ready on this computer");
     expect(onlyNative).toContain("Open Tool Doctor");
+    expect(disabledButtons(onlyNative)).toEqual(["Create"]);
+
+    // Set up this folder waits for a toolchain too, unless idearm.toml is not asked for.
+    const found = survey();
+    const form = setup.initialFolderSetup(WITHOUT_NASM, found);
+    expect(form.choice.toolchain).toBeNull();
+    expect(setup.folderSetupView(WITHOUT_NASM, form, found)).toMatchObject({ canConfirm: false, hint: null });
+    expect(setup.folderSetupView(WITHOUT_NASM, { ...form, description: false }, found).canConfirm).toBe(true);
+    expect(setup.folderSetupView(OPTIONS, setup.initialFolderSetup(OPTIONS, found), found).canConfirm).toBe(true);
   });
 
   it("opens from its command with what the backend offers", async () => {
@@ -189,7 +198,7 @@ describe("set up this folder dialog", () => {
     expect(withSources).toContain("idearm.toml");
     expect(withSources).not.toContain(".gitignore");
     expect(withSources).not.toContain("A small program that works");
-    expect(setup.folderSetupView(setup.initialFolderSetup(OPTIONS, survey({ hasGitignore: true })), survey({ hasGitignore: true }))).toMatchObject({
+    expect(setup.folderSetupView(OPTIONS, setup.initialFolderSetup(OPTIONS, survey({ hasGitignore: true })), survey({ hasGitignore: true }))).toMatchObject({
       offersGitignore: false,
       offersStarter: false,
     });
@@ -202,19 +211,19 @@ describe("set up this folder dialog", () => {
   it("needs a main file while idearm.toml is ticked: one of the sources, or the starter", () => {
     const several = survey({ mainFile: null });
     const undecided = setup.initialFolderSetup(OPTIONS, several);
-    expect(setup.folderSetupView(undecided, several)).toMatchObject({ canConfirm: false, hint: "dialog.setup.needsMainFile" });
+    expect(setup.folderSetupView(OPTIONS, undecided, several)).toMatchObject({ canConfirm: false, hint: "dialog.setup.needsMainFile" });
     expect(disabledButtons(render(several))).toEqual(["Create files"]);
     expect(render(several)).toContain("Choose the main file of the program.");
-    expect(setup.folderSetupView({ ...undecided, entry: "lib/util.asm" }, several)).toMatchObject({ canConfirm: true, hint: null, mainFile: "lib/util.asm" });
+    expect(setup.folderSetupView(OPTIONS, { ...undecided, entry: "lib/util.asm" }, several)).toMatchObject({ canConfirm: true, hint: null, mainFile: "lib/util.asm" });
 
     const empty = survey({ sources: [], mainFile: null });
     const bare = setup.initialFolderSetup(OPTIONS, empty);
     expect(bare.starter).toBe(false);
-    expect(setup.folderSetupView(bare, empty)).toMatchObject({ canConfirm: false, hint: "dialog.setup.needsStarter", mainFile: null });
-    expect(setup.folderSetupView({ ...bare, starter: true }, empty)).toMatchObject({ canConfirm: true, hint: null, mainFile: "src/main.asm" });
+    expect(setup.folderSetupView(OPTIONS, bare, empty)).toMatchObject({ canConfirm: false, hint: "dialog.setup.needsStarter", mainFile: null });
+    expect(setup.folderSetupView(OPTIONS, { ...bare, starter: true }, empty)).toMatchObject({ canConfirm: true, hint: null, mainFile: "src/main.asm" });
     // Without idearm.toml nothing needs a main file, but something must be left to create.
-    expect(setup.folderSetupView({ ...bare, description: false }, empty)).toMatchObject({ canConfirm: true, hint: null });
-    expect(setup.folderSetupView({ ...bare, description: false, gitignore: false }, empty).canConfirm).toBe(false);
+    expect(setup.folderSetupView(OPTIONS, { ...bare, description: false }, empty)).toMatchObject({ canConfirm: true, hint: null });
+    expect(setup.folderSetupView(OPTIONS, { ...bare, description: false, gitignore: false }, empty).canConfirm).toBe(false);
   });
 
   it("asks only for what the folder lacks", () => {
@@ -400,7 +409,7 @@ describe("project properties dialog", () => {
     expect(markup).not.toContain("could not be read");
 
     const recovered = renderToStaticMarkup(<DialogHost dialog={{ ...dialog, loaded: { properties: PROPERTIES, recovered: true }, error: "The main file is not in the project: x.asm" }} />);
-    expect(recovered).toContain("idearm.toml could not be read. These are the last values IDEARM read from it; saving replaces the file with them.");
+    expect(recovered).toContain("idearm.toml could not be read. These are the last values IDEARM read from it; saving replaces the file with them and keeps the unreadable one as idearm.toml.bak.");
     expect(recovered).toContain("The main file is not in the project: x.asm");
   });
 

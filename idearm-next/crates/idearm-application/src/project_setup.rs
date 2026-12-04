@@ -12,7 +12,7 @@ use idearm_domain::files::absolute_normalized;
 use idearm_domain::model::{DebugConfiguration, TargetProfile, target_profiles};
 use idearm_domain::port::{ToolRegistry, ToolchainProvider};
 
-use crate::classify::{SourceClassifier, draft};
+use crate::classify::{SourceClassifier, draft, names_its_start};
 use crate::create::{default_debugger, default_toolchain, run_configuration, scan_failed};
 use crate::import::{declares_start, discover_sources, sanitized_name};
 use crate::paths;
@@ -63,7 +63,8 @@ pub struct FolderSurvey {
     pub name: String,
     /// Its `.asm` files, relative to it, in path order.
     pub sources: Vec<String>,
-    /// The main file to propose: the only source that declares a start, else the only source.
+    /// The main file to propose: the only source that names its start (`END label`, `.STARTUP`, a public
+    /// `main` or `_start`), else the only one with a procedure of a usual name, else the only source.
     pub main_file: Option<String>,
     /// How the main file looks to be built: its target profile and its toolchain.
     pub proposal: Option<(String, String)>,
@@ -156,11 +157,15 @@ impl<'a> ProjectSetup<'a> {
                 .with_arguments([shown]));
         }
         let found = discover_sources(&root).map_err(|failure| scan_failed(&root, &failure))?;
-        let main = match found.iter().filter(|file| declares_start(file)).collect::<Vec<_>>().as_slice() {
-            [only] => Some(*only),
-            _ if found.len() == 1 => found.first(),
+        // What the source itself says counts first; the name of a procedure is only a guess.
+        let only = |starts: fn(&Path) -> bool| match found.iter().filter(|file| starts(file)).collect::<Vec<_>>()[..] {
+            [only] => Some(only),
             _ => None,
         };
+        let main = only(names_its_start).or_else(|| only(declares_start)).or(match &found[..] {
+            [only] => Some(only),
+            _ => None,
+        });
         let proposal = main.and_then(|main| {
             let classified = SourceClassifier::new(self.tools, self.toolchains.clone()).classify(main);
             classified.best().map(|best| (best.target_profile.clone(), best.toolchain.clone()))
@@ -330,6 +335,22 @@ mod tests {
         assert_eq!(survey.main_file.as_deref(), Some("juego.asm"));
         assert_eq!(survey.proposal, Some(("dos-exe-16".to_string(), "borland-tasm".to_string())));
         assert_eq!(fs_names(&folder), before, "the survey writes nothing");
+    }
+
+    #[test]
+    fn the_source_that_names_its_start_wins_over_one_with_a_usual_procedure_name() {
+        let folder = TempDir::new("survey-end-label");
+        folder.write("ayuda.asm", ".model small\n.code\nstart proc\n    ret\nstart endp\nend\n");
+        folder.write("juego.asm", ".model small\n.code\nbegin:\n    mov ax, 4C00h\n    int 21h\nend begin\n");
+        assert_eq!(survey(&folder).main_file.as_deref(), Some("juego.asm"));
+
+        for start in ["_start", "main"] {
+            let folder = TempDir::new("survey-global");
+            folder.write("a_util.asm", "section .text\nglobal helper\nhelper:\n    ret\n");
+            let program = format!("extern helper\nsection .text\nglobal {start}\n{start}:\n    call helper\n");
+            folder.write("prog.asm", &program);
+            assert_eq!(survey(&folder).main_file.as_deref(), Some("prog.asm"), "{start}");
+        }
     }
 
     #[test]

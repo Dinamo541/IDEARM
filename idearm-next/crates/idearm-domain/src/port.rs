@@ -170,7 +170,8 @@ pub trait ProjectRepository: Send + Sync {
     fn save(&self, project_root: &Path, project: &Project) -> Result<(), CodedError>;
 
     /// Writes the description over one that cannot be read, which `save` may refuse to do. Only for a
-    /// user who asked to write a valid description again: whatever the unreadable one held is lost.
+    /// user who asked to write a valid description again. The unreadable one is kept beside it as
+    /// `idearm.toml.bak`.
     fn replace(&self, project_root: &Path, project: &Project) -> Result<(), CodedError> {
         self.save(project_root, project)
     }

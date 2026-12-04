@@ -74,20 +74,21 @@ export interface TargetView {
   profiles: TargetOption[];
   /** Only the toolchains whose tools are on this machine. */
   toolchains: ToolchainOption[];
-  /** The toolchain the project gets while none is installed, for the note that says so. */
-  usualToolchain: string | null;
+  /** Whether a toolchain for the profile is ready on this machine; without one the project is not created. */
+  ready: boolean;
   /** The debuggers of the chosen toolchain that can be used on this machine. */
   debuggers: DebuggerOption[];
 }
 
 export function targetView(options: ProjectOptions, choice: TargetChoice): TargetView {
   const target = targetOf(options, choice.profile);
+  const toolchains = installedToolchains(target);
   return {
     families: FAMILIES.filter((family) => options.targets.some((candidate) => candidate.family === family)),
     family: target?.family ?? null,
     profiles: options.targets.filter((candidate) => candidate.family === target?.family),
-    toolchains: installedToolchains(target),
-    usualToolchain: target?.defaultToolchain ?? null,
+    toolchains,
+    ready: toolchains.length > 0,
     debuggers: installedDebuggers(toolchainOf(target, choice.toolchain)),
   };
 }
@@ -128,16 +129,18 @@ export interface FolderSetupView {
   hint: MessageKey | null;
 }
 
-export function folderSetupView(form: FolderSetupForm, survey: FolderSurvey): FolderSetupView {
+export function folderSetupView(options: ProjectOptions, form: FolderSetupForm, survey: FolderSurvey): FolderSetupView {
   const offersStarter = survey.sources.length === 0;
   const { setup } = folderSetupRequest(form, survey);
   const mainFile = offersStarter ? (setup.starter ? STARTER : null) : setup.entry;
   const missing = setup.description && mainFile === null;
+  // A description names a toolchain, so it waits for one that is ready; the note under the target says so.
+  const ready = !setup.description || targetView(options, form.choice).ready;
   return {
     offersGitignore: !survey.hasGitignore,
     offersStarter,
     mainFile,
-    canConfirm: !missing && (setup.description || setup.gitignore || setup.starter),
+    canConfirm: !missing && ready && (setup.description || setup.gitignore || setup.starter),
     hint: missing ? (offersStarter ? "dialog.setup.needsStarter" : "dialog.setup.needsMainFile") : null,
   };
 }

@@ -91,6 +91,24 @@ file is offered.
 - In a plain folder the explorer checks new names with the DOS 8.3 rules, because a folder whose project
   cannot be read counts as a DOS target.
 
+## Amendment 1 (2026-12-03): the owner's three decisions
+
+They replace the matching lines of "As built" above.
+
+- **A copy before replacing.** `ProjectRepository::replace` copies a description that cannot be read to
+  `idearm.toml.bak` before it writes the valid one; an older copy gives way to it, and when the copy fails
+  nothing is written. A description that can be read gets no copy. The Properties dialog says so in its
+  warning.
+- **No project without a toolchain.** New Project and Set up this folder keep Create disabled while no
+  toolchain that is ready builds the chosen target, with a note and the button that opens the Tool Doctor.
+  Set up this folder still creates the other files when `idearm.toml` is unticked. This is a rule of the
+  two dialogs: the commands and the CLI's `new` still create with the profile's usual toolchain.
+- **The main file by what the source says.** `survey_folder` proposes the only source that names its
+  start: `END label` or `.STARTUP` (TASM, MASM), or a public `main`, `_main`, `_start`, `start` or
+  `WinMain` (NASM's `global`). It is the test the classifier of ADR-019 already uses. Only when no source
+  or several do so does it fall back to the only source with a `MAIN`, `START` or `INICIO` procedure, and
+  then to the only source. Several programs in one folder still get no proposal: the user chooses.
+
 ## Alternatives
 
 - **A second use case for existing folders.** It would repeat the defaults, the name check and the starter

@@ -274,6 +274,12 @@ impl Evidence {
     }
 }
 
+/// Whether the source names where its program starts: `END label`, `.STARTUP`, or a public `main` or
+/// `_start`. A module ends with a bare `END` and exports other names.
+pub(crate) fn names_its_start(file: &Path) -> bool {
+    paths::read_source(file).is_ok_and(|text| Evidence::of(&text).declares_start(&text))
+}
+
 /// Whether the line opens a `COMMENT delimiter ... delimiter` block of the MASM family: `Some(None)`
 /// when it also closes it, `Some(Some(delimiter))` when it stays open.
 fn comment_block(line: &str) -> Option<Option<char>> {

@@ -27,6 +27,9 @@ import {
 import { useWorkbench, type Dialog } from "../state/store";
 import { close, Modal } from "./Dialogs";
 
+/** Where the description that could not be read is kept when Properties writes a valid one over it. */
+const BACKUP = "idearm.toml.bak";
+
 const profileName = (locale: Locale, id: string) => named(locale, "run.profile", id);
 const toolchainName = (locale: Locale, id: string) => named(locale, "run.toolchain", id);
 const debuggerName = (locale: Locale, debug: DebuggerOption) => debug.name ?? named(locale, "project.debugger", debug.id);
@@ -112,9 +115,9 @@ function TargetFields({ options, choice, onChange, children }: TargetFieldsProps
         )}
         {children}
       </div>
-      {view.toolchains.length === 0 && (
+      {!view.ready && (
         <p className="form-note">
-          <span className="hint">{t("project.toolchain.none", toolchainName(locale, view.usualToolchain ?? ""))}</span>
+          <span className="hint">{t("project.toolchain.none")}</span>
           <button type="button" className="button" onClick={() => void actions.showToolDoctor()}>
             {t("project.toolchain.doctor")}
           </button>
@@ -171,7 +174,7 @@ export function NewProject({ options, error }: Extract<Dialog, { kind: "newProje
           <button type="button" className="button" onClick={close}>
             {t("explorer.cancel")}
           </button>
-          <button className="button accent" disabled={busy || !name.trim() || !parent.trim()}>
+          <button className="button accent" disabled={busy || !name.trim() || !parent.trim() || !targetView(options, choice).ready}>
             {t("dialog.newProject.create")}
           </button>
         </div>
@@ -206,7 +209,7 @@ export function FolderSetup({ folder, survey, options, error }: Extract<Dialog, 
   const t = useT();
   const [form, setForm] = useState(() => initialFolderSetup(options, survey));
   const [busy, submit] = useSubmit(() => actions.setUpFolder(form));
-  const view = folderSetupView(form, survey);
+  const view = folderSetupView(options, form, survey);
   const notNow = () => void actions.openFolderAsIs();
   return (
     <Modal title={t("dialog.setup.title")} onDismiss={notNow}>
@@ -276,7 +279,7 @@ export function ProjectPropertiesDialog({ root, options, sources, loaded, error 
   return (
     <Modal title={t("dialog.properties.title")}>
       <form className="form" onSubmit={submit}>
-        {loaded.recovered && <p className="form-warning">{t("dialog.properties.recovered")}</p>}
+        {loaded.recovered && <p className="form-warning">{t("dialog.properties.recovered", BACKUP)}</p>}
         <div className="form-fields">
           <Choice
             label="project.profile"
