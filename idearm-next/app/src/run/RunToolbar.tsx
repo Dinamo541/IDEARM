@@ -5,6 +5,7 @@ import type { RunCandidate } from "../contract/generated/RunCandidate";
 import { translate, useT, type Locale, type Translate } from "../i18n";
 import * as actions from "../state/actions";
 import { activeDocument, useWorkbench } from "../state/store";
+import { coversWindow } from "../workbench/windowState";
 import "./run.css";
 import { changeRunChoice, debugActiveOrContinue, refreshRunTarget, runActive, useRun } from "./runActions";
 import { candidateLabel, reasonText, sessionNote, toolbarView, type ImplicitTarget, type SessionNote, type ToolbarView } from "./runState";
@@ -27,7 +28,7 @@ function RunPick({ target, onAnswer }: RunPickProps) {
   const locale = useWorkbench((state) => state.locale);
   const title = t("run.pick.title", target.entry);
   return (
-    <div className="overlay" onPointerDown={() => onAnswer(null)} onKeyDown={(event) => event.key === "Escape" && onAnswer(null)}>
+    <div ref={coversWindow} className="overlay" onPointerDown={() => onAnswer(null)} onKeyDown={(event) => event.key === "Escape" && onAnswer(null)}>
       <div className="dialog run-pick" role="dialog" aria-label={title} onPointerDown={(event) => event.stopPropagation()}>
         <h2>{title}</h2>
         <ul className="run-pick-list">
@@ -129,7 +130,7 @@ export function RunToolbarView({ locale, view }: RunToolbarViewProps) {
       )}
       {menu && (
         <>
-          <div className="run-menu-backdrop" onPointerDown={() => setMenu(null)} />
+          <div ref={coversWindow} className="run-menu-backdrop" onPointerDown={() => setMenu(null)} />
           <div className="run-menu" role="menu" style={menu}>
             {item(t("run.action.run"), "Ctrl+F5", <Play size={14} />, () => void runActive("run"))}
             {item(t("run.action.debug"), "F5", <Bug size={14} />, () => void debugActiveOrContinue())}

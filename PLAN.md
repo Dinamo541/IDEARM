@@ -169,6 +169,21 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md)**; the work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### Roadmap phase 6, group 1: the open hand-check failures W10, T11, C14 — 2026-12-03 (Claude)
+
+- T11 and C14 were fixed on 2026-12-01 for the cases then known; the hand-check notes were older. Three
+  holes were left and are closed now.
+- T11: the native window over the maximize button stayed live under the Explorer's context menu, the Run
+  arrow's menu and the question of one-click Run. Every backdrop now reports itself through its `ref`
+  (`coversWindow` in `windowState.ts`) and the title bar takes the button away while any is shown. The
+  Run menu's backdrop is also `no-drag`, so a click over the bar reaches it.
+- C14: the lexer did not know `EXTERNDEF`, so such a name was still reported. A test lints FIRST.ASM and
+  SECOND.ASM of the sample.
+- W10: never reproduced. `CodeEditor.tsx` now takes `Ctrl+Shift+Z` by the physical key before Monaco and
+  triggers redo. The handler has no test (Monaco does not run in the tests); the stroke and the listing do.
+- Checks: `cargo test --workspace -q` 1246 passed, 0 failed, 18 ignored; `pnpm test` 274 passed;
+  `pnpm build`. Nothing was watched in the running app: the owner repeats W10, T11 and C14.
+
 ### Roadmap phase 6, group 0: hand-check steps for what was ported — 2026-12-03 (Claude)
 
 - `docs/dev/hand-check.md`: the steps of section 8 are now N1 to N18, so they are not taken for the
@@ -196,31 +211,6 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
   check section 8 (N1 to N18 since the renaming) is new.
 - Checks: `cargo test --workspace -q` 1245 passed, 0 failed, 18 ignored; `pnpm test` 271 passed;
   `pnpm build`; link check 269 links, 0 missing. `cargo fmt --check` still cannot run (rustfmt is not installed).
-
-### Roadmap phase 6: owner's answers, P4, P3 and P1 — 2026-12-03 (Claude)
-
-- The owner accepted ADR-018, and ADR-021 with its known differences. ADR-020 stays Proposed: its yes
-  depends on T4 to T13 at 150 %. The second-look lines (W10, T4, T5, T6, C11, C14, T at 150 %) arrived
-  without a result, so phase 5 stays open for them.
-- The owner accepted the recommendations of P1 to P18 as written; the order is P4, P3, P1.
-- P4: closing the window with unsaved changes asks (Save All, Don't Save, Cancel), from the close button,
-  `Alt+F4` and the new File, Exit. The capability gained `core:window:allow-destroy`.
-- P3 (a subagent): the explorer creates files and folders with the name checked while typed, renames
-  (`F2`), deletes to the Recycle Bin after a confirmation, copies paths, collapses all and follows the
-  disk through a watcher. A rename moves the open tabs and the breakpoints and rewrites `idearm.toml`
-  (entry, modules, include folders), as Java does. Open: a failed save of `idearm.toml` after a rename
-  is not reported; renaming `idearm.toml` itself does not reopen the project; a running debug session
-  does not get the moved breakpoints; `F2` and `Delete` are not in the command registry.
-- P1 (a subagent): Help, Tool Doctor lists each tool with version, host kind, status and path, with
-  Rescan and Add Tools Folder. Commands `list_tools`, `rescan_tools`, `add_tools_folder`.
-- The five Unknown rows of the checklist were settled from code, not in the running app: the suggestion
-  is part of the problem's message; `renderWhitespace: "selection"` is now set; the status bar now hides
-  target and toolchain below 700 px; `idearm.toml` follows a rename; the explorer gained icons for
-  `.toml` and programs. The owner still looks at the status bar and the icons.
-- Nothing of this was watched in the running app; the hand-check steps are in the checklist rows.
-- Checks: `cargo test --workspace -q` 1198 passed, 0 failed, 18 ignored; `pnpm test` 241 passed;
-  `pnpm build`; link check 267 links, 0 missing. `cargo fmt --check` did not run: rustfmt is not
-  installed for the toolchain.
 
 ## 8. Verified facts
 

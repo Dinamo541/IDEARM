@@ -37,7 +37,7 @@ export const commands: Command[] = [
 
   // Edit: the editor owns these keys; the menu and the palette run the same editor actions.
   { id: "edit.undo", title: "editor.command.undo", menu: "edit", group: 1, keys: ["Ctrl+Z"], editorOwned: true, run: editorAction("undo") },
-  { id: "edit.redo", title: "editor.command.redo", menu: "edit", group: 1, keys: ["Ctrl+Y"], editorOwned: true, run: editorAction("redo") },
+  { id: "edit.redo", title: "editor.command.redo", menu: "edit", group: 1, keys: ["Ctrl+Y", "Ctrl+Shift+Z"], editorOwned: true, run: editorAction("redo") },
   { id: "edit.selectAll", title: "editor.command.selectAll", menu: "edit", group: 2, keys: ["Ctrl+A"], editorOwned: true, run: editorAction("editor.action.selectAll") },
   { id: "edit.find", title: "editor.command.find", menu: "edit", group: 3, keys: ["Ctrl+F"], editorOwned: true, run: editorAction("actions.find") },
   { id: "edit.replace", title: "editor.command.replace", menu: "edit", group: 3, keys: ["Ctrl+H"], editorOwned: true, run: editorAction("editor.action.startFindReplaceAction") },

@@ -73,6 +73,8 @@
 }
 
 .run-menu-backdrop {
+  /* Over the title bar too, which is a drag region: the click must reach the backdrop, not move the window. */
+  app-region: no-drag;
   position: fixed;
   inset: 0;
   z-index: 39;

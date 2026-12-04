@@ -11,6 +11,8 @@ describe("strokeOf", () => {
   it("names letters by their physical key, whatever Shift does to the character", () => {
     expect(press("P", "KeyP", { ctrlKey: true, shiftKey: true })).toBe("Ctrl+Shift+P");
     expect(press("s", "KeyS", { ctrlKey: true })).toBe("Ctrl+S");
+    // The editor takes this stroke as redo (hand check W10).
+    expect(press("Z", "KeyZ", { ctrlKey: true, shiftKey: true })).toBe("Ctrl+Shift+Z");
   });
 
   it("names function keys, digits and the backtick", () => {

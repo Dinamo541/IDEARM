@@ -166,7 +166,7 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | The encoding (UTF-8 or Windows-1252) is detected and kept on save | `EditorDocumentViewModel` | Done | `crates/idearm-domain/src/files/text_decoding.rs::an_ansi_file_with_accents_opens_as_windows_1252` | |
 | The line endings are kept on save | `EditorDocumentViewModel` | Done | `crates/idearm-application/src/documents.rs::saving_keeps_the_line_separator_and_changes_the_encoding` | |
 | The status bar shows the encoding and the line ending (`UTF-8 · LF`) | `StatusBarView` | Partial | none | The encoding only. |
-| Undo, redo, clipboard, move, duplicate and delete line, indent, comment with `;`, go to line | `EditorCommand`, `LineEditing` | Done | hand check W10 (open for `Ctrl+Shift+Z`) | Monaco's own commands; none has an automated test. |
+| Undo, redo, clipboard, move, duplicate and delete line, indent, comment with `;`, go to line | `EditorCommand`, `LineEditing` | Done | hand check W10 (open for `Ctrl+Shift+Z`) | Monaco's own commands; none has an automated test. `Ctrl+Shift+Z` is taken by `CodeEditor.tsx` since 2026-12-03. |
 | Find and replace | `EditorActions` | Done | none | Monaco's widget also has regular expressions, whole word and case. |
 | Word wrap (`Alt+Z`) | `EditorCommand.WRAP` | Done | `shortcuts.test.ts` "reach their commands" | |
 | Completion (`Ctrl+Space`): instructions, registers, directives and the project's symbols | `CompletionPopup` | Done | `crates/idearm-application/src/editor/completion.rs::includes_instructions_and_symbols` | Monaco's popup, without Java's kind badges. |

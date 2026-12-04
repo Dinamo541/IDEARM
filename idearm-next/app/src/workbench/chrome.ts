@@ -35,7 +35,8 @@ export function maximizeButtonBounds(box: Box, scale: number, shown: boolean): P
 
 /**
  * Whether the native child may sit over the maximize button. It is above everything the page draws, so it
- * leaves while a dialog, the palette or a menu is open, and in full screen, where there is nothing to maximize.
+ * leaves while a dialog, the palette or a menu of any part of the window is open, and in full screen, where
+ * there is nothing to maximize.
  */
 export function maximizeButtonShown(state: { fullScreen: boolean; paletteOpen: boolean; dialogOpen: boolean; menuOpen: boolean }): boolean {
   return !state.fullScreen && !state.paletteOpen && !state.dialogOpen && !state.menuOpen;

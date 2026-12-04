@@ -2,6 +2,7 @@
 // handle, so the workbench never depends on Monaco types.
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 
+import { strokeOf } from "../commands/registry";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { TextPosition } from "../contract/generated/TextPosition";
 import { diagnosticToMarker } from "./markers";
@@ -88,10 +89,21 @@ export function CodeEditor(props: CodeEditorProps) {
         latest.current.onToggleBreakpoint?.(line);
       }
     });
+    // Ctrl+Shift+Z redoes, as Ctrl+Y does. It is taken here, before Monaco resolves its own bindings: on the
+    // owner's machine Monaco's second binding of redo did not run while Ctrl+Y did (hand check W10).
+    const node = container.current!;
+    const redo = (event: KeyboardEvent) => {
+      if (strokeOf(event) !== "Ctrl+Shift+Z" || !editor.hasTextFocus()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      editor.trigger("keyboard", "redo", null);
+    };
+    node.addEventListener("keydown", redo, true);
     // Monaco measures glyph widths when it starts; the bundled face may still be loading then.
     void document.fonts.ready.then(() => monaco.editor.remeasureFonts());
 
     return () => {
+      node.removeEventListener("keydown", redo, true);
       editor.dispose();
       editorRef.current = null;
     };

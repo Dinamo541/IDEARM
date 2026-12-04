@@ -30,6 +30,7 @@ const { EditorTabs, fullPath } = await import("./EditorTabs");
 const { StatusBar, statusBarClass } = await import("./StatusBar");
 const { applyDebugEvent } = await import("../state/session");
 const { CommandCenter, MenuBackdrop, WINDOW_CONTROLS, WindowControls } = await import("./TitleBar");
+const { coversWindow, windowCovered } = await import("./windowState");
 const { ConfirmDelete, DialogHost } = await import("./Dialogs");
 
 type Props = Record<string, unknown> & { children?: ReactNode };
@@ -184,6 +185,20 @@ describe("title bar", () => {
     const [backdrop] = withClass(MenuBackdrop({ onClose }), "menu-backdrop");
     click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the window as covered while a backdrop is shown, so the maximize button's place is not live", () => {
+    const [backdrop] = withClass(MenuBackdrop({ onClose: vi.fn() }), "menu-backdrop");
+    const ref = backdrop.props.ref as (element: Element | null) => void;
+    expect(ref).toBe(coversWindow);
+    expect(windowCovered()).toBe(false);
+    ref({} as Element);
+    ref({} as Element);
+    expect(windowCovered()).toBe(true);
+    ref(null);
+    expect(windowCovered()).toBe(true);
+    ref(null);
+    expect(windowCovered()).toBe(false);
   });
 
   it("offers to restore a maximized window, and shows the hover the shell reports", () => {

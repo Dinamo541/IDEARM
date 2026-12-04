@@ -95,7 +95,8 @@ pub const MASM_TASM_DIRECTIVES: &[&str] = &[
     ".MODEL", ".STACK", ".DATA", ".CODE", ".STARTUP", ".EXIT", ".8086", ".186", ".286", ".386", ".486", ".586",
     "PROC", "ENDP", "SEGMENT", "ENDS", "ASSUME", "GROUP", "LABEL", "STRUC", "DB", "DW", "DD", "DQ", "DT", "EQU",
     "ORG", "ALIGN", "EVEN", "OFFSET", "PTR", "BYTE", "WORD", "DWORD", "QWORD", "TBYTE", "NEAR", "FAR", "PUBLIC",
-    "EXTRN", "EXTERN", "GLOBAL", "INCLUDE", "INCLUDELIB", "MACRO", "ENDM", "LOCAL", "LOCALS", "DUP", "SEG", "END",
+    "EXTRN", "EXTERN", "EXTERNDEF", "GLOBAL", "INCLUDE", "INCLUDELIB", "MACRO", "ENDM", "LOCAL", "LOCALS", "DUP",
+    "SEG", "END",
     "IDEAL", "P386", "P486", "P586", "QUIRKS", "OPTION", "INVOKE", "PROTO", "TITLE", "SUBTTL", "PAGE",
 ];
 
@@ -112,7 +113,7 @@ pub const DIRECTIVES: &[&str] = &[
     ".MODEL", ".STACK", ".DATA", ".CODE", ".STARTUP", ".EXIT", ".8086", ".186", ".286", ".386", ".486", ".586",
     "PROC", "ENDP", "END", "SEGMENT", "ENDS", "ASSUME", "GROUP", "DB", "DW", "DD", "DQ", "DT", "EQU", "LABEL",
     "ORG", "OFFSET", "PTR", "BYTE", "WORD", "DWORD", "QWORD", "TBYTE", "NEAR", "FAR", "PUBLIC", "EXTRN", "EXTERN",
-    "GLOBAL", "INCLUDE", "INCLUDELIB", "MACRO", "ENDM", "LOCAL", "LOCALS", "DUP", "SEG", "ALIGN", "EVEN", "IDEAL",
+    "EXTERNDEF", "GLOBAL", "INCLUDE", "INCLUDELIB", "MACRO", "ENDM", "LOCAL", "LOCALS", "DUP", "SEG", "ALIGN", "EVEN", "IDEAL",
     "P386", "P486", "P586", "QUIRKS", "OPTION", "INVOKE", "PROTO", "TITLE", "SUBTTL", "PAGE", "DEFAULT", "REL",
     "ABS", "SECTION", "RESB", "RESW", "RESD", "RESQ", "REST", "RESO", "RESY", "RESZ", "TIMES", "COMMON", "CPU",
     "BITS", "USE16", "USE32", "USE64", "STRUC", "ENDSTRUC", "%MACRO", "%ENDMACRO", "%DEFINE", "%UNDEF",

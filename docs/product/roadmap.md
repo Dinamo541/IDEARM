@@ -153,6 +153,10 @@ and the IDEARM screenshots are ready.
         The run reports its build's result in a `built` event.
   - [x] C14: the label's tooltip names the other program that uses the same module as left out.
   - [x] C14: no `lint.undefined-target` warning for a name the file declares `EXTRN` or `EXTERN`.
+        2026-12-03: `EXTERNDEF` too, which the lexer did not know; a test lints the two sample programs.
+  - [x] T11, 2026-12-03: the Explorer's context menu, the Run arrow's menu and the question of one-click
+        Run also take the maximize button away while they are shown. Every backdrop reports itself
+        (`coversWindow`), so a new one cannot be forgotten.
   - [x] B12: the terminal that `` Ctrl+` `` shows again takes the keyboard. Checked in `pnpm tauri dev`,
         where React mounts the panel twice and the second mount lost the keyboard. The owner passed it in
         the production build (`target/release/idearm-app.exe`), repeated several times.
@@ -168,7 +172,8 @@ and the IDEARM screenshots are ready.
         the top, the wait for a key and the status console beside the window, in Run and in Debug, for a
         single file and for a project (hand check C16 and C17).
   - [ ] W10: `Ctrl+Shift+Z` did not redo for the owner. Not reproduced: sent to the editor of the running
-        app, the same keys redid the cut. No code change; the owner tries again by hand.
+        app, the same keys redid the cut. 2026-12-03: the editor takes the stroke itself, by the physical
+        key, and redoes, so it no longer depends on Monaco's second binding. Open until the owner tries it.
   - Recorded without a fix: W14 (`Alt+Z` belongs to the NVIDIA overlay on this machine, see
     troubleshooting); T7 (the script's expectation was wrong, now corrected); C11, C12 and C14 (DOSBox
     exit `0xC0000005` on a first launch, not reproduced in nine retries); `pnpm tauri dev` (it reached

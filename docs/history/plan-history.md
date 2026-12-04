@@ -9,6 +9,31 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 6: owner's answers, P4, P3 and P1 — 2026-12-03 (Claude)
+
+- The owner accepted ADR-018, and ADR-021 with its known differences. ADR-020 stays Proposed: its yes
+  depends on T4 to T13 at 150 %. The second-look lines (W10, T4, T5, T6, C11, C14, T at 150 %) arrived
+  without a result, so phase 5 stays open for them.
+- The owner accepted the recommendations of P1 to P18 as written; the order is P4, P3, P1.
+- P4: closing the window with unsaved changes asks (Save All, Don't Save, Cancel), from the close button,
+  `Alt+F4` and the new File, Exit. The capability gained `core:window:allow-destroy`.
+- P3 (a subagent): the explorer creates files and folders with the name checked while typed, renames
+  (`F2`), deletes to the Recycle Bin after a confirmation, copies paths, collapses all and follows the
+  disk through a watcher. A rename moves the open tabs and the breakpoints and rewrites `idearm.toml`
+  (entry, modules, include folders), as Java does. Open: a failed save of `idearm.toml` after a rename
+  is not reported; renaming `idearm.toml` itself does not reopen the project; a running debug session
+  does not get the moved breakpoints; `F2` and `Delete` are not in the command registry.
+- P1 (a subagent): Help, Tool Doctor lists each tool with version, host kind, status and path, with
+  Rescan and Add Tools Folder. Commands `list_tools`, `rescan_tools`, `add_tools_folder`.
+- The five Unknown rows of the checklist were settled from code, not in the running app: the suggestion
+  is part of the problem's message; `renderWhitespace: "selection"` is now set; the status bar now hides
+  target and toolchain below 700 px; `idearm.toml` follows a rename; the explorer gained icons for
+  `.toml` and programs. The owner still looks at the status bar and the icons.
+- Nothing of this was watched in the running app; the hand-check steps are in the checklist rows.
+- Checks: `cargo test --workspace -q` 1198 passed, 0 failed, 18 ignored; `pnpm test` 241 passed;
+  `pnpm build`; link check 267 links, 0 missing. `cargo fmt --check` did not run: rustfmt is not
+  installed for the toolchain.
+
 ### Roadmap phase 5 second look, phase 6 parity checklist — 2026-12-01 (Claude)
 
 - The owner's second look passed C16 and C17 (DOSBox shows "Hello from IDEARM!" at the top, waits for a

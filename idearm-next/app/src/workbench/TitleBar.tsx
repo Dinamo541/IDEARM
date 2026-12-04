@@ -12,7 +12,7 @@ import { api, events } from "../contract/api";
 import { useT, type MessageKey } from "../i18n";
 import { useWorkbench } from "../state/store";
 import { dragRegionProps, maximizeButtonBounds, maximizeButtonShown } from "./chrome";
-import { useMediaQuery, useWindowFullScreen, useWindowMaximized } from "./windowState";
+import { coversWindow, useMediaQuery, useWindowCovered, useWindowFullScreen, useWindowMaximized } from "./windowState";
 
 const MENUS: Array<[MenuId, MessageKey]> = [
   ["file", "menu.file"],
@@ -44,19 +44,18 @@ function MenuItems({ menu, onRun }: { menu: MenuId; onRun: (command: Command) =>
 
 /**
  * Covers the window under an open menu, as the backdrop of a dialog does: the click that closes the menu
- * reaches nothing else, so one on the maximize button's place does not also resize the window.
+ * reaches nothing else. While it is shown the shell's window over the maximize button leaves (`coversWindow`),
+ * so a click on that button's place does not also resize the window.
  */
 export function MenuBackdrop({ onClose }: { onClose: () => void }) {
-  return <div className="menu-backdrop" onClick={onClose} onContextMenu={onClose} />;
+  return <div ref={coversWindow} className="menu-backdrop" onClick={onClose} onContextMenu={onClose} />;
 }
 
 /** The menus; `compact` folds them into a single one that lists every menu under its name. */
-export function MenuBar({ compact, onOpenChange }: { compact: boolean; onOpenChange?: (open: boolean) => void }) {
+export function MenuBar({ compact }: { compact: boolean }) {
   const t = useT();
   const [open, setOpen] = useState<MenuId | "all" | null>(null);
   const isOpen = open !== null;
-
-  useEffect(() => onOpenChange?.(isOpen), [isOpen, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -278,7 +277,7 @@ export function TitleBar() {
   const fullScreen = useWindowFullScreen();
   const paletteOpen = useWorkbench((state) => state.paletteOpen);
   const dialogOpen = useWorkbench((state) => state.dialog !== null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpen = useWindowCovered();
   const maximize = useMaximizeButton(maximizeButtonShown({ fullScreen, paletteOpen, dialogOpen, menuOpen }));
   const drag = dragRegionProps(navigator.userAgent);
 
@@ -287,7 +286,7 @@ export function TitleBar() {
       <div className="title-left" {...drag}>
         {/* Drawn on the pixel grid for each scale: 16 px at 100 % and 200 %, 24 px at 125 % and 150 %. */}
         <img className="brand-mark" src={mark16} srcSet={`${mark16} 1x, ${mark24} 1.5x, ${mark16} 2x`} alt={appName} />
-        <MenuBar compact={compact} onOpenChange={setMenuOpen} />
+        <MenuBar compact={compact} />
       </div>
       <CommandCenter label={workspace?.name ?? appName} />
       <div className="title-right" {...drag}>

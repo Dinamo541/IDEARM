@@ -150,6 +150,18 @@ fn a_call_to_a_procedure_declared_extrn_is_not_reported() {
     assert_eq!(undefined[0].arguments, vec!["finsh"]);
     let nasm = lint("extern printf\nsection .text\nmain:\n    call printf\n    ret\n", "x86-64");
     assert!(!has_code(&nasm, "lint.undefined-target"), "{nasm:?}");
+    let masm = lint(".MODEL small\nEXTERNDEF finish:PROC\n.CODE\nmain PROC\n    call finish\nmain ENDP\nEND main\n", "8086");
+    assert!(!has_code(&masm, "lint.undefined-target"), "{masm:?}");
+}
+
+/// Hand check C14: the two programs of the one-click sample call `finish`, which SHARED.ASM defines.
+#[test]
+fn the_two_programs_sample_calls_its_shared_module_without_a_warning() {
+    for name in ["FIRST.ASM", "SECOND.ASM"] {
+        let path = format!("{}/../../../examples/one-click/two-programs/{name}", env!("CARGO_MANIFEST_DIR"));
+        let diagnostics = lint(&std::fs::read_to_string(&path).expect(&path), "8086");
+        assert!(!has_code(&diagnostics, "lint.undefined-target"), "{name}: {diagnostics:?}");
+    }
 }
 
 #[test]
