@@ -169,6 +169,15 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md)**; the work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### Roadmap phase 6, group 0: hand-check steps for what was ported — 2026-12-03 (Claude)
+
+- `docs/dev/hand-check.md`: the steps of section 8 are now N1 to N18, so they are not taken for the
+  decisions P1 to P18 of the parity checklist. New section 9 (E1 to E19) covers closing with unsaved
+  changes (P4), the Explorer (P3), the Tool Doctor (P1), a `.gitignore` without diagnostics, the icons and
+  the narrow status bar. The `Alt+F4` line left "Known not done". T7 expects the system menu at the
+  pointer for a right click, as Windows does; no code changed.
+- The checklist rows name the new steps. Link check: 270 links, 0 missing. No code, so no test run.
+
 ### Roadmap phase 6: P2 and P6, project setup from the app — 2026-12-03 (Claude)
 
 - Why: a person who tried the app from nothing could not create a project or its `idearm.toml`.
@@ -184,7 +193,7 @@ steps and the yes on ADR-020. **Next: phase 6, the hand check of P4, P3, P1, P2 
   holds the last description it read. Saving it replaces the broken file, with no backup: open for the
   owner. Other limits are in the ADR's "As built".
 - Two subagents built it, Rust first, then the frontend. Nothing was watched in the running app; hand
-  check section 8 (P1 to P18) is new.
+  check section 8 (N1 to N18 since the renaming) is new.
 - Checks: `cargo test --workspace -q` 1245 passed, 0 failed, 18 ignored; `pnpm test` 271 passed;
   `pnpm build`; link check 269 links, 0 missing. `cargo fmt --check` still cannot run (rustfmt is not installed).
 

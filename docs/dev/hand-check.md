@@ -52,7 +52,7 @@ lines were seen on 2026-11-27.
 | T4 | Rest the pointer on maximize for a second. Choose a zone. Maximize the window and rest on the button again. | The Snap Layouts flyout opens. The window goes to the chosen zone. The flyout opens while maximized too. | [ ] | [ ] | [ ] | 2026-11-30, 100%: from the maximized window the flyout opened and clicking the left zone of the first layout snapped the window to the left half. The flyout in the restored state was not rechecked in this run; 150% not retested. |
 | T5 | Move over, then click, minimize, maximize and close (start the app again after close). | Each button lights up under the pointer and does what it says. Their tooltips are Minimize, Maximize (Restore Down while maximized) and Close. | [ ] | [ ] | [ ] | Minimize, maximize, restore and close worked. Minimize and Maximize tooltips were visible at 100%, and Close at 125%. Blocked 2026-11-30: with the simulated pointer no button showed a tooltip and resting on maximize opens Snap Layouts at once, so Restore Down could not be seen. |
 | T6 | Move the pointer to each of the four edges and four corners, and drag. | The resize cursor shows at all eight places and dragging resizes. | [ ] | [ ] | [ ] | 2026-11-30, 100%: dragging resized at all four edges and all four corners (left, right and bottom grabbed 2-3 px outside the border, top 1 px inside it). The resize cursor is not visible in screenshots, so it is unverified (blocked). |
-| T7 | Click in the editor so the caret is there, press `Alt+Space`. Then right click an empty part of the bar. | The Windows system menu opens: at the top-left corner for `Alt+Space`, at the pointer for the right click, as in any Windows window. | [ ] | [ ] | [ ] | Alt+Space with the editor focused opened the system menu at the top left. Right-click opened the same menu at the pointer at 100% and 125%. The checklist expects the top left for both. |
+| T7 | Click in the editor so the caret is there, press `Alt+Space`. Then right click an empty part of the bar. | The Windows system menu opens: at the top-left corner for `Alt+Space`, at the pointer for the right click, as in any Windows window. | [ ] | [ ] | [ ] | Alt+Space with the editor focused opened the system menu at the top left. Right-click opened the same menu at the pointer at 100% and 125%. The step used to expect the top left for both; corrected on 2026-12-03: the pointer is where Windows opens it. Left open until the owner marks it. |
 | T8 | Click another application. Click IDEARM again. | The bar's text and logo dim, then return. | [ ] | [ ] | [x] | The logo and menu text dimmed when another app took focus on the second monitor at 125%, then brightened when IDEARM regained focus. |
 | T9 | Make the window very wide and about 400 px high, on each monitor. | No second "x" beside close, and no stray line at the right edge. (The bottom panel has its own Close button at its right end; that one is expected.) | [x] | [ ] | [x] | At 1282 × 362 on the primary display and 1283 × 362 on the second at 125%, no duplicate Close or stray right-edge line was visible. |
 | T10 | Make the window narrower than 760 px. Then shrink it to its minimum. | The menus fold into one button (Application Menu) and every command is still there. At the minimum the editor stays visible and the side bar and the panel shrink or leave. | [x] | [ ] | [x] | Application Menu and editor remained visible at approximately 500 × 360 at 100% and on the second display at 125%. |
@@ -196,31 +196,60 @@ differences from VS Code" are intended: judge them, but they are not defects.
 | S3 | Look at `.reference/idearm/idearm-midnight-1280x800.png`. | IDEARM's own blue-black theme with the same layout; there is no VS Code image for it. Approve, or list what looks wrong. | [x] | Midnight shows the same arrangement with its own blue-black palette; labels and prompt were readable. |
 | S4 | Decide on the rounded cards 4 px apart (ADR-021 leaves this to you). | Write "keep" or "flat" in the note. | [x] | keep. The owner chose the rounded cards 4 px apart, as in VS Code. |
 
-## 8. Project setup (P)
+## 8. Project setup (N)
 
 Added 2026-12-03 (ADR-023, parity items P2 and P6). Nobody has done these steps yet. Use folders outside
-the repository, for example under `%TEMP%`.
+the repository, for example under `%TEMP%`. The ids are N1 to N18 so that they are not taken for the
+decisions P1 to P18 of [the parity checklist](parity-checklist.md).
 
 | Id | Do | Must see | OK | Note |
 |---|---|---|---|---|
-| P1 | Press `Ctrl+Shift+N`. Close it. Open it again from File, New Project..., and from the card New project... of the welcome page. | The dialog New Project each time, with Project name, Location, Target, Toolchain and Debugger. Target has two lines: DOS 16-bit (TASM/MASM) and Windows/Linux (NASM). | [ ] | |
-| P2 | In New Project type `first`, choose a Location with Browse..., keep DOS 16-bit and click Create. Then press `Ctrl+F5`. | A folder `first` appears in the location with `idearm.toml`, `.gitignore` and `src/main.asm`, all with lower-case extensions. The project opens with `main.asm` in a tab. The program builds and runs. | [ ] | |
-| P3 | New Project again: choose Windows/Linux (NASM), pick a Target profile, name it `second`, Create, and run it. | The Toolchain list holds only toolchains that the Tool Doctor shows as ready. The project opens with its starter and runs on this computer. | [ ] | |
-| P4 | New Project with the name `my project`, then with the name `first` in the same location. | Each time a message inside the dialog, which stays open; nothing is created. | [ ] | |
-| P5 | Copy two or three of your own `.asm` files to a new folder and note their sizes and dates. Open it with Open Project. | The dialog Set up this folder, not an error. It says your files are not modified. Check boxes for `idearm.toml` and `.gitignore`, both ticked; no starter file is offered. Target, Toolchain and Main file are proposed. | [ ] | |
-| P6 | In that dialog choose the Main file and click Create files. Build. | Only `idearm.toml` and `.gitignore` are new. Your files have the same sizes, dates and places. The project opens and builds. | [ ] | |
-| P7 | Repeat P5 with a fresh copy that already has a `.gitignore`. | No `.gitignore` check box. After Create files your `.gitignore` is unchanged. | [ ] | |
-| P8 | Repeat P5 with a fresh copy; untick `.gitignore`, Create files. | Only `idearm.toml` is new. | [ ] | |
-| P9 | Repeat P5 with a fresh copy; untick `idearm.toml`. Click Create files. | A warning says the folder cannot be built as a project; the fields below are disabled. Only `.gitignore` is new. The folder opens in the Explorer with the line "This folder is not set up to build as a project." | [ ] | |
-| P10 | Open an empty folder with Open Project. | The starter file `src/main.asm` is offered, unticked, and Create files is disabled with a hint until you tick it or untick `idearm.toml`. With it ticked, Create files writes it and opens it. | [ ] | |
-| P11 | Repeat P5 with a fresh copy and click Not now. Open one of the files and press `Ctrl+F5`. Create, rename and delete a file in the Explorer. Then click Set up... in the Explorer. | Nothing is written to the folder. The Explorer shows it with the notice. The file runs as a file on its own, as before. The file operations work. Set up... opens the dialog again. | [ ] | |
-| P12 | With a project open choose Project, Properties.... Close it. Open it from the Explorer's context menu. | The dialog Project Properties with Target profile, CPU, Toolchain, Run environment, Debugger, Main file and Include folders, holding the values of `idearm.toml`. | [ ] | |
-| P13 | In Properties change the CPU and the Main file and add an include folder that exists. Save. | The status bar says the properties were saved. `idearm.toml` holds the new values; if its tab was open without changes, it shows them. The Run toolbar and the status bar follow. Build still works. | [ ] | |
-| P14 | In Properties add an include folder that does not exist, Save. Then type a Main file that does not exist, Save. | Each time a message inside the dialog names what is wrong; the dialog stays open and `idearm.toml` is unchanged. | [ ] | |
-| P15 | Open `idearm.toml` in the editor, break a line (for example delete a closing quote) and save. | A dialog "idearm.toml cannot be read" names the line. Open idearm.toml puts the caret on it. | [ ] | |
-| P16 | Break it again and choose Properties in that dialog. Save. | Properties warns that the file could not be read and shows the last values. After Save the file is valid again and the project builds. Whatever else the broken file held is gone: note if that surprised you. | [ ] | |
-| P17 | Close the app with `idearm.toml` broken, start it and open the project. | The same dialog, with Open idearm.toml only. | [ ] | |
-| P18 | Look at the three dialogs in the three themes and in Spanish, and with the window about 500 px high. | Everything is readable and reachable; no text is cut off or left in the wrong language. | [ ] | |
+| N1 | Press `Ctrl+Shift+N`. Close it. Open it again from File, New Project..., and from the card New project... of the welcome page. | The dialog New Project each time, with Project name, Location, Target, Toolchain and Debugger. Target has two lines: DOS 16-bit (TASM/MASM) and Windows/Linux (NASM). | [ ] | |
+| N2 | In New Project type `first`, choose a Location with Browse..., keep DOS 16-bit and click Create. Then press `Ctrl+F5`. | A folder `first` appears in the location with `idearm.toml`, `.gitignore` and `src/main.asm`, all with lower-case extensions. The project opens with `main.asm` in a tab. The program builds and runs. | [ ] | |
+| N3 | New Project again: choose Windows/Linux (NASM), pick a Target profile, name it `second`, Create, and run it. | The Toolchain list holds only toolchains that the Tool Doctor shows as ready. The project opens with its starter and runs on this computer. | [ ] | |
+| N4 | New Project with the name `my project`, then with the name `first` in the same location. | Each time a message inside the dialog, which stays open; nothing is created. | [ ] | |
+| N5 | Copy two or three of your own `.asm` files to a new folder and note their sizes and dates. Open it with Open Project. | The dialog Set up this folder, not an error. It says your files are not modified. Check boxes for `idearm.toml` and `.gitignore`, both ticked; no starter file is offered. Target, Toolchain and Main file are proposed. | [ ] | |
+| N6 | In that dialog choose the Main file and click Create files. Build. | Only `idearm.toml` and `.gitignore` are new. Your files have the same sizes, dates and places. The project opens and builds. | [ ] | |
+| N7 | Repeat N5 with a fresh copy that already has a `.gitignore`. | No `.gitignore` check box. After Create files your `.gitignore` is unchanged. | [ ] | |
+| N8 | Repeat N5 with a fresh copy; untick `.gitignore`, Create files. | Only `idearm.toml` is new. | [ ] | |
+| N9 | Repeat N5 with a fresh copy; untick `idearm.toml`. Click Create files. | A warning says the folder cannot be built as a project; the fields below are disabled. Only `.gitignore` is new. The folder opens in the Explorer with the line "This folder is not set up to build as a project." | [ ] | |
+| N10 | Open an empty folder with Open Project. | The starter file `src/main.asm` is offered, unticked, and Create files is disabled with a hint until you tick it or untick `idearm.toml`. With it ticked, Create files writes it and opens it. | [ ] | |
+| N11 | Repeat N5 with a fresh copy and click Not now. Open one of the files and press `Ctrl+F5`. Create, rename and delete a file in the Explorer. Then click Set up... in the Explorer. | Nothing is written to the folder. The Explorer shows it with the notice. The file runs as a file on its own, as before. The file operations work. Set up... opens the dialog again. | [ ] | |
+| N12 | With a project open choose Project, Properties.... Close it. Open it from the Explorer's context menu. | The dialog Project Properties with Target profile, CPU, Toolchain, Run environment, Debugger, Main file and Include folders, holding the values of `idearm.toml`. | [ ] | |
+| N13 | In Properties change the CPU and the Main file and add an include folder that exists. Save. | The status bar says the properties were saved. `idearm.toml` holds the new values; if its tab was open without changes, it shows them. The Run toolbar and the status bar follow. Build still works. | [ ] | |
+| N14 | In Properties add an include folder that does not exist, Save. Then type a Main file that does not exist, Save. | Each time a message inside the dialog names what is wrong; the dialog stays open and `idearm.toml` is unchanged. | [ ] | |
+| N15 | Open `idearm.toml` in the editor, break a line (for example delete a closing quote) and save. | A dialog "idearm.toml cannot be read" names the line. Open idearm.toml puts the caret on it. | [ ] | |
+| N16 | Break it again and choose Properties in that dialog. Save. | Properties warns that the file could not be read and shows the last values. After Save the file is valid again and the project builds. Whatever else the broken file held is gone: note if that surprised you. | [ ] | |
+| N17 | Close the app with `idearm.toml` broken, start it and open the project. | The same dialog, with Open idearm.toml only. | [ ] | |
+| N18 | Look at the three dialogs in the three themes and in Spanish, and with the window about 500 px high. | Everything is readable and reachable; no text is cut off or left in the wrong language. | [ ] | |
+
+## 9. Closing, the Explorer and the Tool Doctor (E)
+
+Added 2026-12-03 for what was ported without steps: parity items P4, P3 and P1, and the editor that
+analyzes only Assembly files. Nobody has done these steps yet. Use a copy of **hello** with a second
+source: add `src/util.asm` in E5 if it has none.
+
+| Id | Do | Must see | OK | Note |
+|---|---|---|---|---|
+| E1 | Type a character in a file, do not save, and click the window's Close button. Choose Cancel. | The question "Save your changes before closing IDEARM?" with Cancel, Don't Save and Save All. Cancel keeps the window and the change. | [ ] | |
+| E2 | Press `Alt+F4` and choose Don't Save. Start the app and open the file. | The same question. The app closes and the file on disk does not have the change. | [ ] | |
+| E3 | Change two files, choose File, Exit and then Save All. Start the app and open both. | The same question. The app closes and both files have their changes. | [ ] | |
+| E4 | With nothing unsaved, close with the Close button, with `Alt+F4` and with File, Exit (start the app again each time). | The app closes at once, without a question. | [ ] | |
+| E5 | In the Explorer right click the folder `src`, choose New File..., type `util.ASM` and press `Enter`. Start again, type `a*b` and then the name of a file that exists; press `Esc`. | While typing `util.ASM` a note says it will be saved as `util.asm`; the file is created with that name and opens in a tab. For `a*b` and for the existing name a message appears under the box and `Enter` creates nothing. `Esc` closes the box. | [ ] | |
+| E6 | Right click the project's root, choose New Folder... and type `data`. | The folder appears in the tree and on disk. | [ ] | |
+| E7 | Open `src/util.asm`, set a breakpoint in it with `F9` and leave a change unsaved. Select it in the Explorer, press `F2`, type `helper.asm`, `Enter`. | The tab is now `helper.asm`, still with its unsaved change and its breakpoint, and the Debugger tab lists the breakpoint under the new name. On disk there is `helper.asm` and no `util.asm`. | [ ] | |
+| E8 | Rename `src/main.asm` to `start.asm` with `F2`. Open `idearm.toml`. Press `F7`. Rename it back. | The status bar reads "idearm.toml now refers to ...". `idearm.toml` names `src/start.asm` as the entry, and the Run toolbar's tooltip does too. The build succeeds. | [ ] | |
+| E9 | Select `src/helper.asm`, press `Delete`. Choose Cancel. Press `Delete` again and choose Move to Recycle Bin. Open the Windows Recycle Bin. | A question that names the file and says it can be restored from the Recycle Bin. Cancel changes nothing. After the second answer the file leaves the tree, its tab closes, and the file is in the Recycle Bin, from where it can be restored. | [ ] | |
+| E10 | Delete the folder `data` the same way. | The question says "and its contents". The folder goes to the Recycle Bin. | [ ] | |
+| E11 | Right click a file, choose Copy Path and paste in the terminal. Then Copy Relative Path and paste. | The full path of the file, then its path from the project's root (`src/main.asm`). | [ ] | |
+| E12 | Expand the folders and click Collapse Folders in Explorer in the Explorer's header. | Every folder closes; the root stays. | [ ] | |
+| E13 | In Windows Explorer (or the outside PowerShell) create a file in the project's folder, rename it, then delete it. | The tree shows each change within a couple of seconds, without Refresh Explorer. | [ ] | |
+| E14 | Look at the tree with `idearm.toml`, a `.asm`, a `.inc`, a built `.exe` and a `.gitignore` in it. | `idearm.toml` and the program have icons of their own; sources and includes share one; the rest have the plain file icon. | [ ] | |
+| E15 | Choose Help, Tool Doctor.... | The dialog IDEARM Tool Doctor lists each tool found with Tool, Version, Host Kind, Status and Executable Path. The tools you use read Ready. | [ ] | |
+| E16 | Click Rescan. | "Scanning for tools..." and then "Tool scan completed."; the list is the same. | [ ] | |
+| E17 | Click Add Tools Folder... and choose a folder that holds one of your tools (for example a second copy of TASM). Then choose an empty folder. Close the app, start it and open the Tool Doctor. | A line says how many tools were registered from the folder and which; they are in the list with the new path. The empty folder registers nothing and says so. After the restart the registered tools are still listed. Build **hello** to see that the registered tool works. | [ ] | |
+| E18 | Open the `.gitignore` of a project, and `idearm.toml`. | No squiggle in either and nothing about them in Problems. A `.asm` with `xyz ax` in it still gets its error. | [ ] | |
+| E19 | Narrow the window below 700 px with a project open. | The status bar drops the target and the toolchain and keeps the message and the caret position. | [ ] | |
 
 ## Expected behavior from the implementation
 
@@ -264,7 +293,6 @@ These are listed as not done in [the shortcuts page](../user/workbench-shortcuts
 
 - `F12` and `Shift+F12` (definition and references) do nothing in the editor yet.
 - `Esc` does not leave full screen; use `F11` or `Ctrl+Alt+F11`.
-- `Alt+F4` and the Close button close the window without asking about unsaved files.
 - `Ctrl+N` opens a new untitled file instead of creating one in the Explorer.
 - `Win+Z`, `Win+Left`, `Win+Right`, `Win+Up` and `Win+Down` are Windows' own and were never tried by hand;
   a note about them is welcome, but they are not steps.
