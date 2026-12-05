@@ -117,7 +117,7 @@ IDEARM/
 │   ├── user/                    user-guide.md, troubleshooting.md, workbench-shortcuts.md, images/
 │   ├── product/                 vision.md, roadmap.md
 │   ├── dev/                     architecture.md, build.md, verified-facts.md, branding.md
-│   ├── adr/                     ADR-001 … ADR-017
+│   ├── adr/                     ADR-001 … ADR-028
 │   ├── release-notes/           v1.0.0.md, v2.0.0.md
 │   ├── academic-assistant/, prompts/   Academic Center research and prompts (Spanish on purpose)
 │   └── history/                 archive: old plans, reviews and the former PLAN.md status (see its README)
@@ -145,7 +145,7 @@ IDEARM/
 | Item | Location / version |
 |---|---|
 | JDK / build | Temurin 25.0.3 · Maven 3.9.16 · jpackage 25.0.3 · WiX Toolset **not installed** |
-| Rust (ADR-017 evidence, 2026-11-20) | `stable-x86_64-pc-windows-gnu` 1.100.0 with MSYS2 UCRT64 gcc 16.1; `rustfmt` is not installed (roadmap phase 7) |
+| Rust (ADR-017 evidence, 2026-11-20) | `stable-x86_64-pc-windows-gnu` 1.100.0 with MSYS2 UCRT64 gcc 16.1; `rustfmt` installed on 2026-12-04 |
 | DOSBox-X 2026.08.31 portable (SHA-256 verified) | `%LOCALAPPDATA%\IDEARM\tools\dosbox-x-2026.08.31\bin\x64\Release\dosbox-x.exe` |
 | DOSBox 0.74-3 | `C:\Program Files (x86)\DOSBox-0.74-3\dosbox.exe` |
 | DOSBox Staging 0.82.2 | `C:\Codigo\Asembly\Turtoria\tools\dosbox\dosbox-staging-v0.82.2\dosbox.exe` |
@@ -168,9 +168,27 @@ done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 
 pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
 the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
-failures are fixed. **Next: the owner's second look at the new steps, the example's target profile, P14
-(the differences to confirm) and the rows still marked Unknown**, all of
+failures are fixed; P14 is settled. Phase 7: the Rust workflow and the three bundles are written, and
+`rustfmt` formats the code. **Next: the open hand-check steps, the first run of the Rust workflow on
+GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
+[`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Phase 6 reviewed, phase 7 written, phase 8 prepared — 2026-12-04 (Claude)
+
+- The owner's decisions of the day are in the roadmap's "Open decisions" and in
+  [ADR-028](docs/adr/ADR-028-packages-and-ci-for-3.0.0.md): tags `v2.0.0` and `v2-java-final`, the name
+  IDEARM, only `kernel32`, no `.COM` profile, AppImage and `.deb`, GitHub Actions, Windows Sandbox.
+- P14 is settled: the highlighting grammar lacked 109 instructions and 8 directives of the catalog and has
+  a test against the corpus; the other differences are kept or dropped (user guide, section 10). P16
+  moved to phase 8. The parity rows without proof got a test or a hand-check step (E24, E25, W30).
+- `.github/workflows/rust.yml`: format check, tests and frontend build on Windows and Linux, then the
+  MSI, the AppImage and the `.deb` as artifacts. **It has never run.** The MSI built here is 7.59 MiB.
+- Hand check section 10 (M1 to M14) is the clean-machine check in Windows Sandbox.
+- [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md) lists the steps of phase 8. None is done.
+- `rustfmt` is installed and the code is formatted, in a commit that only formats.
+- Checks: `cargo test --workspace -q` 1275 passed, 0 failed, 19 ignored; `pnpm test` 330 passed;
+  `pnpm build`.
 
 ### After the owner's hand check: fixes, decisions and six more languages — 2026-12-04 (Claude)
 
@@ -192,19 +210,6 @@ failures are fixed. **Next: the owner's second look at the new steps, the exampl
 - Hand check added: T14, N33, W27 to W29, C22, D21, D22. Still open from before: W24 (maximized) and D18.
 - Checks: `cargo test --workspace -q` 1272 passed, 0 failed, 19 ignored; `pnpm test` 325 passed;
   `pnpm build`.
-
-### Roadmap phase 6, group 9: the rest of P13 — 2026-12-04 (Claude)
-
-- Open Recent: an All, Projects, Files filter and an X per row (`remove_recent_item`).
-- Project, Build adds the linter's warnings for every source after its own problems, unless it was
-  stopped. Problems and the editor leave out the ones about open documents, which are checked live.
-- A change on disk under the open project drops its symbol index, so the next editor query reads the
-  sources again. The minimap's debug marks are dropped.
-- Hand check: W25, W26 and C21. Seen with `pnpm dev`: the filter and removing an entry.
-- Checks: `cargo test --workspace -q` 1265 passed, 0 failed, 19 ignored; `pnpm test` 319 passed;
-  `pnpm build`.
-- Of the checklist's decision list, P1 to P13, P15, P17 and P18 are built or decided. Open: P14 (the
-  differences to confirm, with its guide note and grammar test) and P16 (the scripts, in phase 8).
 
 ## 8. Verified facts
 

@@ -9,6 +9,19 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 6, group 9: the rest of P13 — 2026-12-04 (Claude)
+
+- Open Recent: an All, Projects, Files filter and an X per row (`remove_recent_item`).
+- Project, Build adds the linter's warnings for every source after its own problems, unless it was
+  stopped. Problems and the editor leave out the ones about open documents, which are checked live.
+- A change on disk under the open project drops its symbol index, so the next editor query reads the
+  sources again. The minimap's debug marks are dropped.
+- Hand check: W25, W26 and C21. Seen with `pnpm dev`: the filter and removing an entry.
+- Checks: `cargo test --workspace -q` 1265 passed, 0 failed, 19 ignored; `pnpm test` 319 passed;
+  `pnpm build`.
+- Of the checklist's decision list, P1 to P13, P15, P17 and P18 are built or decided. Open: P14 (the
+  differences to confirm, with its guide note and grammar test) and P16 (the scripts, in phase 8).
+
 ### Roadmap phase 6, group 8: P9, the debugger's views — 2026-12-04 (Claude)
 
 - Registers: a binary column for the 16-bit ones, hex and decimal for the wide ones, a tooltip per flag.

@@ -372,7 +372,7 @@ Known limits and the command line:
   `.idearm/` is hidden (hand check E23) and the user guide already told the GDB limit.
 - **P16.** `scripts/idearm.ps1` and `scripts/idearm.sh` start the Java jar. Recommended: point them at the
   Rust CLI in phase 8, when Rust becomes the product. **Moved to phase 8** on 2026-12-04; it is a step of
-  `docs/dev/release-3.0.0.md`.
+  [`release-3.0.0.md`](release-3.0.0.md).
 - **P17.** The user guide says `build` is "release by default"; both products default to `debug`.
   Recommended: fix the guide. Fixed on 2026-12-04.
 - **P18.** The build timeout stays an environment variable, as in Java. Recommended: keep. Decided by the

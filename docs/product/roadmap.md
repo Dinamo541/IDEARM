@@ -281,13 +281,19 @@ Done when the owner approves the checklist.
     7.37 MiB. It was not installed. On 2026-12-04 the targets became `msi`, `appimage` and `deb` (ADR-028); the MSI
     built here is 7.59 MiB (7,954,432 bytes), and the Linux bundles are built by CI only. The user guide
     tells how to install and remove each. `THIRD-PARTY-NOTICES.txt` is still to do.
-- [ ] `rustfmt` is installed, with the owner's yes, and the code is formatted. The owner said yes on
+- [x] `rustfmt` is installed, with the owner's yes, and the code is formatted. The owner said yes on
       2026-12-04, with two conditions: only after phase 6 closes, and in a commit that only formats.
+      Done on 2026-12-04: `rustup component add rustfmt`, then `cargo fmt --all` as a commit of its own;
+      the Rust workflow runs `cargo fmt --all --check`.
 - [ ] The installed app passes the owner's check of phase 5 again on a clean Windows machine, and the
       terminal, build and run checks on Linux. The Windows part is the hand check's section 10, M1 to
       M14, done by the owner in Windows Sandbox.
 
 ## Phase 8: Rust becomes the product (3.0.0)
+
+The ordered steps, with their commands, checks and undo, are in
+[`docs/dev/release-3.0.0.md`](../dev/release-3.0.0.md), written on 2026-12-04. None is done: tags,
+deletions, the move, pushes and the release each need the owner's yes.
 
 - [ ] Tag the last Java commit, with the name from open decision 4. Then remove the Maven modules, `pom.xml`
       and `spikes/` from `main`. The tag keeps them.
