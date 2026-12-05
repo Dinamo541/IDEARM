@@ -42,7 +42,7 @@ impl Mirror {
     fn path(&self, path: &str) -> String {
         match self.inside(path) {
             Some(shown) => shown,
-            None if Path::new(path).is_absolute() => path.to_string(),
+            None if absolute(path) => path.to_string(),
             None => wire::path(&Path::new(&self.folder).join(path)),
         }
     }
@@ -69,6 +69,13 @@ impl Mirror {
             location.path = self.path(&location.path);
         }
     }
+}
+
+/// Whether a path a tool reported is absolute. The DOS and Windows tools name `C:\...` or `C:/...` under
+/// every host, where the host's own rule would take such a path for a relative one.
+fn absolute(path: &str) -> bool {
+    let drive = matches!(path.as_bytes(), [letter, b':', b'\\' | b'/', ..] if letter.is_ascii_alphabetic());
+    drive || Path::new(path).is_absolute()
 }
 
 /// An event whose paths can be told from the folder instead of the mirror.
@@ -424,6 +431,12 @@ mod tests {
                 line: Some(3),
                 column: None,
                 length: None,
+        for stays in [
+            "c:/users/ana/appdata/idearm/implicit/tareas-1fx/io.inc",
+            r"C:\HELLO.ASM",
+        ] {
+            assert_eq!(mirror.path(stays), stays);
+        }
             }),
             tool: "masm".into(),
             raw_line: String::new(),
