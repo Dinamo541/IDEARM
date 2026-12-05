@@ -79,7 +79,10 @@ mod tests {
         assert_eq!(diagnostic.code, "L2029");
         assert_eq!(diagnostic.message, "'printNumber' : unresolved external");
         assert_eq!(diagnostic.tool, "link");
-        assert_eq!(diagnostic.location.as_ref().unwrap().path, "C:\\IDEARM-FIXTURE\\S\\EXTERN.ASM");
+        assert_eq!(
+            diagnostic.location.as_ref().unwrap().path,
+            "C:\\IDEARM-FIXTURE\\S\\EXTERN.ASM"
+        );
     }
 
     #[test]
@@ -88,10 +91,16 @@ mod tests {
         assert_eq!(diagnostics.len(), 2);
         assert_eq!(diagnostics[0].code, "L2025");
         assert_eq!(diagnostics[0].message, "helper : symbol defined more than once");
-        assert_eq!(diagnostics[0].location.as_ref().unwrap().path, "C:\\IDEARM-FIXTURE\\S\\DUPB.ASM");
+        assert_eq!(
+            diagnostics[0].location.as_ref().unwrap().path,
+            "C:\\IDEARM-FIXTURE\\S\\DUPB.ASM"
+        );
         assert_eq!(diagnostics[1].code, "L2025");
         assert_eq!(diagnostics[1].message, "main : symbol defined more than once");
-        assert_eq!(diagnostics[1].location.as_ref().unwrap().path, "C:\\IDEARM-FIXTURE\\S\\DUPB.ASM");
+        assert_eq!(
+            diagnostics[1].location.as_ref().unwrap().path,
+            "C:\\IDEARM-FIXTURE\\S\\DUPB.ASM"
+        );
     }
 
     #[test]

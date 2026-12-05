@@ -97,9 +97,15 @@ enum Goal {
     /// One instruction.
     Step,
     /// The instruction after a call, back in the frame that made it.
-    ReturnTo { cs: u16, ip: u16, depth: i32 },
+    ReturnTo {
+        cs: u16,
+        ip: u16,
+        depth: i32,
+    },
     /// A return out of the frame at `depth`.
-    LeaveFrame { depth: i32 },
+    LeaveFrame {
+        depth: i32,
+    },
     Continue,
 }
 
@@ -132,7 +138,14 @@ impl Emu8086Debugger {
         let mut memory = RealModeMemory::new();
         let program = loader::load_program(image, &mut memory, &mut registers, args);
         let cpu = Cpu8086::new(registers, memory);
-        Self::new(cpu, DosInterruptHandler::new(), program, source_map, breakpoints, events)
+        Self::new(
+            cpu,
+            DosInterruptHandler::new(),
+            program,
+            source_map,
+            breakpoints,
+            events,
+        )
     }
 
     /// [`Self::launch`] for an executable on disk.
@@ -236,7 +249,9 @@ impl Emu8086Debugger {
 
     /// Runs until the current procedure returns to its caller.
     pub fn step_out(&mut self) -> StopReason {
-        self.run(Goal::LeaveFrame { depth: self.cpu.call_depth() })
+        self.run(Goal::LeaveFrame {
+            depth: self.cpu.call_depth(),
+        })
     }
 
     /// Runs until a breakpoint, a pause, a keyboard read or the end of the program. The
@@ -426,7 +441,10 @@ impl Emu8086Debugger {
             // The fault was reported when it happened; the program cannot go past it.
             State::Faulted => {
                 let message = self.cpu.fault().map(|fault| fault.message.clone()).unwrap_or_default();
-                return self.finish(StopReason::Exited { exit_code: FAULT_EXIT_CODE, message });
+                return self.finish(StopReason::Exited {
+                    exit_code: FAULT_EXIT_CODE,
+                    message,
+                });
             }
             State::WaitingForInput => {
                 if self.dos.keyboard().is_empty() && !self.control.flags.stop.load(Ordering::Relaxed) {
@@ -444,9 +462,7 @@ impl Emu8086Debugger {
             if self.control.flags.stop.load(Ordering::Relaxed) {
                 return self.stop();
             }
-            if !first_instruction
-                && (self.control.flags.pause.swap(false, Ordering::Relaxed) || self.at_breakpoint())
-            {
+            if !first_instruction && (self.control.flags.pause.swap(false, Ordering::Relaxed) || self.at_breakpoint()) {
                 return self.pause();
             }
             first_instruction = false;
@@ -531,9 +547,15 @@ impl Emu8086Debugger {
             // The INT that asked for the service is the instruction that just ran.
             let location = self.diagnostic_location(self.cpu.registers.cs, self.cpu.instruction_ip());
             for problem in self.dos.take_problems() {
-                let diagnostic =
-                    Diagnostic::new(Severity::Warning, problem.code, problem.message, location.clone(), TOOL, "")
-                        .with_arguments(problem.arguments);
+                let diagnostic = Diagnostic::new(
+                    Severity::Warning,
+                    problem.code,
+                    problem.message,
+                    location.clone(),
+                    TOOL,
+                    "",
+                )
+                .with_arguments(problem.arguments);
                 (self.events)(EngineEvent::Problem(diagnostic));
             }
         }
@@ -552,11 +574,16 @@ impl Emu8086Debugger {
     fn location_of(&self, cs: u16, ip: u16) -> Option<&SourceLocation> {
         // The listing gives offsets in the program's code segment; the same offset elsewhere is
         // other code.
-        if cs == self.program.initial_cs { self.source_map.find_location(ip) } else { None }
+        if cs == self.program.initial_cs {
+            self.source_map.find_location(ip)
+        } else {
+            None
+        }
     }
 
     fn diagnostic_location(&self, cs: u16, ip: u16) -> Option<Location> {
-        self.location_of(cs, ip).map(|location| Location::new(location.file.clone(), Some(location.line), None))
+        self.location_of(cs, ip)
+            .map(|location| Location::new(location.file.clone(), Some(location.line), None))
     }
 
     fn call_frame(&self, level: u32, ip: u16) -> CallFrame {
@@ -579,10 +606,10 @@ fn call_length(memory: &RealModeMemory, segment: u16, offset: u16) -> Option<u16
         prefixes += 1;
     }
     let length = match byte(prefixes) {
-        0xE8 => 3,         // CALL near
-        0x9A => 5,         // CALL far
-        0xCD => 2,         // INT n
-        0xCC | 0xCE => 1,  // INT 3, INTO
+        0xE8 => 3,        // CALL near
+        0x9A => 5,        // CALL far
+        0xCD => 2,        // INT n
+        0xCC | 0xCE => 1, // INT 3, INTO
         0xFF => {
             // CALL near or far through a register or memory operand.
             let modrm = byte(prefixes + 1);

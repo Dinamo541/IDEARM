@@ -20,7 +20,9 @@ use crate::program_start::ProgramStart;
 
 /// The directives that follow the name they define in every x86 assembler, so the word before them is
 /// a symbol and never a directive: `bits DB 8` defines a byte called `bits`.
-const DEFINITIONS: &[&str] = &["DB", "DW", "DD", "DQ", "DT", "DF", "DP", "EQU", "LABEL", "MACRO", "STRUC", "STRUCT"];
+const DEFINITIONS: &[&str] = &[
+    "DB", "DW", "DD", "DQ", "DT", "DF", "DP", "EQU", "LABEL", "MACRO", "STRUC", "STRUCT",
+];
 
 /// Words only 64-bit code has. The 32-bit registers say nothing: 64-bit code uses them all the time.
 const ONLY_64_BITS: &[&str] = &[
@@ -35,7 +37,13 @@ const REGISTERS_32: &[&str] = &["EAX", "EBX", "ECX", "EDX", "ESI", "EDI", "ESP",
 
 /// Functions of the Windows API a first program calls.
 const WINDOWS_API: &[&str] = &[
-    "EXITPROCESS", "GETSTDHANDLE", "WRITEFILE", "READFILE", "WRITECONSOLEA", "READCONSOLEA", "MESSAGEBOXA",
+    "EXITPROCESS",
+    "GETSTDHANDLE",
+    "WRITEFILE",
+    "READFILE",
+    "WRITECONSOLEA",
+    "READCONSOLEA",
+    "MESSAGEBOXA",
 ];
 
 /// The words that follow a name in `EXTRN name:type`.
@@ -79,7 +87,10 @@ pub struct Reason {
 }
 
 fn reason(code: &'static str, arguments: &[&str]) -> Reason {
-    Reason { code, arguments: arguments.iter().map(|argument| argument.to_string()).collect() }
+    Reason {
+        code,
+        arguments: arguments.iter().map(|argument| argument.to_string()).collect(),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,13 +143,20 @@ impl Statement {
         }
         let assigns = tokens.get(1).is_some_and(|second| second == "=");
         let typed = tokens.iter().skip(1).any(|token| token == ":");
-        let words: Vec<String> = tokens.into_iter().filter(|token| token != ":" && token != "=").collect();
+        let words: Vec<String> = tokens
+            .into_iter()
+            .filter(|token| token != ":" && token != "=")
+            .collect();
         (!words.is_empty()).then_some(Self { words, assigns, typed })
     }
 
     /// Whether the statement defines a name, and its words from the directive on.
     fn parts(&self, definitions: &HashSet<&str>) -> (bool, &[String]) {
-        let named = self.assigns || self.words.get(1).is_some_and(|second| definitions.contains(second.as_str()));
+        let named = self.assigns
+            || self
+                .words
+                .get(1)
+                .is_some_and(|second| definitions.contains(second.as_str()));
         (named, if named { &self.words[1..] } else { &self.words })
     }
 
@@ -192,8 +210,14 @@ impl Evidence {
                 evidence.includes.push(included);
             }
             let Some(statement) = Statement::of(code) else { continue };
-            let names =
-                || statement.words.iter().skip(1).filter(|word| !EXTERNAL_TYPES.contains(&word.as_str())).cloned();
+            let names = || {
+                statement
+                    .words
+                    .iter()
+                    .skip(1)
+                    .filter(|word| !EXTERNAL_TYPES.contains(&word.as_str()))
+                    .cloned()
+            };
             match statement.words[0].as_str() {
                 "EXTRN" | "EXTERN" | "EXTERNDEF" => evidence.externals.extend(names()),
                 "PUBLIC" | "GLOBAL" => evidence.publics.extend(names()),
@@ -223,12 +247,17 @@ impl Evidence {
     }
 
     fn uses(&self, word: &str) -> bool {
-        self.statements.iter().any(|statement| statement.words.iter().any(|used| used == word))
+        self.statements
+            .iter()
+            .any(|statement| statement.words.iter().any(|used| used == word))
     }
 
     fn pair(&self, first: &str, second: &[&str]) -> Option<String> {
         self.statements.iter().find_map(|statement| {
-            let pair = statement.words.windows(2).find(|pair| pair[0] == first && second.contains(&pair[1].as_str()))?;
+            let pair = statement
+                .words
+                .windows(2)
+                .find(|pair| pair[0] == first && second.contains(&pair[1].as_str()))?;
             Some(format!("{} {}", pair[0], pair[1]))
         })
     }
@@ -241,13 +270,26 @@ impl Evidence {
             let bits = statement.words.get(1).filter(|_| declares)?.parse::<u32>().ok()?;
             Some((bits, format!("BITS {bits}")))
         });
-        let word = |words: &[&str], bits| words.iter().find(|word| self.uses(word)).map(|word| (bits, word.to_string()));
+        let word = |words: &[&str], bits| {
+            words
+                .iter()
+                .find(|word| self.uses(word))
+                .map(|word| (bits, word.to_string()))
+        };
         // `_ExitProcess@4` is how only a 32-bit Windows program names a function it imports.
         let decorated = || {
-            let name = self.externals.iter().find(|name| name.starts_with('_') && name.contains('@'))?;
+            let name = self
+                .externals
+                .iter()
+                .find(|name| name.starts_with('_') && name.contains('@'))?;
             Some((32, name.clone()))
         };
-        let pushed = || ["PUSH", "POP"].iter().find_map(|stack| self.pair(stack, REGISTERS_32)).map(|pair| (32, pair));
+        let pushed = || {
+            ["PUSH", "POP"]
+                .iter()
+                .find_map(|stack| self.pair(stack, REGISTERS_32))
+                .map(|pair| (32, pair))
+        };
         declared
             .or_else(|| word(ONLY_64_BITS, 64))
             .or_else(|| word(ONLY_32_BITS, 32))
@@ -263,8 +305,17 @@ impl Evidence {
         if let Some(interrupt) = self.pair("INT", &["0X80", "80H"]) {
             return Some(("Linux", interrupt));
         }
-        let plain = |name: &str| name.trim_start_matches('_').split('@').next().unwrap_or_default().to_string();
-        let called = self.externals.iter().find(|name| WINDOWS_API.contains(&plain(name).as_str()))?;
+        let plain = |name: &str| {
+            name.trim_start_matches('_')
+                .split('@')
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        };
+        let called = self
+            .externals
+            .iter()
+            .find(|name| WINDOWS_API.contains(&plain(name).as_str()))?;
         Some(("Windows", called.clone()))
     }
 
@@ -351,12 +402,13 @@ fn included_file(code: &str) -> Option<String> {
 
 /// The words that follow a name: the definitions every assembler has, and what the providers declare.
 fn definitions(dialects: &[SourceDialect]) -> HashSet<&'static str> {
-    let named = dialects.iter().flat_map(|dialect| dialect.own.iter().chain(dialect.shared)).filter_map(|mark| {
-        match *mark {
+    let named = dialects
+        .iter()
+        .flat_map(|dialect| dialect.own.iter().chain(dialect.shared))
+        .filter_map(|mark| match *mark {
             SourceMark::Named(word) => Some(word),
             _ => None,
-        }
-    });
+        });
     DEFINITIONS.iter().copied().chain(named).collect()
 }
 
@@ -367,14 +419,26 @@ pub(crate) fn toolchain_of<'a>(
 ) -> Option<&'a dyn ToolchainProvider> {
     let dialects: Vec<SourceDialect> = toolchains.iter().map(|provider| provider.dialect()).collect();
     let definitions = definitions(&dialects);
-    let evidence: Vec<Evidence> =
-        sources.iter().filter_map(|file| paths::read_source(file).ok()).map(|source| Evidence::of(&source)).collect();
+    let evidence: Vec<Evidence> = sources
+        .iter()
+        .filter_map(|file| paths::read_source(file).ok())
+        .map(|source| Evidence::of(&source))
+        .collect();
     let votes: Vec<usize> = dialects
         .iter()
-        .map(|dialect| evidence.iter().filter(|file| !file.marks(dialect.own, &definitions).is_empty()).count())
+        .map(|dialect| {
+            evidence
+                .iter()
+                .filter(|file| !file.marks(dialect.own, &definitions).is_empty())
+                .count()
+        })
         .collect();
     let most = votes.iter().copied().max()?;
-    toolchains.iter().zip(votes).find(|(_, votes)| *votes == most).map(|(provider, _)| *provider)
+    toolchains
+        .iter()
+        .zip(votes)
+        .find(|(_, votes)| *votes == most)
+        .map(|(provider, _)| *provider)
 }
 
 /// Recognizes loose sources with the toolchains and the tools of this machine.
@@ -454,10 +518,20 @@ impl<'a> SourceClassifier<'a> {
 
     /// The toolchains the source may be written for, and whether that part of the answer is settled.
     fn dialects(&self, evidence: &Evidence, reasons: &mut Vec<Reason>) -> (Vec<Offer<'a>>, bool) {
-        let offers: Vec<Offer<'a>> = self.toolchains.iter().map(|provider| (*provider, provider.dialect())).collect();
+        let offers: Vec<Offer<'a>> = self
+            .toolchains
+            .iter()
+            .map(|provider| (*provider, provider.dialect()))
+            .collect();
         let all: Vec<SourceDialect> = offers.iter().map(|(_, dialect)| *dialect).collect();
         let definitions = definitions(&all);
-        let ids = |offers: &[Offer]| offers.iter().map(|(provider, _)| provider.id()).collect::<Vec<_>>().join(", ");
+        let ids = |offers: &[Offer]| {
+            offers
+                .iter()
+                .map(|(provider, _)| provider.id())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
 
         let own = |offer: &Offer| evidence.marks(offer.1.own, &definitions);
         let written_for: Vec<Offer<'a>> = offers.iter().filter(|offer| !own(offer).is_empty()).copied().collect();
@@ -474,7 +548,10 @@ impl<'a> SourceClassifier<'a> {
         let most_shared = offers.iter().map(shared).max().unwrap_or(0);
         if most_shared > 0 {
             // Every dialect of the family assembles such a source, so which one does it is not a question.
-            let family: Vec<Offer<'a>> = offers.into_iter().filter(|offer| shared(offer) == most_shared).collect();
+            let family: Vec<Offer<'a>> = offers
+                .into_iter()
+                .filter(|offer| shared(offer) == most_shared)
+                .collect();
             reasons.push(reason("common-syntax", &[&ids(&family)]));
             return (family, true);
         }
@@ -489,13 +566,23 @@ impl<'a> SourceClassifier<'a> {
         for offer in offers {
             let (provider, dialect) = offer;
             let supported = provider.supports();
-            for profile in target_profiles::all().into_iter().filter(|profile| supported.contains(&profile.support())) {
-                let installed = provider.resolve(&draft(provider.id(), dialect, &profile), self.tools).is_ok();
+            for profile in target_profiles::all()
+                .into_iter()
+                .filter(|profile| supported.contains(&profile.support()))
+            {
+                let installed = provider
+                    .resolve(&draft(provider.id(), dialect, &profile), self.tools)
+                    .is_ok();
                 offered.push((offer, profile, installed));
             }
         }
         let several_targets = |offered: &[(&Offer, TargetProfile, bool)]| {
-            offered.iter().map(|(_, profile, _)| &profile.id).collect::<HashSet<_>>().len() > 1
+            offered
+                .iter()
+                .map(|(_, profile, _)| &profile.id)
+                .collect::<HashSet<_>>()
+                .len()
+                > 1
         };
         let mut target_known = !several_targets(&offered);
         // Only a toolchain with several targets leaves the choice to the source.
@@ -549,7 +636,10 @@ fn modules_of(folder: &Path, entry: &Path, evidence: &Evidence, entry_starts: bo
         .unwrap_or_default()
         .into_iter()
         .filter(|file| fold(&file.to_string_lossy()) != fold(&entry.to_string_lossy()))
-        .filter(|file| file.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("asm")))
+        .filter(|file| {
+            file.extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("asm"))
+        })
         .filter_map(|file| {
             let text = paths::read_source(&file).ok()?;
             let evidence = Evidence::of(&text);
@@ -603,7 +693,9 @@ fn includes_of(folder: &Path, sources: &[String]) -> (Vec<String>, Vec<String>) 
         && let Some(current) = queue.pop_front()
     {
         seen += 1;
-        let Ok(text) = paths::read_source(&paths::resolve(folder, &current)) else { continue };
+        let Ok(text) = paths::read_source(&paths::resolve(folder, &current)) else {
+            continue;
+        };
         let beside = current.rfind('/').map_or("", |slash| &current[..slash]);
         for included in Evidence::of(&text).includes {
             let name = included.replace('\\', "/");
@@ -615,9 +707,10 @@ fn includes_of(folder: &Path, sources: &[String]) -> (Vec<String>, Vec<String>) 
                 continue;
             }
             let places = [format!("{beside}/{name}"), name.clone()];
-            let place = places.iter().map(|place| place.trim_start_matches('/').to_string()).find(|place| {
-                paths::is_regular_file(&paths::resolve(folder, place))
-            });
+            let place = places
+                .iter()
+                .map(|place| place.trim_start_matches('/').to_string())
+                .find(|place| paths::is_regular_file(&paths::resolve(folder, place)));
             if let Some(place) = place
                 && visited.insert(fold(&place))
             {
@@ -640,11 +733,22 @@ pub(crate) mod tests {
     use idearm_domain::port::{AssemblerAdapter, LinkerAdapter};
 
     // What the real providers declare, cut down to what these tests use.
-    const FAMILY: &[SourceMark] =
-        &[Leading(".MODEL"), Leading(".STACK"), Leading(".DATA"), Leading(".CODE"), Named("SEGMENT"), Named("PROC")];
+    const FAMILY: &[SourceMark] = &[
+        Leading(".MODEL"),
+        Leading(".STACK"),
+        Leading(".DATA"),
+        Leading(".CODE"),
+        Named("SEGMENT"),
+        Named("PROC"),
+    ];
     const TASM: SourceDialect = SourceDialect {
         default_version: ">=3.2",
-        own: &[Leading("IDEAL"), Leading("LOCALS"), Leading("DATASEG"), Leading("CODESEG")],
+        own: &[
+            Leading("IDEAL"),
+            Leading("LOCALS"),
+            Leading("DATASEG"),
+            Leading("CODESEG"),
+        ],
         shared: FAMILY,
     };
     const MASM: SourceDialect = SourceDialect {
@@ -695,8 +799,19 @@ pub(crate) mod tests {
             Self::new("nasm", targets, NASM, installed)
         }
 
-        pub(crate) fn new(id: &'static str, targets: Vec<TargetProfile>, dialect: SourceDialect, installed: bool) -> Self {
-            Self { id, targets, dialect, installed, tools: FakeToolchain::borland() }
+        pub(crate) fn new(
+            id: &'static str,
+            targets: Vec<TargetProfile>,
+            dialect: SourceDialect,
+            installed: bool,
+        ) -> Self {
+            Self {
+                id,
+                targets,
+                dialect,
+                installed,
+                tools: FakeToolchain::borland(),
+            }
         }
     }
 
@@ -719,8 +834,12 @@ pub(crate) mod tests {
 
         fn resolve(&self, project: &Project, _registry: &dyn ToolRegistry) -> Result<ResolvedToolchain, CodedError> {
             let here = self.installed && project.target.profile != "linux-elf64";
-            here.then(|| ResolvedToolchain { provider_id: self.id.into(), tools: Default::default(), environment: None })
-                .ok_or_else(|| CodedError::new("toolchain.not-found", "Not installed."))
+            here.then(|| ResolvedToolchain {
+                provider_id: self.id.into(),
+                tools: Default::default(),
+                environment: None,
+            })
+            .ok_or_else(|| CodedError::new("toolchain.not-found", "Not installed."))
         }
 
         fn external_debugger(&self) -> Option<ExternalDebugger> {
@@ -811,13 +930,21 @@ _start:
     fn classify_with(folder: &TempDir, name: &str, text: &str, toolchains: &[&Offered]) -> Classification {
         folder.write(name, text);
         let tools = FakeRegistry::empty();
-        let toolchains = toolchains.iter().map(|provider| *provider as &dyn ToolchainProvider).collect();
+        let toolchains = toolchains
+            .iter()
+            .map(|provider| *provider as &dyn ToolchainProvider)
+            .collect();
         SourceClassifier::new(&tools, toolchains).classify(&folder.file(name))
     }
 
     /// With TASM, MASM and NASM all installed, as on the development machine.
     fn classify(folder: &TempDir, name: &str, text: &str) -> Classification {
-        classify_with(folder, name, text, &[&Offered::tasm(true), &Offered::masm(true), &Offered::nasm(true)])
+        classify_with(
+            folder,
+            name,
+            text,
+            &[&Offered::tasm(true), &Offered::masm(true), &Offered::nasm(true)],
+        )
     }
 
     fn chosen(classification: &Classification) -> (&str, &str, u32) {
@@ -836,7 +963,10 @@ _start:
 
         assert_eq!(chosen(&found), ("borland-tasm", "dos-exe-16", 16));
         assert!(found.confident() && found.starts);
-        assert_eq!(found.reasons[0], reason("directives", &["borland-tasm", "IDEAL, DATASEG, CODESEG"]));
+        assert_eq!(
+            found.reasons[0],
+            reason("directives", &["borland-tasm", "IDEAL, DATASEG, CODESEG"])
+        );
         assert_eq!(found.candidates.len(), 1, "{:?}", found.candidates);
     }
 
@@ -848,7 +978,10 @@ _start:
         assert_eq!(chosen(&found), ("microsoft-masm", "dos-exe-16", 16));
         assert_eq!(found.best().unwrap().toolchain_version, ">=6.11");
         assert!(found.confident());
-        assert_eq!(found.reasons[0], reason("directives", &["microsoft-masm", "INVOKE, PROTO, OPTION CASEMAP"]));
+        assert_eq!(
+            found.reasons[0],
+            reason("directives", &["microsoft-masm", "INVOKE, PROTO, OPTION CASEMAP"])
+        );
     }
 
     #[test]
@@ -860,7 +993,10 @@ _start:
         assert_eq!(found.best().unwrap().cpu, "x86-64");
         assert!(found.confident());
         assert_eq!(codes(&found), ["directives", "bits", "platform"]);
-        assert_eq!(found.reasons[0], reason("directives", &["nasm", "SECTION, DEFAULT REL, GLOBAL, EXTERN"]));
+        assert_eq!(
+            found.reasons[0],
+            reason("directives", &["nasm", "SECTION, DEFAULT REL, GLOBAL, EXTERN"])
+        );
         assert_eq!(found.reasons[1], reason("bits", &["64", "RSP"]));
         assert_eq!(found.reasons[2], reason("platform", &["Windows", "EXITPROCESS"]));
     }
@@ -884,18 +1020,34 @@ _start:
         let folder = TempDir::new("classify-bits");
 
         // A program that starts in 16-bit code and switches: what follows the last BITS is what it is.
-        let switched = classify(&folder, "switch.asm", "bits 16\nsection .text\n    cli\nbits 32\n    hlt\n");
+        let switched = classify(
+            &folder,
+            "switch.asm",
+            "bits 16\nsection .text\n    cli\nbits 32\n    hlt\n",
+        );
         assert_eq!(switched.reasons[1], reason("bits", &["32", "BITS 32"]));
         let back = classify(&folder, "back.asm", "bits 32\nsection .text\nbits 16\n    hlt\n");
         assert_eq!(codes(&back), ["directives", "bits", "unsupported-target", "no-start"]);
 
-        let frame = classify(&folder, "frame.asm", "global main\nsection .text\nmain:\n    push ebp\n    pop ebp\n    ret\n");
+        let frame = classify(
+            &folder,
+            "frame.asm",
+            "global main\nsection .text\nmain:\n    push ebp\n    pop ebp\n    ret\n",
+        );
         assert_eq!(chosen(&frame), ("nasm", "win-pe32-console", 32));
         assert_eq!(frame.reasons[1], reason("bits", &["32", "PUSH EBP"]));
-        let all = classify(&folder, "all.asm", "global main\nsection .text\nmain:\n    pushad\n    popad\n    ret\n");
+        let all = classify(
+            &folder,
+            "all.asm",
+            "global main\nsection .text\nmain:\n    pushad\n    popad\n    ret\n",
+        );
         assert_eq!(all.reasons[1], reason("bits", &["32", "PUSHAD"]));
         // In 64-bit code EBP is an ordinary register.
-        let wide = classify(&folder, "wide.asm", "global main\nsection .text\nmain:\n    mov ebp, 1\n    push rbp\n    ret\n");
+        let wide = classify(
+            &folder,
+            "wide.asm",
+            "global main\nsection .text\nmain:\n    mov ebp, 1\n    push rbp\n    ret\n",
+        );
         assert_eq!(wide.reasons[1], reason("bits", &["64", "RBP"]));
     }
 
@@ -910,8 +1062,17 @@ _start:
 
         // The old 32-bit Linux call is recognized, in either spelling, and nothing here builds it.
         for call in ["int 0x80", "int 80h"] {
-            let old = classify(&folder, "old.asm", &format!("global _start\nsection .text\n_start:\n    {call}\n"));
-            assert!(old.reasons.contains(&reason("platform", &["Linux", &call.to_uppercase()])), "{:?}", old.reasons);
+            let old = classify(
+                &folder,
+                "old.asm",
+                &format!("global _start\nsection .text\n_start:\n    {call}\n"),
+            );
+            assert!(
+                old.reasons
+                    .contains(&reason("platform", &["Linux", &call.to_uppercase()])),
+                "{:?}",
+                old.reasons
+            );
         }
     }
 
@@ -921,8 +1082,14 @@ _start:
 
         let both = classify(&folder, "HELLO.ASM", PLAIN_DOS_HELLO);
         assert_eq!(chosen(&both), ("borland-tasm", "dos-exe-16", 16));
-        assert!(both.confident(), "either assembler builds it, so there is nothing to ask");
-        assert_eq!(both.reasons[0], reason("common-syntax", &["borland-tasm, microsoft-masm"]));
+        assert!(
+            both.confident(),
+            "either assembler builds it, so there is nothing to ask"
+        );
+        assert_eq!(
+            both.reasons[0],
+            reason("common-syntax", &["borland-tasm, microsoft-masm"])
+        );
 
         let only_masm = classify_with(
             &folder,
@@ -961,8 +1128,15 @@ END main
 
         assert_eq!(chosen(&found), ("borland-tasm", "dos-exe-16", 16));
         assert!(found.confident());
-        assert_eq!(found.reasons[0], reason("common-syntax", &["borland-tasm, microsoft-masm"]));
-        let offered: Vec<&str> = found.candidates.iter().map(|candidate| candidate.toolchain.as_str()).collect();
+        assert_eq!(
+            found.reasons[0],
+            reason("common-syntax", &["borland-tasm, microsoft-masm"])
+        );
+        let offered: Vec<&str> = found
+            .candidates
+            .iter()
+            .map(|candidate| candidate.toolchain.as_str())
+            .collect();
         assert_eq!(offered, ["borland-tasm", "microsoft-masm"], "NASM is not even offered");
     }
 
@@ -1002,14 +1176,27 @@ END main
         let source = "segment .data\nmessage db 'hi', 0\nsegment .text\nglobal main\nextern printf\nmain:\n    ret\n";
         let found = classify(&folder, "hello.asm", source);
 
-        assert_eq!(found.reasons[0], reason("directives", &["nasm", "SEGMENT, GLOBAL, EXTERN"]));
-        assert!(found.candidates.iter().all(|candidate| candidate.toolchain == "nasm"), "{:?}", found.candidates);
-        assert!(!found.confident(), "nothing says for which processor it is, so the user is asked");
+        assert_eq!(
+            found.reasons[0],
+            reason("directives", &["nasm", "SEGMENT, GLOBAL, EXTERN"])
+        );
+        assert!(
+            found.candidates.iter().all(|candidate| candidate.toolchain == "nasm"),
+            "{:?}",
+            found.candidates
+        );
+        assert!(
+            !found.confident(),
+            "nothing says for which processor it is, so the user is asked"
+        );
 
         // The MASM family writes the name first, and types what it imports.
         let dos = "DATA SEGMENT\nDATA ENDS\nCODE SEGMENT\nEXTRN show:NEAR\nGLOBAL count:WORD\nCODE ENDS\nEND\n";
         let found = classify(&folder, "SEGS.ASM", dos);
-        assert_eq!(found.reasons[0], reason("common-syntax", &["borland-tasm, microsoft-masm"]));
+        assert_eq!(
+            found.reasons[0],
+            reason("common-syntax", &["borland-tasm, microsoft-masm"])
+        );
     }
 
     #[test]
@@ -1020,9 +1207,25 @@ END main
         let bare = classify(&folder, "bare.asm", "start:\n    mov ax, 1\n    ret\n");
         assert_eq!(bare.confidence, Confidence::Low);
         assert_eq!(codes(&bare), ["no-evidence", "target-unknown", "no-start"]);
-        let offered: Vec<&str> = bare.candidates.iter().map(|candidate| candidate.target_profile.as_str()).collect();
-        assert_eq!(offered, ["dos-exe-16", "dos-exe-16", "win-pe64-console", "win-pe32-console", "linux-elf64"]);
-        assert!(!bare.candidates.last().unwrap().installed, "what cannot be built here comes last");
+        let offered: Vec<&str> = bare
+            .candidates
+            .iter()
+            .map(|candidate| candidate.target_profile.as_str())
+            .collect();
+        assert_eq!(
+            offered,
+            [
+                "dos-exe-16",
+                "dos-exe-16",
+                "win-pe64-console",
+                "win-pe32-console",
+                "linux-elf64"
+            ]
+        );
+        assert!(
+            !bare.candidates.last().unwrap().installed,
+            "what cannot be built here comes last"
+        );
 
         // Directives of two dialects at once, however many of each.
         let mixed = classify(&folder, "mixed.asm", "IDEAL\nINVOKE show\nshow PROTO\n");
@@ -1051,21 +1254,47 @@ END main
     #[test]
     fn a_new_toolchain_is_recognized_from_what_its_provider_declares() {
         let folder = TempDir::new("classify-new");
-        let dialect = SourceDialect { default_version: ">=1.31", own: &[Leading("FORMAT"), Named("RB")], shared: &[] };
-        let flat = Offered::new("flat-assembler", vec![target_profiles::win_pe64_console()], dialect, true);
-        let silent = Offered::new("quiet", vec![target_profiles::dos_exe_16()], SourceDialect::default(), true);
+        let dialect = SourceDialect {
+            default_version: ">=1.31",
+            own: &[Leading("FORMAT"), Named("RB")],
+            shared: &[],
+        };
+        let flat = Offered::new(
+            "flat-assembler",
+            vec![target_profiles::win_pe64_console()],
+            dialect,
+            true,
+        );
+        let silent = Offered::new(
+            "quiet",
+            vec![target_profiles::dos_exe_16()],
+            SourceDialect::default(),
+            true,
+        );
         let all = [&Offered::tasm(true), &Offered::nasm(true), &flat, &silent];
 
-        let found = classify_with(&folder, "hello.asm", "format PE64 console\nbuffer rb 16\nformat_name db 0\n", &all);
+        let found = classify_with(
+            &folder,
+            "hello.asm",
+            "format PE64 console\nbuffer rb 16\nformat_name db 0\n",
+            &all,
+        );
         assert_eq!(chosen(&found), ("flat-assembler", "win-pe64-console", 64));
         assert_eq!(found.best().unwrap().toolchain_version, ">=1.31");
-        assert_eq!(found.reasons[0], reason("directives", &["flat-assembler", "FORMAT, RB"]));
+        assert_eq!(
+            found.reasons[0],
+            reason("directives", &["flat-assembler", "FORMAT, RB"])
+        );
         assert_eq!(found.confidence, Confidence::High);
 
         // A provider that declares nothing is never guessed, and is offered when the user is asked.
         let bare = classify_with(&folder, "bare.asm", "start:\n    ret\n", &all);
         assert_eq!(bare.confidence, Confidence::Low);
-        assert!(bare.candidates.iter().any(|candidate| candidate.toolchain == "quiet"), "{:?}", bare.candidates);
+        assert!(
+            bare.candidates.iter().any(|candidate| candidate.toolchain == "quiet"),
+            "{:?}",
+            bare.candidates
+        );
         let dos = classify_with(&folder, "dos.asm", PLAIN_DOS_HELLO, &all);
         assert_eq!(chosen(&dos).0, "borland-tasm");
         assert_eq!(dos.candidates.len(), 1);
@@ -1074,26 +1303,50 @@ END main
     #[test]
     fn modules_are_the_sources_that_define_what_the_program_declares_external() {
         let folder = TempDir::new("classify-modules");
-        folder.write("screen.asm", ".MODEL small\n.CODE\nPUBLIC clear, show\nEXTRN beep:NEAR\nclear PROC\nret\nclear ENDP\nEND\n");
-        folder.write("sound.asm", ".MODEL small\n.CODE\nPUBLIC beep\nbeep PROC\nret\nbeep ENDP\nEND\n");
-        folder.write("other.asm", ".MODEL small\n.CODE\nPUBLIC unrelated\nunrelated PROC\nret\nunrelated ENDP\nEND\n");
+        folder.write(
+            "screen.asm",
+            ".MODEL small\n.CODE\nPUBLIC clear, show\nEXTRN beep:NEAR\nclear PROC\nret\nclear ENDP\nEND\n",
+        );
+        folder.write(
+            "sound.asm",
+            ".MODEL small\n.CODE\nPUBLIC beep\nbeep PROC\nret\nbeep ENDP\nEND\n",
+        );
+        folder.write(
+            "other.asm",
+            ".MODEL small\n.CODE\nPUBLIC unrelated\nunrelated PROC\nret\nunrelated ENDP\nEND\n",
+        );
         // A test of the screen routines: it defines `clear` too, but it is a program of its own.
-        folder.write("test.asm", ".MODEL small\n.CODE\nPUBLIC clear\nclear PROC\nret\nclear ENDP\nEND clear\n");
+        folder.write(
+            "test.asm",
+            ".MODEL small\n.CODE\nPUBLIC clear\nclear PROC\nret\nclear ENDP\nEND clear\n",
+        );
         folder.write("macros.inc", "INCLUDE lib\\keys.inc\n");
         folder.write("lib/keys.inc", "ESCAPE EQU 27\n");
         let game = ".MODEL small\nINCLUDE macros.inc ; helpers\nINCLUDE \\TASM\\DOS.INC\nINCLUDE ..\\shared\\io.inc\nEXTRN clear:NEAR, show:NEAR\n.CODE\nmain PROC\ncall clear\nmain ENDP\nEND main\n";
 
         let found = classify(&folder, "game.asm", game);
 
-        assert_eq!(found.modules, ["screen.asm", "sound.asm"], "the module of a module joins in");
+        assert_eq!(
+            found.modules,
+            ["screen.asm", "sound.asm"],
+            "the module of a module joins in"
+        );
         assert_eq!(found.separate_programs, ["test.asm"]);
         assert_eq!(found.includes, ["lib/keys.inc", "macros.inc"]);
-        assert_eq!(found.outside_includes, ["..\\shared\\io.inc"], "a file of the assembler's own is not one of them");
+        assert_eq!(
+            found.outside_includes,
+            ["..\\shared\\io.inc"],
+            "a file of the assembler's own is not one of them"
+        );
         assert!(found.reasons.contains(&reason("modules", &["screen.asm, sound.asm"])));
         assert!(found.reasons.contains(&reason("separate-programs", &["test.asm"])));
 
         // A module is not a program: it does not say where one starts.
-        let module = classify(&folder, "sound.asm", ".MODEL small\n.CODE\nPUBLIC beep\nbeep PROC\nret\nbeep ENDP\nEND\n");
+        let module = classify(
+            &folder,
+            "sound.asm",
+            ".MODEL small\n.CODE\nPUBLIC beep\nbeep PROC\nret\nbeep ENDP\nEND\n",
+        );
         assert!(!module.starts);
         assert!(module.reasons.contains(&reason("no-start", &[])));
     }
@@ -1110,16 +1363,25 @@ END main
     fn another_program_that_uses_the_same_module_is_named_as_left_out() {
         let folder = TempDir::new("classify-shared");
         let program = |name: &str| {
-            format!(".MODEL small\n.STACK 100h\nEXTRN finish:NEAR\n.CODE\n{name} PROC\ncall finish\n{name} ENDP\nEND {name}\n")
+            format!(
+                ".MODEL small\n.STACK 100h\nEXTRN finish:NEAR\n.CODE\n{name} PROC\ncall finish\n{name} ENDP\nEND {name}\n"
+            )
         };
-        folder.write("shared.asm", ".MODEL small\n.CODE\nPUBLIC finish\nfinish PROC\nret\nfinish ENDP\nEND\n");
+        folder.write(
+            "shared.asm",
+            ".MODEL small\n.CODE\nPUBLIC finish\nfinish PROC\nret\nfinish ENDP\nEND\n",
+        );
         folder.write("second.asm", &program("second"));
         folder.write("alone.asm", PLAIN_DOS_HELLO);
 
         let found = classify(&folder, "first.asm", &program("first"));
 
         assert_eq!(found.modules, ["shared.asm"]);
-        assert_eq!(found.separate_programs, ["second.asm"], "a program that shares nothing is not mentioned");
+        assert_eq!(
+            found.separate_programs,
+            ["second.asm"],
+            "a program that shares nothing is not mentioned"
+        );
         assert!(found.reasons.contains(&reason("separate-programs", &["second.asm"])));
     }
 
@@ -1127,7 +1389,11 @@ END main
     fn the_dialect_of_include_files_counts() {
         let folder = TempDir::new("classify-include");
         folder.write("macros.inc", "LOCALS\n");
-        let found = classify(&folder, "main.asm", &PLAIN_DOS_HELLO.replace(".STACK", "INCLUDE macros.inc\n.STACK"));
+        let found = classify(
+            &folder,
+            "main.asm",
+            &PLAIN_DOS_HELLO.replace(".STACK", "INCLUDE macros.inc\n.STACK"),
+        );
         assert_eq!(found.reasons[0], reason("directives", &["borland-tasm", "LOCALS"]));
     }
 }

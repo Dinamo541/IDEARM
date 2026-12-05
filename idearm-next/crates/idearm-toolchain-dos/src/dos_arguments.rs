@@ -13,7 +13,11 @@ pub fn path(drive: char, logical: &str) -> String {
 /// drive's own root. Staging mirrors the project tree on the drive, so every
 /// other folder converts like any other path.
 pub fn directory(drive: char, logical: &str) -> String {
-    if logical == "." { format!("{drive}:\\") } else { path(drive, logical) }
+    if logical == "." {
+        format!("{drive}:\\")
+    } else {
+        path(drive, logical)
+    }
 }
 
 /// Whether one path segment is a name the staged drives accept:
@@ -52,7 +56,19 @@ mod tests {
         for name in ["MAIN.ASM", "a", "_x-1.inc", "ABCDEFGH.TXT", "LOG"] {
             assert!(is_safe_83(name), "{name}");
         }
-        for name in ["", ".", "..", "-a.asm", "ABCDEFGHI.ASM", "a.asmx", "a.", "a.b.c", "a b", "ñ.asm", "a.i-c"] {
+        for name in [
+            "",
+            ".",
+            "..",
+            "-a.asm",
+            "ABCDEFGHI.ASM",
+            "a.asmx",
+            "a.",
+            "a.b.c",
+            "a b",
+            "ñ.asm",
+            "a.i-c",
+        ] {
             assert!(!is_safe_83(name), "{name}");
         }
     }

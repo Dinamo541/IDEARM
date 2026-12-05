@@ -7,9 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use idearm_application::LintProject;
 use idearm_application::editor::{self as queries, DocumentQuery, LintSource, VariableEvaluator, index_project};
-use idearm_contract::{
-    CompletionItem, Diagnostic, DocumentRef, HoverInfo, Location, OutlineItem, TextPosition,
-};
+use idearm_contract::{CompletionItem, Diagnostic, DocumentRef, HoverInfo, Location, OutlineItem, TextPosition};
 use idearm_domain::files::text_decoding::Charset;
 use idearm_domain::port::ProjectRepository;
 use idearm_language::Language;
@@ -28,7 +26,11 @@ impl Backend {
         let services = &self.services;
         let read = index_project(&services.files, &services.documents, Path::new(project_root));
         let mut indexes = locked(&self.symbols);
-        Arc::clone(indexes.entry(project_root.to_string()).or_insert_with(|| Arc::new(Mutex::new(read))))
+        Arc::clone(
+            indexes
+                .entry(project_root.to_string())
+                .or_insert_with(|| Arc::new(Mutex::new(read))),
+        )
     }
 
     /// The educational warnings for every source of the project, as its files are on disk: what a build adds
@@ -50,7 +52,9 @@ impl Backend {
         }
         let symbols = self.symbols_of(project_root);
         let index = locked(&symbols);
-        index.code_symbol_at(file, line).map(|definition| definition.name.clone())
+        index
+            .code_symbol_at(file, line)
+            .map(|definition| definition.name.clone())
     }
 
     pub(super) fn forget_symbols(&self, project_root: &str) {
@@ -66,14 +70,26 @@ impl Backend {
         let Some(root) = document.project_root.as_deref() else {
             let mut index = ProjectSymbolIndex::default();
             index.update_file(path, text);
-            return answer(&DocumentQuery { text, path, project: None, index: &index, language });
+            return answer(&DocumentQuery {
+                text,
+                path,
+                project: None,
+                index: &index,
+                language,
+            });
         };
         // A project that cannot be read still gets answers, as a document without one.
         let project = self.services.projects.load(Path::new(root)).ok();
         let symbols = self.symbols_of(root);
         let mut index = locked(&symbols);
         index.update_file(path, text);
-        answer(&DocumentQuery { text, path, project: project.as_ref(), index: &index, language })
+        answer(&DocumentQuery {
+            text,
+            path,
+            project: project.as_ref(),
+            index: &index,
+            language,
+        })
     }
 
     /// The text is checked as the editor holds it. `encoding` is the one its file is saved in, which decides
@@ -95,7 +111,9 @@ impl Backend {
     /// hover is worked out again with the answer.
     pub fn hover(&self, document: &DocumentRef, position: TextPosition, locale: &str) -> Option<HoverInfo> {
         let hover = |evaluate: &VariableEvaluator<'_>| {
-            self.query(document, locale, |query| query.hover(position.line, position.column, Some(evaluate)))
+            self.query(document, locale, |query| {
+                query.hover(position.line, position.column, Some(evaluate))
+            })
         };
         let wanted = Mutex::new(Vec::new());
         let first = hover(&|file, line, size| {
@@ -103,7 +121,10 @@ impl Backend {
             None
         });
         let wanted = wanted.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let session = document.project_root.as_deref().and_then(|root| self.tasks.debug_sessions_of(root).pop());
+        let session = document
+            .project_root
+            .as_deref()
+            .and_then(|root| self.tasks.debug_sessions_of(root).pop());
         let (Some(session), false) = (session, wanted.is_empty()) else {
             return first.map(wire::hover);
         };
@@ -118,11 +139,15 @@ impl Backend {
     }
 
     pub fn outline(&self, document: &DocumentRef) -> Vec<OutlineItem> {
-        queries::outline(&document.text).into_iter().map(wire::outline_item).collect()
+        queries::outline(&document.text)
+            .into_iter()
+            .map(wire::outline_item)
+            .collect()
     }
 
     pub fn definition(&self, document: &DocumentRef, position: TextPosition) -> Option<Location> {
-        self.query(document, "", |query| query.definition(position.line, position.column)).map(wire::location)
+        self.query(document, "", |query| query.definition(position.line, position.column))
+            .map(wire::location)
     }
 
     pub fn references(&self, document: &DocumentRef, position: TextPosition) -> Vec<Location> {

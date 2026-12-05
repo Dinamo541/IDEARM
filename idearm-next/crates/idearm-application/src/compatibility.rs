@@ -50,16 +50,26 @@ pub fn compatibility_context(
 
     let abi = match profile {
         Some(profile) if profile.platform.eq_ignore_ascii_case("Windows") => {
-            if profile.code_mode == 64 { "WIN64" } else { "STDCALL" }
+            if profile.code_mode == 64 {
+                "WIN64"
+            } else {
+                "STDCALL"
+            }
         }
         Some(profile) if profile.platform.eq_ignore_ascii_case("Linux") => {
-            if profile.code_mode == 64 { "SYSV_AMD64" } else { "CDECL" }
+            if profile.code_mode == 64 {
+                "SYSV_AMD64"
+            } else {
+                "CDECL"
+            }
         }
         _ => "DOS16",
     };
 
     CompatibilityContext {
-        architecture: profile.map_or("x86", |profile| profile.architecture.as_str()).to_owned(),
+        architecture: profile
+            .map_or("x86", |profile| profile.architecture.as_str())
+            .to_owned(),
         generation,
         mode,
         features,
@@ -117,15 +127,25 @@ mod tests {
     #[test]
     fn long_mode_gets_its_sse_baseline_when_nobody_names_the_features() {
         let nasm = ToolchainSelection::new("nasm", ">=2.14");
-        let windows =
-            compatibility_context(Some(&target_profiles::win_pe64_console()), Some("x86-64"), Some(&nasm), None, None);
+        let windows = compatibility_context(
+            Some(&target_profiles::win_pe64_console()),
+            Some("x86-64"),
+            Some(&nasm),
+            None,
+            None,
+        );
         assert_eq!(windows.mode, ProcessorMode::Long);
         assert_eq!(windows.features, Some(vec![Feature::Sse, Feature::Sse2]));
         assert_eq!(windows.dialect, Dialect::Nasm);
         assert_eq!(windows.abi.as_deref(), Some("WIN64"));
 
-        let linux =
-            compatibility_context(Some(&target_profiles::linux_elf64()), None, Some(&nasm), None, Some(Vec::new()));
+        let linux = compatibility_context(
+            Some(&target_profiles::linux_elf64()),
+            None,
+            Some(&nasm),
+            None,
+            Some(Vec::new()),
+        );
         assert_eq!(linux.generation, CpuGeneration::X86_64);
         assert_eq!(linux.features, Some(Vec::new()));
         assert_eq!(linux.abi.as_deref(), Some("SYSV_AMD64"));

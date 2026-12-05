@@ -51,7 +51,9 @@ impl ProjectRepository for TomlProjectRepository {
         };
         let text = read(&file).map_err(|error| unreadable(error.to_string(), None))?;
         let root: Table = text.parse().map_err(|error: toml::de::Error| {
-            let line = error.span().map(|span| text[..span.start.min(text.len())].matches('\n').count() + 1);
+            let line = error
+                .span()
+                .map(|span| text[..span.start.min(text.len())].matches('\n').count() + 1);
             unreadable(error.message().to_string(), line)
         })?;
         describe(&root).map_err(|failure| {
@@ -84,12 +86,20 @@ impl ProjectRepository for TomlProjectRepository {
         let file = project_root.join(FILE_NAME);
         let unreadable = fs::symlink_metadata(&file).is_ok() && self.load(project_root).is_err();
         // What the user wrote by hand is kept beside the new file; an older copy gives way to it.
-        let kept = if unreadable { fs::copy(&file, project_root.join(BACKUP_NAME)).map(drop) } else { Ok(()) };
-        kept.and_then(|()| write(project_root, &file, project)).map_err(|failure| {
-            let file = file.display().to_string();
-            CodedError::new("project.save.failed", format!("Cannot save project: {file} ({failure})"))
+        let kept = if unreadable {
+            fs::copy(&file, project_root.join(BACKUP_NAME)).map(drop)
+        } else {
+            Ok(())
+        };
+        kept.and_then(|()| write(project_root, &file, project))
+            .map_err(|failure| {
+                let file = file.display().to_string();
+                CodedError::new(
+                    "project.save.failed",
+                    format!("Cannot save project: {file} ({failure})"),
+                )
                 .with_arguments([file])
-        })
+            })
     }
 
     /// A folder is a project when its description file is there; reading it is a separate question.
@@ -116,13 +126,30 @@ fn line_of_field(text: &str, field: &str) -> Option<usize> {
     let names = |line: &str| {
         let line = line.trim();
         if let Some(header) = line.strip_prefix('[') {
-            let header = header.trim_start_matches('[').split(']').next().unwrap_or_default().trim();
-            return header.rsplit('.').next().is_some_and(|last| last.trim().trim_matches(['"', '\'']) == field);
+            let header = header
+                .trim_start_matches('[')
+                .split(']')
+                .next()
+                .unwrap_or_default()
+                .trim();
+            return header
+                .rsplit('.')
+                .next()
+                .is_some_and(|last| last.trim().trim_matches(['"', '\'']) == field);
         }
-        let key = line.split('=').next().unwrap_or_default().trim().trim_matches(['"', '\'']);
+        let key = line
+            .split('=')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .trim_matches(['"', '\'']);
         line.contains('=') && key == field
     };
-    let mut lines = text.lines().enumerate().filter(|(_, line)| names(line)).map(|(index, _)| index + 1);
+    let mut lines = text
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| names(line))
+        .map(|(index, _)| index + 1);
     let first = lines.next()?;
     lines.next().is_none().then_some(first)
 }
@@ -133,8 +160,18 @@ fn describe(root: &Table) -> Result<Project, CodedError> {
     if schema != i64::from(CURRENT_SCHEMA) {
         return Err(unsupported_schema(schema));
     }
-    const SECTIONS: [&str; 10] =
-        ["schema", "project", "target", "toolchain", "sources", "resources", "build", "run", "debug", "dist"];
+    const SECTIONS: [&str; 10] = [
+        "schema",
+        "project",
+        "target",
+        "toolchain",
+        "sources",
+        "resources",
+        "build",
+        "run",
+        "debug",
+        "dist",
+    ];
     fields(root, &SECTIONS)?;
     let project = table(root, "project", true)?;
     fields(&project, &["name", "version"])?;
@@ -154,7 +191,10 @@ fn describe(root: &Table) -> Result<Project, CodedError> {
             return Err(invalid(format!("Invalid build configuration: {name}"), name));
         }
         let configuration = table(&build, name, true)?;
-        fields(&configuration, &["debug-info", "listing", "map", "defines", "extra-args"])?;
+        fields(
+            &configuration,
+            &["debug-info", "listing", "map", "defines", "extra-args"],
+        )?;
         let defines = table(&configuration, "defines", false)?;
         configurations.insert(
             name.clone(),
@@ -175,7 +215,10 @@ fn describe(root: &Table) -> Result<Project, CodedError> {
     }
 
     let run = table(root, "run", false)?;
-    fields(&run, &["environment", "isolation", "keep-open", "cycles", "memsize", "args"])?;
+    fields(
+        &run,
+        &["environment", "isolation", "keep-open", "cycles", "memsize", "args"],
+    )?;
     let debug = table(root, "debug", false)?;
     fields(&debug, &["backend"])?;
     let dist = table(root, "dist", false)?;
@@ -184,7 +227,10 @@ fn describe(root: &Table) -> Result<Project, CodedError> {
 
     Ok(Project {
         schema: CURRENT_SCHEMA,
-        info: ProjectInfo::new(string(&project, "name", None)?, string(&project, "version", Some("0.1.0"))?),
+        info: ProjectInfo::new(
+            string(&project, "name", None)?,
+            string(&project, "version", Some("0.1.0"))?,
+        ),
         target: TargetSelection::new(string(&target, "profile", None)?, string(&target, "cpu", Some("8086"))?),
         toolchain: ToolchainSelection::new(
             string(&toolchain, "id", None)?,
@@ -196,7 +242,9 @@ fn describe(root: &Table) -> Result<Project, CodedError> {
             include: array(&sources, "include")?,
             exclude: array(&sources, "exclude")?,
         },
-        resources: Resources { files: array(&resources, "files")? },
+        resources: Resources {
+            files: array(&resources, "files")?,
+        },
         build: configurations,
         run: RunConfiguration {
             environment: string(&run, "environment", Some("dosbox"))?,
@@ -207,7 +255,10 @@ fn describe(root: &Table) -> Result<Project, CodedError> {
             args: array(&run, "args")?,
         },
         debug: DebugConfiguration::new(string(&debug, "backend", Some(DebugConfiguration::EMULATOR))?),
-        dist: DistConfiguration { launcher: boolean(&dist, "launcher", true)?, zip: boolean(&dist, "zip", false)? },
+        dist: DistConfiguration {
+            launcher: boolean(&dist, "launcher", true)?,
+            zip: boolean(&dist, "zip", false)?,
+        },
     })
 }
 
@@ -217,7 +268,10 @@ fn write(project_root: &Path, file: &Path, project: &Project) -> io::Result<()> 
     }
     let content = toml::to_string(&serialize(project)).map_err(|error| reason(error.to_string()))?;
     // Written beside the file and moved over it; the temporary file is removed if anything fails.
-    let mut temporary = tempfile::Builder::new().prefix(".idearm-").suffix(".toml.tmp").tempfile_in(project_root)?;
+    let mut temporary = tempfile::Builder::new()
+        .prefix(".idearm-")
+        .suffix(".toml.tmp")
+        .tempfile_in(project_root)?;
     temporary.write_all(content.as_bytes())?;
     temporary.persist(file).map_err(|failure| failure.error)?;
     Ok(())
@@ -227,12 +281,21 @@ fn serialize(model: &Project) -> Table {
     let text = |value: &str| Value::String(value.to_string());
     let list = |values: &[String]| Value::Array(values.iter().map(|value| text(value)).collect());
     let section = |entries: Vec<(&str, Value)>| {
-        Value::Table(entries.into_iter().map(|(name, value)| (name.to_string(), value)).collect())
+        Value::Table(
+            entries
+                .into_iter()
+                .map(|(name, value)| (name.to_string(), value))
+                .collect(),
+        )
     };
 
     let mut build = Table::new();
     for (name, configuration) in &model.build {
-        let defines = configuration.defines.iter().map(|(name, value)| (name.clone(), text(value))).collect();
+        let defines = configuration
+            .defines
+            .iter()
+            .map(|(name, value)| (name.clone(), text(value)))
+            .collect();
         build.insert(
             name.clone(),
             section(vec![
@@ -249,15 +312,24 @@ fn serialize(model: &Project) -> Table {
     root.insert("schema".into(), Value::Integer(i64::from(model.schema)));
     root.insert(
         "project".into(),
-        section(vec![("name", text(&model.info.name)), ("version", text(&model.info.version))]),
+        section(vec![
+            ("name", text(&model.info.name)),
+            ("version", text(&model.info.version)),
+        ]),
     );
     root.insert(
         "target".into(),
-        section(vec![("profile", text(&model.target.profile)), ("cpu", text(&model.target.cpu))]),
+        section(vec![
+            ("profile", text(&model.target.profile)),
+            ("cpu", text(&model.target.cpu)),
+        ]),
     );
     root.insert(
         "toolchain".into(),
-        section(vec![("id", text(&model.toolchain.id)), ("version", text(&model.toolchain.version))]),
+        section(vec![
+            ("id", text(&model.toolchain.id)),
+            ("version", text(&model.toolchain.version)),
+        ]),
     );
     root.insert(
         "sources".into(),
@@ -268,7 +340,10 @@ fn serialize(model: &Project) -> Table {
             ("exclude", list(&model.sources.exclude)),
         ]),
     );
-    root.insert("resources".into(), section(vec![("files", list(&model.resources.files))]));
+    root.insert(
+        "resources".into(),
+        section(vec![("files", list(&model.resources.files))]),
+    );
     root.insert("build".into(), Value::Table(build));
     root.insert(
         "run".into(),
@@ -284,14 +359,20 @@ fn serialize(model: &Project) -> Table {
     root.insert("debug".into(), section(vec![("backend", text(&model.debug.backend))]));
     root.insert(
         "dist".into(),
-        section(vec![("launcher", Value::Boolean(model.dist.launcher)), ("zip", Value::Boolean(model.dist.zip))]),
+        section(vec![
+            ("launcher", Value::Boolean(model.dist.launcher)),
+            ("zip", Value::Boolean(model.dist.zip)),
+        ]),
     );
     root
 }
 
 fn unsupported_schema(schema: i64) -> CodedError {
-    CodedError::new("project.schema.unsupported", format!("Unsupported project schema: {schema}"))
-        .with_arguments([schema.to_string()])
+    CodedError::new(
+        "project.schema.unsupported",
+        format!("Unsupported project schema: {schema}"),
+    )
+    .with_arguments([schema.to_string()])
 }
 
 fn invalid(message: String, argument: &str) -> CodedError {
@@ -342,9 +423,10 @@ fn array(table: &Table, name: &str) -> Result<Vec<String>, CodedError> {
     let unexpected = || invalid(format!("Expected string array: {name}"), name);
     match table.get(name) {
         None => Ok(Vec::new()),
-        Some(Value::Array(values)) => {
-            values.iter().map(|value| value.as_str().map(str::to_string).ok_or_else(unexpected)).collect()
-        }
+        Some(Value::Array(values)) => values
+            .iter()
+            .map(|value| value.as_str().map(str::to_string).ok_or_else(unexpected))
+            .collect(),
         Some(_) => Err(unexpected()),
     }
 }
@@ -376,8 +458,14 @@ entry = "src/MAIN.ASM"
 
         let project = TomlProjectRepository::new().load(temp.path()).unwrap();
         assert_eq!(project.schema, 1);
-        assert_eq!((project.info.name.as_str(), project.info.version.as_str()), ("TEST", "1.0.0"));
-        assert_eq!((project.target.profile.as_str(), project.target.cpu.as_str()), ("dos-exe-16", "8086"));
+        assert_eq!(
+            (project.info.name.as_str(), project.info.version.as_str()),
+            ("TEST", "1.0.0")
+        );
+        assert_eq!(
+            (project.target.profile.as_str(), project.target.cpu.as_str()),
+            ("dos-exe-16", "8086")
+        );
         assert_eq!(project.toolchain.id, "borland-tasm");
         assert_eq!(project.sources.entry, "src/MAIN.ASM");
         assert_eq!(project.build, default_build_configurations());
@@ -410,10 +498,16 @@ entry = "src/MAIN.ASM"
     #[test]
     fn the_saved_file_reads_in_the_order_of_the_model() {
         let temp = TempDir::new();
-        TomlProjectRepository::new().save(temp.path(), &Project::hello("demo")).unwrap();
+        TomlProjectRepository::new()
+            .save(temp.path(), &Project::hello("demo"))
+            .unwrap();
 
         let saved = fs::read_to_string(temp.file("idearm.toml")).unwrap();
-        let position = |text: &str| saved.find(text).unwrap_or_else(|| panic!("{text} is missing in:\n{saved}"));
+        let position = |text: &str| {
+            saved
+                .find(text)
+                .unwrap_or_else(|| panic!("{text} is missing in:\n{saved}"))
+        };
         assert!(saved.starts_with("schema = 1\n"), "{saved}");
         assert!(position("[project]") < position("[target]") && position("[target]") < position("[toolchain]"));
         assert!(position("[sources]") < position("[build.debug]") && position("[build.release]") < position("[run]"));
@@ -425,21 +519,30 @@ entry = "src/MAIN.ASM"
         temp.write("idearm.toml", MINIMAL.replace("schema = 1", "schema = 999"));
 
         let failure = TomlProjectRepository::new().load(temp.path()).unwrap_err();
-        assert_eq!((failure.code.as_str(), failure.arguments), ("project.schema.unsupported", vec!["999".to_string()]));
+        assert_eq!(
+            (failure.code.as_str(), failure.arguments),
+            ("project.schema.unsupported", vec!["999".to_string()])
+        );
     }
 
     #[test]
     fn rejects_unknown_fields() {
         let temp = TempDir::new();
         let repository = TomlProjectRepository::new();
-        temp.write("idearm.toml", MINIMAL.replace("schema = 1", "schema = 1\nunknown_root_key = \"bad\""));
+        temp.write(
+            "idearm.toml",
+            MINIMAL.replace("schema = 1", "schema = 1\nunknown_root_key = \"bad\""),
+        );
 
         let failure = repository.load(temp.path()).unwrap_err();
         assert_eq!(failure.code, "project.toml.invalid");
         let file = temp.file("idearm.toml").display().to_string();
         assert_eq!(failure.arguments, ["unknown_root_key", file.as_str(), "3"]);
         // A file with settings this version does not know is never overwritten.
-        assert_eq!(repository.save(temp.path(), &Project::hello("demo")).unwrap_err().code, "project.toml.invalid");
+        assert_eq!(
+            repository.save(temp.path(), &Project::hello("demo")).unwrap_err().code,
+            "project.toml.invalid"
+        );
     }
 
     #[test]
@@ -460,12 +563,18 @@ entry = "src/MAIN.ASM"
         assert_eq!(line, "7");
         assert!(message.contains("line 7"), "{message}");
         // A value of the wrong kind, and a section this version does not know.
-        assert_eq!(arguments(MINIMAL.replace("entry = \"src/MAIN.ASM\"", "entry = 5")).0, "13");
+        assert_eq!(
+            arguments(MINIMAL.replace("entry = \"src/MAIN.ASM\"", "entry = 5")).0,
+            "13"
+        );
         assert_eq!(arguments(format!("{MINIMAL}[build.\"my build\"]\n")).0, "14");
         // `version` is a field of two sections, so its name alone does not say which line is wrong.
         assert_eq!(arguments(MINIMAL.replace("version = \">=3.2\"", "version = 3")).0, "");
         // A section that is missing is on no line.
-        assert_eq!(arguments(MINIMAL.replace("[sources]\nentry = \"src/MAIN.ASM\"\n", "")).0, "");
+        assert_eq!(
+            arguments(MINIMAL.replace("[sources]\nentry = \"src/MAIN.ASM\"\n", "")).0,
+            ""
+        );
     }
 
     #[test]
@@ -474,17 +583,29 @@ entry = "src/MAIN.ASM"
         let repository = TomlProjectRepository::new();
         temp.write("idearm.toml", "not toml at all [");
 
-        assert_eq!(repository.save(temp.path(), &Project::hello("demo")).unwrap_err().code, "project.toml.invalid");
-        assert_eq!(fs::read_to_string(temp.file("idearm.toml")).unwrap(), "not toml at all [");
+        assert_eq!(
+            repository.save(temp.path(), &Project::hello("demo")).unwrap_err().code,
+            "project.toml.invalid"
+        );
+        assert_eq!(
+            fs::read_to_string(temp.file("idearm.toml")).unwrap(),
+            "not toml at all ["
+        );
 
         repository.replace(temp.path(), &Project::hello("demo")).unwrap();
         assert_eq!(repository.load(temp.path()).unwrap(), Project::hello("demo"));
-        assert_eq!(fs::read_to_string(temp.file("idearm.toml.bak")).unwrap(), "not toml at all [");
+        assert_eq!(
+            fs::read_to_string(temp.file("idearm.toml.bak")).unwrap(),
+            "not toml at all ["
+        );
 
         // A description that can be read needs no copy, so the one kept before stays as it is.
         repository.replace(temp.path(), &Project::hello("other")).unwrap();
         repository.save(temp.path(), &Project::hello("demo")).unwrap();
-        assert_eq!(fs::read_to_string(temp.file("idearm.toml.bak")).unwrap(), "not toml at all [");
+        assert_eq!(
+            fs::read_to_string(temp.file("idearm.toml.bak")).unwrap(),
+            "not toml at all ["
+        );
     }
 
     #[test]

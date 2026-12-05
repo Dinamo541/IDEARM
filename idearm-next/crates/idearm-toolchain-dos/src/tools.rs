@@ -14,8 +14,11 @@ static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+(?:\.\d+)*").
 /// The registered installation of a tool, whose program must still exist.
 pub(crate) fn required(registry: &dyn ToolRegistry, id: &str) -> Result<ToolInstallation, CodedError> {
     let installation = registry.find(id).ok_or_else(|| {
-        CodedError::new("toolchain.not-found", format!("Register your own {id} installation before building."))
-            .with_arguments([id])
+        CodedError::new(
+            "toolchain.not-found",
+            format!("Register your own {id} installation before building."),
+        )
+        .with_arguments([id])
     })?;
     if !installation.executable.is_file() {
         let executable = installation.executable.display().to_string();
@@ -58,7 +61,11 @@ pub(crate) fn check_version(installed: &str, requested: &str, product: &str) -> 
         }
     }
     let at_least = constraint.get(1).is_some_and(|operator| operator.as_str() == ">=");
-    let satisfied = if at_least { comparison != Ordering::Less } else { comparison == Ordering::Equal };
+    let satisfied = if at_least {
+        comparison != Ordering::Less
+    } else {
+        comparison == Ordering::Equal
+    };
     if !satisfied {
         return Err(CodedError::new(
             "toolchain.version-mismatch",
@@ -93,13 +100,22 @@ mod tests {
         assert!(check_version("6.11", ">=6.2", "MASM").is_ok());
         assert!(check_version("4.1", "4.1.0", "TASM").is_ok());
         assert!(check_version("4.1", "=4.1", "TASM").is_ok());
-        assert_eq!(check_version("3.1", ">=3.2", "TASM").unwrap_err().code, "toolchain.version-mismatch");
-        assert_eq!(check_version("4.1", "3.2", "TASM").unwrap_err().code, "toolchain.version-mismatch");
+        assert_eq!(
+            check_version("3.1", ">=3.2", "TASM").unwrap_err().code,
+            "toolchain.version-mismatch"
+        );
+        assert_eq!(
+            check_version("4.1", "3.2", "TASM").unwrap_err().code,
+            "toolchain.version-mismatch"
+        );
     }
 
     #[test]
     fn unreadable_versions_and_constraints_are_reported() {
-        assert_eq!(check_version("4.1", "^3.2", "TASM").unwrap_err().code, "toolchain.version-constraint");
+        assert_eq!(
+            check_version("4.1", "^3.2", "TASM").unwrap_err().code,
+            "toolchain.version-constraint"
+        );
         let unknown = check_version("latest", ">=3.2", "MASM").unwrap_err();
         assert_eq!(unknown.code, "toolchain.version-unknown");
         assert!(unknown.message.contains("MASM"));

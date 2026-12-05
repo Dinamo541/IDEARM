@@ -39,7 +39,11 @@ fn mirrored(root: &Path, folder: &Path, found: &mut Vec<(PathBuf, String)>) -> i
     for entry in fs::read_dir(folder)? {
         let entry = entry?;
         let path = entry.path();
-        let relative = path.strip_prefix(root).map_err(io::Error::other)?.to_string_lossy().replace('\\', "/");
+        let relative = path
+            .strip_prefix(root)
+            .map_err(io::Error::other)?
+            .to_string_lossy()
+            .replace('\\', "/");
         let kind = entry.file_type()?;
         if kind.is_dir() {
             if !(folder == root && KEPT_FOLDERS.contains(&relative.as_str())) {
@@ -113,10 +117,15 @@ mod tests {
         let (student, mirror) = (temp.file("student"), temp.file("settings/implicit/student-1f"));
         let before = names(&student);
 
-        FileSourceMirror::new().synchronize(&student, &mirror, &files(&["GAME.ASM", "lib/keys.inc"])).unwrap();
+        FileSourceMirror::new()
+            .synchronize(&student, &mirror, &files(&["GAME.ASM", "lib/keys.inc"]))
+            .unwrap();
 
         assert_eq!(names(&mirror), ["GAME.ASM", "lib/keys.inc"]);
-        assert_eq!(fs::read_to_string(mirror.join("lib/keys.inc")).unwrap(), "ESCAPE EQU 27\n");
+        assert_eq!(
+            fs::read_to_string(mirror.join("lib/keys.inc")).unwrap(),
+            "ESCAPE EQU 27\n"
+        );
         assert_eq!(names(&student), before);
     }
 
@@ -146,7 +155,15 @@ mod tests {
 
         // The other program of the folder takes the mirror over.
         sources.synchronize(&student, &mirror, &files(&["two.asm"])).unwrap();
-        assert_eq!(names(&mirror), [".idearm/operation.lock", "build/debug/bin/one.exe", "idearm.toml", "two.asm"]);
+        assert_eq!(
+            names(&mirror),
+            [
+                ".idearm/operation.lock",
+                "build/debug/bin/one.exe",
+                "idearm.toml",
+                "two.asm"
+            ]
+        );
     }
 
     #[test]

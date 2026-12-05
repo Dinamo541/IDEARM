@@ -86,7 +86,15 @@ const SERVICES: &[Resource] = &[
 
 /// Every embedded corpus file as (path, content), for checks that walk the raw data.
 pub fn embedded_resources() -> Vec<Resource> {
-    let mut all = vec![MANIFEST, TEXT_EN, TEXT_ES, TRANSLATIONS, CONCEPTS, LEARNING_PATHS, VECTOR_INDEX];
+    let mut all = vec![
+        MANIFEST,
+        TEXT_EN,
+        TEXT_ES,
+        TRANSLATIONS,
+        CONCEPTS,
+        LEARNING_PATHS,
+        VECTOR_INDEX,
+    ];
     for group in [REGISTERS, INSTRUCTIONS, SYNTAX, SERVICES] {
         all.extend_from_slice(group);
     }
@@ -114,10 +122,13 @@ pub(super) fn load() -> Result<Corpus, CorpusError> {
         }
     }
     for file in strings(&manifest, "files") {
-        let resource = INSTRUCTIONS.iter().find(|(path, _)| *path == file).ok_or_else(|| CorpusError {
-            resource: file.clone(),
-            message: "named by the manifest but not embedded in the crate".to_owned(),
-        })?;
+        let resource = INSTRUCTIONS
+            .iter()
+            .find(|(path, _)| *path == file)
+            .ok_or_else(|| CorpusError {
+                resource: file.clone(),
+                message: "named by the manifest but not embedded in the crate".to_owned(),
+            })?;
         for entry in parse_entries(*resource)? {
             let entry = instruction_entry(&entry, &text_en, &text_es).map_err(|message| error(*resource, message))?;
             corpus.add_instruction(entry);
@@ -182,7 +193,15 @@ fn instruction_entry(
 
     let mut forms = Vec::new();
     for (position, form) in objects(map, "forms").into_iter().enumerate() {
-        forms.push(instruction_form(form, map, position, &id, &mnemonic, min_cpu_gen, &sources)?);
+        forms.push(instruction_form(
+            form,
+            map,
+            position,
+            &id,
+            &mnemonic,
+            min_cpu_gen,
+            &sources,
+        )?);
     }
 
     // A text is looked up by the entry's id first and by its mnemonic second, and only then in the entry itself.
@@ -196,7 +215,11 @@ fn instruction_entry(
     };
 
     Ok(InstructionEntry {
-        kind: enum_or(&string(map, "kind", "INSTRUCTION"), InstructionKind::from_name, InstructionKind::Instruction),
+        kind: enum_or(
+            &string(map, "kind", "INSTRUCTION"),
+            InstructionKind::from_name,
+            InstructionKind::Instruction,
+        ),
         family: string(map, "family", "F-01"),
         category: enum_or(
             &string(map, "category", "DATA_TRANSFER"),
@@ -253,7 +276,11 @@ fn instruction_form(
         })
         .collect();
     if syntax.is_empty() {
-        syntax.push(SyntaxForm { dialect: Dialect::Common, version: None, text: text.clone() });
+        syntax.push(SyntaxForm {
+            dialect: Dialect::Common,
+            version: None,
+            text: text.clone(),
+        });
     }
 
     let or_entry = |key: &str| {
@@ -261,12 +288,18 @@ fn instruction_form(
         if own.is_empty() { strings(entry, key) } else { own }
     };
 
-    let requirement_object =
-        [object(form, "requirement"), object(entry, "requirement")].into_iter().flatten().find(|o| !o.is_empty());
+    let requirement_object = [object(form, "requirement"), object(entry, "requirement")]
+        .into_iter()
+        .flatten()
+        .find(|o| !o.is_empty());
     let requirement = match requirement_object {
         Some(req) => {
             let own_invalid = strings(req, "invalidModes");
-            let invalid = if own_invalid.is_empty() { strings(entry, "invalidModes") } else { own_invalid };
+            let invalid = if own_invalid.is_empty() {
+                strings(entry, "invalidModes")
+            } else {
+                own_invalid
+            };
             Requirement {
                 min_generation: CpuGeneration::parse(&string(req, "minGeneration", form_cpu.display_name())),
                 features: named_set(&strings(req, "features"), Feature::from_name),
@@ -312,7 +345,11 @@ fn instruction_form(
         operation,
         exceptions: Vec::new(),
         availability,
-        sources: if own_sources.is_empty() { entry_sources.to_vec() } else { own_sources },
+        sources: if own_sources.is_empty() {
+            entry_sources.to_vec()
+        } else {
+            own_sources
+        },
     })
 }
 
@@ -324,10 +361,18 @@ fn operands(form: &Object, key: &str) -> Result<Vec<Operand>, String> {
                 position: int(op, "position", 0),
                 kind: strict(&string(op, "kind", "REG"), OperandKind::from_name, "operand kind")?,
                 sizes: ints(op, "sizes"),
-                access: strict(&string(op, "access", "READ"), OperandAccess::from_name, "operand access")?,
+                access: strict(
+                    &string(op, "access", "READ"),
+                    OperandAccess::from_name,
+                    "operand access",
+                )?,
                 role: strict(&string(op, "role", "EXPLICIT"), OperandRole::from_name, "operand role")?,
                 default_segment: opt_string(op, "defaultSegment"),
-                extension: strict(&string(op, "extension", "NONE"), OperandExtension::from_name, "extension")?,
+                extension: strict(
+                    &string(op, "extension", "NONE"),
+                    OperandExtension::from_name,
+                    "extension",
+                )?,
                 constraints: strings(op, "constraints"),
                 note: opt_string(op, "note"),
                 register: opt_string(op, "register"),
@@ -367,7 +412,11 @@ fn backend_availability(owner: &Object) -> Vec<BackendAvailability> {
         .into_iter()
         .map(|a| BackendAvailability {
             backend: string(a, "backend", "all"),
-            status: enum_or(&string(a, "status", "AVAILABLE"), Availability::from_name, Availability::Available),
+            status: enum_or(
+                &string(a, "status", "AVAILABLE"),
+                Availability::from_name,
+                Availability::Available,
+            ),
             caveat: opt_string(a, "caveat"),
             reason: opt_string(a, "reason"),
         })
@@ -488,10 +537,14 @@ fn syntax_item(map: &Object) -> SyntaxItem {
 
 fn service_entry(map: &Object) -> ServiceEntry {
     let selector = match object(map, "selector") {
-        Some(selector) => {
-            ServiceSelector { register: string(selector, "register", "AH"), value: string(selector, "value", "") }
-        }
-        None => ServiceSelector { register: "AH".to_owned(), value: String::new() },
+        Some(selector) => ServiceSelector {
+            register: string(selector, "register", "AH"),
+            value: string(selector, "value", ""),
+        },
+        None => ServiceSelector {
+            register: "AH".to_owned(),
+            value: String::new(),
+        },
     };
     ServiceEntry {
         id: string(map, "id", ""),
@@ -544,7 +597,11 @@ fn vector_index_entry(map: &Object) -> VectorIndexEntry {
     VectorIndexEntry {
         vector: string(map, "vector", ""),
         vector_number: int(map, "vectorNumber", 0),
-        status: enum_or(&string(map, "status", "RESERVED"), VectorStatus::from_name, VectorStatus::Reserved),
+        status: enum_or(
+            &string(map, "status", "RESERVED"),
+            VectorStatus::from_name,
+            VectorStatus::Reserved,
+        ),
         title_en: string(map, "titleEn", ""),
         title_es: string(map, "titleEs", ""),
         description_en: string(map, "descriptionEn", ""),
@@ -560,7 +617,11 @@ fn concept_entry(map: &Object) -> ConceptEntry {
         title_en: string(map, "titleEn", ""),
         title_es: string(map, "titleEs", ""),
         category: string(map, "category", ""),
-        level: enum_or(&string(map, "level", "BASIC"), PedagogicalLevel::from_name, PedagogicalLevel::Basic),
+        level: enum_or(
+            &string(map, "level", "BASIC"),
+            PedagogicalLevel::from_name,
+            PedagogicalLevel::Basic,
+        ),
         prerequisites: strings(map, "prerequisites"),
         related_instructions: strings(map, "relatedInstructions"),
         related_concepts: strings(map, "relatedConcepts"),
@@ -578,7 +639,11 @@ fn learning_path_entry(map: &Object) -> LearningPathEntry {
         sequence_number: int(map, "sequenceNumber", 1),
         title_en: string(map, "titleEn", ""),
         title_es: string(map, "titleEs", ""),
-        level: enum_or(&string(map, "level", "BASIC"), PedagogicalLevel::from_name, PedagogicalLevel::Basic),
+        level: enum_or(
+            &string(map, "level", "BASIC"),
+            PedagogicalLevel::from_name,
+            PedagogicalLevel::Basic,
+        ),
         prerequisites: strings(map, "prerequisites"),
         objective_en: string(map, "objectiveEn", ""),
         objective_es: string(map, "objectiveEs", ""),
@@ -603,7 +668,10 @@ fn learning_path_entry(map: &Object) -> LearningPathEntry {
 // --- JSON access ---
 
 fn error(resource: Resource, message: impl Into<String>) -> CorpusError {
-    CorpusError { resource: resource.0.to_owned(), message: message.into() }
+    CorpusError {
+        resource: resource.0.to_owned(),
+        message: message.into(),
+    }
 }
 
 fn parse_object(resource: Resource) -> Result<Object, CorpusError> {
@@ -630,7 +698,10 @@ fn parse_entries(resource: Resource) -> Result<Vec<Object>, CorpusError> {
 }
 
 fn text_map(resource: Resource) -> Result<HashMap<String, String>, CorpusError> {
-    Ok(parse_object(resource)?.iter().filter_map(|(key, value)| Some((key.clone(), text(value)?))).collect())
+    Ok(parse_object(resource)?
+        .iter()
+        .filter_map(|(key, value)| Some((key.clone(), text(value)?)))
+        .collect())
 }
 
 /// A scalar as text; `None` for null and for arrays and objects.
@@ -664,7 +735,13 @@ fn int(object: &Object, key: &str, default: i32) -> i32 {
 }
 
 fn ints(object: &Object, key: &str) -> Vec<i32> {
-    object.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(number).collect()
+    object
+        .get(key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(number)
+        .collect()
 }
 
 fn boolean(object: &Object, key: &str, default: bool) -> bool {
@@ -676,11 +753,23 @@ fn boolean(object: &Object, key: &str, default: bool) -> bool {
 }
 
 fn strings(object: &Object, key: &str) -> Vec<String> {
-    object.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(text).collect()
+    object
+        .get(key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(text)
+        .collect()
 }
 
 fn objects<'a>(object: &'a Object, key: &str) -> Vec<&'a Object> {
-    object.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_object).collect()
+    object
+        .get(key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object)
+        .collect()
 }
 
 fn object<'a>(object: &'a Object, key: &str) -> Option<&'a Object> {

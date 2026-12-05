@@ -42,7 +42,9 @@ pub fn resolve() -> PathBuf {
     let environment: HashMap<String, String> = env::vars_os()
         .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
         .collect();
-    let user = ["USERNAME", "USER"].iter().find_map(|name| environment.get(*name).cloned());
+    let user = ["USERNAME", "USER"]
+        .iter()
+        .find_map(|name| environment.get(*name).cloned());
     resolve_on(&Host {
         environment,
         windows: cfg!(windows),
@@ -58,7 +60,11 @@ fn resolve_on(host: &Host) -> PathBuf {
     if let Some(custom) = host.variable(OVERRIDE) {
         return PathBuf::from(custom);
     }
-    let candidates = if host.windows { windows_candidates(host) } else { unix_candidates(host) };
+    let candidates = if host.windows {
+        windows_candidates(host)
+    } else {
+        unix_candidates(host)
+    };
     for candidate in &candidates {
         if is_mountable(&candidate.to_string_lossy()) && (host.usable)(candidate) {
             return candidate.clone();
@@ -71,13 +77,19 @@ fn resolve_on(host: &Host) -> PathBuf {
             return PathBuf::from(short);
         }
     }
-    candidates.into_iter().next().unwrap_or_else(|| host.temp.join("idearm-staging"))
+    candidates
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| host.temp.join("idearm-staging"))
 }
 
 impl Host<'_> {
     /// A variable that is set to something, without surrounding whitespace.
     fn variable(&self, name: &str) -> Option<&str> {
-        self.environment.get(name).map(|value| value.trim()).filter(|value| !value.is_empty())
+        self.environment
+            .get(name)
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
     }
 }
 
@@ -100,10 +112,22 @@ fn unix_candidates(host: &Host) -> Vec<PathBuf> {
         Some(cache) => PathBuf::from(cache),
         None => host.home.join(".cache"),
     };
-    let user: String =
-        host.user.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).collect();
+    let user: String = host
+        .user
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
     let user = if user.trim().is_empty() { "user" } else { &user };
-    vec![cache.join("idearm").join("staging"), Path::new("/tmp").join(format!("idearm-{user}")).join("staging")]
+    vec![
+        cache.join("idearm").join("staging"),
+        Path::new("/tmp").join(format!("idearm-{user}")).join("staging"),
+    ]
 }
 
 /// Creates the folder (private to the user where the file system supports it) and checks it is writable.
@@ -134,7 +158,10 @@ mod tests {
 
     fn windows<'a>(environment: &[(&str, &str)], short_name: &'a dyn Fn(&Path) -> Option<String>) -> Host<'a> {
         Host {
-            environment: environment.iter().map(|(name, value)| (name.to_string(), value.to_string())).collect(),
+            environment: environment
+                .iter()
+                .map(|(name, value)| (name.to_string(), value.to_string()))
+                .collect(),
             windows: true,
             home: PathBuf::from("C:\\Users\\x"),
             temp: PathBuf::from("C:\\Temp"),
@@ -159,20 +186,34 @@ mod tests {
     #[test]
     fn an_ascii_user_folder_is_used_as_is() {
         let host = windows(
-            &[("LOCALAPPDATA", "C:\\Users\\domin\\AppData\\Local"), ("ProgramData", "C:\\ProgramData")],
+            &[
+                ("LOCALAPPDATA", "C:\\Users\\domin\\AppData\\Local"),
+                ("ProgramData", "C:\\ProgramData"),
+            ],
             &no_short_names,
         );
-        assert_eq!(resolve_on(&host), Path::new("C:\\Users\\domin\\AppData\\Local").join("IDEARM").join("staging"));
+        assert_eq!(
+            resolve_on(&host),
+            Path::new("C:\\Users\\domin\\AppData\\Local")
+                .join("IDEARM")
+                .join("staging")
+        );
     }
 
     #[test]
     fn a_user_folder_with_a_space_falls_back_to_its_short_name() {
         let short_name = |_: &Path| Some("C:\\Users\\JUANPE~1\\AppData\\Local\\IDEARM\\staging".to_string());
         let host = windows(
-            &[("LOCALAPPDATA", "C:\\Users\\Juan Perez\\AppData\\Local"), ("ProgramData", "C:\\ProgramData")],
+            &[
+                ("LOCALAPPDATA", "C:\\Users\\Juan Perez\\AppData\\Local"),
+                ("ProgramData", "C:\\ProgramData"),
+            ],
             &short_name,
         );
-        assert_eq!(resolve_on(&host), Path::new("C:\\Users\\JUANPE~1\\AppData\\Local\\IDEARM\\staging"));
+        assert_eq!(
+            resolve_on(&host),
+            Path::new("C:\\Users\\JUANPE~1\\AppData\\Local\\IDEARM\\staging")
+        );
     }
 
     #[test]
@@ -185,7 +226,10 @@ mod tests {
             ],
             &no_short_names,
         );
-        assert_eq!(resolve_on(&host), Path::new("C:\\ProgramData").join("IDEARM").join("staging"));
+        assert_eq!(
+            resolve_on(&host),
+            Path::new("C:\\ProgramData").join("IDEARM").join("staging")
+        );
     }
 
     #[test]
@@ -204,7 +248,10 @@ mod tests {
     #[test]
     fn the_user_can_choose_the_folder() {
         let host = windows(
-            &[("IDEARM_STAGING_DIR", "D:\\stage"), ("LOCALAPPDATA", "C:\\Users\\domin\\AppData\\Local")],
+            &[
+                ("IDEARM_STAGING_DIR", "D:\\stage"),
+                ("LOCALAPPDATA", "C:\\Users\\domin\\AppData\\Local"),
+            ],
             &no_short_names,
         );
         assert_eq!(resolve_on(&host), Path::new("D:\\stage"));
@@ -212,7 +259,10 @@ mod tests {
 
     #[test]
     fn linux_uses_the_cache_folder() {
-        assert_eq!(resolve_on(&linux("/home/ana", "ana")), Path::new("/home/ana").join(".cache/idearm/staging"));
+        assert_eq!(
+            resolve_on(&linux("/home/ana", "ana")),
+            Path::new("/home/ana").join(".cache/idearm/staging")
+        );
     }
 
     #[test]

@@ -91,9 +91,11 @@ impl<'a> ManageProjectFiles<'a> {
         };
         let name = name_of(target).to_lowercase();
         let renamed = renamed.map(absolute_normalized);
-        Ok(self.files.list(folder)?.into_iter().find(|entry| {
-            entry.name().to_lowercase() == name && Some(absolute_normalized(&entry.path)) != renamed
-        }))
+        Ok(self
+            .files
+            .list(folder)?
+            .into_iter()
+            .find(|entry| entry.name().to_lowercase() == name && Some(absolute_normalized(&entry.path)) != renamed))
     }
 
     /// Creates a file, and the folders a nested name asks for; a trailing slash creates a folder instead.
@@ -124,9 +126,19 @@ impl<'a> ManageProjectFiles<'a> {
     }
 
     /// Renames an entry in place; changing only the letter case is allowed.
-    pub fn rename(&self, project_root: &Path, entry: &Path, typed: &str, dos_target: bool) -> Result<PathBuf, CodedError> {
+    pub fn rename(
+        &self,
+        project_root: &Path,
+        entry: &Path,
+        typed: &str,
+        dos_target: bool,
+    ) -> Result<PathBuf, CodedError> {
         let source = inside(project_root, entry, false)?;
-        let kind = if self.files.is_directory(&source) { Kind::Folder } else { Kind::File };
+        let kind = if self.files.is_directory(&source) {
+            Kind::Folder
+        } else {
+            Kind::File
+        };
         let parent = source.parent().unwrap_or(&source);
         let target = self.target_for(project_root, parent, typed, kind, dos_target, Some(&source))?;
         if target.file_name() == source.file_name() {
@@ -163,8 +175,10 @@ impl<'a> ManageProjectFiles<'a> {
     ) -> Result<PathBuf, CodedError> {
         let check = self.check(project_root, parent, typed, kind, dos_target, renamed)?;
         if check.blocking() {
-            return Err(CodedError::new(check.code.clone(), format!("Invalid name '{typed}': {}", check.code))
-                .with_arguments(check.arguments));
+            return Err(
+                CodedError::new(check.code.clone(), format!("Invalid name '{typed}': {}", check.code))
+                    .with_arguments(check.arguments),
+            );
         }
         Ok(target_path(&inside(project_root, parent, true)?, typed, kind))
     }
@@ -202,7 +216,9 @@ fn target_path(parent: &Path, typed: &str, kind: Kind) -> PathBuf {
 }
 
 fn name_of(path: &Path) -> String {
-    path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// The path, checked to lie inside the project. `allow_root` says whether the
@@ -212,8 +228,10 @@ fn inside(project_root: &Path, path: &Path, allow_root: bool) -> Result<PathBuf,
     let candidate = absolute_normalized(path);
     if !candidate.starts_with(&root) || (!allow_root && candidate == root) {
         let shown = candidate.to_string_lossy();
-        return Err(CodedError::new("explorer.path.outside", format!("Not inside the project: {shown}"))
-            .with_arguments([shown]));
+        return Err(
+            CodedError::new("explorer.path.outside", format!("Not inside the project: {shown}"))
+                .with_arguments([shown]),
+        );
     }
     Ok(candidate)
 }
@@ -242,7 +260,10 @@ mod tests {
             let entries = fs::read_dir(directory).map_err(|failure| failed("explorer.list.failed", failure))?;
             Ok(entries
                 .filter_map(Result::ok)
-                .map(|entry| Entry { path: entry.path(), directory: entry.path().is_dir() })
+                .map(|entry| Entry {
+                    path: entry.path(),
+                    directory: entry.path().is_dir(),
+                })
                 .collect())
         }
 
@@ -252,9 +273,10 @@ mod tests {
                 return on_disk;
             }
             on_disk
-                && path.parent().and_then(|parent| self.list(parent).ok()).is_some_and(|entries| {
-                    entries.iter().any(|entry| entry.path.file_name() == path.file_name())
-                })
+                && path
+                    .parent()
+                    .and_then(|parent| self.list(parent).ok())
+                    .is_some_and(|entries| entries.iter().any(|entry| entry.path.file_name() == path.file_name()))
         }
 
         fn is_directory(&self, path: &Path) -> bool {
@@ -270,7 +292,9 @@ mod tests {
                 fs::create_dir_all(file.parent().unwrap_or(file))?;
                 fs::File::create_new(file)
             };
-            create().map(|_| file.to_path_buf()).map_err(|failure| failed("explorer.create.failed", failure))
+            create()
+                .map(|_| file.to_path_buf())
+                .map_err(|failure| failed("explorer.create.failed", failure))
         }
 
         fn create_directory(&self, directory: &Path) -> Result<PathBuf, CodedError> {
@@ -293,11 +317,21 @@ mod tests {
         }
 
         fn delete(&self, target: &Path, _permanently: bool) -> Result<Deletion, CodedError> {
-            let removed = if paths::is_directory(target) { fs::remove_dir_all(target) } else { fs::remove_file(target) };
-            removed.map(|()| Deletion::DeletedPermanently).map_err(|failure| failed("explorer.delete.failed", failure))
+            let removed = if paths::is_directory(target) {
+                fs::remove_dir_all(target)
+            } else {
+                fs::remove_file(target)
+            };
+            removed
+                .map(|()| Deletion::DeletedPermanently)
+                .map_err(|failure| failed("explorer.delete.failed", failure))
         }
 
-        fn watch(&self, _root: &Path, _on_change: Box<dyn Fn() + Send + Sync>) -> Result<Box<dyn FileWatch>, CodedError> {
+        fn watch(
+            &self,
+            _root: &Path,
+            _on_change: Box<dyn Fn() + Send + Sync>,
+        ) -> Result<Box<dyn FileWatch>, CodedError> {
             struct NoWatch;
             impl FileWatch for NoWatch {}
             Ok(Box::new(NoWatch))
@@ -311,7 +345,10 @@ mod tests {
     }
 
     fn stored(folder: &Path) -> BTreeSet<String> {
-        fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect()
+        fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect()
     }
 
     #[test]
@@ -324,33 +361,54 @@ mod tests {
             root.write(file, "x");
         }
         let disk = DiskFiles::default();
-        let children = ManageProjectFiles::new(&disk).children(root.path(), root.path()).unwrap();
+        let children = ManageProjectFiles::new(&disk)
+            .children(root.path(), root.path())
+            .unwrap();
         // Like VS Code, hidden and tool files are shown. Only the IDE's own folder of the project is not.
         assert_eq!(
             children.iter().map(Entry::name).collect::<Vec<_>>(),
-            [".git", "build", "src", ".gitignore", "desktop.ini", "idearm.toml", "notes.TXT", "README.md"]
+            [
+                ".git",
+                "build",
+                "src",
+                ".gitignore",
+                "desktop.ini",
+                "idearm.toml",
+                "notes.TXT",
+                "README.md"
+            ]
         );
         // A folder of that name anywhere else is the student's.
-        let nested = ManageProjectFiles::new(&disk).children(root.path(), &root.file("src")).unwrap();
-        assert_eq!(nested.iter().map(Entry::name).collect::<Vec<_>>(), [".idearm", "main.asm"]);
+        let nested = ManageProjectFiles::new(&disk)
+            .children(root.path(), &root.file("src"))
+            .unwrap();
+        assert_eq!(
+            nested.iter().map(Entry::name).collect::<Vec<_>>(),
+            [".idearm", "main.asm"]
+        );
     }
 
     #[test]
     fn creates_files_with_a_lower_case_extension_and_the_typed_name() {
         let root = project("explorer-create");
         let disk = DiskFiles::default();
-        let created =
-            ManageProjectFiles::new(&disk).create_file(root.path(), &root.file("src"), "GameLoop.ASM", true).unwrap();
+        let created = ManageProjectFiles::new(&disk)
+            .create_file(root.path(), &root.file("src"), "GameLoop.ASM", true)
+            .unwrap();
         assert_eq!(created, root.file("src/GameLoop.asm"));
-        assert_eq!(stored(&root.file("src")), BTreeSet::from(["GameLoop.asm".to_string(), "main.asm".to_string()]));
+        assert_eq!(
+            stored(&root.file("src")),
+            BTreeSet::from(["GameLoop.asm".to_string(), "main.asm".to_string()])
+        );
     }
 
     #[test]
     fn creates_the_folders_a_nested_name_asks_for() {
         let root = project("explorer-nested");
         let disk = DiskFiles::default();
-        let created =
-            ManageProjectFiles::new(&disk).create_file(root.path(), &root.file("src"), "lib/io/disk.INC", true).unwrap();
+        let created = ManageProjectFiles::new(&disk)
+            .create_file(root.path(), &root.file("src"), "lib/io/disk.INC", true)
+            .unwrap();
         assert_eq!(created, root.file("src/lib/io/disk.inc"));
         assert!(created.is_file());
     }
@@ -359,7 +417,9 @@ mod tests {
     fn a_trailing_slash_creates_a_folder() {
         let root = project("explorer-folder");
         let disk = DiskFiles::default();
-        let created = ManageProjectFiles::new(&disk).create_file(root.path(), root.path(), "assets/", true).unwrap();
+        let created = ManageProjectFiles::new(&disk)
+            .create_file(root.path(), root.path(), "assets/", true)
+            .unwrap();
         assert!(created.is_dir());
         assert_eq!(created, root.file("assets"));
     }
@@ -369,10 +429,14 @@ mod tests {
         let root = project("explorer-exists");
         let disk = DiskFiles::default();
         let explorer = ManageProjectFiles::new(&disk);
-        let check = explorer.check(root.path(), &root.file("src"), "MAIN.asm", Kind::File, true, None).unwrap();
+        let check = explorer
+            .check(root.path(), &root.file("src"), "MAIN.asm", Kind::File, true, None)
+            .unwrap();
         assert_eq!(check.severity, Severity::Error);
         assert_eq!(check.code, "explorer.name.exists");
-        let failure = explorer.create_file(root.path(), &root.file("src"), "main.asm", true).unwrap_err();
+        let failure = explorer
+            .create_file(root.path(), &root.file("src"), "main.asm", true)
+            .unwrap_err();
         assert_eq!(failure.code, "explorer.name.exists");
     }
 
@@ -382,12 +446,23 @@ mod tests {
         let root = project("explorer-case");
         let disk = DiskFiles { case_sensitive: true };
         let linux = ManageProjectFiles::new(&disk);
-        let check = linux.check(root.path(), &root.file("src"), "MAIN.asm", Kind::File, true, None).unwrap();
+        let check = linux
+            .check(root.path(), &root.file("src"), "MAIN.asm", Kind::File, true, None)
+            .unwrap();
         assert_eq!(check.severity, Severity::Error);
         assert_eq!(check.arguments, ["main.asm"]);
         // Changing the case of the entry itself is still a rename.
         let main = root.file("src/main.asm");
-        let rename = linux.check(root.path(), &root.file("src"), "Main.asm", Kind::File, true, Some(&main)).unwrap();
+        let rename = linux
+            .check(
+                root.path(),
+                &root.file("src"),
+                "Main.asm",
+                Kind::File,
+                true,
+                Some(&main),
+            )
+            .unwrap();
         assert!(!rename.blocking(), "{rename:?}");
     }
 
@@ -396,9 +471,13 @@ mod tests {
         let root = project("explorer-dos");
         let disk = DiskFiles::default();
         let explorer = ManageProjectFiles::new(&disk);
-        let check = explorer.check(root.path(), &root.file("src"), "functions.asm", Kind::File, true, None).unwrap();
+        let check = explorer
+            .check(root.path(), &root.file("src"), "functions.asm", Kind::File, true, None)
+            .unwrap();
         assert_eq!(check.severity, Severity::Warning);
-        let created = explorer.create_file(root.path(), &root.file("src"), "functions.asm", true).unwrap();
+        let created = explorer
+            .create_file(root.path(), &root.file("src"), "functions.asm", true)
+            .unwrap();
         assert_eq!(created, root.file("src/functions.asm"), "a warning does not block");
     }
 
@@ -407,8 +486,19 @@ mod tests {
         let root = project("explorer-rename-case");
         let disk = DiskFiles::default();
         let explorer = ManageProjectFiles::new(&disk);
-        let file = explorer.create_file(root.path(), &root.file("src"), "Video.asm", false).unwrap();
-        let check = explorer.check(root.path(), &root.file("src"), "VIDEO.asm", Kind::File, false, Some(&file)).unwrap();
+        let file = explorer
+            .create_file(root.path(), &root.file("src"), "Video.asm", false)
+            .unwrap();
+        let check = explorer
+            .check(
+                root.path(),
+                &root.file("src"),
+                "VIDEO.asm",
+                Kind::File,
+                false,
+                Some(&file),
+            )
+            .unwrap();
         assert!(!check.blocking(), "{check:?}");
         let renamed = explorer.rename(root.path(), &file, "VIDEO.asm", false).unwrap();
         assert_eq!(renamed, root.file("src/VIDEO.asm"));
@@ -420,10 +510,18 @@ mod tests {
         let root = project("explorer-rename-refused");
         let disk = DiskFiles::default();
         let explorer = ManageProjectFiles::new(&disk);
-        let file = explorer.create_file(root.path(), &root.file("src"), "io.asm", false).unwrap();
-        assert_eq!(explorer.rename(root.path(), &file, "main.asm", false).unwrap_err().code, "explorer.name.exists");
+        let file = explorer
+            .create_file(root.path(), &root.file("src"), "io.asm", false)
+            .unwrap();
         assert_eq!(
-            explorer.rename(root.path(), &file, "lib/io.asm", false).unwrap_err().code,
+            explorer.rename(root.path(), &file, "main.asm", false).unwrap_err().code,
+            "explorer.name.exists"
+        );
+        assert_eq!(
+            explorer
+                .rename(root.path(), &file, "lib/io.asm", false)
+                .unwrap_err()
+                .code,
             "explorer.name.separator"
         );
     }
@@ -433,9 +531,19 @@ mod tests {
         let root = project("explorer-root");
         let disk = DiskFiles::default();
         let explorer = ManageProjectFiles::new(&disk);
-        assert_eq!(explorer.rename(root.path(), root.path(), "other", false).unwrap_err().code, "explorer.path.outside");
+        assert_eq!(
+            explorer
+                .rename(root.path(), root.path(), "other", false)
+                .unwrap_err()
+                .code,
+            "explorer.path.outside"
+        );
         assert!(explorer.delete(root.path(), root.path(), true).is_err());
-        assert!(explorer.delete(root.path(), root.path().parent().unwrap(), true).is_err());
+        assert!(
+            explorer
+                .delete(root.path(), root.path().parent().unwrap(), true)
+                .is_err()
+        );
         assert!(root.file("src/main.asm").is_file());
     }
 
@@ -468,8 +576,13 @@ mod tests {
         let root = project("explorer-delete");
         let disk = DiskFiles::default();
         let explorer = ManageProjectFiles::new(&disk);
-        let folder = explorer.create_folder(root.path(), root.path(), "scratch", false).unwrap();
-        assert_eq!(explorer.delete(root.path(), &folder, true).unwrap(), Deletion::DeletedPermanently);
+        let folder = explorer
+            .create_folder(root.path(), root.path(), "scratch", false)
+            .unwrap();
+        assert_eq!(
+            explorer.delete(root.path(), &folder, true).unwrap(),
+            Deletion::DeletedPermanently
+        );
         assert!(!folder.exists());
     }
 }

@@ -106,7 +106,12 @@ fn agrees_with_a_real_tasm_listing() {
 
     for line in listing.lines().filter_map(code_line) {
         let instruction = decode(&line.bytes, 0);
-        assert_eq!(first_word(&instruction.text), line.mnemonic, "listing line \"{}\"", line.source);
+        assert_eq!(
+            first_word(&instruction.text),
+            line.mnemonic,
+            "listing line \"{}\"",
+            line.source
+        );
         assert_eq!(instruction.length, line.bytes.len(), "length of \"{}\"", line.source);
         checked.push(line.mnemonic);
     }
@@ -126,8 +131,8 @@ struct ListingLine {
 
 /// The mnemonics HELLO.ASM uses; anything else on a listing line is a directive or data.
 const INSTRUCTIONS: [&str; 20] = [
-    "MOV", "INT", "RET", "PUSH", "POP", "ADD", "SUB", "CMP", "JMP", "CALL", "INC", "DEC", "SHL", "SHR", "XOR",
-    "AND", "OR", "LEA", "NOP", "HLT",
+    "MOV", "INT", "RET", "PUSH", "POP", "ADD", "SUB", "CMP", "JMP", "CALL", "INC", "DEC", "SHL", "SHR", "XOR", "AND",
+    "OR", "LEA", "NOP", "HLT",
 ];
 
 /// Reads an instruction line of a TASM listing: line number, offset, two blanks, machine code,
@@ -135,7 +140,9 @@ const INSTRUCTIONS: [&str; 20] = [
 /// only says the linker will patch those bytes.
 fn code_line(raw: &str) -> Option<ListingLine> {
     let rest = raw.trim_start();
-    let rest = rest.strip_prefix(|c: char| c.is_ascii_digit())?.trim_start_matches(|c: char| c.is_ascii_digit());
+    let rest = rest
+        .strip_prefix(|c: char| c.is_ascii_digit())?
+        .trim_start_matches(|c: char| c.is_ascii_digit());
     let rest = rest.strip_prefix(char::is_whitespace)?.trim_start();
     let (offset, rest) = rest.split_at_checked(4)?;
     if !offset.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -155,7 +162,11 @@ fn code_line(raw: &str) -> Option<ListingLine> {
             bytes.push(u8::from_str_radix(&digits[index..index + 2], 16).ok()?);
         }
     }
-    (!bytes.is_empty()).then(|| ListingLine { bytes, mnemonic, source: source.to_string() })
+    (!bytes.is_empty()).then(|| ListingLine {
+        bytes,
+        mnemonic,
+        source: source.to_string(),
+    })
 }
 
 fn first_word(text: &str) -> String {

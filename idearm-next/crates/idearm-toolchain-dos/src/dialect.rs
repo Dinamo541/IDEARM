@@ -32,8 +32,10 @@ impl DosBoxDialect {
             dosbox::X | "dosboxx" => Ok(Self::DosBoxX),
             dosbox::STAGING | "staging" => Ok(Self::Staging),
             dosbox::CLASSIC | "dosbox074" | dosbox::AUTO => Ok(Self::Classic),
-            _ => Err(CodedError::new("environment.unsupported", format!("Unknown DOSBox dialect: {id}"))
-                .with_arguments([id])),
+            _ => Err(
+                CodedError::new("environment.unsupported", format!("Unknown DOSBox dialect: {id}"))
+                    .with_arguments([id]),
+            ),
         }
     }
 
@@ -116,7 +118,10 @@ mod tests {
         let environment = DosBoxDialect::Classic.build_environment();
         assert!(environment.contains(&("SDL_VIDEODRIVER".to_string(), "dummy".to_string())));
         assert!(DosBoxDialect::DosBoxX.build_environment().is_empty());
-        assert!(!DosBoxDialect::Staging.invisible_build(), "Staging crashes with the dummy driver (S7)");
+        assert!(
+            !DosBoxDialect::Staging.invisible_build(),
+            "Staging crashes with the dummy driver (S7)"
+        );
     }
 
     #[test]
@@ -124,7 +129,10 @@ mod tests {
         assert_eq!(DosBoxDialect::for_id("DOSBox-X").unwrap(), DosBoxDialect::DosBoxX);
         assert_eq!(DosBoxDialect::for_id("staging").unwrap(), DosBoxDialect::Staging);
         assert_eq!(DosBoxDialect::for_id("dosbox").unwrap(), DosBoxDialect::Classic);
-        assert_eq!(DosBoxDialect::for_id("qemu").unwrap_err().code, "environment.unsupported");
+        assert_eq!(
+            DosBoxDialect::for_id("qemu").unwrap_err().code,
+            "environment.unsupported"
+        );
         for dialect in DosBoxDialect::ALL {
             assert_eq!(DosBoxDialect::for_id(dialect.id()).unwrap(), dialect);
         }
@@ -133,7 +141,10 @@ mod tests {
     #[test]
     fn a_build_exits_on_its_own_and_a_session_does_not() {
         let build = DosBoxDialect::DosBoxX.command(Path::new("dosbox-x"), Path::new("build.conf"));
-        assert_eq!(build, ["dosbox-x", "-silent", "-exit", "-fastlaunch", "-conf", "build.conf"]);
+        assert_eq!(
+            build,
+            ["dosbox-x", "-silent", "-exit", "-fastlaunch", "-conf", "build.conf"]
+        );
         let session = DosBoxDialect::Staging.session_command(Path::new("dosbox"), Path::new("run.conf"));
         assert_eq!(session, ["dosbox", "-noprimaryconf", "-nolocal", "-conf", "run.conf"]);
         let classic = DosBoxDialect::Classic.command(Path::new("dosbox"), Path::new("build.conf"));
@@ -143,6 +154,10 @@ mod tests {
     #[test]
     fn a_classic_session_keeps_its_status_console() {
         let session = DosBoxDialect::Classic.session_command(Path::new("dosbox"), Path::new("run.conf"));
-        assert_eq!(session, ["dosbox", "-conf", "run.conf"], "The owner reads the emulator's messages there");
+        assert_eq!(
+            session,
+            ["dosbox", "-conf", "run.conf"],
+            "The owner reads the emulator's messages there"
+        );
     }
 }

@@ -76,23 +76,55 @@ impl CpuRegisters {
         Self::default()
     }
 
-    pub fn al(&self) -> u8 { low(self.ax) }
-    pub fn ah(&self) -> u8 { high(self.ax) }
-    pub fn bl(&self) -> u8 { low(self.bx) }
-    pub fn bh(&self) -> u8 { high(self.bx) }
-    pub fn cl(&self) -> u8 { low(self.cx) }
-    pub fn ch(&self) -> u8 { high(self.cx) }
-    pub fn dl(&self) -> u8 { low(self.dx) }
-    pub fn dh(&self) -> u8 { high(self.dx) }
+    pub fn al(&self) -> u8 {
+        low(self.ax)
+    }
+    pub fn ah(&self) -> u8 {
+        high(self.ax)
+    }
+    pub fn bl(&self) -> u8 {
+        low(self.bx)
+    }
+    pub fn bh(&self) -> u8 {
+        high(self.bx)
+    }
+    pub fn cl(&self) -> u8 {
+        low(self.cx)
+    }
+    pub fn ch(&self) -> u8 {
+        high(self.cx)
+    }
+    pub fn dl(&self) -> u8 {
+        low(self.dx)
+    }
+    pub fn dh(&self) -> u8 {
+        high(self.dx)
+    }
 
-    pub fn set_al(&mut self, value: u8) { self.ax = with_low(self.ax, value); }
-    pub fn set_ah(&mut self, value: u8) { self.ax = with_high(self.ax, value); }
-    pub fn set_bl(&mut self, value: u8) { self.bx = with_low(self.bx, value); }
-    pub fn set_bh(&mut self, value: u8) { self.bx = with_high(self.bx, value); }
-    pub fn set_cl(&mut self, value: u8) { self.cx = with_low(self.cx, value); }
-    pub fn set_ch(&mut self, value: u8) { self.cx = with_high(self.cx, value); }
-    pub fn set_dl(&mut self, value: u8) { self.dx = with_low(self.dx, value); }
-    pub fn set_dh(&mut self, value: u8) { self.dx = with_high(self.dx, value); }
+    pub fn set_al(&mut self, value: u8) {
+        self.ax = with_low(self.ax, value);
+    }
+    pub fn set_ah(&mut self, value: u8) {
+        self.ax = with_high(self.ax, value);
+    }
+    pub fn set_bl(&mut self, value: u8) {
+        self.bx = with_low(self.bx, value);
+    }
+    pub fn set_bh(&mut self, value: u8) {
+        self.bx = with_high(self.bx, value);
+    }
+    pub fn set_cl(&mut self, value: u8) {
+        self.cx = with_low(self.cx, value);
+    }
+    pub fn set_ch(&mut self, value: u8) {
+        self.cx = with_high(self.cx, value);
+    }
+    pub fn set_dl(&mut self, value: u8) {
+        self.dx = with_low(self.dx, value);
+    }
+    pub fn set_dh(&mut self, value: u8) {
+        self.dx = with_high(self.dx, value);
+    }
 
     /// A 16-bit register by its encoding: 0=AX, 1=CX, 2=DX, 3=BX, 4=SP, 5=BP, 6=SI, 7=DI.
     pub fn reg16(&self, index: u8) -> u16 {
@@ -167,25 +199,61 @@ impl CpuRegisters {
         }
     }
 
-    pub fn cf(&self) -> bool { self.flags & FLAG_CF != 0 }
-    pub fn pf(&self) -> bool { self.flags & FLAG_PF != 0 }
-    pub fn af(&self) -> bool { self.flags & FLAG_AF != 0 }
-    pub fn zf(&self) -> bool { self.flags & FLAG_ZF != 0 }
-    pub fn sf(&self) -> bool { self.flags & FLAG_SF != 0 }
-    pub fn tf(&self) -> bool { self.flags & FLAG_TF != 0 }
-    pub fn if_flag(&self) -> bool { self.flags & FLAG_IF != 0 }
-    pub fn df(&self) -> bool { self.flags & FLAG_DF != 0 }
-    pub fn of(&self) -> bool { self.flags & FLAG_OF != 0 }
+    pub fn cf(&self) -> bool {
+        self.flags & FLAG_CF != 0
+    }
+    pub fn pf(&self) -> bool {
+        self.flags & FLAG_PF != 0
+    }
+    pub fn af(&self) -> bool {
+        self.flags & FLAG_AF != 0
+    }
+    pub fn zf(&self) -> bool {
+        self.flags & FLAG_ZF != 0
+    }
+    pub fn sf(&self) -> bool {
+        self.flags & FLAG_SF != 0
+    }
+    pub fn tf(&self) -> bool {
+        self.flags & FLAG_TF != 0
+    }
+    pub fn if_flag(&self) -> bool {
+        self.flags & FLAG_IF != 0
+    }
+    pub fn df(&self) -> bool {
+        self.flags & FLAG_DF != 0
+    }
+    pub fn of(&self) -> bool {
+        self.flags & FLAG_OF != 0
+    }
 
-    pub fn set_cf(&mut self, set: bool) { self.set_flag_bit(FLAG_CF, set); }
-    pub fn set_pf(&mut self, set: bool) { self.set_flag_bit(FLAG_PF, set); }
-    pub fn set_af(&mut self, set: bool) { self.set_flag_bit(FLAG_AF, set); }
-    pub fn set_zf(&mut self, set: bool) { self.set_flag_bit(FLAG_ZF, set); }
-    pub fn set_sf(&mut self, set: bool) { self.set_flag_bit(FLAG_SF, set); }
-    pub fn set_tf(&mut self, set: bool) { self.set_flag_bit(FLAG_TF, set); }
-    pub fn set_if(&mut self, set: bool) { self.set_flag_bit(FLAG_IF, set); }
-    pub fn set_df(&mut self, set: bool) { self.set_flag_bit(FLAG_DF, set); }
-    pub fn set_of(&mut self, set: bool) { self.set_flag_bit(FLAG_OF, set); }
+    pub fn set_cf(&mut self, set: bool) {
+        self.set_flag_bit(FLAG_CF, set);
+    }
+    pub fn set_pf(&mut self, set: bool) {
+        self.set_flag_bit(FLAG_PF, set);
+    }
+    pub fn set_af(&mut self, set: bool) {
+        self.set_flag_bit(FLAG_AF, set);
+    }
+    pub fn set_zf(&mut self, set: bool) {
+        self.set_flag_bit(FLAG_ZF, set);
+    }
+    pub fn set_sf(&mut self, set: bool) {
+        self.set_flag_bit(FLAG_SF, set);
+    }
+    pub fn set_tf(&mut self, set: bool) {
+        self.set_flag_bit(FLAG_TF, set);
+    }
+    pub fn set_if(&mut self, set: bool) {
+        self.set_flag_bit(FLAG_IF, set);
+    }
+    pub fn set_df(&mut self, set: bool) {
+        self.set_flag_bit(FLAG_DF, set);
+    }
+    pub fn set_of(&mut self, set: bool) {
+        self.set_flag_bit(FLAG_OF, set);
+    }
 
     fn set_flag_bit(&mut self, mask: u16, set: bool) {
         if set {

@@ -157,12 +157,20 @@ impl HybridToolRunner {
         for argument in &invocation.arguments {
             command.push(translate(argument, drive_c, drive_s)?);
         }
-        log.push_str(&format!("[{} host command]: [{}]\n", staging::step_name(step.index), command.join(", ")));
+        log.push_str(&format!(
+            "[{} host command]: [{}]\n",
+            staging::step_name(step.index),
+            command.join(", ")
+        ));
         let request = ProcessRequest::isolated(command, Some(drive_c.to_path_buf()), timeout)?;
         let process = self.processes.run(&request, cancellation)?;
         log.push_str(&process.output);
         log.push('\n');
-        Ok(ToolResult { invocation: invocation.clone(), exit_code: Some(process.exit_code), output: process.output })
+        Ok(ToolResult {
+            invocation: invocation.clone(),
+            exit_code: Some(process.exit_code),
+            output: process.output,
+        })
     }
 }
 
@@ -178,7 +186,9 @@ impl ToolRunner for HybridToolRunner {
         staging::require_mountable(&self.staging_root)?;
         let steps = staging::steps(plan);
         if !steps.iter().any(|step| runs_on_host(&step.invocation)) {
-            return self.dos_runner.run(plan, project_root, toolchain, cancellation, timeout);
+            return self
+                .dos_runner
+                .run(plan, project_root, toolchain, cancellation, timeout);
         }
 
         let root = absolute_normalized(project_root);
@@ -209,7 +219,9 @@ impl ToolRunner for HybridToolRunner {
     }
 
     fn release(&self, result: &ToolRunResult) {
-        let Some(output_directory) = &result.output_directory else { return };
+        let Some(output_directory) = &result.output_directory else {
+            return;
+        };
         match self.sessions.lock().unwrap().remove(output_directory) {
             // What cannot be removed now is swept as a stale session later.
             Some(session) => {
@@ -248,7 +260,11 @@ fn translate(argument: &str, drive_c: &Path, drive_s: &Path) -> Result<String, C
     if let Some(folder) = argument.strip_prefix("/I") {
         // The project root is spelled "." on the search path and is the staged drive itself, which
         // safe_output has no 8.3 name for.
-        let directory = if folder == "." { drive_s.to_path_buf() } else { staging::safe_output(drive_s, folder)? };
+        let directory = if folder == "." {
+            drive_s.to_path_buf()
+        } else {
+            staging::safe_output(drive_s, folder)?
+        };
         return Ok(format!("/I{}", shown(directory)));
     }
     if argument.to_uppercase().ends_with(".ASM") {
@@ -311,7 +327,11 @@ mod tests {
         (project_root, staging_root)
     }
 
-    fn resolved(provider: &str, tools: Vec<idearm_domain::model::ToolInstallation>, dosbox: &Path) -> ResolvedToolchain {
+    fn resolved(
+        provider: &str,
+        tools: Vec<idearm_domain::model::ToolInstallation>,
+        dosbox: &Path,
+    ) -> ResolvedToolchain {
         ResolvedToolchain {
             provider_id: provider.into(),
             tools: tools.into_iter().map(|tool| (tool.tool_id.clone(), tool)).collect(),
@@ -355,7 +375,14 @@ mod tests {
                     None,
                     "obj/MAIN.obj",
                 ),
-                invocation("tlink", BuildPhase::Link, HostKind::DosReal, &["C:\\OBJ\\MAIN.OBJ"], None, "bin/MAIN.exe"),
+                invocation(
+                    "tlink",
+                    BuildPhase::Link,
+                    HostKind::DosReal,
+                    &["C:\\OBJ\\MAIN.OBJ"],
+                    None,
+                    "bin/MAIN.exe",
+                ),
             ],
             &["obj/MAIN.obj", "bin/MAIN.exe"],
             &[],
@@ -369,7 +396,9 @@ mod tests {
             &dosbox,
         );
 
-        let result = runner.run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT).unwrap();
+        let result = runner
+            .run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT)
+            .unwrap();
 
         assert_eq!(result.status, BuildStatus::Succeeded, "{}", result.output);
         assert_eq!(result.steps.len(), 2);
@@ -381,7 +410,10 @@ mod tests {
             .collect();
         assert_eq!(published, ["MAIN.exe"]);
         runner.release(&result);
-        assert!(!output_directory.exists(), "Staging directory must be cleaned up on release");
+        assert!(
+            !output_directory.exists(),
+            "Staging directory must be cleaned up on release"
+        );
     }
 
     #[test]
@@ -443,7 +475,9 @@ mod tests {
             &dosbox,
         );
 
-        let result = runner.run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT).unwrap();
+        let result = runner
+            .run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT)
+            .unwrap();
 
         assert_eq!(result.status, BuildStatus::Succeeded, "{}", result.output);
         assert_eq!(result.steps.len(), 2);
@@ -489,20 +523,35 @@ mod tests {
             &["OBJ/MAIN.OBJ"],
             &["SPRITE/MANZANA.INC"],
         );
-        let tools = resolved("microsoft-masm", vec![installation("ml", "6.11", &ml, HostKind::Win32Console)], &dosbox);
+        let tools = resolved(
+            "microsoft-masm",
+            vec![installation("ml", "6.11", &ml, HostKind::Win32Console)],
+            &dosbox,
+        );
 
-        let result = runner.run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT).unwrap();
+        let result = runner
+            .run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT)
+            .unwrap();
 
         assert_eq!(result.status, BuildStatus::Succeeded, "{}", result.output);
         let host_command = host_command.lock().unwrap().clone();
         let drive_s = PathBuf::from(&host_command.iter().find(|argument| argument.starts_with("/I")).unwrap()[2..]);
-        assert!(drive_s.join("SPRITE").join("MANZANA.INC").is_file(), "the included file must be staged: {drive_s:?}");
-        assert!(drive_s.starts_with(absolute_normalized(&staging_root)), "{host_command:?}");
+        assert!(
+            drive_s.join("SPRITE").join("MANZANA.INC").is_file(),
+            "the included file must be staged: {drive_s:?}"
+        );
+        assert!(
+            drive_s.starts_with(absolute_normalized(&staging_root)),
+            "{host_command:?}"
+        );
         let sprite = format!("/I{}", drive_s.join("SPRITE").display());
         assert!(host_command.contains(&sprite), "{host_command:?}");
         // A diagnostic reported inside the staged copy has to name the file the editor can open.
         let included = absolute_normalized(&project_root).join("SPRITE").join("MANZANA.INC");
-        assert_eq!((result.source_paths)("S:\\SPRITE\\MANZANA.INC"), included.to_string_lossy());
+        assert_eq!(
+            (result.source_paths)("S:\\SPRITE\\MANZANA.INC"),
+            included.to_string_lossy()
+        );
         runner.release(&result);
     }
 
@@ -528,9 +577,15 @@ mod tests {
             &["OBJ/MAIN.OBJ"],
             &[],
         );
-        let tools = ResolvedToolchain { provider_id: "borland-tasm".into(), tools: BTreeMap::new(), environment: None };
+        let tools = ResolvedToolchain {
+            provider_id: "borland-tasm".into(),
+            tools: BTreeMap::new(),
+            environment: None,
+        };
 
-        let failure = runner.run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT).unwrap_err();
+        let failure = runner
+            .run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT)
+            .unwrap_err();
 
         assert_eq!(failure.code, "build.non-ascii-staging");
     }
@@ -543,7 +598,10 @@ mod tests {
         let link = touch(temp.path().join("LINK.EXE"));
         let dosbox = touch(temp.path().join("DOSBOX.EXE"));
         let processes = FakeExecutor::new(|request| {
-            assert!(request.command()[0].contains("ML.EXE"), "No DOSBox session may start after a failed source");
+            assert!(
+                request.command()[0].contains("ML.EXE"),
+                "No DOSBox session may start after a failed source"
+            );
             idearm_domain::build::ProcessResult {
                 exit_code: 1,
                 output: "MAIN.ASM(1): error A2008: syntax error".into(),
@@ -584,7 +642,9 @@ mod tests {
             &dosbox,
         );
 
-        let result = runner.run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT).unwrap();
+        let result = runner
+            .run(&plan, &project_root, &tools, &CancellationToken::new(), TIMEOUT)
+            .unwrap();
 
         assert_eq!(result.status, BuildStatus::Failed);
         assert_eq!(result.steps.len(), 1);
@@ -595,7 +655,13 @@ mod tests {
     #[test]
     fn only_the_entry_and_its_modules_are_sources() {
         let mut plan = plan("borland-tasm", Vec::new(), &["obj/MAIN.obj"], &["inc/mac.inc"]);
-        plan.project.sources = Sources { modules: strings(&["src/UTIL.ASM"]), ..Sources::entry_only("src/MAIN.ASM") };
-        assert_eq!(staging::staged_files(&plan), ["src/MAIN.ASM", "src/UTIL.ASM", "inc/mac.inc"]);
+        plan.project.sources = Sources {
+            modules: strings(&["src/UTIL.ASM"]),
+            ..Sources::entry_only("src/MAIN.ASM")
+        };
+        assert_eq!(
+            staging::staged_files(&plan),
+            ["src/MAIN.ASM", "src/UTIL.ASM", "inc/mac.inc"]
+        );
     }
 }

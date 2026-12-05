@@ -37,13 +37,29 @@ pub fn outline(source_text: &str) -> Vec<OutlineItem> {
         end_line,
         children,
     };
-    let label = |label: &LabelNode| item(&label.name, OutlineKind::Label, label.line, label.column, label.line, Vec::new());
+    let label = |label: &LabelNode| {
+        item(
+            &label.name,
+            OutlineKind::Label,
+            label.line,
+            label.column,
+            label.line,
+            Vec::new(),
+        )
+    };
 
     let mut items: Vec<OutlineItem> = ast
         .segments
         .iter()
         .map(|segment| {
-            item(&segment.name, OutlineKind::Segment, segment.line, segment.column, segment.end_line, Vec::new())
+            item(
+                &segment.name,
+                OutlineKind::Segment,
+                segment.line,
+                segment.column,
+                segment.end_line,
+                Vec::new(),
+            )
         })
         .collect();
 
@@ -51,7 +67,11 @@ pub fn outline(source_text: &str) -> Vec<OutlineItem> {
     let mut remaining: Vec<&LabelNode> = ast.labels.iter().collect();
     for procedure in &ast.procedures {
         let inside = |label: &LabelNode| label.line >= procedure.line && label.line <= procedure.end_line;
-        let children = remaining.iter().filter(|label| inside(label)).map(|found| label(found)).collect();
+        let children = remaining
+            .iter()
+            .filter(|label| inside(label))
+            .map(|found| label(found))
+            .collect();
         remaining.retain(|label| !inside(label));
         items.push(item(
             &procedure.name,
@@ -84,7 +104,10 @@ step2:
 main endp
 ";
         let items = outline(code);
-        let main = items.iter().find(|item| item.name == "main").expect("main is in the outline");
+        let main = items
+            .iter()
+            .find(|item| item.name == "main")
+            .expect("main is in the outline");
         assert_eq!(main.kind, OutlineKind::Procedure);
         let children: Vec<&str> = main.children.iter().map(|child| child.name.as_str()).collect();
         assert_eq!(children, ["step1", "step2"]);
@@ -120,7 +143,10 @@ end main
     fn a_procedure_without_endp_ends_at_the_last_line() {
         let ends = |code: &str| {
             let items = outline(code);
-            let main = items.iter().find(|item| item.name == "main").expect("main is in the outline");
+            let main = items
+                .iter()
+                .find(|item| item.name == "main")
+                .expect("main is in the outline");
             (main.line, main.end_line)
         };
         assert_eq!(ends(".code\nmain proc\n    nop\n    ret"), (2, 4));

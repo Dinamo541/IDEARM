@@ -146,7 +146,10 @@ impl Tasks {
     /// The debug sessions of a project that are still running.
     pub(super) fn debug_sessions_of(&self, project_root: &str) -> Vec<Arc<dyn DebugSession>> {
         let entries = self.entries();
-        let running = entries.tasks.values().filter(|task| !task.finished && task.project_root == project_root);
+        let running = entries
+            .tasks
+            .values()
+            .filter(|task| !task.finished && task.project_root == project_root);
         running.filter_map(|task| task.debug.clone()).collect()
     }
 }
@@ -215,7 +218,10 @@ impl Backend {
                         }
                         other => other,
                     };
-                    report(TaskEvent { task, event: wire::build_event(event) })
+                    report(TaskEvent {
+                        task,
+                        event: wire::build_event(event),
+                    })
                 };
                 let builder = backend.services.build_project();
                 builder.execute(Path::new(&project_root), &configuration, cancellation, &report);
@@ -228,7 +234,10 @@ impl Backend {
                     artifacts: Vec::new(),
                     output: String::new(),
                 };
-                emit(TaskEvent { task, event: events::BuildEvent::Finished { result } });
+                emit(TaskEvent {
+                    task,
+                    event: events::BuildEvent::Finished { result },
+                });
             },
         )
     }
@@ -242,7 +251,12 @@ impl Backend {
             .package_project(&builder)
             .execute(Path::new(project_root), &CancellationToken::new())
             .map_err(wire::error)?;
-        let name = |file: &Path| file.file_name().unwrap_or(file.as_os_str()).to_string_lossy().into_owned();
+        let name = |file: &Path| {
+            file.file_name()
+                .unwrap_or(file.as_os_str())
+                .to_string_lossy()
+                .into_owned()
+        };
         Ok(PackagedProject {
             directory: wire::path(&packaged.dist_directory),
             executable: name(&packaged.main_executable),
@@ -254,7 +268,9 @@ impl Backend {
 
     /// Waits for the build that may be using the project.
     pub fn clean_project(&self, project_root: &str) -> Result<(), CommandError> {
-        CleanProject::new(&self.services.workspace).execute(Path::new(project_root)).map_err(wire::error)
+        CleanProject::new(&self.services.workspace)
+            .execute(Path::new(project_root))
+            .map_err(wire::error)
     }
 
     /// Builds if needed and runs in the background; `emit` receives what happens.
@@ -289,7 +305,10 @@ impl Backend {
             }
         };
         self.spawn_program(&root, work, move |task, problem| {
-            let event = events::RunEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
+            let event = events::RunEvent::Failed {
+                diagnostics: vec![problem],
+                message: CRASHED.into(),
+            };
             crashed(TaskEvent { task, event });
         })
     }
@@ -314,8 +333,13 @@ impl Backend {
 /// What ends a run whose program reported no exit: it was stopped before it started, or it never started.
 fn run_ending(result: RunResult) -> events::RunEvent {
     match result.exit_info {
-        Some(exit) => events::RunEvent::Exited { exit_info: wire::exit_info(exit) },
-        None => events::RunEvent::Failed { diagnostics: wire::diagnostics(result.diagnostics), message: result.output },
+        Some(exit) => events::RunEvent::Exited {
+            exit_info: wire::exit_info(exit),
+        },
+        None => events::RunEvent::Failed {
+            diagnostics: wire::diagnostics(result.diagnostics),
+            message: result.output,
+        },
     }
 }
 
@@ -352,7 +376,10 @@ impl Backend {
             report.finish(failed, wire::diagnostics(result.diagnostics), result.output);
         };
         self.spawn_program(&root, work, move |task, problem| {
-            let event = events::DebugEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
+            let event = events::DebugEvent::Failed {
+                diagnostics: vec![problem],
+                message: CRASHED.into(),
+            };
             crashed(TaskEvent { task, event });
         })
     }
@@ -378,12 +405,20 @@ impl Backend {
     }
 
     pub fn debug_capabilities(&self, task: TaskId) -> Result<Vec<DebugCapability>, CommandError> {
-        Ok(self.tasks.debug_session(task)?.capabilities().into_iter().map(wire::capability).collect())
+        Ok(self
+            .tasks
+            .debug_session(task)?
+            .capabilities()
+            .into_iter()
+            .map(wire::capability)
+            .collect())
     }
 
     /// How the session says its program addresses memory.
     pub fn debug_memory_addressing(&self, task: TaskId) -> Result<MemoryAddressing, CommandError> {
-        Ok(wire::memory_addressing(self.tasks.debug_session(task)?.memory_addressing()))
+        Ok(wire::memory_addressing(
+            self.tasks.debug_session(task)?.memory_addressing(),
+        ))
     }
 
     pub fn debug_registers(&self, task: TaskId) -> Result<RegisterState, CommandError> {
@@ -401,11 +436,13 @@ impl Backend {
             MemoryAddress::Segmented { segment, offset } => session.read_memory(segment, offset, length),
             MemoryAddress::Flat { address } => {
                 let named = session.registers().extended_value(&address);
-                let flat = named.or_else(|| u64::from_str_radix(&address, 16).ok()).ok_or_else(|| CommandError {
-                    code: "debug.memory.address.invalid".into(),
-                    message: format!("{address} is not an address or a register."),
-                    arguments: vec![address],
-                })?;
+                let flat = named
+                    .or_else(|| u64::from_str_radix(&address, 16).ok())
+                    .ok_or_else(|| CommandError {
+                        code: "debug.memory.address.invalid".into(),
+                        message: format!("{address} is not an address or a register."),
+                        arguments: vec![address],
+                    })?;
                 session.read_flat_memory(flat, length)
             }
         };
@@ -413,12 +450,23 @@ impl Backend {
     }
 
     pub fn debug_stack(&self, task: TaskId, depth: usize) -> Result<Vec<StackFrame>, CommandError> {
-        Ok(self.tasks.debug_session(task)?.stack(depth).into_iter().map(wire::stack_frame).collect())
+        Ok(self
+            .tasks
+            .debug_session(task)?
+            .stack(depth)
+            .into_iter()
+            .map(wire::stack_frame)
+            .collect())
     }
 
     pub fn debug_call_stack(&self, task: TaskId) -> Result<Vec<CallFrame>, CommandError> {
         const DEPTH: usize = 64;
-        let frames = self.tasks.debug_session(task)?.call_stack(DEPTH).into_iter().map(wire::call_frame);
+        let frames = self
+            .tasks
+            .debug_session(task)?
+            .call_stack(DEPTH)
+            .into_iter()
+            .map(wire::call_frame);
         let project_root = self.tasks.get(task)?.project_root;
         let frames = frames.map(|frame| CallFrame {
             // A debugger without symbols knows the line: the procedure or label above it names the frame.
@@ -434,7 +482,13 @@ impl Backend {
     }
 
     pub fn debug_disassemble(&self, task: TaskId, count: usize) -> Result<Vec<DisasmLine>, CommandError> {
-        Ok(self.tasks.debug_session(task)?.disassemble(count).into_iter().map(wire::disasm_line).collect())
+        Ok(self
+            .tasks
+            .debug_session(task)?
+            .disassemble(count)
+            .into_iter()
+            .map(wire::disasm_line)
+            .collect())
     }
 
     pub fn list_breakpoints(&self, project_root: &str) -> Result<Vec<Breakpoint>, CommandError> {
@@ -450,7 +504,9 @@ impl Backend {
         path: &str,
         line: u32,
     ) -> Result<Vec<Breakpoint>, CommandError> {
-        self.change_breakpoints(project_root, |manager, root| manager.toggle_breakpoint(root, path, line).map(drop))
+        self.change_breakpoints(project_root, |manager, root| {
+            manager.toggle_breakpoint(root, path, line).map(drop)
+        })
     }
 
     /// A disabled breakpoint keeps its line and does not stop the program.
@@ -461,7 +517,9 @@ impl Backend {
         line: u32,
         enabled: bool,
     ) -> Result<Vec<Breakpoint>, CommandError> {
-        self.change_breakpoints(project_root, |manager, root| manager.set_breakpoint_enabled(root, path, line, enabled))
+        self.change_breakpoints(project_root, |manager, root| {
+            manager.set_breakpoint_enabled(root, path, line, enabled)
+        })
     }
 
     pub fn clear_breakpoints(&self, project_root: &str) -> Result<Vec<Breakpoint>, CommandError> {
@@ -509,7 +567,10 @@ struct Reported {
 
 impl<F: Fn(events::DebugEvent)> DebugReport<F> {
     fn new(emit: F) -> Self {
-        Self { emit, state: Mutex::default() }
+        Self {
+            emit,
+            state: Mutex::default(),
+        }
     }
 
     fn state(&self) -> MutexGuard<'_, Reported> {
@@ -594,7 +655,10 @@ mod tests {
         }
 
         fn registers(&self) -> Registers {
-            Registers { ax: 0x4C00, ..Registers::default() }
+            Registers {
+                ax: 0x4C00,
+                ..Registers::default()
+            }
         }
 
         fn memory_addressing(&self) -> Addressing {
@@ -639,9 +703,14 @@ mod tests {
         let backend = Arc::new(Backend::new(Composition::with(&settings, Duration::from_secs(60))));
         let (sender, received) = std::sync::mpsc::channel();
         let sender = Mutex::new(sender);
-        let task = start(&backend, Box::new(move |event| drop(sender.lock().unwrap().send(event))));
+        let task = start(
+            &backend,
+            Box::new(move |event| drop(sender.lock().unwrap().send(event))),
+        );
 
-        let event = received.recv_timeout(Duration::from_secs(30)).expect("the window is told");
+        let event = received
+            .recv_timeout(Duration::from_secs(30))
+            .expect("the window is told");
         assert_eq!(event.task, task);
         // The task is over: it can still be addressed, and it no longer runs.
         assert!(backend.tasks.get(task).unwrap().finished);
@@ -653,13 +722,21 @@ mod tests {
         let ended = crash(|backend, emit| {
             let work = |_: &Arc<Backend>, _: TaskId, _: &CancellationToken| panic!("expected by this test");
             backend.spawn("project", work, move |task, problem| {
-                let event = events::RunEvent::Failed { diagnostics: vec![problem], message: CRASHED.into() };
+                let event = events::RunEvent::Failed {
+                    diagnostics: vec![problem],
+                    message: CRASHED.into(),
+                };
                 emit(TaskEvent { task, event });
             })
         });
 
-        let events::RunEvent::Failed { diagnostics, message } = ended else { panic!("{ended:?}") };
-        assert_eq!((diagnostics[0].code.as_str(), message.as_str()), ("task.crashed", CRASHED));
+        let events::RunEvent::Failed { diagnostics, message } = ended else {
+            panic!("{ended:?}")
+        };
+        assert_eq!(
+            (diagnostics[0].code.as_str(), message.as_str()),
+            ("task.crashed", CRASHED)
+        );
     }
 
     #[test]
@@ -668,11 +745,17 @@ mod tests {
         let (run, _) = tasks.start_program("project").unwrap();
 
         // A second Run, an F5 pressed twice, a Run of another folder: all refused while the first is alive.
-        assert_eq!(tasks.start_program("project").err().unwrap().code, "task.program-running");
+        assert_eq!(
+            tasks.start_program("project").err().unwrap().code,
+            "task.program-running"
+        );
         assert_eq!(tasks.start_program("other").err().unwrap().code, "task.program-running");
         let (build, _) = tasks.start("project");
         tasks.finish(build);
-        assert_eq!(tasks.start_program("project").err().unwrap().code, "task.program-running");
+        assert_eq!(
+            tasks.start_program("project").err().unwrap().code,
+            "task.program-running"
+        );
 
         tasks.finish(run);
         // Run while a build is under way is not refused here: the project lock decides that.
@@ -710,7 +793,10 @@ mod tests {
             assert!(tasks.get(TaskId(*kept)).is_ok());
         }
         assert!(tasks.get(TaskId(running)).is_ok());
-        assert_eq!(tasks.debug_session(TaskId(running)).err().unwrap().code, "task.not-debugging");
+        assert_eq!(
+            tasks.debug_session(TaskId(running)).err().unwrap().code,
+            "task.not-debugging"
+        );
     }
 
     fn problem(code: &str) -> Diagnostic {
@@ -719,18 +805,28 @@ mod tests {
 
     #[test]
     fn a_run_that_never_started_ends_with_its_own_event() {
-        let ending = run_ending(RunResult::failed(vec![problem("environment.unavailable")], "Nothing can run it."));
+        let ending = run_ending(RunResult::failed(
+            vec![problem("environment.unavailable")],
+            "Nothing can run it.",
+        ));
 
-        let events::RunEvent::Failed { diagnostics, message } = ending else { panic!("{ending:?}") };
+        let events::RunEvent::Failed { diagnostics, message } = ending else {
+            panic!("{ending:?}")
+        };
         assert_eq!(message, "Nothing can run it.");
         assert_eq!(diagnostics[0].code, "environment.unavailable");
     }
 
     #[test]
     fn a_run_stopped_before_it_started_ends_as_stopped() {
-        let ending = run_ending(RunResult::stopped(ExitInfo::stopped(Duration::ZERO), "Execution was cancelled."));
+        let ending = run_ending(RunResult::stopped(
+            ExitInfo::stopped(Duration::ZERO),
+            "Execution was cancelled.",
+        ));
 
-        let events::RunEvent::Exited { exit_info } = ending else { panic!("{ending:?}") };
+        let events::RunEvent::Exited { exit_info } = ending else {
+            panic!("{ending:?}")
+        };
         assert!(exit_info.was_stopped);
     }
 
@@ -742,14 +838,20 @@ mod tests {
         let sent = Arc::new(Mutex::new(Vec::new()));
         let sink = Arc::clone(&sent);
         let report = DebugReport::new(move |event| {
-            let name = serde_json::to_value(&event).unwrap()["type"].as_str().unwrap().to_string();
+            let name = serde_json::to_value(&event).unwrap()["type"]
+                .as_str()
+                .unwrap()
+                .to_string();
             sink.lock().unwrap().push(name);
         });
         (sent, report)
     }
 
     fn started() -> events::DebugEvent {
-        events::DebugEvent::Started { project_root: "project".into(), debugger: "emu8086".into() }
+        events::DebugEvent::Started {
+            project_root: "project".into(),
+            debugger: "emu8086".into(),
+        }
     }
 
     fn exited(exit_code: i32) -> events::DebugEvent {
@@ -761,7 +863,11 @@ mod tests {
     fn a_debug_session_that_was_never_tried_ends_with_failed() {
         let (sent, report) = recording();
 
-        report.finish(true, wire::diagnostics(vec![problem("build.failed")]), "The build failed.".into());
+        report.finish(
+            true,
+            wire::diagnostics(vec![problem("build.failed")]),
+            "The build failed.".into(),
+        );
 
         assert_eq!(*sent.lock().unwrap(), ["failed"]);
     }
@@ -770,10 +876,16 @@ mod tests {
     fn a_debugger_that_could_not_be_launched_ends_with_failed_instead_of_an_exit_code() {
         let (sent, report) = recording();
         report.event(started());
-        report.event(events::DebugEvent::Problem { diagnostic: wire::diagnostic(problem("debug.launch.failed")) });
+        report.event(events::DebugEvent::Problem {
+            diagnostic: wire::diagnostic(problem("debug.launch.failed")),
+        });
         report.event(exited(1));
 
-        report.finish(true, wire::diagnostics(vec![problem("debug.launch.failed")]), "No debugger.".into());
+        report.finish(
+            true,
+            wire::diagnostics(vec![problem("debug.launch.failed")]),
+            "No debugger.".into(),
+        );
 
         assert_eq!(*sent.lock().unwrap(), ["started", "failed"]);
     }
@@ -782,11 +894,16 @@ mod tests {
     fn a_session_that_started_reports_everything_as_it_happens() {
         let (sent, report) = recording();
         report.event(started());
-        report.event(events::DebugEvent::Problem { diagnostic: wire::diagnostic(problem("debug.note")) });
+        report.event(events::DebugEvent::Problem {
+            diagnostic: wire::diagnostic(problem("debug.note")),
+        });
         report.attached();
         report.event(events::DebugEvent::Resumed);
         report.event(exited(0));
-        assert_eq!(*sent.lock().unwrap(), ["started", "problem", "attached", "resumed", "exited"]);
+        assert_eq!(
+            *sent.lock().unwrap(),
+            ["started", "problem", "attached", "resumed", "exited"]
+        );
 
         // Even a session that broke after it started keeps its exit: it did start.
         report.finish(true, Vec::new(), String::new());

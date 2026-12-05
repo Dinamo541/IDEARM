@@ -40,7 +40,9 @@ impl DosBoxDebugEnvironmentProvider {
         // The program and its runtime resources on drive C:.
         let executable_name = dos_name(&spec.executable);
         copy_new(&spec.executable, &drive_c.join(&executable_name))?;
-        copy_resources(project_root, &drive_c, &spec.resources, |path| path.to_string_lossy().to_uppercase())?;
+        copy_resources(project_root, &drive_c, &spec.resources, |path| {
+            path.to_string_lossy().to_uppercase()
+        })?;
         // The sources on drive S:, so the debugger can show them.
         copy_sources(project_root, &drive_s)?;
         // The debugger on drive T:.
@@ -49,7 +51,10 @@ impl DosBoxDebugEnvironmentProvider {
         let dialect = DosBoxDialect::for_id(&spec.environment_installation.tool_id)?;
         fs::write(drive_c.join(DEBUG_BATCH), debug_batch(&executable_name, spec))?;
         let configuration = session.join("debug.conf");
-        fs::write(&configuration, debug_configuration(&drive_c, &drive_s, &drive_t, dialect))?;
+        fs::write(
+            &configuration,
+            debug_configuration(&drive_c, &drive_s, &drive_t, dialect),
+        )?;
 
         let command = dialect.session_command(
             &absolute_normalized(&spec.environment_installation.executable),
@@ -78,7 +83,10 @@ impl DebugEnvironmentProvider for DosBoxDebugEnvironmentProvider {
     ) -> Result<Arc<dyn DebugSession>, CodedError> {
         let staging_root = absolute_normalized(&spec.staging_directory);
         let project_root = absolute_normalized(&spec.project_root);
-        require_mountable(&staging_root, "Staging directory must contain only ASCII characters without spaces")?;
+        require_mountable(
+            &staging_root,
+            "Staging directory must contain only ASCII characters without spaces",
+        )?;
         let failed =
             |failure: Failure| failure.into_coded("debug.launch.failed", "Failed to launch DOSBox debug session");
         let session = fs::create_dir_all(&staging_root)
@@ -205,7 +213,11 @@ impl DosBoxDebugSession {
     fn exit_code(&self, process_exit_code: i32) -> i32 {
         self.0
             .exit_sentinel()
-            .and_then(|content| content.strip_prefix("RC=").and_then(|code| code.trim().parse::<i32>().ok()))
+            .and_then(|content| {
+                content
+                    .strip_prefix("RC=")
+                    .and_then(|code| code.trim().parse::<i32>().ok())
+            })
             .unwrap_or(process_exit_code)
     }
 }
@@ -214,7 +226,11 @@ impl DebugSession for DosBoxDebugSession {
     fn wait_exit(&self, timeout: Duration) -> Option<Result<ExitInfo, CodedError>> {
         let exit = self.0.wait_exit(timeout, &|process_exit_code, duration| {
             let exit_code = self.exit_code(process_exit_code);
-            ExitInfo::error(exit_code, duration, format!("Debug session terminated with exit code {exit_code}"))
+            ExitInfo::error(
+                exit_code,
+                duration,
+                format!("Debug session terminated with exit code {exit_code}"),
+            )
         });
         exit.map(Ok)
     }
@@ -256,8 +272,11 @@ mod tests {
     fn spec(temp: &Path, debugger_kind: &str) -> DebugLaunchSpec {
         let project_root = temp.join("project");
         fs::create_dir_all(project_root.join("src")).unwrap();
-        fs::write(project_root.join("src").join("MAIN.ASM"), "code segment\nmain proc\nmain endp\ncode ends\nend main")
-            .unwrap();
+        fs::write(
+            project_root.join("src").join("MAIN.ASM"),
+            "code segment\nmain proc\nmain endp\ncode ends\nend main",
+        )
+        .unwrap();
         fs::write(project_root.join("notes.txt"), "not a source").unwrap();
         let executable = temp.join("bin").join("MAIN.EXE");
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
@@ -266,7 +285,12 @@ mod tests {
         fs::create_dir_all(&tools).unwrap();
         fs::write(tools.join("TD.EXE"), "MZtd").unwrap();
         fs::write(tools.join("TDHELP.TDH"), "help").unwrap();
-        let dosbox = installation("dosbox-x", "2026.08.31", &temp.join("dosbox-x.exe"), HostKind::Win32Console);
+        let dosbox = installation(
+            "dosbox-x",
+            "2026.08.31",
+            &temp.join("dosbox-x.exe"),
+            HostKind::Win32Console,
+        );
         let debugger = ToolInstallation {
             companions: BTreeMap::from([("TDHELP.TDH".to_string(), tools.join("TDHELP.TDH"))]),
             ..installation("td", "3.1", &tools.join("TD.EXE"), HostKind::DosReal)
@@ -315,11 +339,17 @@ mod tests {
         let session = provider(&launcher).launch_debug(spec, no_events()).unwrap();
 
         let session_directory = only_session(&staging);
-        let (drive_c, drive_s, drive_t) =
-            (session_directory.join("C"), session_directory.join("S"), session_directory.join("T"));
+        let (drive_c, drive_s, drive_t) = (
+            session_directory.join("C"),
+            session_directory.join("S"),
+            session_directory.join("T"),
+        );
         assert!(drive_c.join("MAIN.EXE").exists());
         assert!(drive_s.join("SRC").join("MAIN.ASM").exists());
-        assert!(!drive_s.join("NOTES.TXT").exists(), "Only sources travel to the debugger");
+        assert!(
+            !drive_s.join("NOTES.TXT").exists(),
+            "Only sources travel to the debugger"
+        );
         assert!(drive_t.join("TD.EXE").exists());
         assert!(drive_t.join("TDHELP.TDH").exists());
         let batch = fs::read_to_string(drive_c.join("debug.bat")).unwrap();
@@ -329,15 +359,24 @@ mod tests {
         let configuration = fs::read_to_string(session_directory.join("debug.conf")).unwrap();
         let last_mount = configuration.rfind("mount T").unwrap();
         let secure = configuration.find("config -securemode").unwrap();
-        assert!(secure > last_mount && secure < configuration.find("call debug.bat").unwrap(), "{configuration}");
+        assert!(
+            secure > last_mount && secure < configuration.find("call debug.bat").unwrap(),
+            "{configuration}"
+        );
         // DOSBox-X mounts the sources and the debugger read-only.
         assert!(configuration.contains("/S\" -ro\r\n"), "{configuration}");
 
-        assert!(session.capabilities().is_empty(), "The debugging happens in the DOSBox window");
+        assert!(
+            session.capabilities().is_empty(),
+            "The debugging happens in the DOSBox window"
+        );
         assert_eq!(session.state(), SessionState::Running);
         session.close().unwrap();
         assert_eq!(session.state(), SessionState::Stopped);
-        assert!(!session_directory.exists(), "Closing a session removes its staging copy");
+        assert!(
+            !session_directory.exists(),
+            "Closing a session removes its staging copy"
+        );
     }
 
     #[test]
@@ -358,7 +397,9 @@ mod tests {
     fn the_debugger_status_comes_from_the_sentinel() {
         let temp = tempfile::tempdir().unwrap();
         let launcher = Arc::new(CapturingLauncher::default());
-        let session = provider(&launcher).launch_debug(spec(temp.path(), "td"), no_events()).unwrap();
+        let session = provider(&launcher)
+            .launch_debug(spec(temp.path(), "td"), no_events())
+            .unwrap();
         assert!(session.wait_exit(Duration::ZERO).is_none());
 
         fs::write(launcher.working_directory().join("C").join("EXITCODE.TXT"), "RC=3\r\n").unwrap();
@@ -376,7 +417,10 @@ mod tests {
         let mut spec = spec(temp.path(), "td");
         spec.staging_directory = temp.path().join("Juan Perez").join("staging");
 
-        let failure = provider(&Arc::new(CapturingLauncher::default())).launch_debug(spec, no_events()).err().unwrap();
+        let failure = provider(&Arc::new(CapturingLauncher::default()))
+            .launch_debug(spec, no_events())
+            .err()
+            .unwrap();
 
         assert_eq!(failure.code, "execution.staging.nonAscii");
     }

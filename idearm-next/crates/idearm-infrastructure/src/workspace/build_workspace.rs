@@ -70,7 +70,9 @@ fn error(code: &str, cause: io::Error) -> CodedError {
 }
 
 fn missing(code: &str, what: &str, path: &str) -> Failure {
-    CodedError::new(code, format!("The {what} does not exist: {path}")).with_arguments([path]).into()
+    CodedError::new(code, format!("The {what} does not exist: {path}"))
+        .with_arguments([path])
+        .into()
 }
 
 fn exists(path: &Path) -> bool {
@@ -101,13 +103,24 @@ fn acquire(project_root: &Path) -> Result<LockHandle, Failure> {
     safe_paths::inspect(&local)?;
     let path = local.join("operation.lock");
     safe_paths::inspect_ancestors(&root, &path)?;
-    let file = OpenOptions::new().create(true).truncate(false).write(true).open(&path)?;
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)?;
     match file.try_lock() {
         Ok(()) => {}
         Err(TryLockError::WouldBlock) => return Err(busy().into()),
         Err(TryLockError::Error(failure)) => return Err(failure.into()),
     }
-    held.insert(root.clone(), HeldLock { owner: thread::current().id(), file, depth: 1 });
+    held.insert(
+        root.clone(),
+        HeldLock {
+            owner: thread::current().id(),
+            file,
+            depth: 1,
+        },
+    );
     Ok(LockHandle { root })
 }
 
@@ -212,22 +225,33 @@ fn ensure_generated(root: &Path, name: &str) -> io::Result<PathBuf> {
         verify_generated(root, &directory)?;
     } else {
         fs::create_dir(&directory)?;
-        let mut marker = OpenOptions::new().write(true).create_new(true).open(directory.join(GENERATED_MARKER))?;
+        let mut marker = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(directory.join(GENERATED_MARKER))?;
         marker.write_all(GENERATED_MARKER_CONTENT.as_bytes())?;
     }
     Ok(directory)
 }
 
 fn verify_generated(root: &Path, directory: &Path) -> io::Result<()> {
-    let generated_name = directory.file_name().is_some_and(|name| name == "build" || name == "dist");
+    let generated_name = directory
+        .file_name()
+        .is_some_and(|name| name == "build" || name == "dist");
     if directory.parent() != Some(root) || !generated_name {
-        return Err(reason(format!("workspace.generated.invalidBoundary: {}", directory.display())));
+        return Err(reason(format!(
+            "workspace.generated.invalidBoundary: {}",
+            directory.display()
+        )));
     }
     safe_paths::inspect_ancestors(root, directory)?;
     let marker = directory.join(GENERATED_MARKER);
     safe_paths::inspect(&marker)?;
     if !is_file(&marker) || fs::read(&marker)? != GENERATED_MARKER_CONTENT.as_bytes() {
-        return Err(reason(format!("workspace.generated.invalidMarker: {}", directory.display())));
+        return Err(reason(format!(
+            "workspace.generated.invalidMarker: {}",
+            directory.display()
+        )));
     }
     Ok(())
 }
@@ -267,7 +291,11 @@ fn tree(directory: &Path) -> io::Result<Vec<PathBuf>> {
 fn delete_validated_tree(directory: &Path) -> io::Result<()> {
     for path in tree(directory)? {
         safe_paths::inspect_ancestors(directory, &path)?;
-        if is_dir(&path) { fs::remove_dir(&path)? } else { fs::remove_file(&path)? }
+        if is_dir(&path) {
+            fs::remove_dir(&path)?
+        } else {
+            fs::remove_file(&path)?
+        }
     }
     Ok(())
 }
@@ -318,7 +346,12 @@ mod tests {
     use crate::testing::TempDir;
 
     fn lock_from_another_thread(project_root: &Path) -> Result<(), CodedError> {
-        thread::scope(|scope| scope.spawn(|| FileBuildWorkspace::new().lock(project_root).map(drop)).join().unwrap())
+        thread::scope(|scope| {
+            scope
+                .spawn(|| FileBuildWorkspace::new().lock(project_root).map(drop))
+                .join()
+                .unwrap()
+        })
     }
 
     #[test]
@@ -361,12 +394,18 @@ mod tests {
         project.sources.entry = "src/MAIN.ASM".into();
 
         let failure = workspace.validate_sources(temp.path(), &project).unwrap_err();
-        assert_eq!((failure.code.as_str(), failure.arguments), ("project.entry.missing", vec!["src/MAIN.ASM".into()]));
+        assert_eq!(
+            (failure.code.as_str(), failure.arguments),
+            ("project.entry.missing", vec!["src/MAIN.ASM".into()])
+        );
 
         temp.write("src/MAIN.ASM", "end");
         workspace.validate_sources(temp.path(), &project).unwrap();
         project.sources.modules = vec!["../outside.asm".into()];
-        assert_eq!(workspace.validate_sources(temp.path(), &project).unwrap_err().code, "project.source.unsafe");
+        assert_eq!(
+            workspace.validate_sources(temp.path(), &project).unwrap_err().code,
+            "project.source.unsafe"
+        );
     }
 
     #[test]
@@ -376,11 +415,17 @@ mod tests {
         staged.write("HELLO.EXE", "EXE_BINARY_DATA");
 
         workspace.invalidate(temp.path(), "release").unwrap();
-        workspace.publish(temp.path(), "release", Some(staged.path()), &["HELLO.EXE".to_string()]).unwrap();
+        workspace
+            .publish(temp.path(), "release", Some(staged.path()), &["HELLO.EXE".to_string()])
+            .unwrap();
 
         let published = temp.file("build/release/HELLO.EXE");
         assert_eq!(fs::read_to_string(&published).unwrap(), "EXE_BINARY_DATA");
-        assert_eq!(fs::read_dir(temp.file("build")).unwrap().count(), 2, "only the marker and the configuration");
+        assert_eq!(
+            fs::read_dir(temp.file("build")).unwrap().count(),
+            2,
+            "only the marker and the configuration"
+        );
 
         // Clean deletes the generated build directory.
         workspace.clean(temp.path()).unwrap();
@@ -394,7 +439,9 @@ mod tests {
         staged.write("bin/main.exe", "MZ");
 
         let outputs = ["bin/main.exe".to_string(), "bin/main.map".to_string()];
-        let failure = workspace.publish(temp.path(), "debug", Some(staged.path()), &outputs).unwrap_err();
+        let failure = workspace
+            .publish(temp.path(), "debug", Some(staged.path()), &outputs)
+            .unwrap_err();
         assert_eq!(failure.code, "workspace.publish.failed");
         assert!(failure.message.starts_with("workspace.output.missing"), "{failure}");
         assert!(!temp.file("build/debug").exists());
@@ -406,8 +453,14 @@ mod tests {
         let workspace = FileBuildWorkspace::new();
         temp.write("build/notes.txt", "mine");
 
-        assert_eq!(workspace.clean(temp.path()).unwrap_err().code, "workspace.clean.refused");
-        assert_eq!(workspace.invalidate(temp.path(), "debug").unwrap_err().code, "workspace.invalidate.failed");
+        assert_eq!(
+            workspace.clean(temp.path()).unwrap_err().code,
+            "workspace.clean.refused"
+        );
+        assert_eq!(
+            workspace.invalidate(temp.path(), "debug").unwrap_err().code,
+            "workspace.invalidate.failed"
+        );
         assert_eq!(fs::read_to_string(temp.file("build/notes.txt")).unwrap(), "mine");
     }
 }

@@ -14,7 +14,12 @@ use idearm_language::parser::AssemblyParser;
 /// Lints with every built-in rule, an empty project index and the given target CPU.
 fn lint(code: &str, target_cpu: &str) -> Vec<Diagnostic> {
     let index = ProjectSymbolIndex::default();
-    AssemblyLinter::default().lint(code, &LintContext::new("main.asm").with_target_cpu(target_cpu).with_index(&index))
+    AssemblyLinter::default().lint(
+        code,
+        &LintContext::new("main.asm")
+            .with_target_cpu(target_cpu)
+            .with_index(&index),
+    )
 }
 
 fn has_code(diagnostics: &[Diagnostic], code: &str) -> bool {
@@ -97,7 +102,10 @@ main endp
 end main
 ";
     let diagnostics = lint(code, "8086");
-    assert!(has_code(&diagnostics, "lint.cpu-baseline-register32"), "EAX on an 8086 target");
+    assert!(
+        has_code(&diagnostics, "lint.cpu-baseline-register32"),
+        "EAX on an 8086 target"
+    );
     assert!(has_code(&diagnostics, "lint.cpu-baseline"), "MOVZX requires an 80386");
 }
 
@@ -145,12 +153,21 @@ rutina endp
 fn a_call_to_a_procedure_declared_extrn_is_not_reported() {
     let code = ".MODEL small\nEXTRN finish:NEAR, total:WORD\n.CODE\nsecond PROC\n    call finish\n    call finsh\nsecond ENDP\nEND second\n";
     let diagnostics = lint(code, "8086");
-    let undefined: Vec<_> = diagnostics.iter().filter(|d| d.code == "lint.undefined-target").collect();
+    let undefined: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.code == "lint.undefined-target")
+        .collect();
     assert_eq!(undefined.len(), 1, "{diagnostics:?}");
     assert_eq!(undefined[0].arguments, vec!["finsh"]);
-    let nasm = lint("extern printf\nsection .text\nmain:\n    call printf\n    ret\n", "x86-64");
+    let nasm = lint(
+        "extern printf\nsection .text\nmain:\n    call printf\n    ret\n",
+        "x86-64",
+    );
     assert!(!has_code(&nasm, "lint.undefined-target"), "{nasm:?}");
-    let masm = lint(".MODEL small\nEXTERNDEF finish:PROC\n.CODE\nmain PROC\n    call finish\nmain ENDP\nEND main\n", "8086");
+    let masm = lint(
+        ".MODEL small\nEXTERNDEF finish:PROC\n.CODE\nmain PROC\n    call finish\nmain ENDP\nEND main\n",
+        "8086",
+    );
     assert!(!has_code(&masm, "lint.undefined-target"), "{masm:?}");
 }
 
@@ -158,9 +175,15 @@ fn a_call_to_a_procedure_declared_extrn_is_not_reported() {
 #[test]
 fn the_two_programs_sample_calls_its_shared_module_without_a_warning() {
     for name in ["FIRST.ASM", "SECOND.ASM"] {
-        let path = format!("{}/../../../examples/one-click/two-programs/{name}", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../../examples/one-click/two-programs/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        );
         let diagnostics = lint(&std::fs::read_to_string(&path).expect(&path), "8086");
-        assert!(!has_code(&diagnostics, "lint.undefined-target"), "{name}: {diagnostics:?}");
+        assert!(
+            !has_code(&diagnostics, "lint.undefined-target"),
+            "{name}: {diagnostics:?}"
+        );
     }
 }
 
@@ -168,7 +191,10 @@ fn the_two_programs_sample_calls_its_shared_module_without_a_warning() {
 fn a_misspelled_label_behind_short_is_still_reported() {
     let code = ".code\nmain proc\n    jmp short fni\nfin:\n    mov ax, 4C00h\n    int 21h\nmain endp\n";
     let diagnostics = lint(code, "8086");
-    let undefined: Vec<_> = diagnostics.iter().filter(|d| d.code == "lint.undefined-target").collect();
+    let undefined: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.code == "lint.undefined-target")
+        .collect();
     assert_eq!(undefined.len(), 1);
     assert_eq!(undefined[0].arguments, vec!["fni"]);
 }
@@ -185,15 +211,26 @@ fn rejects_two_bases_with_explicit_reason() {
     let diagnostics = check_addressing(".code\nmov ax, [bx+bp]\n", "8086");
     let first = diagnostics.first().expect("a diagnostic for [bx+bp]");
     assert_eq!(first.code, "lint.addressing.invalid");
-    assert!(first.arguments[1].to_lowercase().contains("dos registros base"), "{:?}", first.arguments);
-    assert!(first.message.contains("Two base registers"), "the message is English, was: {}", first.message);
+    assert!(
+        first.arguments[1].to_lowercase().contains("dos registros base"),
+        "{:?}",
+        first.arguments
+    );
+    assert!(
+        first.message.contains("Two base registers"),
+        "the message is English, was: {}",
+        first.message
+    );
 }
 
 #[test]
 fn the_catalog_lists_the_16_bit_and_the_32_and_64_bit_modes() {
     let modes_16 = AddressingMode::MODES_16_BIT;
     for combination in ["BX + SI", "BX + DI", "BP + SI", "BP + DI"] {
-        assert!(modes_16.iter().any(|mode| mode.pattern.contains(combination)), "{combination}");
+        assert!(
+            modes_16.iter().any(|mode| mode.pattern.contains(combination)),
+            "{combination}"
+        );
     }
     let wide = AddressingMode::MODES_32_64_BIT;
     assert!(wide.iter().any(|mode| mode.address_size == 32));
@@ -225,14 +262,21 @@ fn rejects_esp_as_index_in_sib() {
 fn accepts_the_stack_pointer_as_base() {
     let code = ".code\nmov eax, [esp+4]\nmov eax, [eax+esp]\nmov eax, [esp+eax*2+8]\n";
     let diagnostics = check_addressing(code, "80386");
-    assert!(diagnostics.is_empty(), "ESP may always be the base register, got: {diagnostics:?}");
+    assert!(
+        diagnostics.is_empty(),
+        "ESP may always be the base register, got: {diagnostics:?}"
+    );
 }
 
 #[test]
 fn rejects_16_bit_mistakes_on_a_386() {
     let code = ".code\nmov bx, [ax]\nmov ax, [bx+bp]\nmov ax, [bx+si+4]\n";
     let diagnostics = check_addressing(code, "80386");
-    assert_eq!(diagnostics.len(), 2, "[ax] and [bx+bp] are invalid, [bx+si+4] is fine: {diagnostics:?}");
+    assert_eq!(
+        diagnostics.len(),
+        2,
+        "[ax] and [bx+bp] are invalid, [bx+si+4] is fine: {diagnostics:?}"
+    );
 }
 
 // --- CpuBaselineRuleTest ---
@@ -264,7 +308,9 @@ fn shl_with_an_equ_constant_of_one_does_not_warn_on_8086() {
 fn push_offset_warns_on_8086_as_immediate() {
     let diagnostics = lint(".data\nmsg db 'hi', 0\n.code\npush offset msg\n", "8086");
     assert!(
-        diagnostics.iter().any(|d| d.code.starts_with("lint.cpu-baseline") && d.message.contains("immediate")),
+        diagnostics
+            .iter()
+            .any(|d| d.code.starts_with("lint.cpu-baseline") && d.message.contains("immediate")),
         "{diagnostics:?}"
     );
 }
@@ -284,9 +330,9 @@ fn long_mode_detects_invalid_instructions() {
     let diagnostics = lint(".code\npusha\naaa\n", "x86-64");
     for mnemonic in ["PUSHA", "AAA"] {
         assert!(
-            diagnostics
-                .iter()
-                .any(|d| d.code == "lint.long-mode-invalid" && d.message.contains(mnemonic) && d.message.contains("64-bit")),
+            diagnostics.iter().any(|d| d.code == "lint.long-mode-invalid"
+                && d.message.contains(mnemonic)
+                && d.message.contains("64-bit")),
             "{mnemonic} must be detected as invalid in 64-bit long mode"
         );
     }
@@ -297,7 +343,9 @@ fn long_mode_detects_invalid_instructions() {
 fn a_constant_whose_name_contains_equ_resolves_its_value() {
     let mut other_file = ProjectSymbolIndex::default();
     other_file.update_file("consts.asm", "FREQUENCY EQU 1\n");
-    let context = LintContext::new("test.asm").with_target_cpu("8086").with_index(&other_file);
+    let context = LintContext::new("test.asm")
+        .with_target_cpu("8086")
+        .with_index(&other_file);
     let diagnostics = AssemblyLinter::default().lint(".code\nshl ax, FREQUENCY\n", &context);
     assert!(!has_code(&diagnostics, "lint.cpu-baseline-shift"), "{diagnostics:?}");
 }
@@ -329,7 +377,10 @@ fn a_64_bit_register_warns_below_x86_64_and_passes_on_it() {
 
 fn check_strings(rule: &DosNonAsciiStringRule, code: &str, encoding: Option<SourceEncoding>) -> Vec<Diagnostic> {
     let ast = AssemblyParser::default().parse(code);
-    let context = LintContext { encoding, ..LintContext::new("main.asm").with_target_cpu("8086") };
+    let context = LintContext {
+        encoding,
+        ..LintContext::new("main.asm").with_target_cpu("8086")
+    };
     rule.check(&ast, &context)
 }
 
@@ -346,7 +397,11 @@ fn warns_on_non_ascii_in_a_string_literal_data_definition() {
 
 #[test]
 fn warns_on_non_ascii_in_a_double_quoted_string_literal() {
-    let diagnostics = check_strings(&DosNonAsciiStringRule::default(), ".DATA\nmsg DB \"¿Cómo estás?$\"\n", None);
+    let diagnostics = check_strings(
+        &DosNonAsciiStringRule::default(),
+        ".DATA\nmsg DB \"¿Cómo estás?$\"\n",
+        None,
+    );
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].raw_line, "\"¿Cómo estás?$\"");
 }
@@ -391,9 +446,8 @@ fn a_custom_predicate_controls_utf8_detection() {
     assert!(check_strings(&DosNonAsciiStringRule::new(|_| false), code, None).is_empty());
 
     // Not in the Java suite: the provider form, and the context's encoding winning over the predicate.
-    let by_extension = DosNonAsciiStringRule::for_encoding_provider(|path| {
-        path.ends_with(".asm").then_some(SourceEncoding::Other)
-    });
+    let by_extension =
+        DosNonAsciiStringRule::for_encoding_provider(|path| path.ends_with(".asm").then_some(SourceEncoding::Other));
     assert!(check_strings(&by_extension, code, None).is_empty());
     assert_eq!(check_strings(&by_extension, code, Some(SourceEncoding::Utf8)).len(), 1);
 }
@@ -446,7 +500,10 @@ fn genuine_typos_produce_error_diagnostics_with_suggestions() {
     let unknown = unknown_instruction_diagnostics(Dialect::Nasm, "section .text\nmuv ax, 1\naddd bx, 2\n", "8086");
     assert_eq!(unknown.len(), 2, "both typos should be reported");
     for (typo, suggestion) in [("muv", "MOV"), ("addd", "ADD")] {
-        let diagnostic = unknown.iter().find(|d| d.raw_line.eq_ignore_ascii_case(typo)).expect(typo);
+        let diagnostic = unknown
+            .iter()
+            .find(|d| d.raw_line.eq_ignore_ascii_case(typo))
+            .expect(typo);
         assert_eq!(diagnostic.severity, Severity::Error);
         assert!(diagnostic.message.contains(suggestion), "{}", diagnostic.message);
     }
@@ -457,7 +514,10 @@ fn real_assembler_mnemonics_cover_tasm_masm_and_nasm_without_false_positives() {
     for dialect in [Dialect::Tasm, Dialect::Masm, Dialect::Nasm] {
         let code = "bswap eax\npopcnt eax, ebx\nclflush [rax]\nrdseed eax\n";
         let unknown = unknown_instruction_diagnostics(dialect, code, "x86_64");
-        assert!(unknown.is_empty(), "dialect {dialect:?} produced false unknown instruction errors: {unknown:?}");
+        assert!(
+            unknown.is_empty(),
+            "dialect {dialect:?} produced false unknown instruction errors: {unknown:?}"
+        );
     }
 }
 
@@ -465,8 +525,10 @@ fn real_assembler_mnemonics_cover_tasm_masm_and_nasm_without_false_positives() {
 
 fn lint_unknown(source: &str, index: &ProjectSymbolIndex) -> Vec<Diagnostic> {
     let rules: Vec<Box<dyn LintRule>> = vec![Box::new(UnknownInstructionRule::default())];
-    AssemblyLinter::with_rules(rules, Dialect::Unknown)
-        .lint(source, &LintContext::new("main.asm").with_target_cpu("8086").with_index(index))
+    AssemblyLinter::with_rules(rules, Dialect::Unknown).lint(
+        source,
+        &LintContext::new("main.asm").with_target_cpu("8086").with_index(index),
+    )
 }
 
 fn unknown(source: &str) -> Vec<Diagnostic> {
@@ -543,7 +605,11 @@ fn reports_a_typo_inside_those_families_now_that_they_are_described() {
     let conditional = unknown("  SETZZ al\n");
     assert_eq!(conditional.len(), 1);
     assert_eq!(conditional[0].code, "lint.unknown-instruction-suggestion");
-    assert!(conditional[0].arguments[1].starts_with("SET"), "{:?}", conditional[0].arguments);
+    assert!(
+        conditional[0].arguments[1].starts_with("SET"),
+        "{:?}",
+        conditional[0].arguments
+    );
 }
 
 #[test]

@@ -91,7 +91,11 @@ mod tests {
 
     impl RecentItemsStore for MemoryStore {
         fn load(&self) -> io::Result<Vec<RecentItem>> {
-            self.0.lock().unwrap().clone().ok_or_else(|| io::Error::other("damaged"))
+            self.0
+                .lock()
+                .unwrap()
+                .clone()
+                .ok_or_else(|| io::Error::other("damaged"))
         }
 
         fn save(&self, items: &[RecentItem]) -> io::Result<()> {
@@ -109,7 +113,10 @@ mod tests {
         recent.add(RecentItem::new(RecentKind::Project, "project")).unwrap();
         let after = recent.add(file("one.asm")).unwrap();
 
-        assert_eq!(after, [file("one.asm"), RecentItem::new(RecentKind::Project, "project")]);
+        assert_eq!(
+            after,
+            [file("one.asm"), RecentItem::new(RecentKind::Project, "project")]
+        );
         assert_eq!(recent.list().unwrap(), after);
         recent.clear().unwrap();
         assert_eq!(recent.list().unwrap(), []);
@@ -162,7 +169,12 @@ mod tests {
         let in_project = |name: &str| RecentItem::new(RecentKind::File, project.join("src").join(name));
         assert_eq!(
             after,
-            [file("loose.asm"), in_project("macros.inc"), in_project("main.asm"), RecentItem::new(RecentKind::Project, &project)]
+            [
+                file("loose.asm"),
+                in_project("macros.inc"),
+                in_project("main.asm"),
+                RecentItem::new(RecentKind::Project, &project)
+            ]
         );
     }
 
@@ -173,7 +185,10 @@ mod tests {
     #[test]
     fn reopening_moves_the_item_to_the_front_without_duplicates() {
         let (first, second) = (file("one.asm"), file("two.asm"));
-        assert_eq!(remember(&[second.clone(), first.clone()], first.clone()), [first, second]);
+        assert_eq!(
+            remember(&[second.clone(), first.clone()], first.clone()),
+            [first, second]
+        );
     }
 
     #[test]
@@ -191,7 +206,10 @@ mod tests {
 
     #[test]
     fn normalization_deduplicates_equivalent_paths_and_preserves_newest_order() {
-        let first = RecentItem::new(RecentKind::File, Path::new("project").join("src").join("..").join("main.asm"));
+        let first = RecentItem::new(
+            RecentKind::File,
+            Path::new("project").join("src").join("..").join("main.asm"),
+        );
         let same = RecentItem::new(RecentKind::File, Path::new("project").join("main.asm"));
         assert_eq!(normalize(&[first.clone(), same]), [first]);
     }

@@ -77,7 +77,13 @@ fn start(gdb: &Path, spec: &DebugLaunchSpec, events: DebugEventSink) -> io::Resu
     }
     let commands = child.stdin.take().ok_or(io::ErrorKind::BrokenPipe)?;
     let process = GdbProcess { child, tree };
-    Ok(GdbProcessDebugSession::start(Box::new(commands), Box::new(output), Some(process), events, started))
+    Ok(GdbProcessDebugSession::start(
+        Box::new(commands),
+        Box::new(output),
+        Some(process),
+        events,
+        started,
+    ))
 }
 
 /// The GDB the registry chose; without one, the first GDB found on this machine (MSYS2 folders, PATH).
@@ -85,13 +91,16 @@ fn resolve_gdb_executable(spec: &DebugLaunchSpec) -> Result<PathBuf, CodedError>
     if spec.debugger_installation.executable.is_file() {
         return Ok(spec.debugger_installation.executable.clone());
     }
-    detector::detect_all().first(ID).map(|gdb| gdb.executable.clone()).ok_or_else(|| {
-        CodedError::new(
-            "debug.gdb.missing",
-            "GDB (the GNU Debugger) was not found. Install it, for example with MSYS2: \
+    detector::detect_all()
+        .first(ID)
+        .map(|gdb| gdb.executable.clone())
+        .ok_or_else(|| {
+            CodedError::new(
+                "debug.gdb.missing",
+                "GDB (the GNU Debugger) was not found. Install it, for example with MSYS2: \
              pacman -S mingw-w64-ucrt-x86_64-gdb",
-        )
-    })
+            )
+        })
 }
 
 #[cfg(test)]

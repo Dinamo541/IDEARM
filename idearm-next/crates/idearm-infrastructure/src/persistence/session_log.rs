@@ -21,7 +21,10 @@ pub struct FileSessionLog {
 
 impl FileSessionLog {
     pub fn new(file: impl Into<PathBuf>) -> Self {
-        Self { file: file.into(), writing: Mutex::new(()) }
+        Self {
+            file: file.into(),
+            writing: Mutex::new(()),
+        }
     }
 
     pub fn file(&self) -> &Path {
@@ -30,7 +33,9 @@ impl FileSessionLog {
 
     /// Adds a line, dated now. Line breaks inside it become spaces, so one ending stays one line.
     pub fn append(&self, line: &str) -> io::Result<()> {
-        let seconds = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs());
+        let seconds = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_secs());
         self.append_at(seconds, line)
     }
 
@@ -58,9 +63,18 @@ fn timestamp(seconds: u64) -> String {
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_from_march = (5 * day_of_year + 2) / 153;
     let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
-    let month = if month_from_march < 10 { month_from_march + 3 } else { month_from_march - 9 };
+    let month = if month_from_march < 10 {
+        month_from_march + 3
+    } else {
+        month_from_march - 9
+    };
     let year = year_of_era + era * 400 + u64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02}Z", rest / 3_600, rest % 3_600 / 60, rest % 60)
+    format!(
+        "{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02}Z",
+        rest / 3_600,
+        rest % 3_600 / 60,
+        rest % 60
+    )
 }
 
 #[cfg(test)]
@@ -81,7 +95,8 @@ mod tests {
         let log = FileSessionLog::new(temp.path().join("logs/session.log"));
 
         log.append_at(0, "build debug of C:/hello: succeeded").unwrap();
-        log.append_at(60, "run of C:/hello: failed:\n  DOSBox closed\r\nunexpectedly").unwrap();
+        log.append_at(60, "run of C:/hello: failed:\n  DOSBox closed\r\nunexpectedly")
+            .unwrap();
 
         let text = fs::read_to_string(log.file()).unwrap();
         assert_eq!(
@@ -99,7 +114,13 @@ mod tests {
 
         log.append_at(0, "debug of C:/hello: stopped").unwrap();
 
-        assert_eq!(fs::read_to_string(log.file()).unwrap(), "1970-01-01 00:00:00Z debug of C:/hello: stopped\n");
-        assert_eq!(fs::metadata(temp.path().join("session.1.log")).unwrap().len(), MAX_BYTES);
+        assert_eq!(
+            fs::read_to_string(log.file()).unwrap(),
+            "1970-01-01 00:00:00Z debug of C:/hello: stopped\n"
+        );
+        assert_eq!(
+            fs::metadata(temp.path().join("session.1.log")).unwrap().len(),
+            MAX_BYTES
+        );
     }
 }

@@ -29,7 +29,14 @@ impl DiagnosticParser for NasmDiagnosticParser {
             let line = raw.trim();
             if let Some(located) = WITH_LINE.captures(line) {
                 let location = Location::new(source_paths(located[1].trim()), located[2].parse().ok(), None);
-                result.push(Diagnostic::new(severity(&located[3]), "", located[4].trim(), Some(location), "nasm", raw));
+                result.push(Diagnostic::new(
+                    severity(&located[3]),
+                    "",
+                    located[4].trim(),
+                    Some(location),
+                    "nasm",
+                    raw,
+                ));
                 continue;
             }
             if let Some(plain) = WITHOUT_LINE.captures(line) {
@@ -37,7 +44,14 @@ impl DiagnosticParser for NasmDiagnosticParser {
                 // NASM names itself, not a file, when the problem is in its command line.
                 let location =
                     (!path.eq_ignore_ascii_case("nasm")).then(|| Location::new(source_paths(path), None, None));
-                result.push(Diagnostic::new(severity(&plain[2]), "", plain[3].trim(), location, "nasm", raw));
+                result.push(Diagnostic::new(
+                    severity(&plain[2]),
+                    "",
+                    plain[3].trim(),
+                    location,
+                    "nasm",
+                    raw,
+                ));
             }
         }
         result
@@ -46,7 +60,11 @@ impl DiagnosticParser for NasmDiagnosticParser {
 
 /// NASM's `fatal` stops the build exactly as an `error` does.
 fn severity(word: &str) -> Severity {
-    if word.eq_ignore_ascii_case("warning") { Severity::Warning } else { Severity::Error }
+    if word.eq_ignore_ascii_case("warning") {
+        Severity::Warning
+    } else {
+        Severity::Error
+    }
 }
 
 #[cfg(test)]
@@ -73,7 +91,10 @@ mod tests {
         let diagnostics = parse("src/main.asm:22: warning: label alone on a line without a colon [-w+orphan-labels]\n");
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].severity, Severity::Warning);
-        assert_eq!(diagnostics[0].location, Some(Location::new("src/main.asm", Some(22), None)));
+        assert_eq!(
+            diagnostics[0].location,
+            Some(Location::new("src/main.asm", Some(22), None))
+        );
     }
 
     #[test]

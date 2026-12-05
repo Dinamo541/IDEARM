@@ -36,11 +36,19 @@ pub struct Check {
 
 impl Check {
     pub fn ok() -> Self {
-        Self { severity: Severity::Ok, code: String::new(), arguments: Vec::new() }
+        Self {
+            severity: Severity::Ok,
+            code: String::new(),
+            arguments: Vec::new(),
+        }
     }
 
     pub fn new(severity: Severity, code: &str, arguments: Vec<String>) -> Self {
-        Self { severity, code: code.to_string(), arguments }
+        Self {
+            severity,
+            code: code.to_string(),
+            arguments,
+        }
     }
 
     fn error(code: &str) -> Self {
@@ -95,7 +103,9 @@ pub fn check(typed: &str, kind: Kind, dos_target: bool) -> Check {
 /// as typed.
 pub fn normalize(typed: &str, kind: Kind) -> String {
     let mut segments: Vec<String> = segments(typed).into_iter().map(str::to_string).collect();
-    if kind == Kind::File && let Some(last) = segments.last_mut() {
+    if kind == Kind::File
+        && let Some(last) = segments.last_mut()
+    {
         *last = file_names::with_lower_case_extension(last);
     }
     segments.join("/")
@@ -103,7 +113,11 @@ pub fn normalize(typed: &str, kind: Kind) -> String {
 
 /// A typed name ending in a separator asks for a folder, as in VS Code.
 pub fn requested_kind(typed: &str, requested: Kind) -> Kind {
-    if typed.ends_with(['/', '\\']) { Kind::Folder } else { requested }
+    if typed.ends_with(['/', '\\']) {
+        Kind::Folder
+    } else {
+        requested
+    }
 }
 
 /// A rename changes one name in place; moving an entry is a different operation.
@@ -138,7 +152,11 @@ fn check_segment(segment: &str) -> Check {
         return Check::error("explorer.name.relative");
     }
     if let Some(invalid) = segment.chars().find(|&c| c < ' ' || FORBIDDEN.contains(c)) {
-        let shown = if invalid < ' ' { "?".to_string() } else { invalid.to_string() };
+        let shown = if invalid < ' ' {
+            "?".to_string()
+        } else {
+            invalid.to_string()
+        };
         return Check::new(Severity::Error, "explorer.name.invalidCharacter", vec![shown]);
     }
     if segment.ends_with('.') {
@@ -158,7 +176,8 @@ fn is_device(stem: &str) -> bool {
     let stem = stem.to_uppercase();
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CLOCK$")
         || ["COM", "LPT"].iter().any(|port| {
-            stem.strip_prefix(port).is_some_and(|number| matches!(number.as_bytes(), [b'0'..=b'9']))
+            stem.strip_prefix(port)
+                .is_some_and(|number| matches!(number.as_bytes(), [b'0'..=b'9']))
         })
 }
 
@@ -178,7 +197,11 @@ mod tests {
     fn names_keep_the_spelling_the_user_typed() {
         assert_eq!(normalize("GameLoop.asm", Kind::File), "GameLoop.asm");
         assert_eq!(normalize("Sprites", Kind::Folder), "Sprites");
-        assert_eq!(normalize("Assets.V2", Kind::Folder), "Assets.V2", "folders have no extension");
+        assert_eq!(
+            normalize("Assets.V2", Kind::Folder),
+            "Assets.V2",
+            "folders have no extension"
+        );
     }
 
     #[test]
@@ -225,7 +248,13 @@ mod tests {
 
     #[test]
     fn warns_when_dos_tools_cannot_see_the_name() {
-        for typed in ["functions.asm", "main.asm1", "my file.asm", "señal.asm", "long-folder-name/a.asm"] {
+        for typed in [
+            "functions.asm",
+            "main.asm1",
+            "my file.asm",
+            "señal.asm",
+            "long-folder-name/a.asm",
+        ] {
             let check = check(typed, Kind::File, true);
             assert_eq!(check.severity, Severity::Warning, "{typed}");
             assert_eq!(check.code, "explorer.name.notDos");
@@ -239,7 +268,10 @@ mod tests {
 
     #[test]
     fn a_rename_changes_one_name_only() {
-        assert_eq!(check_rename("lib/io.asm", Kind::File, true).code, "explorer.name.separator");
+        assert_eq!(
+            check_rename("lib/io.asm", Kind::File, true).code,
+            "explorer.name.separator"
+        );
         assert_eq!(check_rename("io.asm", Kind::File, true), Check::ok());
     }
 }

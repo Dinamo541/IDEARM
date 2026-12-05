@@ -100,18 +100,41 @@ mod tests {
         assert_eq!(invocation.phase, BuildPhase::Link);
         assert_eq!(invocation.outputs, ["bin/main.exe", "map/main.map"]);
         let arguments = invocation.arguments;
-        assert_eq!(arguments[..6], ["-m", "i386pep", "-e", "main", "--subsystem", "console"]);
-        assert_eq!(arguments[6..11], ["-o", "bin/main.exe", "-Map=map/main.map", "obj/main.obj", "obj/utils.obj"]);
+        assert_eq!(
+            arguments[..6],
+            ["-m", "i386pep", "-e", "main", "--subsystem", "console"]
+        );
+        assert_eq!(
+            arguments[6..11],
+            [
+                "-o",
+                "bin/main.exe",
+                "-Map=map/main.map",
+                "obj/main.obj",
+                "obj/utils.obj"
+            ]
+        );
         // kernel32 is the only library a program is linked against.
         assert_eq!(arguments.last().unwrap(), "-lkernel32");
-        assert_eq!(arguments.iter().filter(|argument| argument.starts_with("-l")).count(), 1);
-        assert_eq!(arguments.iter().any(|argument| argument.starts_with("-L")), cfg!(windows));
+        assert_eq!(
+            arguments.iter().filter(|argument| argument.starts_with("-l")).count(),
+            1
+        );
+        assert_eq!(
+            arguments.iter().any(|argument| argument.starts_with("-L")),
+            cfg!(windows)
+        );
     }
 
     #[test]
     fn thirty_two_bit_windows_programs_link_as_pe32_with_the_underscored_entry() {
         let arguments = GnuLinkerAdapter
-            .link(&request(&["obj/main.obj"], "bin/main.exe", None, target_profiles::win_pe32_console()))
+            .link(&request(
+                &["obj/main.obj"],
+                "bin/main.exe",
+                None,
+                target_profiles::win_pe32_console(),
+            ))
             .arguments;
         assert_eq!(arguments[..4], ["-m", "i386pe", "-e", "_main"]);
         assert!(has(&arguments, "--enable-stdcall-fixup"));
@@ -124,8 +147,17 @@ mod tests {
 
     #[test]
     fn linux_programs_link_as_elf_without_windows_libraries() {
-        let arguments =
-            GnuLinkerAdapter.link(&request(&["obj/main.o"], "bin/main", None, target_profiles::linux_elf64())).arguments;
-        assert_eq!(arguments, ["-m", "elf_x86_64", "-e", "main", "-o", "bin/main", "obj/main.o"]);
+        let arguments = GnuLinkerAdapter
+            .link(&request(
+                &["obj/main.o"],
+                "bin/main",
+                None,
+                target_profiles::linux_elf64(),
+            ))
+            .arguments;
+        assert_eq!(
+            arguments,
+            ["-m", "elf_x86_64", "-e", "main", "-o", "bin/main", "obj/main.o"]
+        );
     }
 }

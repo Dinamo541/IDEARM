@@ -11,8 +11,8 @@
 use idearm_language::Language;
 use idearm_language::catalog::{FlagEffect, FlagSummary};
 use idearm_language::knowledge::{
-    ArchitectureBitness, Citation, ConceptEntry, Corpus, Dialect, InstructionEntry, InstructionForm,
-    LearningPathEntry, Operand, RegisterEntry, ServiceEntry, SyntaxItem,
+    ArchitectureBitness, Citation, ConceptEntry, Corpus, Dialect, InstructionEntry, InstructionForm, LearningPathEntry,
+    Operand, RegisterEntry, ServiceEntry, SyntaxItem,
 };
 
 use super::search::{KnowledgeEntity, KnowledgeEntityKind};
@@ -199,19 +199,34 @@ impl KnowledgeItem {
     }
 
     fn text(text: &str) -> Self {
-        Self { text: text.to_owned(), ..Self::new(ItemTag::Text) }
+        Self {
+            text: text.to_owned(),
+            ..Self::new(ItemTag::Text)
+        }
     }
 
     fn code(text: &str) -> Self {
-        Self { text: text.to_owned(), ..Self::new(ItemTag::Code) }
+        Self {
+            text: text.to_owned(),
+            ..Self::new(ItemTag::Code)
+        }
     }
 
     fn row(label: impl Into<String>, text: impl Into<String>) -> Self {
-        Self { label: label.into(), text: text.into(), ..Self::new(ItemTag::Row) }
+        Self {
+            label: label.into(),
+            text: text.into(),
+            ..Self::new(ItemTag::Row)
+        }
     }
 
     fn badge(fact: BadgeFact, value: impl Into<String>, label: impl Into<String>) -> Self {
-        Self { tag: fact.id(), value: value.into(), label: label.into(), ..Self::new(ItemTag::Badge) }
+        Self {
+            tag: fact.id(),
+            value: value.into(),
+            label: label.into(),
+            ..Self::new(ItemTag::Badge)
+        }
     }
 }
 
@@ -380,11 +395,17 @@ pub fn source(citation: &str) -> KnowledgeSource {
 /// A concept by its id, or by the last part of it, as a hover names it.
 fn find_concept<'a>(corpus: &'a Corpus, reference: &str) -> Option<&'a ConceptEntry> {
     let suffix = format!(".{}", reference.to_lowercase());
-    corpus.concepts().iter().find(|concept| concept.id.eq_ignore_ascii_case(reference) || concept.id.ends_with(&suffix))
+    corpus
+        .concepts()
+        .iter()
+        .find(|concept| concept.id.eq_ignore_ascii_case(reference) || concept.id.ends_with(&suffix))
 }
 
 fn find_path<'a>(corpus: &'a Corpus, reference: &str) -> Option<&'a LearningPathEntry> {
-    corpus.learning_paths().iter().find(|path| path.id.eq_ignore_ascii_case(reference))
+    corpus
+        .learning_paths()
+        .iter()
+        .find(|path| path.id.eq_ignore_ascii_case(reference))
 }
 
 fn flag_effect_code(effect: FlagEffect) -> &'static str {
@@ -400,8 +421,14 @@ fn flag_effect_code(effect: FlagEffect) -> &'static str {
 /// The codes an instruction's flag can carry, for a front end to check it titles them all.
 pub const FLAG_EFFECT_CODES: &[&str] = &["MODIFIED", "CLEARED", "SET", "UNDEFINED", "UNAFFECTED"];
 
-type Parts<'a> =
-    (String, String, Vec<KnowledgeItem>, Vec<Option<KnowledgeSection>>, Vec<KnowledgeLink>, &'a [String]);
+type Parts<'a> = (
+    String,
+    String,
+    Vec<KnowledgeItem>,
+    Vec<Option<KnowledgeSection>>,
+    Vec<KnowledgeLink>,
+    &'a [String],
+);
 
 /// Writes the entry of each kind of entity in one language.
 struct Writer<'c> {
@@ -424,19 +451,38 @@ impl Writer<'_> {
     }
 
     fn prose(kind: SectionKind, text: &str) -> Option<KnowledgeSection> {
-        Self::section(kind, if text.trim().is_empty() { Vec::new() } else { vec![KnowledgeItem::text(text)] })
+        Self::section(
+            kind,
+            if text.trim().is_empty() {
+                Vec::new()
+            } else {
+                vec![KnowledgeItem::text(text)]
+            },
+        )
     }
 
     fn source_code(kind: SectionKind, text: &str) -> Option<KnowledgeSection> {
-        Self::section(kind, if text.trim().is_empty() { Vec::new() } else { vec![KnowledgeItem::code(text)] })
+        Self::section(
+            kind,
+            if text.trim().is_empty() {
+                Vec::new()
+            } else {
+                vec![KnowledgeItem::code(text)]
+            },
+        )
     }
 
     /// The corpus points to an instruction by its mnemonic and to anything else by its id; a concept may also
     /// name a register as `reg.sp` and an instruction as `inst.push`.
     fn link(&self, reference: &str) -> Option<KnowledgeLink> {
-        let bare = reference.strip_prefix("reg.").or_else(|| reference.strip_prefix("inst."));
+        let bare = reference
+            .strip_prefix("reg.")
+            .or_else(|| reference.strip_prefix("inst."));
         let entity = find(self.corpus, reference).or_else(|| find(self.corpus, bare?))?;
-        Some(KnowledgeLink { id: entity.id().to_owned(), title: title_of(entity, self.language) })
+        Some(KnowledgeLink {
+            id: entity.id().to_owned(),
+            title: title_of(entity, self.language),
+        })
     }
 
     fn links<'a>(&self, references: impl IntoIterator<Item = &'a String>) -> Vec<KnowledgeLink> {
@@ -454,8 +500,13 @@ impl Writer<'_> {
             .into_iter()
             .map(|link| {
                 let entity = find(self.corpus, &link.id);
-                let summary = entity.map(|entity| summary_of(self.corpus, entity, self.language)).unwrap_or_default();
-                KnowledgeItem { link: Some(link.id), ..KnowledgeItem::row(link.title, summary) }
+                let summary = entity
+                    .map(|entity| summary_of(self.corpus, entity, self.language))
+                    .unwrap_or_default();
+                KnowledgeItem {
+                    link: Some(link.id),
+                    ..KnowledgeItem::row(link.title, summary)
+                }
             })
             .collect()
     }
@@ -463,36 +514,77 @@ impl Writer<'_> {
     fn instruction<'a>(&self, instruction: &'a InstructionEntry) -> Parts<'a> {
         let category = instruction.category;
         let mut badges = vec![
-            KnowledgeItem::badge(BadgeFact::Category, category.name(), category.display_name(self.language)),
+            KnowledgeItem::badge(
+                BadgeFact::Category,
+                category.name(),
+                category.display_name(self.language),
+            ),
             KnowledgeItem::badge(BadgeFact::Cpu, "", instruction.min_cpu_gen.display_name()),
         ];
-        for bitness in [ArchitectureBitness::Bits16, ArchitectureBitness::Bits32, ArchitectureBitness::Bits64] {
-            let validity = if bitness.supports_instruction(instruction) { "valid" } else { "invalid" };
+        for bitness in [
+            ArchitectureBitness::Bits16,
+            ArchitectureBitness::Bits32,
+            ArchitectureBitness::Bits64,
+        ] {
+            let validity = if bitness.supports_instruction(instruction) {
+                "valid"
+            } else {
+                "invalid"
+            };
             badges.push(KnowledgeItem {
                 text: validity.to_owned(),
                 ..KnowledgeItem::badge(BadgeFact::Bitness, bitness.code(), "")
             });
         }
-        badges.push(KnowledgeItem::badge(BadgeFact::Level, instruction.pedagogical_level.name(), ""));
+        badges.push(KnowledgeItem::badge(
+            BadgeFact::Level,
+            instruction.pedagogical_level.name(),
+            "",
+        ));
 
-        let pitfalls = instruction.pitfalls.iter().map(|pitfall| KnowledgeItem::text(self.localized(pitfall)));
+        let pitfalls = instruction
+            .pitfalls
+            .iter()
+            .map(|pitfall| KnowledgeItem::text(self.localized(pitfall)));
         let sections = vec![
             Self::source_code(SectionKind::Syntax, &instruction.syntax_variants.join("\n")),
             Self::prose(SectionKind::Description, instruction.description(self.language)),
-            Self::section(SectionKind::Forms, instruction.forms.iter().map(|form| self.form(form)).collect()),
+            Self::section(
+                SectionKind::Forms,
+                instruction.forms.iter().map(|form| self.form(form)).collect(),
+            ),
             // A section without items says that the instruction leaves every flag as it was.
-            Some(KnowledgeSection { kind: SectionKind::Flags, items: flags(&instruction.flag_summary) }),
+            Some(KnowledgeSection {
+                kind: SectionKind::Flags,
+                items: flags(&instruction.flag_summary),
+            }),
             Self::section(SectionKind::Pitfalls, pitfalls.collect()),
             Self::source_code(SectionKind::Example, &instruction.example),
         ];
         let related = self.links(instruction.related.iter().map(|related| &related.id));
-        (instruction.mnemonic.clone(), instruction.summary(self.language).to_owned(), badges, sections, related, &instruction.sources)
+        (
+            instruction.mnemonic.clone(),
+            instruction.summary(self.language).to_owned(),
+            badges,
+            sections,
+            related,
+            &instruction.sources,
+        )
     }
 
     fn form(&self, form: &InstructionForm) -> KnowledgeItem {
         let written = form.syntax.first().map_or("", |syntax| syntax.text.as_str());
-        let label = if form.operation_plain.trim().is_empty() { written } else { &form.operation_plain };
-        let name = |operand: &Operand| operand.register.clone().unwrap_or_else(|| operand.kind.name().to_owned());
+        let label = if form.operation_plain.trim().is_empty() {
+            written
+        } else {
+            &form.operation_plain
+        };
+        let name = |operand: &Operand| {
+            operand
+                .register
+                .clone()
+                .unwrap_or_else(|| operand.kind.name().to_owned())
+        };
         let explicit = form.operands.iter().map(|operand| KnowledgeItem {
             label: format!("#{} {}", operand.position, name(operand)),
             value: operand.access.name().to_owned(),
@@ -501,7 +593,12 @@ impl Writer<'_> {
         let implicit = form.implicit_operands.iter().map(|operand| KnowledgeItem {
             label: name(operand),
             value: operand.access.name().to_owned(),
-            text: operand.note.as_deref().map(|note| self.localized(note)).unwrap_or_default().to_owned(),
+            text: operand
+                .note
+                .as_deref()
+                .map(|note| self.localized(note))
+                .unwrap_or_default()
+                .to_owned(),
             ..KnowledgeItem::new(ItemTag::Implicit)
         });
         KnowledgeItem {
@@ -515,8 +612,16 @@ impl Writer<'_> {
     fn register<'a>(&self, register: &'a RegisterEntry) -> Parts<'a> {
         let group = register.group;
         let badges = vec![
-            KnowledgeItem::badge(BadgeFact::RegisterGroup, group.name(), group.display_name(self.language)),
-            KnowledgeItem::badge(BadgeFact::Size, register.size_bits.to_string(), format!("{} bits", register.size_bits)),
+            KnowledgeItem::badge(
+                BadgeFact::RegisterGroup,
+                group.name(),
+                group.display_name(self.language),
+            ),
+            KnowledgeItem::badge(
+                BadgeFact::Size,
+                register.size_bits.to_string(),
+                format!("{} bits", register.size_bits),
+            ),
         ];
         // The same storage at 64, 32, 16 and 8 bits. A width opens its own entry, except the one already open.
         let family = self.corpus.register_family_of(register).into_iter().map(|member| {
@@ -533,27 +638,54 @@ impl Writer<'_> {
             }
         });
         let fields = register.fields.iter().map(|field| {
-            KnowledgeItem::row(format!("Bit {} [{}]", field.bit_position, field.name), self.localized(&field.meaning))
+            KnowledgeItem::row(
+                format!("Bit {} [{}]", field.bit_position, field.name),
+                self.localized(&field.meaning),
+            )
         });
         let sections = vec![
             Self::section(SectionKind::RegisterFamily, family.collect()),
             Self::prose(SectionKind::WriteSemantics, self.localized(&register.write_semantics)),
             Self::section(SectionKind::FlagFields, fields.collect()),
         ];
-        let related = self.links(register.architectural_use.iter().map(|usage| &usage.instruction_mnemonic));
+        let related = self.links(
+            register
+                .architectural_use
+                .iter()
+                .map(|usage| &usage.instruction_mnemonic),
+        );
         let summary = self.localized(&register.conventional_use).to_owned();
-        (register.name.clone(), summary, badges, sections, related, &register.sources)
+        (
+            register.name.clone(),
+            summary,
+            badges,
+            sections,
+            related,
+            &register.sources,
+        )
     }
 
     fn syntax<'a>(&self, item: &'a SyntaxItem) -> Parts<'a> {
         let class = item.syntax_class;
         let mut badges = vec![
             KnowledgeItem::badge(BadgeFact::SyntaxClass, class.name(), class.display_name(self.language)),
-            KnowledgeItem::badge(BadgeFact::Assemblable, if item.assemblable { "code" } else { "notation" }, ""),
+            KnowledgeItem::badge(
+                BadgeFact::Assemblable,
+                if item.assemblable { "code" } else { "notation" },
+                "",
+            ),
         ];
-        let dialects = || item.dialects.iter().filter(|support| support.dialect != Dialect::Common);
+        let dialects = || {
+            item.dialects
+                .iter()
+                .filter(|support| support.dialect != Dialect::Common)
+        };
         badges.extend(dialects().map(|support| {
-            KnowledgeItem::badge(BadgeFact::Dialect, support.dialect.name(), support.dialect.display_name())
+            KnowledgeItem::badge(
+                BadgeFact::Dialect,
+                support.dialect.name(),
+                support.dialect.display_name(),
+            )
         }));
         // How each dialect has the item: the version it was checked on and what that dialect does differently.
         let per_dialect = dialects().map(|support| {
@@ -563,36 +695,65 @@ impl Writer<'_> {
             };
             KnowledgeItem {
                 value: if support.assemblable { "code" } else { "notation" }.to_owned(),
-                ..KnowledgeItem::row(name, support.note.as_deref().map(|note| self.localized(note)).unwrap_or_default())
+                ..KnowledgeItem::row(
+                    name,
+                    support
+                        .note
+                        .as_deref()
+                        .map(|note| self.localized(note))
+                        .unwrap_or_default(),
+                )
             }
         });
         let sections = vec![
-            Self::prose(SectionKind::Description, self.pick(&item.description_en, &item.description_es)),
+            Self::prose(
+                SectionKind::Description,
+                self.pick(&item.description_en, &item.description_es),
+            ),
             Self::section(SectionKind::Dialects, per_dialect.collect()),
             Self::source_code(SectionKind::Example, &item.example),
         ];
         let summary = self.pick(&item.summary_en, &item.summary_es).to_owned();
-        (item.token.clone(), summary, badges, sections, self.links(&item.contrast_with), &item.sources)
+        (
+            item.token.clone(),
+            summary,
+            badges,
+            sections,
+            self.links(&item.contrast_with),
+            &item.sources,
+        )
     }
 
     fn service<'a>(&self, service: &'a ServiceEntry) -> Parts<'a> {
         let status = service.vector_status.name();
-        let badges = vec![KnowledgeItem::badge(BadgeFact::Environment, status, &service.environment)];
+        let badges = vec![KnowledgeItem::badge(
+            BadgeFact::Environment,
+            status,
+            &service.environment,
+        )];
         let inputs = service.inputs.iter().map(|input| {
             let value = self.localized(&input.value);
-            let register =
-                if value.trim().is_empty() { input.register.clone() } else { format!("{} = {value}", input.register) };
+            let register = if value.trim().is_empty() {
+                input.register.clone()
+            } else {
+                format!("{} = {value}", input.register)
+            };
             KnowledgeItem::row(register, self.localized(&input.meaning))
         });
         let buffer = service.buffer_format.iter().map(|field| {
             let place = format!("+{} [{}] ({})", field.offset, field.size, field.direction);
             KnowledgeItem::row(place, self.localized(&field.meaning))
         });
-        let outputs =
-            service.outputs.iter().map(|output| KnowledgeItem::row(&output.target, self.localized(&output.meaning)));
+        let outputs = service
+            .outputs
+            .iter()
+            .map(|output| KnowledgeItem::row(&output.target, self.localized(&output.meaning)));
         let availability = service.availability.iter().map(|backend| KnowledgeItem {
             value: backend.status.name().to_owned(),
-            ..KnowledgeItem::row(&backend.backend, backend.caveat.as_deref().map(|c| self.localized(c)).unwrap_or_default())
+            ..KnowledgeItem::row(
+                &backend.backend,
+                backend.caveat.as_deref().map(|c| self.localized(c)).unwrap_or_default(),
+            )
         });
         // What the emulator IDEARM ships does differently is said again, where it cannot be missed.
         let caveats = service
@@ -600,9 +761,15 @@ impl Writer<'_> {
             .iter()
             .filter(|backend| backend.backend.eq_ignore_ascii_case("emu8086"))
             .filter_map(|backend| backend.caveat.as_deref())
-            .map(|caveat| KnowledgeItem { text: self.localized(caveat).to_owned(), ..KnowledgeItem::new(ItemTag::Caveat) });
+            .map(|caveat| KnowledgeItem {
+                text: self.localized(caveat).to_owned(),
+                ..KnowledgeItem::new(ItemTag::Caveat)
+            });
         let sections = vec![
-            Self::prose(SectionKind::Description, self.pick(&service.description_en, &service.description_es)),
+            Self::prose(
+                SectionKind::Description,
+                self.pick(&service.description_en, &service.description_es),
+            ),
             Self::section(SectionKind::Inputs, inputs.collect()),
             Self::section(SectionKind::BufferFormat, buffer.collect()),
             Self::section(SectionKind::Outputs, outputs.collect()),
@@ -611,7 +778,14 @@ impl Writer<'_> {
             Self::source_code(SectionKind::Example, &service.example),
         ];
         let summary = self.pick(&service.summary_en, &service.summary_es).to_owned();
-        (service_title(service), summary, badges, sections, Vec::new(), &service.sources)
+        (
+            service_title(service),
+            summary,
+            badges,
+            sections,
+            Vec::new(),
+            &service.sources,
+        )
     }
 
     fn concept<'a>(&self, concept: &'a ConceptEntry) -> Parts<'a> {
@@ -620,8 +794,14 @@ impl Writer<'_> {
             KnowledgeItem::badge(BadgeFact::Level, concept.level.name(), ""),
         ];
         let sections = vec![
-            Self::prose(SectionKind::Description, self.pick(&concept.content_en, &concept.content_es)),
-            Self::section(SectionKind::Prerequisites, self.link_rows(self.links(&concept.prerequisites))),
+            Self::prose(
+                SectionKind::Description,
+                self.pick(&concept.content_en, &concept.content_es),
+            ),
+            Self::section(
+                SectionKind::Prerequisites,
+                self.link_rows(self.links(&concept.prerequisites)),
+            ),
         ];
         let related = self.links(concept.related_instructions.iter().chain(&concept.related_concepts));
         let title = self.pick(&concept.title_en, &concept.title_es).to_owned();
@@ -646,16 +826,30 @@ impl Writer<'_> {
             .flatten()
             .collect();
             if !solution.is_empty() {
-                items.push(KnowledgeItem { items: solution, ..KnowledgeItem::new(ItemTag::Solution) });
+                items.push(KnowledgeItem {
+                    items: solution,
+                    ..KnowledgeItem::new(ItemTag::Solution)
+                });
             }
-            KnowledgeItem { label: exercise.id.clone(), items, ..KnowledgeItem::new(ItemTag::Exercise) }
+            KnowledgeItem {
+                label: exercise.id.clone(),
+                items,
+                ..KnowledgeItem::new(ItemTag::Exercise)
+            }
         });
         let sections = vec![
-            Self::section(SectionKind::Prerequisites, self.link_rows(self.links(&path.prerequisites))),
+            Self::section(
+                SectionKind::Prerequisites,
+                self.link_rows(self.links(&path.prerequisites)),
+            ),
             Self::section(SectionKind::Steps, self.link_rows(steps)),
             Self::section(SectionKind::Exercises, exercises.collect()),
         ];
-        let title = format!("{}. {}", path.sequence_number, self.pick(&path.title_en, &path.title_es));
+        let title = format!(
+            "{}. {}",
+            path.sequence_number,
+            self.pick(&path.title_en, &path.title_es)
+        );
         let objective = self.pick(&path.objective_en, &path.objective_es).to_owned();
         (title, objective, badges, sections, Vec::new(), &path.sources)
     }
@@ -666,7 +860,9 @@ fn flags(summary: &FlagSummary) -> Vec<KnowledgeItem> {
     if !summary.is_any_affected() {
         return Vec::new();
     }
-    let effects = [summary.o, summary.d, summary.i, summary.t, summary.s, summary.z, summary.a, summary.p, summary.c];
+    let effects = [
+        summary.o, summary.d, summary.i, summary.t, summary.s, summary.z, summary.a, summary.p, summary.c,
+    ];
     ["O", "D", "I", "T", "S", "Z", "A", "P", "C"]
         .into_iter()
         .zip(effects)
@@ -688,7 +884,11 @@ mod tests {
     }
 
     fn section(entry: &KnowledgeEntry, kind: SectionKind) -> &[KnowledgeItem] {
-        entry.sections.iter().find(|section| section.kind == kind).map_or(&[][..], |section| section.items.as_slice())
+        entry
+            .sections
+            .iter()
+            .find(|section| section.kind == kind)
+            .map_or(&[][..], |section| section.items.as_slice())
     }
 
     fn labels(items: &[KnowledgeItem]) -> Vec<&str> {
@@ -696,7 +896,10 @@ mod tests {
     }
 
     fn badge<'a>(entry: &'a KnowledgeEntry, fact: BadgeFact, value: &str) -> &'a KnowledgeItem {
-        let found = entry.badges.iter().find(|badge| badge.tag == fact.id() && (value.is_empty() || badge.value == value));
+        let found = entry
+            .badges
+            .iter()
+            .find(|badge| badge.tag == fact.id() && (value.is_empty() || badge.value == value));
         found.unwrap_or_else(|| panic!("{} has no {} badge '{value}'", entry.id, fact.id()))
     }
 
@@ -709,7 +912,10 @@ mod tests {
             }
         }
         let mut out = format!("{}\n{}\n", entry.title, entry.summary);
-        entry.sections.iter().for_each(|section| collect(&section.items, &mut out));
+        entry
+            .sections
+            .iter()
+            .for_each(|section| collect(&section.items, &mut out));
         out
     }
 
@@ -720,7 +926,12 @@ mod tests {
         assert_eq!(mov.title, "MOV");
         assert_eq!(mov.kind, KnowledgeEntityKind::Instruction);
         assert!(!mov.summary.is_empty());
-        for kind in [SectionKind::Syntax, SectionKind::Description, SectionKind::Forms, SectionKind::Example] {
+        for kind in [
+            SectionKind::Syntax,
+            SectionKind::Description,
+            SectionKind::Forms,
+            SectionKind::Example,
+        ] {
             assert!(!section(&mov, kind).is_empty(), "MOV has no {}", kind.id());
         }
         assert_eq!(badge(&mov, BadgeFact::Category, "").value, "DATA_TRANSFER");
@@ -733,8 +944,14 @@ mod tests {
 
         assert_eq!(entry_id(Corpus::get(), "mov"), Some(by_word.id.as_str()));
         assert_eq!(entry_of_reference(&by_word.id, Language::English), by_word);
-        assert_eq!(entry_of_reference(&format!("idearm://kb/{}", by_word.id), Language::English), by_word);
-        assert_eq!(entry_of_reference(&format!("{}#form.r_rm", by_word.id), Language::English), by_word);
+        assert_eq!(
+            entry_of_reference(&format!("idearm://kb/{}", by_word.id), Language::English),
+            by_word
+        );
+        assert_eq!(
+            entry_of_reference(&format!("{}#form.r_rm", by_word.id), Language::English),
+            by_word
+        );
     }
 
     #[test]
@@ -743,10 +960,16 @@ mod tests {
         let spanish = entry_of_reference("MOV", Language::Spanish);
 
         assert_ne!(english.summary, spanish.summary);
-        assert_ne!(section(&english, SectionKind::Description), section(&spanish, SectionKind::Description));
+        assert_ne!(
+            section(&english, SectionKind::Description),
+            section(&spanish, SectionKind::Description)
+        );
         assert_eq!(badge(&spanish, BadgeFact::Category, "").label, "Transferencia de Datos");
         // What is not prose is the same in both: the codes, the syntax and the example.
-        assert_eq!(section(&english, SectionKind::Example), section(&spanish, SectionKind::Example));
+        assert_eq!(
+            section(&english, SectionKind::Example),
+            section(&spanish, SectionKind::Example)
+        );
         assert_eq!(english.sources, spanish.sources);
     }
 
@@ -768,10 +991,18 @@ mod tests {
         assert_eq!(labels(flags), ["O", "D", "I", "T", "S", "Z", "A", "P", "C"]);
         assert_eq!((flags[0].text.as_str(), flags[0].value.as_str()), ("M", "MODIFIED"));
         assert_eq!((flags[1].text.as_str(), flags[1].value.as_str()), ("-", "UNAFFECTED"));
-        assert!(flags.iter().all(|flag| FLAG_EFFECT_CODES.contains(&flag.value.as_str())));
+        assert!(
+            flags
+                .iter()
+                .all(|flag| FLAG_EFFECT_CODES.contains(&flag.value.as_str()))
+        );
 
         let mov = entry_of_reference("MOV", Language::English);
-        assert!(mov.sections.iter().any(|section| section.kind == SectionKind::Flags && section.items.is_empty()));
+        assert!(
+            mov.sections
+                .iter()
+                .any(|section| section.kind == SectionKind::Flags && section.items.is_empty())
+        );
     }
 
     #[test]
@@ -779,14 +1010,35 @@ mod tests {
         let div = entry_of_reference("DIV", Language::English);
         let forms = section(&div, SectionKind::Forms);
 
-        assert!(forms.iter().all(|form| form.tag == "form" && !form.label.is_empty() && !form.text.is_empty()));
-        assert!(forms.iter().flat_map(|form| &form.items).any(|operand| operand.tag == "operand"));
+        assert!(
+            forms
+                .iter()
+                .all(|form| form.tag == "form" && !form.label.is_empty() && !form.text.is_empty())
+        );
+        assert!(
+            forms
+                .iter()
+                .flat_map(|form| &form.items)
+                .any(|operand| operand.tag == "operand")
+        );
         // How an operand is accessed is a code the front end titles, never an upper-case word in the text.
         for operand in forms.iter().flat_map(|form| &form.items) {
-            assert!(["READ", "WRITE", "READ_WRITE"].contains(&operand.value.as_str()), "{operand:?}");
-            assert!(!operand.text.contains("READ") && !operand.text.contains("EXPLICIT"), "{operand:?}");
+            assert!(
+                ["READ", "WRITE", "READ_WRITE"].contains(&operand.value.as_str()),
+                "{operand:?}"
+            );
+            assert!(
+                !operand.text.contains("READ") && !operand.text.contains("EXPLICIT"),
+                "{operand:?}"
+            );
         }
-        assert!(forms.iter().flat_map(|form| &form.items).any(|operand| operand.tag == "implicit"), "{forms:?}");
+        assert!(
+            forms
+                .iter()
+                .flat_map(|form| &form.items)
+                .any(|operand| operand.tag == "implicit"),
+            "{forms:?}"
+        );
     }
 
     // AcademicCenterViewTest: openingOneWidthShowsTheOtherWidthsOfTheSameRegister,
@@ -799,12 +1051,20 @@ mod tests {
 
             assert_eq!(register.kind, KnowledgeEntityKind::Register);
             for member in ["RAX", "EAX", "AX", "AH", "AL"] {
-                assert!(labels(family).contains(&member), "the width family of {name} lacks {member}");
+                assert!(
+                    labels(family).contains(&member),
+                    "the width family of {name} lacks {member}"
+                );
             }
             for member in family {
                 let current = member.label == name;
                 assert_eq!(member.value == "current", current, "{}", member.label);
-                assert_eq!(member.link.is_none(), current, "{} in the family of {name}", member.label);
+                assert_eq!(
+                    member.link.is_none(),
+                    current,
+                    "{} in the family of {name}",
+                    member.label
+                );
             }
             let eax = family.iter().find(|member| member.label == "EAX").unwrap();
             assert_eq!(eax.link.as_deref(), Some("x86.reg.eax"));
@@ -827,7 +1087,11 @@ mod tests {
         let flags = entry_of_reference("FLAGS", Language::English);
         let fields = section(&flags, SectionKind::FlagFields);
 
-        assert!(fields.iter().any(|field| field.label.contains("[CF]")), "{:?}", labels(fields));
+        assert!(
+            fields.iter().any(|field| field.label.contains("[CF]")),
+            "{:?}",
+            labels(fields)
+        );
         assert!(fields.iter().all(|field| !field.text.is_empty()));
     }
 
@@ -838,10 +1102,19 @@ mod tests {
         assert_eq!(offset.kind, KnowledgeEntityKind::Syntax);
         assert_eq!(badge(&offset, BadgeFact::SyntaxClass, "OPERATOR").label, "Operador");
         assert_eq!(badge(&offset, BadgeFact::Assemblable, "").value, "code");
-        assert_eq!(badge(&offset, BadgeFact::Dialect, "MASM").label, "Microsoft Macro Assembler");
-        assert_eq!(labels(section(&offset, SectionKind::Dialects)), ["MASM 6.11", "TASM 4.1"]);
+        assert_eq!(
+            badge(&offset, BadgeFact::Dialect, "MASM").label,
+            "Microsoft Macro Assembler"
+        );
+        assert_eq!(
+            labels(section(&offset, SectionKind::Dialects)),
+            ["MASM 6.11", "TASM 4.1"]
+        );
         assert!(offset.related.iter().any(|link| link.id == "syntax.masm.op.ptr"));
-        assert_eq!(entry_of_reference(".model", Language::English).kind, KnowledgeEntityKind::Syntax);
+        assert_eq!(
+            entry_of_reference(".model", Language::English).kind,
+            KnowledgeEntityKind::Syntax
+        );
     }
 
     #[test]
@@ -851,10 +1124,17 @@ mod tests {
         assert_eq!(print.kind, KnowledgeEntityKind::Service);
         assert_eq!(print.title, "INT 21h AH=09h");
         let environment = badge(&print, BadgeFact::Environment, "");
-        assert_eq!((environment.label.as_str(), environment.value.as_str()), ("DOS", "DOS_KERNEL"));
+        assert_eq!(
+            (environment.label.as_str(), environment.value.as_str()),
+            ("DOS", "DOS_KERNEL")
+        );
         assert!(!section(&print, SectionKind::Inputs).is_empty());
         assert!(!section(&print, SectionKind::Availability).is_empty());
-        assert!(section(&print, SectionKind::Availability).iter().any(|row| row.value == "AVAILABLE"));
+        assert!(
+            section(&print, SectionKind::Availability)
+                .iter()
+                .any(|row| row.value == "AVAILABLE")
+        );
     }
 
     #[test]
@@ -875,9 +1155,19 @@ mod tests {
         assert_eq!(frame.kind, KnowledgeEntityKind::Concept);
         assert_eq!(badge(&frame, BadgeFact::Topic, "").value, "PROCEDURES");
         let prerequisites = section(&frame, SectionKind::Prerequisites);
-        assert!(prerequisites.iter().any(|row| row.link.as_deref() == Some("x86.reg.sp")), "{prerequisites:?}");
+        assert!(
+            prerequisites
+                .iter()
+                .any(|row| row.link.as_deref() == Some("x86.reg.sp")),
+            "{prerequisites:?}"
+        );
         assert!(frame.related.iter().any(|link| link.title == "CALL"));
-        assert!(frame.related.iter().any(|link| link.id == "concept.proc.calling_conventions"));
+        assert!(
+            frame
+                .related
+                .iter()
+                .any(|link| link.id == "concept.proc.calling_conventions")
+        );
     }
 
     #[test]
@@ -894,7 +1184,12 @@ mod tests {
         let exercise = &section(&path, SectionKind::Exercises)[0];
         assert_eq!(exercise.tag, "exercise");
         assert_eq!(exercise.items[0].tag, "text");
-        assert!(exercise.items.iter().any(|item| item.tag == "solution" && !item.items.is_empty()));
+        assert!(
+            exercise
+                .items
+                .iter()
+                .any(|item| item.tag == "solution" && !item.items.is_empty())
+        );
     }
 
     /// Fails when an entity of the corpus cannot be turned into an entry, whatever its kind.
@@ -926,7 +1221,11 @@ mod tests {
             count += 1;
         }
         assert!(count > 500, "{count}");
-        assert_eq!(kinds.len(), KnowledgeEntityKind::ALL.len(), "a kind of the corpus has no entry: {kinds:?}");
+        assert_eq!(
+            kinds.len(),
+            KnowledgeEntityKind::ALL.len(),
+            "a kind of the corpus has no entry: {kinds:?}"
+        );
     }
 
     #[test]
@@ -941,7 +1240,10 @@ mod tests {
         for concept in corpus.concepts() {
             let entry = entry_of(corpus, KnowledgeEntity::Concept(concept), Language::English);
             let mut ids: Vec<String> = entry.related.iter().map(|link| link.id.clone()).collect();
-            entry.sections.iter().for_each(|section| links(&section.items, &mut ids));
+            entry
+                .sections
+                .iter()
+                .for_each(|section| links(&section.items, &mut ids));
             assert!(!ids.is_empty(), "{} links nothing", entry.id);
             for id in ids {
                 assert_eq!(entry_id(corpus, &id), Some(id.as_str()));
@@ -956,28 +1258,51 @@ mod tests {
         let cited = &corpus.find_instruction("DIV").unwrap().sources;
 
         assert!(!cited.is_empty());
-        assert_eq!(div.sources.iter().map(|source| &source.citation).collect::<Vec<_>>(), cited.iter().collect::<Vec<_>>());
-        let irvine = div.sources.iter().find(|source| source.work_key == "src.irvine.5e-es").expect("Irvine");
-        assert!(irvine.work.starts_with("Kip R. Irvine, Lenguaje ensamblador"), "{}", irvine.work);
+        assert_eq!(
+            div.sources.iter().map(|source| &source.citation).collect::<Vec<_>>(),
+            cited.iter().collect::<Vec<_>>()
+        );
+        let irvine = div
+            .sources
+            .iter()
+            .find(|source| source.work_key == "src.irvine.5e-es")
+            .expect("Irvine");
+        assert!(
+            irvine.work.starts_with("Kip R. Irvine, Lenguaje ensamblador"),
+            "{}",
+            irvine.work
+        );
         assert!(irvine.work.ends_with("5th ed."), "{}", irvine.work);
     }
 
     #[test]
     fn a_source_gives_a_page_only_when_its_citation_does() {
         let paged = source("src.irvine.5e-es#7.4.2:205");
-        assert_eq!((paged.section.as_deref(), paged.page.as_deref()), (Some("7.4.2"), Some("205")));
+        assert_eq!(
+            (paged.section.as_deref(), paged.page.as_deref()),
+            (Some("7.4.2"), Some("205"))
+        );
 
         let named = source("src.intel-sdm.093#vol2:MOV");
         assert_eq!((named.page, named.detail.as_deref()), (None, Some("MOV")));
         // The volume 2 of the Intel manual is the row annex G did not consult, linked by inference.
-        assert_eq!((named.work.as_str(), named.status, named.inferred), ("Intel SDM, volume 2 (PDF)", Some("pending"), true));
+        assert_eq!(
+            (named.work.as_str(), named.status, named.inferred),
+            ("Intel SDM, volume 2 (PDF)", Some("pending"), true)
+        );
         assert_eq!((paged.status, paged.inferred), (Some("consulted"), false));
         let other_volume = source("src.intel-sdm.093#vol1:3.4.1");
-        assert_eq!((other_volume.work.as_str(), other_volume.status, other_volume.inferred), ("", None, false));
+        assert_eq!(
+            (other_volume.work.as_str(), other_volume.status, other_volume.inferred),
+            ("", None, false)
+        );
         assert!(source("src.nasm.3.02#3.3").inferred);
 
         let free = source("Mano Digital Design §1.2: Binary Numbers");
-        assert_eq!((free.work.as_str(), free.section, free.page, free.status), ("", None, None, None));
+        assert_eq!(
+            (free.work.as_str(), free.section, free.page, free.status),
+            ("", None, None, None)
+        );
         assert_eq!(free.citation, "Mano Digital Design §1.2: Binary Numbers");
     }
 

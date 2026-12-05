@@ -27,14 +27,38 @@ pub struct KeyStroke {
 }
 
 impl KeyStroke {
-    pub const ENTER: KeyStroke = KeyStroke { scan_code: 0x1C, ascii: '\r' };
-    pub const ESCAPE: KeyStroke = KeyStroke { scan_code: 0x01, ascii: '\x1B' };
-    pub const BACKSPACE: KeyStroke = KeyStroke { scan_code: 0x0E, ascii: '\x08' };
-    pub const TAB: KeyStroke = KeyStroke { scan_code: 0x0F, ascii: '\t' };
-    pub const UP: KeyStroke = KeyStroke { scan_code: 0x48, ascii: '\0' };
-    pub const DOWN: KeyStroke = KeyStroke { scan_code: 0x50, ascii: '\0' };
-    pub const LEFT: KeyStroke = KeyStroke { scan_code: 0x4B, ascii: '\0' };
-    pub const RIGHT: KeyStroke = KeyStroke { scan_code: 0x4D, ascii: '\0' };
+    pub const ENTER: KeyStroke = KeyStroke {
+        scan_code: 0x1C,
+        ascii: '\r',
+    };
+    pub const ESCAPE: KeyStroke = KeyStroke {
+        scan_code: 0x01,
+        ascii: '\x1B',
+    };
+    pub const BACKSPACE: KeyStroke = KeyStroke {
+        scan_code: 0x0E,
+        ascii: '\x08',
+    };
+    pub const TAB: KeyStroke = KeyStroke {
+        scan_code: 0x0F,
+        ascii: '\t',
+    };
+    pub const UP: KeyStroke = KeyStroke {
+        scan_code: 0x48,
+        ascii: '\0',
+    };
+    pub const DOWN: KeyStroke = KeyStroke {
+        scan_code: 0x50,
+        ascii: '\0',
+    };
+    pub const LEFT: KeyStroke = KeyStroke {
+        scan_code: 0x4B,
+        ascii: '\0',
+    };
+    pub const RIGHT: KeyStroke = KeyStroke {
+        scan_code: 0x4D,
+        ascii: '\0',
+    };
 
     pub const fn new(scan_code: u8, ascii: char) -> Self {
         Self { scan_code, ascii }
@@ -490,8 +514,9 @@ impl DosInterruptHandler {
         let count = cpu.registers.cx;
         let (segment, offset) = (cpu.registers.ds, cpu.registers.dx);
         if count > 0 {
-            let text: String =
-                (0..count).map(|index| char::from(cpu.memory.read8(segment, offset.wrapping_add(index)))).collect();
+            let text: String = (0..count)
+                .map(|index| char::from(cpu.memory.read8(segment, offset.wrapping_add(index))))
+                .collect();
             self.emit(&text);
         }
         cpu.registers.ax = count;
@@ -648,7 +673,11 @@ impl DosInterruptHandler {
     }
 
     fn problem(&mut self, code: &str, message: String, argument: String) {
-        self.problems.push(DosProblem { code: code.to_string(), message, arguments: vec![argument] });
+        self.problems.push(DosProblem {
+            code: code.to_string(),
+            message,
+            arguments: vec![argument],
+        });
     }
 
     /// The next key, or `None` when the program has to wait for one: the CPU is then
@@ -681,7 +710,11 @@ impl DosInterruptHandler {
         self.captured_chars += chars;
         if self.captured_chars > 2 * CAPTURED_OUTPUT_LIMIT {
             let excess = self.captured_chars - CAPTURED_OUTPUT_LIMIT;
-            let cut = self.captured.char_indices().nth(excess).map_or(self.captured.len(), |(index, _)| index);
+            let cut = self
+                .captured
+                .char_indices()
+                .nth(excess)
+                .map_or(self.captured.len(), |(index, _)| index);
             self.captured.drain(..cut);
             self.captured_chars = CAPTURED_OUTPUT_LIMIT;
         }

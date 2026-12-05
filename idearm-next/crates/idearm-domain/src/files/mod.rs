@@ -32,7 +32,13 @@ mod tests {
     fn dots_are_resolved_without_touching_the_disk() {
         let base = absolute_normalized(Path::new("project"));
         assert!(base.is_absolute());
-        assert_eq!(absolute_normalized(&Path::new("project").join("src").join("..").join(".")), base);
-        assert_eq!(absolute_normalized(&base.join("src").join("..").join("main.asm")), base.join("main.asm"));
+        assert_eq!(
+            absolute_normalized(&Path::new("project").join("src").join("..").join(".")),
+            base
+        );
+        assert_eq!(
+            absolute_normalized(&base.join("src").join("..").join("main.asm")),
+            base.join("main.asm")
+        );
     }
 }

@@ -39,8 +39,11 @@ impl ToolchainProvider for BorlandToolchainProvider {
 
     fn resolve(&self, project: &Project, registry: &dyn ToolRegistry) -> Result<ResolvedToolchain, CodedError> {
         if project.toolchain.id != Self::ID {
-            return Err(CodedError::new("toolchain.mismatch", format!("The project does not select {}.", Self::ID))
-                .with_arguments([Self::ID]));
+            return Err(CodedError::new(
+                "toolchain.mismatch",
+                format!("The project does not select {}.", Self::ID),
+            )
+            .with_arguments([Self::ID]));
         }
         let tasm = required(registry, "tasm")?;
         let tlink = required(registry, "tlink")?;
@@ -49,8 +52,10 @@ impl ToolchainProvider for BorlandToolchainProvider {
         if tlink.host_kind == HostKind::DosDpmi {
             // TLINK 4.x and later are DPMI programs: without their runtime they cannot start.
             for runtime in ["RTM.EXE", "DPMI16BI.OVL"] {
-                let present =
-                    tlink.companions.iter().any(|(name, file)| name.eq_ignore_ascii_case(runtime) && file.is_file());
+                let present = tlink
+                    .companions
+                    .iter()
+                    .any(|(name, file)| name.eq_ignore_ascii_case(runtime) && file.is_file());
                 if !present {
                     return Err(CodedError::new(
                         "toolchain.missing-companion",
@@ -78,7 +83,11 @@ impl ToolchainProvider for BorlandToolchainProvider {
     }
 
     fn dialect(&self) -> SourceDialect {
-        SourceDialect { default_version: ">=3.2", own: TASM_ONLY, shared: MASM_FAMILY }
+        SourceDialect {
+            default_version: ">=3.2",
+            own: TASM_ONLY,
+            shared: MASM_FAMILY,
+        }
     }
 }
 
@@ -114,15 +123,25 @@ mod tests {
     fn borland(folder: &Path, tlink_host: HostKind) -> MapRegistry {
         let mut registry = MapRegistry::default();
         registry
-            .add("tasm", installation("tasm", "4.1", &touch(folder.join("TASM.EXE")), HostKind::DosReal))
-            .add("tlink", installation("tlink", "7.1", &touch(folder.join("TLINK.EXE")), tlink_host));
+            .add(
+                "tasm",
+                installation("tasm", "4.1", &touch(folder.join("TASM.EXE")), HostKind::DosReal),
+            )
+            .add(
+                "tlink",
+                installation("tlink", "7.1", &touch(folder.join("TLINK.EXE")), tlink_host),
+            );
         registry
     }
 
     #[test]
     fn declares_correct_id_and_target_support() {
         assert_eq!(PROVIDER.id(), "borland-tasm");
-        assert!(PROVIDER.supports().contains(&TargetSupport::new(16, "OMF", "MZ", "DOS")));
+        assert!(
+            PROVIDER
+                .supports()
+                .contains(&TargetSupport::new(16, "OMF", "MZ", "DOS"))
+        );
         assert_eq!(PROVIDER.assembler().host(), HostKind::DosReal);
         assert_eq!(PROVIDER.linker().host(), HostKind::DosReal);
     }
@@ -130,7 +149,10 @@ mod tests {
     #[test]
     fn turbo_debugger_reads_its_debug_information() {
         let debugger = PROVIDER.external_debugger().unwrap();
-        assert_eq!((debugger.kind, debugger.executable, debugger.assembler), ("td", "TD.EXE", "TASM"));
+        assert_eq!(
+            (debugger.kind, debugger.executable, debugger.assembler),
+            ("td", "TD.EXE", "TASM")
+        );
         assert_eq!(debugger.tool_ids, ["td", "turbo-debugger", "cv"]);
     }
 
@@ -141,7 +163,9 @@ mod tests {
         let dosbox = touch(temp.path().join("dosbox.exe"));
         registry.add("dosbox", installation("dosbox-0.74", "0.74", &dosbox, HostKind::Win64));
 
-        let resolved = PROVIDER.resolve(&project("borland-tasm", ">=3.2", "dosbox"), &registry).unwrap();
+        let resolved = PROVIDER
+            .resolve(&project("borland-tasm", ">=3.2", "dosbox"), &registry)
+            .unwrap();
 
         assert_eq!(resolved.provider_id, "borland-tasm");
         assert_eq!(resolved.tools["tasm"].executable, temp.path().join("TASM.EXE"));
@@ -151,8 +175,9 @@ mod tests {
 
     #[test]
     fn rejects_mismatched_toolchain_id() {
-        let failure =
-            PROVIDER.resolve(&project("microsoft-masm", ">=3.2", "dosbox"), &MapRegistry::default()).unwrap_err();
+        let failure = PROVIDER
+            .resolve(&project("microsoft-masm", ">=3.2", "dosbox"), &MapRegistry::default())
+            .unwrap_err();
         assert_eq!(failure.code, "toolchain.mismatch");
     }
 
@@ -160,7 +185,9 @@ mod tests {
     fn rejects_missing_dosbox() {
         let temp = tempfile::tempdir().unwrap();
         let registry = borland(temp.path(), HostKind::DosReal);
-        let failure = PROVIDER.resolve(&project("borland-tasm", ">=3.2", "dosbox"), &registry).unwrap_err();
+        let failure = PROVIDER
+            .resolve(&project("borland-tasm", ">=3.2", "dosbox"), &registry)
+            .unwrap_err();
         assert_eq!(failure.code, "toolchain.not-found");
     }
 
@@ -171,13 +198,21 @@ mod tests {
         let classic = touch(temp.path().join("dosbox.exe"));
         let auto = touch(temp.path().join("dosbox-x.exe"));
         registry
-            .add("dosbox-0.74", installation("dosbox-0.74", "0.74", &classic, HostKind::Win64))
+            .add(
+                "dosbox-0.74",
+                installation("dosbox-0.74", "0.74", &classic, HostKind::Win64),
+            )
             .add("dosbox", installation("dosbox-x", "auto", &auto, HostKind::Win64));
 
-        let resolved = PROVIDER.resolve(&project("borland-tasm", ">=3.2", "dosbox-0.74"), &registry).unwrap();
+        let resolved = PROVIDER
+            .resolve(&project("borland-tasm", ">=3.2", "dosbox-0.74"), &registry)
+            .unwrap();
 
         let environment = resolved.environment.unwrap();
-        assert_eq!(environment.tool_id, "dosbox-0.74", "The build must use the selected dialect");
+        assert_eq!(
+            environment.tool_id, "dosbox-0.74",
+            "The build must use the selected dialect"
+        );
         assert_eq!(environment.executable, classic);
     }
 
@@ -188,7 +223,9 @@ mod tests {
         let auto = touch(temp.path().join("dosbox-x.exe"));
         registry.add("dosbox", installation("dosbox-x", "auto", &auto, HostKind::Win64));
 
-        let resolved = PROVIDER.resolve(&project("borland-tasm", ">=3.2", "dosbox-0.74"), &registry).unwrap();
+        let resolved = PROVIDER
+            .resolve(&project("borland-tasm", ">=3.2", "dosbox-0.74"), &registry)
+            .unwrap();
 
         assert_eq!(
             resolved.environment.unwrap().executable,
@@ -202,9 +239,14 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let mut registry = borland(temp.path(), HostKind::DosReal);
         let ghost = temp.path().join("gone").join("dosbox.exe"); // never created
-        registry.add("dosbox-0.74", installation("dosbox-0.74", "0.74", &ghost, HostKind::Win64));
+        registry.add(
+            "dosbox-0.74",
+            installation("dosbox-0.74", "0.74", &ghost, HostKind::Win64),
+        );
 
-        let failure = PROVIDER.resolve(&project("borland-tasm", ">=3.2", "dosbox-0.74"), &registry).unwrap_err();
+        let failure = PROVIDER
+            .resolve(&project("borland-tasm", ">=3.2", "dosbox-0.74"), &registry)
+            .unwrap_err();
 
         assert_eq!(failure.code, "toolchain.invalid-path");
     }
@@ -217,7 +259,9 @@ mod tests {
         let dosbox = touch(temp.path().join("dosbox.exe"));
         registry.add("dosbox", installation("dosbox-0.74", "0.74", &dosbox, HostKind::Win64));
 
-        let failure = PROVIDER.resolve(&project("borland-tasm", ">=3.2", "dosbox"), &registry).unwrap_err();
+        let failure = PROVIDER
+            .resolve(&project("borland-tasm", ">=3.2", "dosbox"), &registry)
+            .unwrap_err();
 
         assert_eq!(failure.code, "toolchain.missing-companion");
         assert_eq!(failure.arguments, ["RTM.EXE", "TLINK"]);
@@ -230,7 +274,9 @@ mod tests {
         let dosbox = touch(temp.path().join("dosbox.exe"));
         registry.add("dosbox", installation("dosbox-0.74", "0.74", &dosbox, HostKind::Win64));
 
-        let failure = PROVIDER.resolve(&project("borland-tasm", ">=5.0", "dosbox"), &registry).unwrap_err();
+        let failure = PROVIDER
+            .resolve(&project("borland-tasm", ">=5.0", "dosbox"), &registry)
+            .unwrap_err();
 
         assert_eq!(failure.code, "toolchain.version-mismatch");
         assert_eq!(failure.arguments, ["4.1", ">=5.0"]);

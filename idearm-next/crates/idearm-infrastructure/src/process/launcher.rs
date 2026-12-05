@@ -33,8 +33,10 @@ impl ProcessLauncher for JobProcessLauncher {
             Ok(process) => Ok(Box::new(process)),
             Err(cause) => {
                 let program = request.command()[0].clone();
-                Err(CodedError::new("process.launch.failed", format!("Cannot start {program}: {cause}"))
-                    .with_arguments([program, cause.to_string()]))
+                Err(
+                    CodedError::new("process.launch.failed", format!("Cannot start {program}: {cause}"))
+                        .with_arguments([program, cause.to_string()]),
+                )
             }
         }
     }
@@ -60,7 +62,13 @@ fn start(request: &ProcessRequest) -> io::Result<JobOwnedProcess> {
         return Err(cause);
     }
     let input = child.stdin.take().map(|input| Box::new(input) as Box<dyn Write + Send>);
-    Ok(JobOwnedProcess { pid: child.id(), child: Mutex::new(child), tree, output, input })
+    Ok(JobOwnedProcess {
+        pid: child.id(),
+        child: Mutex::new(child),
+        tree,
+        output,
+        input,
+    })
 }
 
 /// A started process; dropping it terminates whatever is left of its tree.
@@ -118,11 +126,17 @@ mod tests {
     use super::*;
     use crate::testing::shell;
 
-    const WAIT_LONG: &str = if cfg!(windows) { "ping -n 60 127.0.0.1 > nul" } else { "sleep 60" };
+    const WAIT_LONG: &str = if cfg!(windows) {
+        "ping -n 60 127.0.0.1 > nul"
+    } else {
+        "sleep 60"
+    };
 
     #[test]
     fn completes_with_the_process_exit_code() {
-        let process = JobProcessLauncher::new().start(&shell("exit 7", Duration::from_secs(30))).unwrap();
+        let process = JobProcessLauncher::new()
+            .start(&shell("exit 7", Duration::from_secs(30)))
+            .unwrap();
 
         assert_eq!(process.wait(Duration::from_secs(30)), Some(7));
         assert!(!process.alive());
@@ -131,9 +145,15 @@ mod tests {
 
     #[test]
     fn stop_terminates_the_whole_tree() {
-        let process = JobProcessLauncher::new().start(&shell(WAIT_LONG, Duration::from_secs(300))).unwrap();
+        let process = JobProcessLauncher::new()
+            .start(&shell(WAIT_LONG, Duration::from_secs(300)))
+            .unwrap();
         assert!(process.alive());
-        assert_eq!(process.wait(Duration::from_millis(50)), None, "a running process has no exit code yet");
+        assert_eq!(
+            process.wait(Duration::from_millis(50)),
+            None,
+            "a running process has no exit code yet"
+        );
 
         process.stop();
 
@@ -144,7 +164,10 @@ mod tests {
     #[cfg(windows)]
     fn is_running(pid: u32) -> bool {
         let filter = format!("PID eq {pid}");
-        let listed = std::process::Command::new("tasklist").args(["/FI", &filter, "/NH"]).output().unwrap();
+        let listed = std::process::Command::new("tasklist")
+            .args(["/FI", &filter, "/NH"])
+            .output()
+            .unwrap();
         String::from_utf8_lossy(&listed.stdout).contains(&format!(" {pid} "))
     }
 
@@ -171,10 +194,14 @@ mod tests {
 
     #[test]
     fn an_interactive_process_talks_through_its_pipes() {
-        let line =
-            if cfg!(windows) { "set /p NAME=& call echo Hello, %NAME%!" } else { "read NAME; echo \"Hello, $NAME!\"" };
-        let mut process =
-            JobProcessLauncher::new().start(&shell(line, Duration::from_secs(30)).as_interactive()).unwrap();
+        let line = if cfg!(windows) {
+            "set /p NAME=& call echo Hello, %NAME%!"
+        } else {
+            "read NAME; echo \"Hello, $NAME!\""
+        };
+        let mut process = JobProcessLauncher::new()
+            .start(&shell(line, Duration::from_secs(30)).as_interactive())
+            .unwrap();
         let (mut input, mut output) = (process.take_input().unwrap(), process.take_output().unwrap());
         assert!(process.take_input().is_none() && process.take_output().is_none());
 

@@ -98,19 +98,35 @@ pub struct CompatibilityResult {
 
 impl CompatibilityResult {
     pub fn available() -> Self {
-        Self { availability: Availability::Available, reasons: Vec::new(), confidence: Confidence::Certain }
+        Self {
+            availability: Availability::Available,
+            reasons: Vec::new(),
+            confidence: Confidence::Certain,
+        }
     }
 
     pub fn unavailable(reason: impl Into<String>, confidence: Confidence) -> Self {
-        Self { availability: Availability::Unavailable, reasons: vec![reason.into()], confidence }
+        Self {
+            availability: Availability::Unavailable,
+            reasons: vec![reason.into()],
+            confidence,
+        }
     }
 
     pub fn unknown(reason: impl Into<String>) -> Self {
-        Self { availability: Availability::Unknown, reasons: vec![reason.into()], confidence: Confidence::Certain }
+        Self {
+            availability: Availability::Unknown,
+            reasons: vec![reason.into()],
+            confidence: Confidence::Certain,
+        }
     }
 
     pub fn partial(reason: impl Into<String>) -> Self {
-        Self { availability: Availability::Partial, reasons: vec![reason.into()], confidence: Confidence::Certain }
+        Self {
+            availability: Availability::Partial,
+            reasons: vec![reason.into()],
+            confidence: Confidence::Certain,
+        }
     }
 
     /// The first reason, if any.

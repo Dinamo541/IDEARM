@@ -54,9 +54,15 @@ fn host_name(host: HostKind) -> &'static str {
 }
 
 fn host_named(name: &str) -> Option<HostKind> {
-    [HostKind::DosReal, HostKind::DosDpmi, HostKind::Win32Console, HostKind::Win64, HostKind::LinuxElf]
-        .into_iter()
-        .find(|host| host_name(*host).eq_ignore_ascii_case(name))
+    [
+        HostKind::DosReal,
+        HostKind::DosDpmi,
+        HostKind::Win32Console,
+        HostKind::Win64,
+        HostKind::LinuxElf,
+    ]
+    .into_iter()
+    .find(|host| host_name(*host).eq_ignore_ascii_case(name))
 }
 
 impl DefaultToolRegistry {
@@ -96,7 +102,11 @@ impl DefaultToolRegistry {
     }
 
     pub fn register_role(&self, role: &str, tool: ToolInstallation) {
-        let tools = if tool.source == SOURCE_DETECTED { &self.state.detected } else { &self.state.registered };
+        let tools = if tool.source == SOURCE_DETECTED {
+            &self.state.detected
+        } else {
+            &self.state.registered
+        };
         locked(tools).insert(role.to_lowercase(), tool);
     }
 
@@ -125,7 +135,11 @@ impl DefaultToolRegistry {
         };
         locked(&self.state.registered).clear();
         for item in tools.iter().filter_map(Value::as_table) {
-            let text = |name: &str| item.get(name).and_then(Value::as_str).filter(|text| !text.trim().is_empty());
+            let text = |name: &str| {
+                item.get(name)
+                    .and_then(Value::as_str)
+                    .filter(|text| !text.trim().is_empty())
+            };
             let (Some(id), Some(executable)) = (text("id"), text("executable")) else {
                 continue;
             };
@@ -153,7 +167,10 @@ impl DefaultToolRegistry {
         let text = |value: &str| Value::String(value.to_string());
         let path_text = |path: &Path| Value::String(path.to_string_lossy().into_owned());
         let mut tools = Vec::new();
-        for (role, tool) in locked(&self.state.registered).iter().filter(|(_, tool)| tool.source != SOURCE_DETECTED) {
+        for (role, tool) in locked(&self.state.registered)
+            .iter()
+            .filter(|(_, tool)| tool.source != SOURCE_DETECTED)
+        {
             let mut item = Table::new();
             item.insert("role".into(), text(role));
             item.insert("id".into(), text(&tool.tool_id));
@@ -164,7 +181,11 @@ impl DefaultToolRegistry {
                 item.insert("sha256".into(), text(sha256));
             }
             if !tool.companions.is_empty() {
-                let companions = tool.companions.iter().map(|(name, path)| (name.clone(), path_text(path))).collect();
+                let companions = tool
+                    .companions
+                    .iter()
+                    .map(|(name, path)| (name.clone(), path_text(path)))
+                    .collect();
                 item.insert("companions".into(), Value::Table(companions));
             }
             tools.push(Value::Table(item));
@@ -214,7 +235,10 @@ impl DefaultToolRegistry {
     /// "Any DOSBox" follows the IDE's preference (0.74-3 first), not the order the folders were searched in.
     fn automatic_dosbox(&self) -> Option<ToolInstallation> {
         // Older registries used the role names after the dialects.
-        dosbox::PREFERENCE.iter().chain(&["dosboxx", "staging", dosbox::AUTO]).find_map(|role| self.active_tool(role))
+        dosbox::PREFERENCE
+            .iter()
+            .chain(&["dosboxx", "staging", dosbox::AUTO])
+            .find_map(|role| self.active_tool(role))
     }
 }
 
@@ -239,8 +263,10 @@ impl ToolRegistry for DefaultToolRegistry {
         self.ensure_detected();
         let mut roles: Vec<String> = locked(&self.state.detected).keys().cloned().collect();
         roles.extend(locked(&self.state.registered).keys().cloned());
-        let mut all: BTreeMap<String, ToolInstallation> =
-            roles.into_iter().filter_map(|role| Some((role.clone(), self.active_tool(&role)?))).collect();
+        let mut all: BTreeMap<String, ToolInstallation> = roles
+            .into_iter()
+            .filter_map(|role| Some((role.clone(), self.active_tool(&role)?)))
+            .collect();
         if let Some(emulator) = self.automatic_dosbox() {
             all.insert(dosbox::AUTO.to_string(), emulator);
         }
@@ -253,8 +279,10 @@ impl ToolRegistry for DefaultToolRegistry {
     fn register_folder(&self, folder: &Path) -> Result<Vec<ToolInstallation>, CodedError> {
         if !folder.is_dir() {
             let folder = folder.display().to_string();
-            return Err(CodedError::new("tools.folder.missing", format!("Tool folder not found: {folder}"))
-                .with_arguments([folder]));
+            return Err(
+                CodedError::new("tools.folder.missing", format!("Tool folder not found: {folder}"))
+                    .with_arguments([folder]),
+            );
         }
         self.ensure_detected();
         let mut added: Vec<ToolInstallation> = Vec::new();
@@ -262,7 +290,10 @@ impl ToolRegistry for DefaultToolRegistry {
             let Some(found) = tools.first() else {
                 continue;
             };
-            let registered = ToolInstallation { source: SOURCE_REGISTERED.to_string(), ..found.clone() };
+            let registered = ToolInstallation {
+                source: SOURCE_REGISTERED.to_string(),
+                ..found.clone()
+            };
             self.register_role(role, registered.clone());
             if added.iter().all(|tool| tool.executable != registered.executable) {
                 added.push(registered);
@@ -270,7 +301,12 @@ impl ToolRegistry for DefaultToolRegistry {
         }
         if !added.is_empty() {
             self.save_to_global_config().map_err(|failure| {
-                let file = self.state.config_file.as_ref().map(|file| file.display().to_string()).unwrap_or_default();
+                let file = self
+                    .state
+                    .config_file
+                    .as_ref()
+                    .map(|file| file.display().to_string())
+                    .unwrap_or_default();
                 CodedError::new(
                     "tools.save.failed",
                     format!("The tools were found but could not be saved to {file}: {failure}"),
@@ -319,7 +355,10 @@ mod tests {
     }
 
     fn detected(id: &str, version: &str, executable: PathBuf, host_kind: HostKind) -> ToolInstallation {
-        ToolInstallation { source: SOURCE_DETECTED.into(), ..registered(id, version, executable, host_kind) }
+        ToolInstallation {
+            source: SOURCE_DETECTED.into(),
+            ..registered(id, version, executable, host_kind)
+        }
     }
 
     #[test]
@@ -356,7 +395,11 @@ mod tests {
         registry.register_role("dosbox-0.74", classic.clone());
 
         assert_eq!(registry.find("dosbox"), Some(classic.clone()));
-        assert_eq!(registry.all().get("dosbox"), Some(&classic), "Tool Doctor shows the DOSBox the IDE will use");
+        assert_eq!(
+            registry.all().get("dosbox"),
+            Some(&classic),
+            "Tool Doctor shows the DOSBox the IDE will use"
+        );
         assert_eq!(registry.find("dosbox-x"), Some(dosbox_x));
     }
 
@@ -387,7 +430,11 @@ mod tests {
         assert_eq!(registry.find("tasm"), None);
 
         // An entry that names no known host is skipped; the others are kept.
-        fs::write(&config, format!("tools = [ {UNKNOWN_HOST}, {{ id = \"td\", executable = \"y\" }} ]")).unwrap();
+        fs::write(
+            &config,
+            format!("tools = [ {UNKNOWN_HOST}, {{ id = \"td\", executable = \"y\" }} ]"),
+        )
+        .unwrap();
         registry.load_from_global_config();
         assert_eq!(registry.find("tasm"), None);
         assert_eq!(registry.find("td").unwrap().host_kind, HostKind::DosReal);
@@ -420,7 +467,10 @@ mod tests {
         let existing = temp.write("detected-tasm.exe", "");
         let registry = DefaultToolRegistry::empty();
         let detected_tool = detected("tasm", "3.2", existing, HostKind::DosReal);
-        registry.register_role("tasm", registered("tasm", "4.1", temp.file("old-tasm.exe"), HostKind::DosReal));
+        registry.register_role(
+            "tasm",
+            registered("tasm", "4.1", temp.file("old-tasm.exe"), HostKind::DosReal),
+        );
         registry.register_role("tasm", detected_tool.clone());
 
         assert_eq!(registry.find("tasm"), Some(detected_tool.clone()));

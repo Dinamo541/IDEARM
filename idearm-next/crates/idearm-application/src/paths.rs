@@ -14,7 +14,13 @@ pub(crate) fn resolve(base: &Path, relative: &str) -> PathBuf {
 /// The path of `file` below `root`, spelled with forward slashes as project files spell paths.
 pub(crate) fn relative_slashed(root: &Path, file: &Path) -> Option<String> {
     let relative = file.strip_prefix(root).ok()?;
-    Some(relative.components().map(|part| part.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"))
+    Some(
+        relative
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/"),
+    )
 }
 
 /// Whether the path is a regular file itself, not a link to one.
@@ -60,7 +66,9 @@ pub(crate) fn read_source(file: &Path) -> io::Result<String> {
 
 /// The lines of a source, whichever line ending it uses.
 pub(crate) fn lines(source: &str) -> impl Iterator<Item = &str> {
-    source.split('\n').flat_map(|line| line.strip_suffix('\r').unwrap_or(line).split('\r'))
+    source
+        .split('\n')
+        .flat_map(|line| line.strip_suffix('\r').unwrap_or(line).split('\r'))
 }
 
 /// Windows and DOS both match names without regard to case.
@@ -100,6 +108,9 @@ mod tests {
     #[test]
     fn resolves_relative_paths_written_with_either_separator() {
         let base = Path::new("project");
-        assert_eq!(resolve(base, "src/lib\\io.asm"), base.join("src").join("lib").join("io.asm"));
+        assert_eq!(
+            resolve(base, "src/lib\\io.asm"),
+            base.join("src").join("lib").join("io.asm")
+        );
     }
 }

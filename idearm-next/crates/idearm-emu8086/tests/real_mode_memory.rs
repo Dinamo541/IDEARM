@@ -29,7 +29,11 @@ fn read_write_word_and_byte() {
 #[test]
 fn push_and_pop() {
     let mut memory = RealModeMemory::new();
-    let mut regs = CpuRegisters { ss: 0x5000, sp: 0x1000, ..CpuRegisters::new() };
+    let mut regs = CpuRegisters {
+        ss: 0x5000,
+        sp: 0x1000,
+        ..CpuRegisters::new()
+    };
 
     memory.push(&mut regs, 0xCAFE);
     assert_eq!(regs.sp, 0x0FFE);

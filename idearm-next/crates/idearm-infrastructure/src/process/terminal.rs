@@ -37,7 +37,10 @@ fn shell_program() -> String {
     if cfg!(windows) {
         return "powershell.exe".into();
     }
-    env::var("SHELL").ok().filter(|shell| !shell.trim().is_empty()).unwrap_or_else(|| "/bin/bash".into())
+    env::var("SHELL")
+        .ok()
+        .filter(|shell| !shell.trim().is_empty())
+        .unwrap_or_else(|| "/bin/bash".into())
 }
 
 fn shell_command(working_directory: &Path) -> CommandBuilder {
@@ -55,14 +58,24 @@ fn shell_command(working_directory: &Path) -> CommandBuilder {
 }
 
 fn cells(size: TerminalSize) -> PtySize {
-    PtySize { rows: size.rows, cols: size.columns, pixel_width: 0, pixel_height: 0 }
+    PtySize {
+        rows: size.rows,
+        cols: size.columns,
+        pixel_width: 0,
+        pixel_height: 0,
+    }
 }
 
 fn start(working_directory: &Path, size: TerminalSize, listener: Listener) -> Result<HostTerminalSession, String> {
     let failed = |cause: &dyn std::fmt::Display| cause.to_string();
-    let pty = native_pty_system().openpty(cells(size)).map_err(|cause| failed(&cause))?;
+    let pty = native_pty_system()
+        .openpty(cells(size))
+        .map_err(|cause| failed(&cause))?;
     listen_to_control_c();
-    let mut child = pty.slave.spawn_command(shell_command(working_directory)).map_err(|cause| failed(&cause))?;
+    let mut child = pty
+        .slave
+        .spawn_command(shell_command(working_directory))
+        .map_err(|cause| failed(&cause))?;
     // Only the shell keeps the other end, so the output ends when the shell and what it started are gone.
     drop(pty.slave);
     #[cfg(windows)]
@@ -70,10 +83,15 @@ fn start(working_directory: &Path, size: TerminalSize, listener: Listener) -> Re
         Some(Ok(tree)) => tree,
         owned => {
             let _ = child.kill();
-            return Err(owned.and_then(Result::err).map_or_else(|| "the shell has no handle".into(), |cause| failed(&cause)));
+            return Err(owned
+                .and_then(Result::err)
+                .map_or_else(|| "the shell has no handle".into(), |cause| failed(&cause)));
         }
     };
-    let streams = pty.master.try_clone_reader().and_then(|reader| Ok((reader, pty.master.take_writer()?)));
+    let streams = pty
+        .master
+        .try_clone_reader()
+        .and_then(|reader| Ok((reader, pty.master.take_writer()?)));
     let (reader, input) = match streams {
         Ok(streams) => streams,
         Err(cause) => {
@@ -83,7 +101,9 @@ fn start(working_directory: &Path, size: TerminalSize, listener: Listener) -> Re
     };
     let listeners = Arc::new(Mutex::new(vec![listener]));
     let readers = Arc::clone(&listeners);
-    let pump = thread::Builder::new().name("idearm-terminal-reader".into()).spawn(move || pump(reader, &readers));
+    let pump = thread::Builder::new()
+        .name("idearm-terminal-reader".into())
+        .spawn(move || pump(reader, &readers));
     if let Err(cause) = pump {
         let _ = child.kill();
         return Err(failed(&cause));
@@ -132,7 +152,9 @@ fn locked<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 impl TerminalRunner for HostTerminalRunner {
     fn shell_name(&self) -> String {
         let program = shell_program();
-        Path::new(&program).file_stem().map_or(program.clone(), |name| name.to_string_lossy().into_owned())
+        Path::new(&program)
+            .file_stem()
+            .map_or(program.clone(), |name| name.to_string_lossy().into_owned())
     }
 
     fn start_session(
@@ -143,10 +165,11 @@ impl TerminalRunner for HostTerminalRunner {
     ) -> Result<Box<dyn TerminalSession>, CodedError> {
         match start(working_directory, size, Arc::from(output)) {
             Ok(session) => Ok(Box::new(session)),
-            Err(cause) => {
-                Err(CodedError::new("terminal.launch.failed", format!("Failed to start terminal shell: {cause}"))
-                    .with_arguments([cause]))
-            }
+            Err(cause) => Err(CodedError::new(
+                "terminal.launch.failed",
+                format!("Failed to start terminal shell: {cause}"),
+            )
+            .with_arguments([cause])),
         }
     }
 }
@@ -166,7 +189,9 @@ impl HostTerminalSession {
     /// Signals the process group the shell leads: a pseudo-terminal starts its shell as a session leader.
     #[cfg(unix)]
     fn signal_group(&self, signal: libc::c_int) {
-        let leader = locked(&self.child).process_id().and_then(|id| libc::pid_t::try_from(id).ok());
+        let leader = locked(&self.child)
+            .process_id()
+            .and_then(|id| libc::pid_t::try_from(id).ok());
         if let Some(group) = leader {
             // SAFETY: signalling a process group has no memory-safety requirements.
             unsafe { libc::kill(-group, signal) };
@@ -283,13 +308,23 @@ mod tests {
         let listener = move |text: String| {
             let _ = sender.lock().unwrap().send(text);
         };
-        let session = HostTerminalRunner::new().start_session(folder, size, Box::new(listener)).unwrap();
-        (session, Screen { output, shown: String::new() })
+        let session = HostTerminalRunner::new()
+            .start_session(folder, size, Box::new(listener))
+            .unwrap();
+        (
+            session,
+            Screen {
+                output,
+                shown: String::new(),
+            },
+        )
     }
 
     fn process_exists(id: &str) -> bool {
         let listed = if cfg!(windows) {
-            Command::new("tasklist").args(["/NH", "/FO", "CSV", "/FI", &format!("PID eq {id}")]).output()
+            Command::new("tasklist")
+                .args(["/NH", "/FO", "CSV", "/FI", &format!("PID eq {id}")])
+                .output()
         } else {
             Command::new("ps").args(["-o", "pid=", "-p", id]).output()
         };
@@ -298,7 +333,11 @@ mod tests {
 
     // What is typed never contains the text the test waits for: the shell has to compute it. So an answer is
     // never mistaken for the echo of the typed line.
-    const SAY: &str = if cfg!(windows) { "Write-Host ('idearm-' + 'pty-check')\r" } else { "echo idearm-'pty'-check\r" };
+    const SAY: &str = if cfg!(windows) {
+        "Write-Host ('idearm-' + 'pty-check')\r"
+    } else {
+        "echo idearm-'pty'-check\r"
+    };
     const SIZE: &str = if cfg!(windows) {
         "Write-Host ('size=' + $Host.UI.RawUI.WindowSize.Width + 'x' + $Host.UI.RawUI.WindowSize.Height)\r"
     } else {
@@ -309,7 +348,11 @@ mod tests {
     } else {
         "sleep 600 & echo child''=$!.\r"
     };
-    const ENDLESS: &str = if cfg!(windows) { "ping -t 127.0.0.1\r" } else { "ping 127.0.0.1\r" };
+    const ENDLESS: &str = if cfg!(windows) {
+        "ping -t 127.0.0.1\r"
+    } else {
+        "ping 127.0.0.1\r"
+    };
 
     #[test]
     fn a_shell_in_a_pseudo_terminal_runs_what_is_typed_and_follows_the_size() {
@@ -352,7 +395,10 @@ mod tests {
         };
         session.send_input(colored);
         let before = screen.expect(&*session, "colored");
-        assert!(before.contains("\u{1b}["), "no escape sequence before the colored text: {before:?}");
+        assert!(
+            before.contains("\u{1b}["),
+            "no escape sequence before the colored text: {before:?}"
+        );
     }
 
     #[test]
@@ -383,7 +429,10 @@ mod tests {
         screen.expect(&*session, "child=");
         let shown = screen.expect(&*session, ".");
         let child = shown.trim_end_matches('.').to_owned();
-        assert!(child.chars().all(|digit| digit.is_ascii_digit()) && !child.is_empty(), "not a process id: {shown:?}");
+        assert!(
+            child.chars().all(|digit| digit.is_ascii_digit()) && !child.is_empty(),
+            "not a process id: {shown:?}"
+        );
         assert!(process_exists(&child), "the background process never started");
 
         drop(session);

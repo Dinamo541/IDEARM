@@ -8,7 +8,10 @@ use idearm_domain::debug::DebugCapability;
 use idearm_emu8086::{Emu8086Debugger, SourceMap, StopReason};
 
 fn assert_exited(reason: &StopReason) {
-    assert!(matches!(reason, StopReason::Exited { .. }), "the program ran to its end: {reason:?}");
+    assert!(
+        matches!(reason, StopReason::Exited { .. }),
+        "the program ran to its end: {reason:?}"
+    );
 }
 
 #[test]
@@ -74,7 +77,10 @@ fn read_memory_and_stack() {
     let stack = session.stack(1);
     assert_eq!(stack.len(), 1);
     assert_eq!(stack[0].value, 0x1234);
-    assert_eq!((stack[0].segment, stack[0].offset, stack[0].offset_from_sp), (0x3000, 0xFFFC, 0));
+    assert_eq!(
+        (stack[0].segment, stack[0].offset, stack[0].offset_from_sp),
+        (0x3000, 0xFFFC, 0)
+    );
 }
 
 #[test]
@@ -138,7 +144,11 @@ fn a_breakpoint_set_while_paused_stops_on_the_next_resume() {
 
     assert_eq!(line(&session), 2);
     assert_eq!(session.registers().ip, 0x0003);
-    assert_eq!(session.registers().ax, 0x0001, "the first instruction ran, the second did not");
+    assert_eq!(
+        session.registers().ax,
+        0x0001,
+        "the first instruction ran, the second did not"
+    );
 }
 
 #[test]
@@ -185,7 +195,11 @@ fn stop_ends_the_session() {
 
     assert_eq!(session.stop(), StopReason::Stopped);
     assert!(session.is_finished());
-    assert_eq!(session.resume(), StopReason::Stopped, "a stopped session runs nothing more");
+    assert_eq!(
+        session.resume(),
+        StopReason::Stopped,
+        "a stopped session runs nothing more"
+    );
 }
 
 /// Stop set the CPU to TERMINATED in the first Java version, and the run loop then reported a
@@ -224,7 +238,11 @@ fn an_endless_printing_loop_sends_chunks_and_still_pauses() {
     let outputs = events.outputs();
     let printed: usize = outputs.iter().map(String::len).sum();
     assert!(printed > 1000, "printed {printed}");
-    assert!(outputs.len() * 100 < printed, "{} events for {printed} characters", outputs.len());
+    assert!(
+        outputs.len() * 100 < printed,
+        "{} events for {printed} characters",
+        outputs.len()
+    );
 }
 
 #[test]

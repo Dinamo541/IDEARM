@@ -28,7 +28,10 @@ impl LintSource {
     pub fn new(linter: AssemblyLinter) -> Self {
         let dialect = Dialect::Unknown;
         let portable_linter = AssemblyLinter::with_rules(vec![Box::new(UnknownInstructionRule::new(dialect))], dialect);
-        Self { dos_linter: linter, portable_linter }
+        Self {
+            dos_linter: linter,
+            portable_linter,
+        }
     }
 
     /// Lints one document. `dos_target` says whether the project builds for DOS, which decides whether the
@@ -42,7 +45,11 @@ impl LintSource {
         dos_target: bool,
         charset: Charset,
     ) -> Vec<Diagnostic> {
-        let linter = if dos_target { &self.dos_linter } else { &self.portable_linter };
+        let linter = if dos_target {
+            &self.dos_linter
+        } else {
+            &self.portable_linter
+        };
         let mut context = LintContext::new(file_path).with_encoding(source_encoding(charset));
         context.target_cpu = target_cpu;
         context.index = index;
@@ -73,7 +80,14 @@ _start:
 
     fn codes(source: &str, target_cpu: &str, index: &ProjectSymbolIndex, dos_target: bool) -> Vec<String> {
         LintSource::default()
-            .execute(source, "main.asm", Some(target_cpu), Some(index), dos_target, Charset::Utf8)
+            .execute(
+                source,
+                "main.asm",
+                Some(target_cpu),
+                Some(index),
+                dos_target,
+                Charset::Utf8,
+            )
             .into_iter()
             .map(|diagnostic| diagnostic.code)
             .collect()
@@ -81,14 +95,24 @@ _start:
 
     #[test]
     fn applies_the_dos_rules_to_a_dos_target() {
-        let codes = codes(DOS_PROGRAM_WITHOUT_AN_EXIT, "8086", &ProjectSymbolIndex::default(), true);
+        let codes = codes(
+            DOS_PROGRAM_WITHOUT_AN_EXIT,
+            "8086",
+            &ProjectSymbolIndex::default(),
+            true,
+        );
         assert!(codes.iter().any(|code| code == "lint.missing-exit"), "{codes:?}");
     }
 
     #[test]
     fn does_not_apply_the_dos_rules_to_another_target() {
         // Warning a Linux program that it never returns to DOS would simply be wrong.
-        let codes = codes(DOS_PROGRAM_WITHOUT_AN_EXIT, "80386", &ProjectSymbolIndex::default(), false);
+        let codes = codes(
+            DOS_PROGRAM_WITHOUT_AN_EXIT,
+            "80386",
+            &ProjectSymbolIndex::default(),
+            false,
+        );
         assert!(!codes.iter().any(|code| code == "lint.missing-exit"), "{codes:?}");
     }
 

@@ -60,7 +60,10 @@ fn parse(tokens: &[Token<'_>], lines: Option<&[&str]>) -> SourceFileNode {
     let mut line: Vec<Token<'_>> = Vec::new();
     for statement in statements {
         line.clear();
-        let end = statement.iter().position(|t| t.is(TokenType::Eof)).unwrap_or(statement.len());
+        let end = statement
+            .iter()
+            .position(|t| t.is(TokenType::Eof))
+            .unwrap_or(statement.len());
         line.extend(statement[..end].iter().filter(|t| !t.is(TokenType::Comment)));
         if let Some(first) = line.first() {
             parser.parse_line(&line, first.line, lines);
@@ -156,8 +159,11 @@ impl Parser {
                     return;
                 }
                 "INCLUDE" if second.is_some() => {
-                    let include =
-                        IncludeNode { path: include_path(&line[at + 1], first, lines), line: line_number, column };
+                    let include = IncludeNode {
+                        path: include_path(&line[at + 1], first, lines),
+                        line: line_number,
+                        column,
+                    };
                     self.file.includes.push(include.clone());
                     self.file.statements.push(Statement::Include(include));
                     return;
@@ -166,7 +172,11 @@ impl Parser {
                 // the first word of each entry.
                 "EXTRN" | "EXTERN" | "EXTERNDEF" => {
                     let entries = line[at + 1..].split(|token| token.is(TokenType::Comma));
-                    self.file.externals.extend(entries.filter_map(|entry| entry.first()).map(|name| name.text.to_owned()));
+                    self.file.externals.extend(
+                        entries
+                            .filter_map(|entry| entry.first())
+                            .map(|name| name.text.to_owned()),
+                    );
                 }
                 _ => {}
             }
@@ -221,14 +231,22 @@ impl Parser {
             // invocation of it is indistinguishable from a mistyped instruction.
             if second.is_directive("MACRO") {
                 let name = first.text.to_owned();
-                self.file.statements.push(Statement::Macro(MacroNode { name, line: line_number, column }));
+                self.file.statements.push(Statement::Macro(MacroNode {
+                    name,
+                    line: line_number,
+                    column,
+                }));
                 return;
             }
 
             // "name EQU value" or "name = value".
             if line.len() > at + 2 && (second.is_directive("EQU") || second.is(TokenType::Equals)) {
-                let constant =
-                    ConstantNode { name: first.text.to_owned(), value: join(at + 2), line: line_number, column };
+                let constant = ConstantNode {
+                    name: first.text.to_owned(),
+                    value: join(at + 2),
+                    line: line_number,
+                    column,
+                };
                 self.file.constants.push(constant.clone());
                 self.file.statements.push(Statement::Constant(constant));
                 return;
@@ -268,7 +286,10 @@ impl Parser {
         let parsed_operands = operands::parse_operands(line, at + 1);
         let instruction = InstructionNode {
             mnemonic,
-            operands: parsed_operands.iter().map(|operand| operand.raw_text().to_owned()).collect(),
+            operands: parsed_operands
+                .iter()
+                .map(|operand| operand.raw_text().to_owned())
+                .collect(),
             line: line_number,
             column: line[at].column,
             comment: None,
@@ -279,7 +300,13 @@ impl Parser {
     }
 
     fn push_data(&mut self, name: &str, directive: &Token<'_>, initial_value: String, line: u32, column: u32) {
-        let data = DataNode { name: name.to_owned(), directive: directive.normalized(), initial_value, line, column };
+        let data = DataNode {
+            name: name.to_owned(),
+            directive: directive.normalized(),
+            initial_value,
+            line,
+            column,
+        };
         self.file.data_definitions.push(data.clone());
         self.file.statements.push(Statement::Data(data));
     }

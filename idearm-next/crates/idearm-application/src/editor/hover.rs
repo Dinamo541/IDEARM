@@ -106,7 +106,10 @@ pub fn hover(
 
 /// Names the knowledge entry of everything the language defines; a number and a symbol of the project have none.
 fn link_to_knowledge(info: &mut HoverInfo, word: &str) {
-    if !matches!(info.kind, HoverKind::NumberConversion | HoverKind::SymbolInfo | HoverKind::Diagnostic) {
+    if !matches!(
+        info.kind,
+        HoverKind::NumberConversion | HoverKind::SymbolInfo | HoverKind::Diagnostic
+    ) {
         info.knowledge_id = crate::knowledge::entry_id(Corpus::get(), word).map(str::to_owned);
     }
     if let Some(secondary) = &mut info.secondary {
@@ -159,16 +162,22 @@ fn instruction_hover(info: &InstructionInfo, language: Language) -> HoverInfo {
 }
 
 fn symbol_hover(symbol: &SymbolDefinition, evaluator: Option<&VariableEvaluator<'_>>) -> HoverInfo {
-    let live = evaluator.filter(|_| symbol.kind == SymbolKind::Variable).and_then(|evaluate| {
-        let size = if is_byte_data(&symbol.signature) { 1 } else { 2 };
-        evaluate(&symbol.file_path, symbol.line, size)
-    });
+    let live = evaluator
+        .filter(|_| symbol.kind == SymbolKind::Variable)
+        .and_then(|evaluate| {
+            let size = if is_byte_data(&symbol.signature) { 1 } else { 2 };
+            evaluate(&symbol.file_path, symbol.line, size)
+        });
     let mut description = format!("Defined in {}:{}", symbol.file_path, symbol.line);
     if let Some(live) = live {
         description.push_str(&format!("\n\nLive memory value: 0x{:X} ({live})", live as u64));
     }
     let kind = symbol_kind_name(symbol.kind);
-    let syntax = if symbol.signature.is_empty() { &symbol.name } else { &symbol.signature };
+    let syntax = if symbol.signature.is_empty() {
+        &symbol.name
+    } else {
+        &symbol.signature
+    };
     HoverInfo {
         symbol: Some(SymbolFacts {
             name: symbol.name.clone(),
@@ -177,13 +186,23 @@ fn symbol_hover(symbol: &SymbolDefinition, evaluator: Option<&VariableEvaluator<
             line: symbol.line,
             live_value: live,
         }),
-        ..HoverInfo::new(format!("{kind} {}", symbol.name), syntax, description, None, None, HoverKind::SymbolInfo)
+        ..HoverInfo::new(
+            format!("{kind} {}", symbol.name),
+            syntax,
+            description,
+            None,
+            None,
+            HoverKind::SymbolInfo,
+        )
     }
 }
 
 /// A variable defined with DB holds bytes; the signature reads "name DB ...".
 fn is_byte_data(signature: &str) -> bool {
-    signature.split_whitespace().nth(1).is_some_and(|directive| directive.eq_ignore_ascii_case("DB"))
+    signature
+        .split_whitespace()
+        .nth(1)
+        .is_some_and(|directive| directive.eq_ignore_ascii_case("DB"))
 }
 
 fn numeric_hover(text: &str, language: Language) -> Option<HoverInfo> {
@@ -243,7 +262,14 @@ fn numeric_hover(text: &str, language: Language) -> Option<HoverInfo> {
         ),
         _ => return Some(primary),
     };
-    let service = HoverInfo::new(title, syntax, description, None, Some(example.to_owned()), HoverKind::InterruptService);
+    let service = HoverInfo::new(
+        title,
+        syntax,
+        description,
+        None,
+        Some(example.to_owned()),
+        HoverKind::InterruptService,
+    );
     Some(primary.with_secondary(service))
 }
 
@@ -253,7 +279,10 @@ pub(crate) fn find_syntax_item<'a>(corpus: &'a Corpus, token: &str) -> Option<&'
         Some(bare) => corpus.find_syntax_item(bare),
         None => corpus.find_syntax_item(&format!("{marker}{token}")),
     };
-    corpus.find_syntax_item(token).or_else(|| other_spelling('.')).or_else(|| other_spelling('%'))
+    corpus
+        .find_syntax_item(token)
+        .or_else(|| other_spelling('.'))
+        .or_else(|| other_spelling('%'))
 }
 
 fn syntax_item_hover(token: &str, language: Language) -> Option<HoverInfo> {
@@ -264,7 +293,11 @@ fn syntax_item_hover(token: &str, language: Language) -> Option<HoverInfo> {
         SyntaxClass::PredefinedSymbol => HoverKind::PredefinedSymbol,
         SyntaxClass::Punctuation | SyntaxClass::SegmentOverride => HoverKind::Keyword,
     };
-    let syntax = if item.example.trim().is_empty() { &item.token } else { item.example.lines().next().unwrap_or(&item.token) };
+    let syntax = if item.example.trim().is_empty() {
+        &item.token
+    } else {
+        item.example.lines().next().unwrap_or(&item.token)
+    };
     Some(HoverInfo::new(
         format!("{} — {}", item.token, language.pick(&item.summary_en, &item.summary_es)),
         syntax,
@@ -279,7 +312,10 @@ fn register_hover(token: &str, language: Language) -> Option<HoverInfo> {
     let corpus = Corpus::get();
     let upper = token.to_uppercase();
     let register = corpus.find_register(&upper)?;
-    let view = register.views.iter().find(|view| view.name.eq_ignore_ascii_case(&upper));
+    let view = register
+        .views
+        .iter()
+        .find(|view| view.name.eq_ignore_ascii_case(&upper));
     let name = view.map_or(&register.name, |view| &view.name);
     let bits = view.map_or(register.size_bits, |view| view.size_bits);
     let spanish = language == Language::Spanish;
@@ -289,7 +325,9 @@ fn register_hover(token: &str, language: Language) -> Option<HoverInfo> {
     if let Some(view) = view.filter(|view| !view.name.eq_ignore_ascii_case(&register.name)) {
         let (container, offset) = (&register.name, view.offset_bits);
         description.push_str(&if spanish {
-            format!("Subregistro de {bits} bits perteneciente al contenedor {container} (desplazamiento bit {offset}).\n\n")
+            format!(
+                "Subregistro de {bits} bits perteneciente al contenedor {container} (desplazamiento bit {offset}).\n\n"
+            )
         } else {
             format!("{bits}-bit subregister of container {container} (bit offset {offset}).\n\n")
         });
@@ -383,13 +421,22 @@ fn punctuation_hover(token: &str, language: Language) -> Option<HoverInfo> {
         ),
         _ => return None,
     };
-    Some(HoverInfo::new(title, syntax, description, None, Some(example.to_owned()), kind))
+    Some(HoverInfo::new(
+        title,
+        syntax,
+        description,
+        None,
+        Some(example.to_owned()),
+        kind,
+    ))
 }
 
 fn concept_hover(token: &str, language: Language) -> Option<HoverInfo> {
     let suffix = format!(".{}", token.to_lowercase());
-    let concept =
-        Corpus::get().concepts().iter().find(|c| c.id.eq_ignore_ascii_case(token) || c.id.ends_with(&suffix))?;
+    let concept = Corpus::get()
+        .concepts()
+        .iter()
+        .find(|c| c.id.eq_ignore_ascii_case(token) || c.id.ends_with(&suffix))?;
     Some(HoverInfo::new(
         language.pick(&concept.title_en, &concept.title_es),
         &concept.category,
@@ -403,7 +450,10 @@ fn concept_hover(token: &str, language: Language) -> Option<HoverInfo> {
 /// What a well-known register is for, in one line; `None` for the registers without a hand-written summary.
 fn register_summary(name: &str, language: Language) -> Option<&'static str> {
     let (english, spanish) = match name.to_uppercase().as_str() {
-        "AX" => ("16-bit Primary Accumulator Register (AH:AL)", "Registro acumulador principal de 16 bits (AH:AL)"),
+        "AX" => (
+            "16-bit Primary Accumulator Register (AH:AL)",
+            "Registro acumulador principal de 16 bits (AH:AL)",
+        ),
         "AH" => (
             "High 8-bit accumulator register (bits 15..8 of AX, DOS services)",
             "Byte alto de 8 bits del acumulador (bits 15..8 de AX, servicios DOS)",
@@ -416,13 +466,22 @@ fn register_summary(name: &str, language: Language) -> Option<&'static str> {
             "16-bit Base Register (memory addressing [BX])",
             "Registro base de 16 bits (direccionamiento de memoria [BX])",
         ),
-        "BH" => ("High 8-bit base register (bits 15..8 of BX)", "Byte alto de 8 bits del registro base (bits 15..8 de BX)"),
-        "BL" => ("Low 8-bit base register (bits 7..0 of BX)", "Byte bajo de 8 bits del registro base (bits 7..0 de BX)"),
+        "BH" => (
+            "High 8-bit base register (bits 15..8 of BX)",
+            "Byte alto de 8 bits del registro base (bits 15..8 de BX)",
+        ),
+        "BL" => (
+            "Low 8-bit base register (bits 7..0 of BX)",
+            "Byte bajo de 8 bits del registro base (bits 7..0 de BX)",
+        ),
         "CX" => (
             "16-bit Counter Register (LOOP instructions and bit shifts)",
             "Registro contador de 16 bits (bucles LOOP y desplazamientos de bits)",
         ),
-        "CH" => ("High 8-bit counter register (bits 15..8 of CX)", "Byte alto de 8 bits del contador (bits 15..8 de CX)"),
+        "CH" => (
+            "High 8-bit counter register (bits 15..8 of CX)",
+            "Byte alto de 8 bits del contador (bits 15..8 de CX)",
+        ),
         "CL" => (
             "Low 8-bit counter register (shift count for SHL, SHR, ROL, ROR)",
             "Byte bajo de 8 bits del contador (conteo para SHL, SHR, ROL, ROR)",
@@ -431,7 +490,10 @@ fn register_summary(name: &str, language: Language) -> Option<&'static str> {
             "16-bit Data Register (I/O ports, DX:AX multiply/divide, INT 21h)",
             "Registro de datos de 16 bits (puertos de E/S, multiplicación DX:AX, INT 21h)",
         ),
-        "DH" => ("High 8-bit data register (bits 15..8 of DX)", "Byte alto de 8 bits de datos (bits 15..8 de DX)"),
+        "DH" => (
+            "High 8-bit data register (bits 15..8 of DX)",
+            "Byte alto de 8 bits de datos (bits 15..8 de DX)",
+        ),
         "DL" => (
             "Low 8-bit data register (bits 7..0 of DX, char output in INT 21h AH=02h)",
             "Byte bajo de 8 bits de datos (bits 7..0 de DX, salida de carácter en INT 21h AH=02h)",
@@ -480,10 +542,22 @@ fn register_summary(name: &str, language: Language) -> Option<&'static str> {
             "16-bit Status and Control Flags Register (CF, ZF, SF, OF...)",
             "Registro de banderas de estado y control de 16 bits (CF, ZF, SF, OF...)",
         ),
-        "EAX" => ("32-bit Extended Accumulator Register (80386+)", "Registro acumulador extendido de 32 bits (80386+)"),
-        "EBX" => ("32-bit Extended Base Register (80386+)", "Registro base extendido de 32 bits (80386+)"),
-        "ECX" => ("32-bit Extended Counter Register (80386+)", "Registro contador extendido de 32 bits (80386+)"),
-        "EDX" => ("32-bit Extended Data Register (80386+)", "Registro de datos extendido de 32 bits (80386+)"),
+        "EAX" => (
+            "32-bit Extended Accumulator Register (80386+)",
+            "Registro acumulador extendido de 32 bits (80386+)",
+        ),
+        "EBX" => (
+            "32-bit Extended Base Register (80386+)",
+            "Registro base extendido de 32 bits (80386+)",
+        ),
+        "ECX" => (
+            "32-bit Extended Counter Register (80386+)",
+            "Registro contador extendido de 32 bits (80386+)",
+        ),
+        "EDX" => (
+            "32-bit Extended Data Register (80386+)",
+            "Registro de datos extendido de 32 bits (80386+)",
+        ),
         "ESI" => (
             "32-bit Extended Source Index Register (80386+)",
             "Registro índice fuente extendido de 32 bits (80386+)",
@@ -500,9 +574,18 @@ fn register_summary(name: &str, language: Language) -> Option<&'static str> {
             "32-bit Extended Stack Pointer Register (80386+)",
             "Registro puntero de pila extendido de 32 bits (80386+)",
         ),
-        "EIP" => ("32-bit Extended Instruction Pointer (80386+)", "Puntero de instrucción extendido de 32 bits (80386+)"),
-        "EFLAGS" => ("32-bit Extended Flags Register (80386+)", "Registro de banderas extendidas de 32 bits (80386+)"),
-        "RAX" => ("64-bit Accumulator Register (x86-64)", "Registro acumulador de 64 bits (x86-64)"),
+        "EIP" => (
+            "32-bit Extended Instruction Pointer (80386+)",
+            "Puntero de instrucción extendido de 32 bits (80386+)",
+        ),
+        "EFLAGS" => (
+            "32-bit Extended Flags Register (80386+)",
+            "Registro de banderas extendidas de 32 bits (80386+)",
+        ),
+        "RAX" => (
+            "64-bit Accumulator Register (x86-64)",
+            "Registro acumulador de 64 bits (x86-64)",
+        ),
         "RBX" => ("64-bit Base Register (x86-64)", "Registro base de 64 bits (x86-64)"),
         "RCX" => (
             "64-bit Counter Register / Argument 1 in Win64 (x86-64)",
@@ -512,15 +595,30 @@ fn register_summary(name: &str, language: Language) -> Option<&'static str> {
             "64-bit Data Register / Argument 2 in Win64 (x86-64)",
             "Registro de datos de 64 bits / argumento 2 en Win64 (x86-64)",
         ),
-        "RSI" => ("64-bit Source Index Register (x86-64)", "Registro índice fuente de 64 bits (x86-64)"),
-        "RDI" => ("64-bit Destination Index Register (x86-64)", "Registro índice destino de 64 bits (x86-64)"),
-        "RBP" => ("64-bit Base Pointer Register (x86-64)", "Registro puntero base de 64 bits (x86-64)"),
-        "RSP" => ("64-bit Stack Pointer Register (x86-64)", "Registro puntero de pila de 64 bits (x86-64)"),
+        "RSI" => (
+            "64-bit Source Index Register (x86-64)",
+            "Registro índice fuente de 64 bits (x86-64)",
+        ),
+        "RDI" => (
+            "64-bit Destination Index Register (x86-64)",
+            "Registro índice destino de 64 bits (x86-64)",
+        ),
+        "RBP" => (
+            "64-bit Base Pointer Register (x86-64)",
+            "Registro puntero base de 64 bits (x86-64)",
+        ),
+        "RSP" => (
+            "64-bit Stack Pointer Register (x86-64)",
+            "Registro puntero de pila de 64 bits (x86-64)",
+        ),
         "RIP" => (
             "64-bit Instruction Pointer (RIP-relative addressing)",
             "Puntero de instrucción de 64 bits (direccionamiento relativo a RIP)",
         ),
-        "RFLAGS" => ("64-bit Flags Register (x86-64)", "Registro de banderas de 64 bits (x86-64)"),
+        "RFLAGS" => (
+            "64-bit Flags Register (x86-64)",
+            "Registro de banderas de 64 bits (x86-64)",
+        ),
         _ => return None,
     };
     Some(language.pick(english, spanish))
@@ -544,7 +642,14 @@ fn register_family(name: &str, register: &RegisterEntry, language: Language) -> 
             );
             return format!("{} (16 bits) · {formula}", register.name);
         }
-        _ => return format!("{} ({}-bit, {})", register.name, register.size_bits, register.group.name()),
+        _ => {
+            return format!(
+                "{} ({}-bit, {})",
+                register.name,
+                register.size_bits,
+                register.group.name()
+            );
+        }
     };
     family.to_owned()
 }
@@ -632,7 +737,12 @@ mod tests {
         let index = sample_index();
         for word in ["AH", "BH", "ch", "each", "DB", "cafe"] {
             let found = hover(word, Language::English, Some(&index), None);
-            assert!(found.as_ref().is_none_or(|info| info.kind != HoverKind::NumberConversion), "{word} -> {found:?}");
+            assert!(
+                found
+                    .as_ref()
+                    .is_none_or(|info| info.kind != HoverKind::NumberConversion),
+                "{word} -> {found:?}"
+            );
         }
     }
 
@@ -649,7 +759,10 @@ mod tests {
     fn sixty_four_bit_literals_show_their_unsigned_value() {
         let info = hover_of("0FFFFFFFFFFFFFFFFh", Language::English).unwrap();
         assert_eq!(info.kind, HoverKind::NumberConversion);
-        assert_eq!(info.syntax.as_deref(), Some("0xFFFFFFFFFFFFFFFF = 18446744073709551615"));
+        assert_eq!(
+            info.syntax.as_deref(),
+            Some("0xFFFFFFFFFFFFFFFF = 18446744073709551615")
+        );
     }
 
     #[test]
@@ -662,7 +775,10 @@ mod tests {
     fn a_project_symbol_wins_over_an_instruction_which_becomes_the_secondary_card() {
         let mut index = sample_index();
         // The user defines a macro called MOV.
-        index.update_file("src/macros.inc", "MOV MACRO dest, src\n    push src\n    pop dest\nENDM\n");
+        index.update_file(
+            "src/macros.inc",
+            "MOV MACRO dest, src\n    push src\n    pop dest\nENDM\n",
+        );
 
         let info = hover("MOV", Language::Spanish, Some(&index), None).unwrap();
 
@@ -671,7 +787,10 @@ mod tests {
         let symbol = info.symbol.as_ref().expect("the facts of the symbol");
         assert_eq!(symbol.name, "MOV");
         assert_eq!(symbol.file, "src/macros.inc");
-        let secondary = info.secondary.as_deref().expect("the instruction as the secondary card");
+        let secondary = info
+            .secondary
+            .as_deref()
+            .expect("the instruction as the secondary card");
         assert_eq!(secondary.kind, HoverKind::Instruction);
         assert!(secondary.title.contains("MOV"));
         assert!(description(secondary).contains("Copia"));
@@ -686,19 +805,26 @@ mod tests {
         };
         let info = hover("counter", Language::English, Some(&index), Some(&evaluate)).unwrap();
         assert_eq!(info.symbol.as_ref().unwrap().live_value, Some(31));
-        assert!(description(&info).ends_with("Live memory value: 0x1F (31)"), "{}", description(&info));
+        assert!(
+            description(&info).ends_with("Live memory value: 0x1F (31)"),
+            "{}",
+            description(&info)
+        );
     }
 
     #[test]
     fn reserved_words_and_directives_have_educational_hover() {
         let tokens = [
             "PROC", "ENDP", "OFFSET", "@DATA", ".MODEL", "MODEL", "SEGMENT", "ENDS", "ASSUME", "EQU", "ORG", "DB",
-            "DW", "MACRO", "ENDM", "PUBLIC", "EXTRN", "PTR", "PAGE", "TITLE", "INCLUDE", "%INCLUDE", "TIMES",
-            "ALIGN", "EVEN", "GLOBAL",
+            "DW", "MACRO", "ENDM", "PUBLIC", "EXTRN", "PTR", "PAGE", "TITLE", "INCLUDE", "%INCLUDE", "TIMES", "ALIGN",
+            "EVEN", "GLOBAL",
         ];
         for token in tokens {
             let spanish = hover_of(token, Language::Spanish).unwrap_or_else(|| panic!("no Spanish hover for {token}"));
-            assert!(!description(&spanish).trim().is_empty(), "empty description for {token}");
+            assert!(
+                !description(&spanish).trim().is_empty(),
+                "empty description for {token}"
+            );
             assert!(
                 matches!(
                     spanish.kind,
@@ -708,7 +834,10 @@ mod tests {
                 spanish.kind
             );
             let english = hover_of(token, Language::English).unwrap_or_else(|| panic!("no English hover for {token}"));
-            assert!(!description(&english).trim().is_empty(), "empty description for {token}");
+            assert!(
+                !description(&english).trim().is_empty(),
+                "empty description for {token}"
+            );
         }
     }
 
@@ -717,18 +846,32 @@ mod tests {
         let ax = hover_of("AX", Language::Spanish).unwrap();
         assert_eq!(ax.kind, HoverKind::Register);
         assert!(ax.title.contains("AX"));
-        assert!(ax.syntax.as_deref().unwrap().contains("RAX [64] > EAX [32] > AX [16] > AH [15..8] : AL [7..0]"));
+        assert!(
+            ax.syntax
+                .as_deref()
+                .unwrap()
+                .contains("RAX [64] > EAX [32] > AX [16] > AH [15..8] : AL [7..0]")
+        );
         assert!(ax.example.is_some());
 
         // A view of a wider register.
         let ah = hover_of("AH", Language::Spanish).unwrap();
         assert_eq!(ah.kind, HoverKind::Register);
         assert!(ah.title.contains("AH"));
-        assert!(description(&ah).contains("Subregistro de 8 bits"), "{}", description(&ah));
+        assert!(
+            description(&ah).contains("Subregistro de 8 bits"),
+            "{}",
+            description(&ah)
+        );
 
         let ds = hover_of("DS", Language::Spanish).unwrap();
         assert_eq!(ds.kind, HoverKind::Register);
-        assert!(ds.syntax.as_deref().unwrap().contains("Dirección física = Segmento * 16 + Desplazamiento"));
+        assert!(
+            ds.syntax
+                .as_deref()
+                .unwrap()
+                .contains("Dirección física = Segmento * 16 + Desplazamiento")
+        );
 
         let flags = hover_of("FLAGS", Language::Spanish).unwrap();
         assert_eq!(flags.kind, HoverKind::Register);
@@ -770,7 +913,10 @@ mod tests {
         let service = |word: &str, language| {
             let info = hover_of(word, language).unwrap();
             assert_eq!(info.kind, HoverKind::NumberConversion);
-            let secondary = *info.secondary.clone().unwrap_or_else(|| panic!("no secondary card for {word}"));
+            let secondary = *info
+                .secondary
+                .clone()
+                .unwrap_or_else(|| panic!("no secondary card for {word}"));
             assert_eq!(secondary.kind, HoverKind::InterruptService);
             (info, secondary)
         };

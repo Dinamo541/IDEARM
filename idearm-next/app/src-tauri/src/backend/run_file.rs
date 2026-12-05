@@ -62,7 +62,10 @@ impl Mirror {
     }
 
     fn diagnostics(&self, diagnostics: &mut [Diagnostic]) {
-        for location in diagnostics.iter_mut().filter_map(|diagnostic| diagnostic.location.as_mut()) {
+        for location in diagnostics
+            .iter_mut()
+            .filter_map(|diagnostic| diagnostic.location.as_mut())
+        {
             location.path = self.path(&location.path);
         }
     }
@@ -161,7 +164,10 @@ fn implicit_target(project: ImplicitProject) -> RunTarget {
         reasons: classification
             .reasons
             .into_iter()
-            .map(|reason| RunReason { code: reason.code.into(), arguments: reason.arguments })
+            .map(|reason| RunReason {
+                code: reason.code.into(),
+                arguments: reason.arguments,
+            })
             .collect(),
         modules: classification.modules,
         separate_programs: classification.separate_programs,
@@ -173,7 +179,10 @@ impl Backend {
     pub fn describe_run_target(&self, path: &str) -> Result<RunTarget, CommandError> {
         let implicit = self.services.implicit_projects();
         let Some(root) = implicit.enclosing_project(Path::new(path)) else {
-            return implicit.describe(Path::new(path)).map(implicit_target).map_err(wire::error);
+            return implicit
+                .describe(Path::new(path))
+                .map(implicit_target)
+                .map_err(wire::error);
         };
         let project = self.services.projects.load(&root).map_err(wire::error)?;
         Ok(RunTarget::Project {
@@ -193,7 +202,10 @@ impl Backend {
         target_profile: &str,
     ) -> Result<RunTarget, CommandError> {
         let implicit = self.services.implicit_projects();
-        implicit.remember(Path::new(path), toolchain, target_profile).map(implicit_target).map_err(wire::error)
+        implicit
+            .remember(Path::new(path), toolchain, target_profile)
+            .map(implicit_target)
+            .map_err(wire::error)
     }
 
     /// Where the tasks of the file work, with its sources as they are on disk now. `choice` is what the
@@ -205,7 +217,10 @@ impl Backend {
         }
         let choice = choice.map(|choice| (choice.toolchain.as_str(), choice.target_profile.as_str()));
         let prepared = implicit.prepare(Path::new(path), choice).map_err(wire::error)?;
-        Ok(Place::Mirror(Mirror { mirror: wire::path(&prepared.mirror), folder: wire::path(&prepared.folder) }))
+        Ok(Place::Mirror(Mirror {
+            mirror: wire::path(&prepared.mirror),
+            folder: wire::path(&prepared.folder),
+        }))
     }
 
     /// Remembers where a task that just started works.
@@ -311,7 +326,11 @@ mod tests {
     impl Desk {
         fn new() -> Self {
             static NEXT: AtomicU32 = AtomicU32::new(0);
-            let name = format!("idearm-run-file-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::SeqCst));
+            let name = format!(
+                "idearm-run-file-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::SeqCst)
+            );
             let desk = std::env::temp_dir().join(name);
             fs::create_dir_all(desk.join("student")).unwrap();
             Self(desk)
@@ -348,7 +367,10 @@ mod tests {
 
         /// A new session of the IDE over the same settings.
         fn backend(&self) -> Arc<Backend> {
-            Arc::new(Backend::new(Composition::with(&self.0.join("settings"), Duration::from_secs(120))))
+            Arc::new(Backend::new(Composition::with(
+                &self.0.join("settings"),
+                Duration::from_secs(120),
+            )))
         }
     }
 
@@ -359,20 +381,35 @@ mod tests {
     }
 
     fn mirror() -> Mirror {
-        Mirror { mirror: r"C:\Users\ana\AppData\IDEARM\implicit\tareas-1f".into(), folder: r"D:\Tareas".into() }
+        Mirror {
+            mirror: r"C:\Users\ana\AppData\IDEARM\implicit\tareas-1f".into(),
+            folder: r"D:\Tareas".into(),
+        }
     }
 
     #[test]
     fn what_a_task_reports_about_the_mirror_is_told_from_the_folder() {
         let mirror = mirror();
 
-        assert_eq!(mirror.path(r"C:\Users\ana\AppData\IDEARM\implicit\tareas-1f\HELLO.ASM"), r"D:\Tareas\HELLO.ASM");
-        assert_eq!(mirror.path("c:/users/ana/appdata/idearm/implicit/tareas-1f/lib/io.inc"), r"D:\Tareas/lib/io.inc");
-        assert_eq!(mirror.path(r"C:\Users\ana\AppData\IDEARM\implicit\tareas-1f"), r"D:\Tareas");
+        assert_eq!(
+            mirror.path(r"C:\Users\ana\AppData\IDEARM\implicit\tareas-1f\HELLO.ASM"),
+            r"D:\Tareas\HELLO.ASM"
+        );
+        assert_eq!(
+            mirror.path("c:/users/ana/appdata/idearm/implicit/tareas-1f/lib/io.inc"),
+            r"D:\Tareas/lib/io.inc"
+        );
+        assert_eq!(
+            mirror.path(r"C:\Users\ana\AppData\IDEARM\implicit\tareas-1f"),
+            r"D:\Tareas"
+        );
         // Another folder whose name only starts the same way, and a path of the emulated drive, stay.
         let sibling = r"C:\Users\ana\AppData\IDEARM\implicit\tareas-1fx\HELLO.ASM";
         assert_eq!(mirror.path(sibling), sibling);
-        assert_eq!(Path::new(&mirror.path("HELLO.ASM")), Path::new(r"D:\Tareas").join("HELLO.ASM"));
+        assert_eq!(
+            Path::new(&mirror.path("HELLO.ASM")),
+            Path::new(r"D:\Tareas").join("HELLO.ASM")
+        );
     }
 
     #[test]
@@ -382,7 +419,12 @@ mod tests {
             severity: idearm_contract::Severity::Error,
             code: "A2008".into(),
             message: "syntax error".into(),
-            location: Some(idearm_contract::Location { path: path.into(), line: Some(3), column: None, length: None }),
+            location: Some(idearm_contract::Location {
+                path: path.into(),
+                line: Some(3),
+                column: None,
+                length: None,
+            }),
             tool: "masm".into(),
             raw_line: String::new(),
             arguments: Vec::new(),
@@ -390,24 +432,48 @@ mod tests {
         let inside = format!(r"{}\HELLO.ASM", mirror.mirror);
         let path_of = |diagnostic: &Diagnostic| diagnostic.location.as_ref().unwrap().path.clone();
 
-        let mut failed = events::RunEvent::Failed { diagnostics: vec![problem(&inside)], message: String::new() };
+        let mut failed = events::RunEvent::Failed {
+            diagnostics: vec![problem(&inside)],
+            message: String::new(),
+        };
         failed.relocate(&mirror);
-        let events::RunEvent::Failed { diagnostics, .. } = failed else { unreachable!() };
+        let events::RunEvent::Failed { diagnostics, .. } = failed else {
+            unreachable!()
+        };
         assert_eq!(path_of(&diagnostics[0]), r"D:\Tareas\HELLO.ASM");
 
-        let mut started = events::RunEvent::Started { project_root: mirror.mirror.clone(), environment: "dosbox".into() };
+        let mut started = events::RunEvent::Started {
+            project_root: mirror.mirror.clone(),
+            environment: "dosbox".into(),
+        };
         started.relocate(&mirror);
-        assert_eq!(started, events::RunEvent::Started { project_root: r"D:\Tareas".into(), environment: "dosbox".into() });
+        assert_eq!(
+            started,
+            events::RunEvent::Started {
+                project_root: r"D:\Tareas".into(),
+                environment: "dosbox".into()
+            }
+        );
 
-        let mut published = events::BuildEvent::DiagnosticsPublished { diagnostics: vec![problem(&inside)] };
+        let mut published = events::BuildEvent::DiagnosticsPublished {
+            diagnostics: vec![problem(&inside)],
+        };
         published.relocate(&mirror);
-        let events::BuildEvent::DiagnosticsPublished { diagnostics } = published else { unreachable!() };
+        let events::BuildEvent::DiagnosticsPublished { diagnostics } = published else {
+            unreachable!()
+        };
         assert_eq!(path_of(&diagnostics[0]), r"D:\Tareas\HELLO.ASM");
 
         let registers = idearm_contract::RegisterState::default();
-        let mut paused = events::DebugEvent::Paused { file: inside, line: 9, registers };
+        let mut paused = events::DebugEvent::Paused {
+            file: inside,
+            line: 9,
+            registers,
+        };
         paused.relocate(&mirror);
-        let events::DebugEvent::Paused { file, .. } = paused else { unreachable!() };
+        let events::DebugEvent::Paused { file, .. } = paused else {
+            unreachable!()
+        };
         assert_eq!(file, r"D:\Tareas\HELLO.ASM");
     }
 
@@ -416,14 +482,25 @@ mod tests {
         let desk = Desk::new().with(&[(samples().join("tasm-alone/HELLO.ASM"), "HELLO.ASM")]);
         let backend = desk.backend();
 
-        let RunTarget::Implicit { folder, entry, candidates, reasons, .. } =
-            backend.describe_run_target(&desk.file("HELLO.ASM")).unwrap()
+        let RunTarget::Implicit {
+            folder,
+            entry,
+            candidates,
+            reasons,
+            ..
+        } = backend.describe_run_target(&desk.file("HELLO.ASM")).unwrap()
         else {
             panic!("a file outside every project is an implicit project");
         };
-        assert_eq!((Path::new(&folder), entry.as_str()), (desk.0.join("student").as_path(), "HELLO.ASM"));
+        assert_eq!(
+            (Path::new(&folder), entry.as_str()),
+            (desk.0.join("student").as_path(), "HELLO.ASM")
+        );
         assert_eq!(reasons[0].code, "directives");
-        assert_eq!((candidates[0].toolchain.as_str(), candidates[0].bits), ("borland-tasm", 16));
+        assert_eq!(
+            (candidates[0].toolchain.as_str(), candidates[0].bits),
+            ("borland-tasm", 16)
+        );
         assert_eq!(desk.student_files(), ["HELLO.ASM"], "describing writes nothing");
 
         let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/hello/src/main.asm");
@@ -443,11 +520,16 @@ mod tests {
         };
         assert!(chosen.is_none() && candidates.len() > 1, "{chosen:?} {candidates:?}");
         // Nothing starts while the question is open.
-        let refused = desk.backend().run_file(&file, "debug".into(), None, |_| {}).unwrap_err();
+        let refused = desk
+            .backend()
+            .run_file(&file, "debug".into(), None, |_| {})
+            .unwrap_err();
         assert_eq!(refused.code, "run.implicit.undecided");
 
         let answer = &candidates[1];
-        desk.backend().remember_run_choice(&file, &answer.toolchain, &answer.target_profile).unwrap();
+        desk.backend()
+            .remember_run_choice(&file, &answer.toolchain, &answer.target_profile)
+            .unwrap();
 
         // Another session reads the answer.
         let later = desk.backend();
@@ -456,16 +538,34 @@ mod tests {
         };
         assert_eq!((chosen.as_ref(), remembered), (Some(answer), true));
         assert!(desk.0.join("settings/implicit-projects.json").is_file());
-        assert_eq!(desk.student_files(), ["UNSURE.ASM"], "the answer is not kept in the student's folder");
+        assert_eq!(
+            desk.student_files(),
+            ["UNSURE.ASM"],
+            "the answer is not kept in the student's folder"
+        );
 
-        let Place::Mirror(first) = later.place(&file, None).unwrap() else { panic!("a mirror") };
-        assert!(Path::new(&first.mirror).starts_with(desk.0.join("settings")), "{}", first.mirror);
+        let Place::Mirror(first) = later.place(&file, None).unwrap() else {
+            panic!("a mirror")
+        };
+        assert!(
+            Path::new(&first.mirror).starts_with(desk.0.join("settings")),
+            "{}",
+            first.mirror
+        );
         let description = Path::new(&first.mirror).join("idearm.toml");
         let written = fs::metadata(&description).unwrap().modified().unwrap();
         std::thread::sleep(Duration::from_millis(30));
         later.place(&file, None).unwrap();
-        assert_eq!(fs::metadata(&description).unwrap().modified().unwrap(), written, "or every run would rebuild");
-        assert_eq!(desk.student_files(), ["UNSURE.ASM"], "preparing writes nothing there either");
+        assert_eq!(
+            fs::metadata(&description).unwrap().modified().unwrap(),
+            written,
+            "or every run would rebuild"
+        );
+        assert_eq!(
+            desk.student_files(),
+            ["UNSURE.ASM"],
+            "preparing writes nothing there either"
+        );
     }
 
     /// What the real providers declare, on the sources a reviewer broke the first table with.
@@ -490,27 +590,52 @@ END main
 ";
         let backend = desk.backend();
 
-        let RunTarget::Implicit { candidates, reasons, starts, .. } =
-            backend.describe_run_target(&desk.write("EXERCISE.ASM", exercise)).unwrap()
+        let RunTarget::Implicit {
+            candidates,
+            reasons,
+            starts,
+            ..
+        } = backend
+            .describe_run_target(&desk.write("EXERCISE.ASM", exercise))
+            .unwrap()
         else {
             panic!("an implicit project");
         };
-        let toolchains: Vec<&str> = candidates.iter().map(|candidate| candidate.toolchain.as_str()).collect();
+        let toolchains: Vec<&str> = candidates
+            .iter()
+            .map(|candidate| candidate.toolchain.as_str())
+            .collect();
         assert_eq!(reasons[0].code, "common-syntax");
         assert_eq!(reasons[0].arguments, ["borland-tasm, microsoft-masm"]);
-        assert!(toolchains.contains(&"borland-tasm") && toolchains.contains(&"microsoft-masm"), "{toolchains:?}");
+        assert!(
+            toolchains.contains(&"borland-tasm") && toolchains.contains(&"microsoft-masm"),
+            "{toolchains:?}"
+        );
         assert!(!toolchains.contains(&"nasm") && starts, "{toolchains:?}");
 
         // NASM also says `segment` and `.data`, the other way round.
         let nasm = "segment .data\nmessage db 'hi', 0\nsegment .text\nglobal main\nextern printf\nmain:\n    ret\n";
-        let RunTarget::Implicit { candidates, reasons, chosen, .. } =
-            backend.describe_run_target(&desk.write("hello.asm", nasm)).unwrap()
+        let RunTarget::Implicit {
+            candidates,
+            reasons,
+            chosen,
+            ..
+        } = backend.describe_run_target(&desk.write("hello.asm", nasm)).unwrap()
         else {
             panic!("an implicit project");
         };
-        assert_eq!((reasons[0].code.as_str(), reasons[0].arguments[0].as_str()), ("directives", "nasm"));
-        assert!(candidates.iter().all(|candidate| candidate.toolchain == "nasm"), "{candidates:?}");
-        assert!(chosen.is_none(), "nothing says for which processor it is, so the user is asked");
+        assert_eq!(
+            (reasons[0].code.as_str(), reasons[0].arguments[0].as_str()),
+            ("directives", "nasm")
+        );
+        assert!(
+            candidates.iter().all(|candidate| candidate.toolchain == "nasm"),
+            "{candidates:?}"
+        );
+        assert!(
+            chosen.is_none(),
+            "nothing says for which processor it is, so the user is asked"
+        );
 
         // A module says where no program starts, so it cannot be run by itself.
         let module = samples().join("two-programs/SHARED.ASM");
@@ -526,7 +651,10 @@ END main
         let file = desk.file("UNSURE.ASM");
         let stored = desk.0.join("settings/implicit-projects.json");
         fs::create_dir_all(stored.parent().unwrap()).unwrap();
-        for damaged in ["{ not json", "{\"version\":7,\"folders\":[],\"added\":\"by a newer IDEARM\"}"] {
+        for damaged in [
+            "{ not json",
+            "{\"version\":7,\"folders\":[],\"added\":\"by a newer IDEARM\"}",
+        ] {
             fs::write(&stored, damaged).unwrap();
             let backend = desk.backend();
 
@@ -534,13 +662,20 @@ END main
                 panic!("an implicit project");
             };
             assert!(chosen.is_none(), "the user is asked");
-            let refused = backend.remember_run_choice(&file, "nasm", "win-pe32-console").unwrap_err();
+            let refused = backend
+                .remember_run_choice(&file, "nasm", "win-pe32-console")
+                .unwrap_err();
             assert_eq!(refused.code, "run.choice.unreadable");
             assert_eq!(fs::read_to_string(&stored).unwrap(), damaged, "the file is left alone");
 
             // The pick is used for this run all the same.
-            let choice = RunChoice { toolchain: "nasm".into(), target_profile: "win-pe32-console".into() };
-            let Place::Mirror(mirror) = backend.place(&file, Some(&choice)).unwrap() else { panic!("a mirror") };
+            let choice = RunChoice {
+                toolchain: "nasm".into(),
+                target_profile: "win-pe32-console".into(),
+            };
+            let Place::Mirror(mirror) = backend.place(&file, Some(&choice)).unwrap() else {
+                panic!("a mirror")
+            };
             let description = fs::read_to_string(Path::new(&mirror.mirror).join("idearm.toml")).unwrap();
             assert!(description.contains("win-pe32-console"), "{description}");
             assert_eq!(fs::read_to_string(&stored).unwrap(), damaged);
@@ -551,24 +686,41 @@ END main
     fn a_path_a_session_reports_from_a_mirror_is_shown_in_the_users_folder() {
         let desk = Desk::new().with(&[(samples().join("tasm-alone/HELLO.ASM"), "HELLO.ASM")]);
         let backend = desk.backend();
-        let Place::Mirror(mirror) = backend.place(&desk.file("HELLO.ASM"), None).unwrap() else { panic!("a mirror") };
+        let Place::Mirror(mirror) = backend.place(&desk.file("HELLO.ASM"), None).unwrap() else {
+            panic!("a mirror")
+        };
 
         // What a call stack frame names: a path of the mirror, or one relative to the project.
         let frame = wire::path(&Path::new(&mirror.mirror).join("HELLO.ASM"));
         let task = backend.started(Place::Mirror(mirror.clone()), TaskId(7));
         for reported in [frame.as_str(), "HELLO.ASM"] {
-            assert_eq!(Path::new(&backend.shown_path(task, reported)), Path::new(&desk.file("HELLO.ASM")));
+            assert_eq!(
+                Path::new(&backend.shown_path(task, reported)),
+                Path::new(&desk.file("HELLO.ASM"))
+            );
         }
-        assert_eq!(backend.shown_path(task, ""), "", "a frame without a source stays without one");
+        assert_eq!(
+            backend.shown_path(task, ""),
+            "",
+            "a frame without a source stays without one"
+        );
         // A task of a project reports its paths as they are.
         let project = backend.started(Place::Project("C:/hello".into()), TaskId(8));
         assert_eq!(backend.shown_path(project, "src/main.asm"), "src/main.asm");
         let log = format!("Assembling file: {frame}\nError messages: None\n");
-        assert_eq!(mirror.text(&log), format!("Assembling file: {}\nError messages: None\n", mirror.path(&frame)));
+        assert_eq!(
+            mirror.text(&log),
+            format!("Assembling file: {}\nError messages: None\n", mirror.path(&frame))
+        );
         let mut built = events::BuildEvent::Output { text: log };
         built.relocate(&mirror);
-        let events::BuildEvent::Output { text } = built else { unreachable!() };
-        assert!(!text.contains(&mirror.mirror) && text.contains(&mirror.folder), "{text}");
+        let events::BuildEvent::Output { text } = built else {
+            unreachable!()
+        };
+        assert!(
+            !text.contains(&mirror.mirror) && text.contains(&mirror.folder),
+            "{text}"
+        );
     }
 
     // ---- With the tools of this machine: `cargo test -p idearm-app --test backend -- --ignored --test-threads=1`
@@ -576,7 +728,9 @@ END main
     /// Builds the file if needed and runs it without the pause at the end. Returns the mirror, what the
     /// run reported and how it ended.
     fn run_to_the_end(backend: &Arc<Backend>, file: &str) -> (Mirror, Vec<String>, i32) {
-        let Place::Mirror(mirror) = backend.place(file, None).unwrap() else { panic!("{file} is in a project") };
+        let Place::Mirror(mirror) = backend.place(file, None).unwrap() else {
+            panic!("{file} is in a project")
+        };
         let builder = backend.services.build_project();
         let runner = backend.services.run_project(&builder);
         let (sender, received) = mpsc::channel();
@@ -590,9 +744,21 @@ END main
             };
             drop(sender.lock().unwrap().send(told));
         });
-        let result = runner.execute(Path::new(&mirror.mirror), "debug", Some(false), &CancellationToken::new(), &sink);
+        let result = runner.execute(
+            Path::new(&mirror.mirror),
+            "debug",
+            Some(false),
+            &CancellationToken::new(),
+            &sink,
+        );
         let told: Vec<String> = received.try_iter().collect();
-        assert_eq!(result.state, SessionState::Exited, "{} {:?} {told:?}", result.output, result.diagnostics);
+        assert_eq!(
+            result.state,
+            SessionState::Exited,
+            "{} {:?} {told:?}",
+            result.output,
+            result.diagnostics
+        );
         (mirror, told, result.exit_info.unwrap().exit_code)
     }
 
@@ -606,15 +772,24 @@ END main
         // The session is reported from its start to its end, with the exit code of the program.
         let (mirror, told, exit_code) = run_to_the_end(&backend, &desk.file("HELLO.ASM"));
         assert_eq!(exit_code, 0);
-        assert!(told.iter().any(|line| line.starts_with("started in dosbox")), "{told:?}");
+        assert!(
+            told.iter().any(|line| line.starts_with("started in dosbox")),
+            "{told:?}"
+        );
         assert_eq!(told.last().map(String::as_str), Some("exited with 0"), "{told:?}");
-        assert_eq!(desk.student_files(), ["HELLO.ASM"], "nothing is written into the student's folder");
+        assert_eq!(
+            desk.student_files(),
+            ["HELLO.ASM"],
+            "nothing is written into the student's folder"
+        );
 
         // What the program printed, read back from inside DOSBox: its output is redirected to a file of
         // the emulated drive, which the IDE's own Run never does.
         let program = Path::new(&mirror.mirror).join("build/debug/bin/hello.exe");
         assert!(program.is_file(), "{}", program.display());
-        let emulator = DefaultToolRegistry::system().find(dosbox::AUTO).expect("No DOSBox is installed or registered.");
+        let emulator = DefaultToolRegistry::system()
+            .find(dosbox::AUTO)
+            .expect("No DOSBox is installed or registered.");
         let spec = LaunchSpec {
             executable: program,
             project_root: PathBuf::from(&mirror.mirror),
@@ -626,9 +801,14 @@ END main
             staging_directory: staging_location::resolve(),
             environment_installation: emulator,
         };
-        let session = DosBoxExecutionEnvironmentProvider::new(Arc::new(JobProcessLauncher::new())).launch(spec).unwrap();
-        let exit = session.wait_exit(Duration::from_secs(60)).expect("the program ends within a minute");
-        let printed = fs::read(session.staging_directory().join("OUT.TXT")).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+        let session = DosBoxExecutionEnvironmentProvider::new(Arc::new(JobProcessLauncher::new()))
+            .launch(spec)
+            .unwrap();
+        let exit = session
+            .wait_exit(Duration::from_secs(60))
+            .expect("the program ends within a minute");
+        let printed = fs::read(session.staging_directory().join("OUT.TXT"))
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
         session.close();
         assert_eq!(exit.exit_code, 0, "{}", exit.message);
         assert_eq!(printed.unwrap().trim_end(), "Hello from IDEARM!");
@@ -638,9 +818,10 @@ END main
     #[ignore = "needs TASM, TLINK, MASM, LINK and DOSBox on this machine; it opens the emulator window"]
     fn the_dos_samples_run_with_the_assembler_each_one_is_written_for() {
         // A TASM program alone in its folder, and a MASM one.
-        for (sample, name, toolchain) in
-            [("tasm-alone/HELLO.ASM", "HELLO.ASM", "borland-tasm"), ("masm/HELLOM.ASM", "HELLOM.ASM", "microsoft-masm")]
-        {
+        for (sample, name, toolchain) in [
+            ("tasm-alone/HELLO.ASM", "HELLO.ASM", "borland-tasm"),
+            ("masm/HELLOM.ASM", "HELLOM.ASM", "microsoft-masm"),
+        ] {
             let desk = Desk::new().with(&[(samples().join(sample), name)]);
             let backend = desk.backend();
             let RunTarget::Implicit { chosen, .. } = backend.describe_run_target(&desk.file(name)).unwrap() else {
@@ -667,12 +848,22 @@ END main
         let (mirror, _, again) = run_to_the_end(&backend, &desk.file("FIRST.ASM"));
         assert_eq!(again, 1);
 
-        let RunTarget::Implicit { modules, separate_programs, .. } = backend.describe_run_target(&desk.file("FIRST.ASM")).unwrap()
+        let RunTarget::Implicit {
+            modules,
+            separate_programs,
+            ..
+        } = backend.describe_run_target(&desk.file("FIRST.ASM")).unwrap()
         else {
             panic!("an implicit project");
         };
-        assert_eq!((modules.as_slice(), separate_programs.as_slice()), (&["SHARED.ASM".to_string()][..], &["SECOND.ASM".to_string()][..]));
-        assert!(!Path::new(&mirror.mirror).join("SECOND.ASM").exists(), "the other program is not built into this one");
+        assert_eq!(
+            (modules.as_slice(), separate_programs.as_slice()),
+            (&["SHARED.ASM".to_string()][..], &["SECOND.ASM".to_string()][..])
+        );
+        assert!(
+            !Path::new(&mirror.mirror).join("SECOND.ASM").exists(),
+            "the other program is not built into this one"
+        );
         let mut expected = names.to_vec();
         expected.sort();
         assert_eq!(desk.student_files(), expected);
@@ -685,7 +876,10 @@ END main
     ) -> (TaskId, Vec<E>) {
         let (sender, received) = mpsc::channel();
         let sender = Mutex::new(sender);
-        let task = start(Box::new(move |event: TaskEvent<E>| drop(sender.lock().unwrap().send(event.event)))).unwrap();
+        let task = start(Box::new(move |event: TaskEvent<E>| {
+            drop(sender.lock().unwrap().send(event.event))
+        }))
+        .unwrap();
         let mut events = Vec::new();
         loop {
             let event = received.recv_timeout(Duration::from_secs(120)).expect("the task ends");
@@ -710,14 +904,30 @@ END main
         assert!(program.is_file());
 
         let good = fs::read_to_string(&file).unwrap();
-        desk.write("HELLO.ASM", &good.replace("mov     ah, 09h", "mov     ah, undefined_name"));
-        let ended = |event: &events::RunEvent| matches!(event, events::RunEvent::Failed { .. } | events::RunEvent::Exited { .. });
+        desk.write(
+            "HELLO.ASM",
+            &good.replace("mov     ah, 09h", "mov     ah, undefined_name"),
+        );
+        let ended = |event: &events::RunEvent| {
+            matches!(event, events::RunEvent::Failed { .. } | events::RunEvent::Exited { .. })
+        };
         let (_, events) = events_of(|emit| backend.run_file(&file, "debug".into(), None, emit), ended);
 
-        assert!(!events.iter().any(|event| matches!(event, events::RunEvent::Started { .. })), "{events:?}");
-        let Some(events::RunEvent::Failed { diagnostics, .. }) = events.last() else { panic!("{events:?}") };
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, events::RunEvent::Started { .. })),
+            "{events:?}"
+        );
+        let Some(events::RunEvent::Failed { diagnostics, .. }) = events.last() else {
+            panic!("{events:?}")
+        };
         // The problem is told at the user's file, not at its mirror.
-        let located = diagnostics.iter().filter_map(|diagnostic| diagnostic.location.as_ref()).next().expect("a location");
+        let located = diagnostics
+            .iter()
+            .filter_map(|diagnostic| diagnostic.location.as_ref())
+            .next()
+            .expect("a location");
         assert_eq!(Path::new(&located.path), Path::new(&file), "{diagnostics:?}");
     }
 
@@ -734,7 +944,9 @@ END main
         };
 
         let (task, events) = events_of(|emit| backend.debug_file(&file, "debug".into(), None, emit), stops);
-        let Some(events::DebugEvent::Paused { file: paused, .. }) = events.last() else { panic!("{events:?}") };
+        let Some(events::DebugEvent::Paused { file: paused, .. }) = events.last() else {
+            panic!("{events:?}")
+        };
         assert_eq!(Path::new(paused), Path::new(&file));
 
         // One session at a time: a second one is refused while this one is paused.
@@ -745,7 +957,10 @@ END main
         assert!(!frames.is_empty());
         for frame in &frames {
             assert!(!frame.file.contains("implicit"), "{frames:?}");
-            assert!(frame.file.is_empty() || Path::new(&frame.file) == Path::new(&file), "{frames:?}");
+            assert!(
+                frame.file.is_empty() || Path::new(&frame.file) == Path::new(&file),
+                "{frames:?}"
+            );
         }
         backend.stop_task(task).unwrap();
     }
@@ -764,12 +979,17 @@ END main
             panic!("an implicit project");
         };
         let chosen = chosen.expect("the source says what it is");
-        assert_eq!((chosen.toolchain.as_str(), chosen.target_profile.as_str()), ("nasm", "win-pe64-console"));
+        assert_eq!(
+            (chosen.toolchain.as_str(), chosen.target_profile.as_str()),
+            ("nasm", "win-pe64-console")
+        );
         assert_eq!(run_to_the_end(&backend, &desk.file("hello64.asm")).2, 0);
 
         // The ambiguous sample runs either way once the user answered.
         for profile in ["win-pe64-console", "win-pe32-console"] {
-            backend.remember_run_choice(&desk.file("UNSURE.ASM"), "nasm", profile).unwrap();
+            backend
+                .remember_run_choice(&desk.file("UNSURE.ASM"), "nasm", profile)
+                .unwrap();
             assert_eq!(run_to_the_end(&backend, &desk.file("UNSURE.ASM")).2, 0, "{profile}");
         }
         assert_eq!(desk.student_files(), ["UNSURE.ASM", "hello64.asm"]);

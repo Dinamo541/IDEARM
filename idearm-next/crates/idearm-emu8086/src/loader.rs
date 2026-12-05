@@ -148,7 +148,10 @@ fn load_mz_image(
     };
     let image_end = declared_size.max(header_size).min(file.len());
     if image_end > header_size {
-        memory.load_block(RealModeMemory::to_physical(program_segment, 0), &file[header_size..image_end]);
+        memory.load_block(
+            RealModeMemory::to_physical(program_segment, 0),
+            &file[header_size..image_end],
+        );
     }
 
     for index in 0..relocation_count {
@@ -209,9 +212,16 @@ fn setup_psp(memory: &mut RealModeMemory, segment: u16, args: &[String]) {
     memory.write_physical16(psp + 0x2C, segment.wrapping_sub(0x10));
 
     // 80h: command tail, as a length, the text and a CR.
-    let tail = if args.is_empty() { String::new() } else { format!(" {}", args.join(" ")) };
-    let tail: Vec<u8> =
-        tail.chars().map(|c| if c.is_ascii() { c as u8 } else { b'?' }).take(COMMAND_TAIL_MAX).collect();
+    let tail = if args.is_empty() {
+        String::new()
+    } else {
+        format!(" {}", args.join(" "))
+    };
+    let tail: Vec<u8> = tail
+        .chars()
+        .map(|c| if c.is_ascii() { c as u8 } else { b'?' })
+        .take(COMMAND_TAIL_MAX)
+        .collect();
     memory.write_physical8(psp + 0x80, tail.len() as u8);
     memory.load_block(psp + 0x81, &tail);
     memory.write_physical8(psp + 0x81 + tail.len() as u32, 0x0D);

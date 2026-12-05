@@ -14,7 +14,9 @@ pub struct RealModeMemory {
 
 impl Default for RealModeMemory {
     fn default() -> Self {
-        Self { bytes: vec![0; MEMORY_SIZE] }
+        Self {
+            bytes: vec![0; MEMORY_SIZE],
+        }
     }
 }
 
@@ -69,7 +71,9 @@ impl RealModeMemory {
 
     /// Copies `length` bytes starting at `segment:offset`; the offset wraps inside the segment.
     pub fn read_block(&self, segment: u16, offset: u16, length: usize) -> Vec<u8> {
-        (0..length).map(|index| self.read8(segment, offset.wrapping_add(index as u16))).collect()
+        (0..length)
+            .map(|index| self.read8(segment, offset.wrapping_add(index as u16)))
+            .collect()
     }
 
     /// Copies `data` to a physical address, wrapping at 1 MiB.

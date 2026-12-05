@@ -62,20 +62,30 @@ mod tests {
 
     #[test]
     fn finds_the_label_after_end() {
-        let start = ProgramStart::in_source(".CODE\nmain PROC\n    ret\nmain ENDP\n\n  end   main ; start here\n").unwrap();
+        let start =
+            ProgramStart::in_source(".CODE\nmain PROC\n    ret\nmain ENDP\n\n  end   main ; start here\n").unwrap();
         assert_eq!((start.line, start.column), (6, 3));
         assert_eq!(start.declaration, "end main");
     }
 
     #[test]
     fn a_bare_end_is_a_module_of_another_program() {
-        assert_eq!(declaration(".CODE\nPUBLIC Beep\nBeep PROC\nBeep ENDP\nEND ; no start here\n"), None);
+        assert_eq!(
+            declaration(".CODE\nPUBLIC Beep\nBeep PROC\nBeep ENDP\nEND ; no start here\n"),
+            None
+        );
     }
 
     #[test]
     fn startup_directives_declare_the_start_too() {
-        assert_eq!(declaration(".MODEL SMALL\n.CODE\n.STARTUP\n.EXIT\nEND\n").as_deref(), Some(".STARTUP"));
-        assert_eq!(declaration("MODEL SMALL\nCODESEG\nSTARTUPCODE\nEXITCODE\nEND\n").as_deref(), Some("STARTUPCODE"));
+        assert_eq!(
+            declaration(".MODEL SMALL\n.CODE\n.STARTUP\n.EXIT\nEND\n").as_deref(),
+            Some(".STARTUP")
+        );
+        assert_eq!(
+            declaration("MODEL SMALL\nCODESEG\nSTARTUPCODE\nEXITCODE\nEND\n").as_deref(),
+            Some("STARTUPCODE")
+        );
     }
 
     #[test]
@@ -85,11 +95,17 @@ mod tests {
 
     #[test]
     fn ending_directives_of_procedures_and_segments_are_not_the_end_of_the_file() {
-        assert_eq!(declaration("CODE SEGMENT\nmain PROC\nmain ENDP\nCODE ENDS\nENDS\n"), None);
+        assert_eq!(
+            declaration("CODE SEGMENT\nmain PROC\nmain ENDP\nCODE ENDS\nENDS\n"),
+            None
+        );
     }
 
     #[test]
     fn an_unreadable_file_declares_nothing() {
-        assert_eq!(ProgramStart::in_file(Path::new("no-such-folder").join("missing.asm").as_path()), None);
+        assert_eq!(
+            ProgramStart::in_file(Path::new("no-such-folder").join("missing.asm").as_path()),
+            None
+        );
     }
 }

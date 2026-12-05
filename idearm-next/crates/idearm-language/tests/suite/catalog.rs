@@ -53,7 +53,11 @@ fn searches_by_prefix_case_insensitive() {
 fn filters_by_category() {
     let arithmetic = catalog::by_category(Some(InstructionCategory::Arithmetic));
     assert!(!arithmetic.is_empty());
-    assert!(arithmetic.iter().all(|info| info.category == InstructionCategory::Arithmetic));
+    assert!(
+        arithmetic
+            .iter()
+            .all(|info| info.category == InstructionCategory::Arithmetic)
+    );
     assert!(has(&arithmetic, "ADD"));
     assert!(has(&arithmetic, "SUB"));
     assert!(!has(&arithmetic, "MOV"));
@@ -88,8 +92,8 @@ fn finds_bcd_and_ascii_adjust_instructions() {
 #[test]
 fn finds_extended_conditional_jumps() {
     let jumps = [
-        "JZ", "JNZ", "JC", "JNC", "JAE", "JBE", "JGE", "JLE", "JS", "JNS", "JO", "JNO", "JP", "JNP", "JECXZ",
-        "LOOPE", "LOOPNE",
+        "JZ", "JNZ", "JC", "JNC", "JAE", "JBE", "JGE", "JLE", "JS", "JNS", "JO", "JNO", "JP", "JNP", "JECXZ", "LOOPE",
+        "LOOPNE",
     ];
     for mnemonic in jumps {
         assert_eq!(find(mnemonic).category, InstructionCategory::ControlFlow, "{mnemonic}");
@@ -108,19 +112,25 @@ fn finds_rotates_and_flag_instructions() {
 
 #[test]
 fn finds_advanced_data_transfer_and_system_instructions() {
-    for mnemonic in ["LDS", "LES", "LFS", "LGS", "LSS", "BSWAP", "CMPXCHG", "XADD", "CMOVZ", "CMOVNZ"] {
+    for mnemonic in [
+        "LDS", "LES", "LFS", "LGS", "LSS", "BSWAP", "CMPXCHG", "XADD", "CMOVZ", "CMOVNZ",
+    ] {
         assert_eq!(find(mnemonic).category, InstructionCategory::DataTransfer, "{mnemonic}");
     }
     for mnemonic in ["CPUID", "RDTSC", "UD2", "INTO"] {
-        assert_eq!(find(mnemonic).category, InstructionCategory::SystemInterrupts, "{mnemonic}");
+        assert_eq!(
+            find(mnemonic).category,
+            InstructionCategory::SystemInterrupts,
+            "{mnemonic}"
+        );
     }
 }
 
 #[test]
 fn finds_the_setcc_family_with_each_condition_kept_apart() {
     let family = [
-        "SETZ", "SETNZ", "SETE", "SETNE", "SETA", "SETAE", "SETB", "SETBE", "SETG", "SETGE", "SETL", "SETLE",
-        "SETC", "SETNC", "SETS", "SETNS", "SETO", "SETNO", "SETP", "SETNP",
+        "SETZ", "SETNZ", "SETE", "SETNE", "SETA", "SETAE", "SETB", "SETBE", "SETG", "SETGE", "SETL", "SETLE", "SETC",
+        "SETNC", "SETS", "SETNS", "SETO", "SETNO", "SETP", "SETNP",
     ];
     for mnemonic in family {
         let info = find(mnemonic);
@@ -205,8 +215,14 @@ fn instruction_category_robustness() {
     assert_eq!(arithmetic.display_name(Language::from_code("en")), "Arithmetic");
     assert_eq!(arithmetic.display_name(Language::default()), "Arithmetic");
 
-    assert_eq!(InstructionCategory::parse("Transferencia de Datos"), Some(InstructionCategory::DataTransfer));
-    assert_eq!(InstructionCategory::parse("Arithmetic"), Some(InstructionCategory::Arithmetic));
+    assert_eq!(
+        InstructionCategory::parse("Transferencia de Datos"),
+        Some(InstructionCategory::DataTransfer)
+    );
+    assert_eq!(
+        InstructionCategory::parse("Arithmetic"),
+        Some(InstructionCategory::Arithmetic)
+    );
     assert!(!InstructionCategory::DataTransfer.instructions().is_empty());
 }
 
@@ -236,9 +252,17 @@ fn instruction_info_helpers() {
 #[test]
 fn all_instructions_have_syntax_variants() {
     let all = catalog::all();
-    assert!(all.len() >= 80, "the catalog should have at least 80 instructions, had {}", all.len());
+    assert!(
+        all.len() >= 80,
+        "the catalog should have at least 80 instructions, had {}",
+        all.len()
+    );
     for info in &all {
-        assert!(!info.syntax_variants.is_empty(), "syntax variants should not be empty for {}", info.mnemonic);
+        assert!(
+            !info.syntax_variants.is_empty(),
+            "syntax variants should not be empty for {}",
+            info.mnemonic
+        );
     }
 }
 
@@ -246,23 +270,38 @@ fn all_instructions_have_syntax_variants() {
 fn known_mnemonics_covers_primary_names_and_variant_aliases() {
     let known = catalog::known_mnemonics();
     assert!(known.contains("MOV"));
-    assert!(known.contains("JNBE"), "an alias of JA is still a mnemonic a student may type");
+    assert!(
+        known.contains("JNBE"),
+        "an alias of JA is still a mnemonic a student may type"
+    );
     assert!(known.contains("SAL"), "SAL is SHL under another name");
-    assert!(known.contains("REP"), "the repeat prefix is written where an instruction goes");
+    assert!(
+        known.contains("REP"),
+        "the repeat prefix is written where an instruction goes"
+    );
     assert!(!known.contains("MUV"));
 }
 
 #[test]
 fn suggests_the_closest_mnemonic_for_a_typo() {
     assert!(catalog::suggest("MUV").contains(&"MOV".to_owned()));
-    assert!(catalog::suggest("MVO").contains(&"MOV".to_owned()), "a swap is one mistake, like a wrong letter");
+    assert!(
+        catalog::suggest("MVO").contains(&"MOV".to_owned()),
+        "a swap is one mistake, like a wrong letter"
+    );
     assert!(catalog::suggest("ADDD").contains(&"ADD".to_owned()));
 }
 
 #[test]
 fn suggests_nothing_when_there_is_nothing_to_suggest() {
-    assert!(catalog::suggest("MOV").is_empty(), "a real mnemonic needs no correction");
-    assert!(catalog::suggest("PRINTSTRING").is_empty(), "a wrong guess teaches worse than none");
+    assert!(
+        catalog::suggest("MOV").is_empty(),
+        "a real mnemonic needs no correction"
+    );
+    assert!(
+        catalog::suggest("PRINTSTRING").is_empty(),
+        "a wrong guess teaches worse than none"
+    );
     assert!(catalog::suggest("  ").is_empty());
 }
 
@@ -271,13 +310,20 @@ fn suggests_nothing_when_there_is_nothing_to_suggest() {
 #[test]
 fn retains_all_historical_instructions() {
     let all = catalog::all();
-    assert!(all.len() >= 214, "expected at least 214 instructions, found {}", all.len());
+    assert!(
+        all.len() >= 214,
+        "expected at least 214 instructions, found {}",
+        all.len()
+    );
     let historical = [
-        "MOV", "ADD", "SUB", "JMP", "JE", "CALL", "RET", "INT", "PUSH", "POP", "IN", "OUT", "MOVSB", "LODSB",
-        "STOSB", "SCASB", "CMPSB", "CLC", "STC", "CLI", "STI", "NOP", "HLT", "FLD", "FADD", "CPUID", "RDTSC",
+        "MOV", "ADD", "SUB", "JMP", "JE", "CALL", "RET", "INT", "PUSH", "POP", "IN", "OUT", "MOVSB", "LODSB", "STOSB",
+        "SCASB", "CMPSB", "CLC", "STC", "CLI", "STI", "NOP", "HLT", "FLD", "FADD", "CPUID", "RDTSC",
     ];
     for mnemonic in historical {
-        assert!(catalog::find(mnemonic).is_some(), "missing historical mnemonic: {mnemonic}");
+        assert!(
+            catalog::find(mnemonic).is_some(),
+            "missing historical mnemonic: {mnemonic}"
+        );
     }
 }
 
@@ -289,7 +335,10 @@ fn verifies_deliberate_factual_corrections() {
 
     // 2. CMOVcc requires the Pentium Pro (P6).
     assert_eq!(find("CMOVZ").min_cpu, CpuLevel::P6);
-    assert_eq!(Corpus::get().find_instruction("CMOVZ").expect("CMOVZ").min_cpu_gen, CpuGeneration::P6);
+    assert_eq!(
+        Corpus::get().find_instruction("CMOVZ").expect("CMOVZ").min_cpu_gen,
+        CpuGeneration::P6
+    );
 
     // 3. BT / BTC / BTR / BTS: CF modified, OF/SF/AF/PF undefined (SDM 093).
     for mnemonic in ["BT", "BTC", "BTR", "BTS"] {
@@ -306,12 +355,22 @@ fn verifies_deliberate_factual_corrections() {
     assert_eq!(find("IRET").flags.effects(), [FlagEffect::Modified; 9]);
 
     // 5. SHL / SAL / SHR / SAR leave AF undefined.
-    assert_eq!(find("SHL").flags.a, FlagEffect::Undefined, "SHL leaves AF undefined according to the SDM");
+    assert_eq!(
+        find("SHL").flags.a,
+        FlagEffect::Undefined,
+        "SHL leaves AF undefined according to the SDM"
+    );
 }
 
 #[test]
 fn verifies_alias_resolution_parity() {
-    let aliases = [("JNBE", "JA"), ("FWAIT", "WAIT"), ("INSB", "INS"), ("SAL", "SHL"), ("CMOVE", "CMOVZ")];
+    let aliases = [
+        ("JNBE", "JA"),
+        ("FWAIT", "WAIT"),
+        ("INSB", "INS"),
+        ("SAL", "SHL"),
+        ("CMOVE", "CMOVZ"),
+    ];
     for (alias, mnemonic) in aliases {
         assert_eq!(find(alias).mnemonic, mnemonic, "{alias}");
     }
@@ -323,8 +382,14 @@ fn bilingual_content_completeness() {
         let mnemonic = &info.mnemonic;
         assert!(!info.summary_en.trim().is_empty(), "{mnemonic} missing summary_en");
         assert!(!info.summary_es.trim().is_empty(), "{mnemonic} missing summary_es");
-        assert!(!info.description_en.trim().is_empty(), "{mnemonic} missing description_en");
-        assert!(!info.description_es.trim().is_empty(), "{mnemonic} missing description_es");
+        assert!(
+            !info.description_en.trim().is_empty(),
+            "{mnemonic} missing description_en"
+        );
+        assert!(
+            !info.description_es.trim().is_empty(),
+            "{mnemonic} missing description_es"
+        );
         assert!(!info.example.trim().is_empty(), "{mnemonic} missing example");
         assert!(!info.syntax_variants.is_empty(), "{mnemonic} missing syntax variants");
     }

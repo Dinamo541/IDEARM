@@ -17,7 +17,11 @@ pub struct FakeToolchain {
 
 impl FakeToolchain {
     pub fn new(id: &str, supports: Vec<TargetSupport>) -> Self {
-        Self { id: id.into(), supports, searched: Mutex::new(Vec::new()) }
+        Self {
+            id: id.into(),
+            supports,
+            searched: Mutex::new(Vec::new()),
+        }
     }
 
     pub fn borland() -> Self {
@@ -48,7 +52,10 @@ impl ToolchainProvider for FakeToolchain {
     }
 
     fn resolve(&self, _project: &Project, _registry: &dyn ToolRegistry) -> Result<ResolvedToolchain, CodedError> {
-        Err(CodedError::new("test.unused", "The planner never resolves installations."))
+        Err(CodedError::new(
+            "test.unused",
+            "The planner never resolves installations.",
+        ))
     }
 
     fn external_debugger(&self) -> Option<crate::debug::ExternalDebugger> {

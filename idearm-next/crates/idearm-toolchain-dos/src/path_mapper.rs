@@ -31,7 +31,10 @@ impl PathMapper {
 
     /// The project file a printed path stands for, or the path itself when it is not a staged source.
     pub fn map(&self, dos_path: &str) -> String {
-        self.sources.get(&normalize(dos_path)).cloned().unwrap_or_else(|| dos_path.to_string())
+        self.sources
+            .get(&normalize(dos_path))
+            .cloned()
+            .unwrap_or_else(|| dos_path.to_string())
     }
 
     pub fn into_source_paths(self) -> SourcePathMapper {
@@ -72,6 +75,9 @@ mod tests {
         let drive_s = Path::new("staging").join("H1").join("S");
         let mapper = PathMapper::new(root, &sources(&["src/main.asm"]), Some(&drive_s));
         let printed = drive_s.join("SRC").join("MAIN.ASM");
-        assert_eq!(mapper.map(&printed.to_string_lossy()), root.join("src").join("main.asm").to_string_lossy());
+        assert_eq!(
+            mapper.map(&printed.to_string_lossy()),
+            root.join("src").join("main.asm").to_string_lossy()
+        );
     }
 }

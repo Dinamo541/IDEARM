@@ -63,8 +63,10 @@ impl<'a> AnalysisView<'a> {
     }
 
     fn compute_directives(&self, dialect: Dialect) -> BTreeSet<String> {
-        let mut result: BTreeSet<String> =
-            lexer::base_directives(dialect).iter().map(|word| (*word).to_owned()).collect();
+        let mut result: BTreeSet<String> = lexer::base_directives(dialect)
+            .iter()
+            .map(|word| (*word).to_owned())
+            .collect();
         for item in self.corpus.syntax_items() {
             let is_directive_like = matches!(
                 item.syntax_class,
@@ -180,7 +182,12 @@ pub struct Candidate {
 
 impl Candidate {
     fn new(text: &str, kind: &str, description: String) -> Self {
-        Self { text: text.to_owned(), kind: kind.to_owned(), description, insert_text: text.to_owned() }
+        Self {
+            text: text.to_owned(),
+            kind: kind.to_owned(),
+            description,
+            insert_text: text.to_owned(),
+        }
     }
 }
 
@@ -223,7 +230,11 @@ impl<'a> CompletionView<'a> {
             for alias in &entry.aliases {
                 let other_dialect = dialect.is_some_and(|d| alias.dialect != Dialect::Common && alias.dialect != d);
                 if alias.name.starts_with(&clean) && !other_dialect {
-                    result.push(Candidate::new(&alias.name, "Alias", format!("{summary} ({})", entry.mnemonic)));
+                    result.push(Candidate::new(
+                        &alias.name,
+                        "Alias",
+                        format!("{summary} ({})", entry.mnemonic),
+                    ));
                 }
             }
         }
@@ -277,7 +288,11 @@ impl<'a> CompletionView<'a> {
                 continue;
             }
             let supported = dialect.is_none_or(|d| {
-                item.dialects.is_empty() || item.dialects.iter().any(|s| s.dialect == Dialect::Common || s.dialect == d)
+                item.dialects.is_empty()
+                    || item
+                        .dialects
+                        .iter()
+                        .any(|s| s.dialect == Dialect::Common || s.dialect == d)
             });
             if supported {
                 let description = language.pick(&item.summary_en, &item.summary_es).to_owned();

@@ -81,11 +81,17 @@ impl Composition {
     }
 
     pub fn execution_environments(&self) -> Vec<&dyn ExecutionEnvironmentProvider> {
-        self.execution_environments.iter().map(|provider| provider.as_ref()).collect()
+        self.execution_environments
+            .iter()
+            .map(|provider| provider.as_ref())
+            .collect()
     }
 
     pub fn debug_environments(&self) -> Vec<&dyn DebugEnvironmentProvider> {
-        self.debug_environments.iter().map(|provider| provider.as_ref()).collect()
+        self.debug_environments
+            .iter()
+            .map(|provider| provider.as_ref())
+            .collect()
     }
 
     pub fn dist_packagers(&self) -> Vec<&dyn DistPackager> {
@@ -94,7 +100,14 @@ impl Composition {
 
     /// `timeout` bounds one whole build and must be positive.
     pub fn build_project(&self, timeout: Duration) -> Result<BuildProject<'_>, DomainError> {
-        BuildProject::new(&self.projects, &self.tools, self.toolchains(), &self.workspace, &self.runner, timeout)
+        BuildProject::new(
+            &self.projects,
+            &self.tools,
+            self.toolchains(),
+            &self.workspace,
+            &self.runner,
+            timeout,
+        )
     }
 
     pub fn run_project<'a>(&'a self, builder: &'a BuildProject<'a>) -> RunProject<'a> {
@@ -110,6 +123,12 @@ impl Composition {
     }
 
     pub fn package_project<'a>(&'a self, builder: &'a BuildProject<'a>) -> PackageProject<'a> {
-        PackageProject::new(&self.projects, &self.workspace, self.dist_packagers(), self.toolchains(), builder)
+        PackageProject::new(
+            &self.projects,
+            &self.workspace,
+            self.dist_packagers(),
+            self.toolchains(),
+            builder,
+        )
     }
 }

@@ -14,8 +14,9 @@ use crate::text::is_any_ignore_case;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CpuBaselineRule;
 
-const LONG_MODE_INVALID: &[&str] =
-    &["AAA", "AAS", "AAM", "AAD", "DAA", "DAS", "INTO", "PUSHA", "POPA", "BOUND", "ARPL", "LDS", "LES"];
+const LONG_MODE_INVALID: &[&str] = &[
+    "AAA", "AAS", "AAM", "AAD", "DAA", "DAS", "INTO", "PUSHA", "POPA", "BOUND", "ARPL", "LDS", "LES",
+];
 
 const REGS_32_BIT: &[&str] = &["EAX", "EBX", "ECX", "EDX", "ESI", "EDI", "EBP", "ESP"];
 
@@ -23,8 +24,8 @@ const SEGMENT_REGS_386: &[&str] = &["FS", "GS"];
 
 const REGS_64_BIT: &[&str] = &[
     "RAX", "RBX", "RCX", "RDX", "RSI", "RDI", "RBP", "RSP", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15",
-    "R8D", "R9D", "R10D", "R11D", "R12D", "R13D", "R14D", "R15D", "R8W", "R9W", "R10W", "R11W", "R12W", "R13W",
-    "R14W", "R15W", "R8B", "R9B", "R10B", "R11B", "R12B", "R13B", "R14B", "R15B", "RIP",
+    "R8D", "R9D", "R10D", "R11D", "R12D", "R13D", "R14D", "R15D", "R8W", "R9W", "R10W", "R11W", "R12W", "R13W", "R14W",
+    "R15W", "R8B", "R9B", "R10B", "R11B", "R12B", "R13B", "R14B", "R15B", "RIP",
 ];
 
 impl LintRule for CpuBaselineRule {
@@ -59,11 +60,25 @@ fn check_instruction(
     let statement = || format!("{mnemonic} {}", operands.join(", "));
     let baseline = |message: String, required: &str| {
         let arguments = vec![mnemonic.clone(), required.to_owned(), cpu.to_owned()];
-        diagnostic(Severity::Warning, "lint.cpu-baseline", message, location(), mnemonic.clone(), arguments)
+        diagnostic(
+            Severity::Warning,
+            "lint.cpu-baseline",
+            message,
+            location(),
+            mnemonic.clone(),
+            arguments,
+        )
     };
     let long_mode_invalid = |what: String| {
         let message = format!("Instruction '{what}' is invalid in 64-bit Long Mode.");
-        diagnostic(Severity::Error, "lint.long-mode-invalid", message, location(), what.clone(), vec![what])
+        diagnostic(
+            Severity::Error,
+            "lint.long-mode-invalid",
+            message,
+            location(),
+            what.clone(),
+            vec![what],
+        )
     };
 
     if level == 7 {
@@ -86,9 +101,8 @@ fn check_instruction(
             _ => None,
         };
         if let Some((count, required)) = required {
-            let message = format!(
-                "Instruction 'IMUL' with {count} operands requires {required}+ CPU; project target is {cpu}."
-            );
+            let message =
+                format!("Instruction 'IMUL' with {count} operands requires {required}+ CPU; project target is {cpu}.");
             diagnostics.push(baseline(message, required));
             return;
         }
@@ -131,9 +145,7 @@ fn check_instruction(
         diagnostics.push(diagnostic(
             Severity::Warning,
             "lint.cpu-baseline-push",
-            format!(
-                "Pushing an immediate value ('{first}') requires 80186+ CPU; on 8086 load into a register first."
-            ),
+            format!("Pushing an immediate value ('{first}') requires 80186+ CPU; on 8086 load into a register first."),
             location(),
             format!("PUSH {first}"),
             vec![first.clone()],

@@ -35,7 +35,11 @@ fn prints_version() {
 fn rejects_unknown_command() {
     let outcome = run(&["Invalid-Cmd"]);
     assert_eq!(outcome.code, 2);
-    assert!(outcome.err.starts_with("Unknown command: invalid-cmd\n"), "{}", outcome.err);
+    assert!(
+        outcome.err.starts_with("Unknown command: invalid-cmd\n"),
+        "{}",
+        outcome.err
+    );
     assert!(outcome.err.contains("Usage:"));
     assert!(outcome.out.is_empty());
 }
@@ -44,7 +48,11 @@ fn rejects_unknown_command() {
 fn rejects_build_when_project_file_missing() {
     let outcome = run(&["build", "non-existent-folder-12345"]);
     assert_eq!(outcome.code, 2);
-    assert!(outcome.err.starts_with("Error: No idearm.toml found at "), "{}", outcome.err);
+    assert!(
+        outcome.err.starts_with("Error: No idearm.toml found at "),
+        "{}",
+        outcome.err
+    );
 }
 
 #[test]
@@ -56,7 +64,12 @@ fn rejects_run_when_project_file_missing() {
     let as_json = run(&["run", "non-existent-folder-12345", "--json"]);
     assert_eq!(as_json.code, 2);
     assert_eq!(json(&as_json.out)["status"], "FAILED");
-    assert!(json(&as_json.out)["error"].as_str().unwrap().starts_with("No idearm.toml found at "));
+    assert!(
+        json(&as_json.out)["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("No idearm.toml found at ")
+    );
 }
 
 #[test]
@@ -73,7 +86,11 @@ fn runs_doctor_command_successfully() {
     for arguments in [&["doctor"][..], &["tools"], &["tools", "add"]] {
         let outcome = run(arguments);
         assert!(outcome.code == 0 || outcome.code == 1);
-        assert!(outcome.out.starts_with("IDEARM Tool Doctor\n====================\n"), "{}", outcome.out);
+        assert!(
+            outcome.out.starts_with("IDEARM Tool Doctor\n====================\n"),
+            "{}",
+            outcome.out
+        );
     }
 }
 
@@ -82,7 +99,11 @@ fn imports_existing_project_directory() {
     let parent = tempfile::tempdir().unwrap();
     let project = parent.path().join("MyImportApp");
     fs::create_dir(&project).unwrap();
-    fs::write(project.join("MAIN.ASM"), ".model small\n.code\nmain proc\nret\nmain endp\nend main\n").unwrap();
+    fs::write(
+        project.join("MAIN.ASM"),
+        ".model small\n.code\nmain proc\nret\nmain endp\nend main\n",
+    )
+    .unwrap();
 
     let outcome = run(&["import", project.to_str().unwrap()]);
     assert_eq!(outcome.code, 0, "{}", outcome.err);
@@ -113,7 +134,14 @@ fn creates_new_project_with_target_derived_defaults_and_custom_name() {
     let parent = tempfile::tempdir().unwrap();
     let project = parent.path().join("win64-folder");
 
-    let outcome = run(&["new", project.to_str().unwrap(), "--name", "CustomWinApp", "--target", "win-pe64-console"]);
+    let outcome = run(&[
+        "new",
+        project.to_str().unwrap(),
+        "--name",
+        "CustomWinApp",
+        "--target",
+        "win-pe64-console",
+    ]);
     assert_eq!(outcome.code, 0, "{}", outcome.err);
     assert!(outcome.out.contains("Successfully created project: CustomWinApp"));
     assert!(project.join("idearm.toml").exists());
@@ -154,7 +182,13 @@ fn creates_new_project_with_json_output() {
     let parent = tempfile::tempdir().unwrap();
     let project = parent.path().join("JsonNativeApp");
 
-    let outcome = run(&["new", project.to_str().unwrap(), "--target", "win-pe64-console", "--json"]);
+    let outcome = run(&[
+        "new",
+        project.to_str().unwrap(),
+        "--target",
+        "win-pe64-console",
+        "--json",
+    ]);
     assert_eq!(outcome.code, 0, "{}", outcome.err);
     let root = json(&outcome.out);
     assert_eq!(root["status"], "CREATED");
@@ -215,7 +249,10 @@ fn build_defaults_to_debug_configuration_and_accepts_release_flag() {
     run(&["new", project]);
 
     assert_eq!(json(&run(&["build", project, "--json"]).out)["configuration"], "debug");
-    assert_eq!(json(&run(&["build", project, "--release", "--json"]).out)["configuration"], "release");
+    assert_eq!(
+        json(&run(&["build", project, "--release", "--json"]).out)["configuration"],
+        "release"
+    );
 }
 
 #[test]
@@ -227,11 +264,18 @@ fn cleans_a_project_and_reports_it() {
 
     let outcome = run(&["clean", project]);
     assert_eq!(outcome.code, 0, "{}", outcome.err);
-    assert!(outcome.out.starts_with("Successfully cleaned project at: "), "{}", outcome.out);
+    assert!(
+        outcome.out.starts_with("Successfully cleaned project at: "),
+        "{}",
+        outcome.out
+    );
 
     let as_json = run(&["clean", project, "--json"]);
     assert_eq!(as_json.code, 0);
-    assert_eq!(json(&as_json.out), serde_json::json!({"status": "CLEANED", "project": project}));
+    assert_eq!(
+        json(&as_json.out),
+        serde_json::json!({"status": "CLEANED", "project": project})
+    );
 }
 
 /// A new project whose only source is not Assembly: its build fails with the tools and without them.
@@ -275,7 +319,11 @@ fn tools_add_refuses_a_folder_without_tools_and_a_folder_that_is_missing() {
     let empty = tempfile::tempdir().unwrap();
     let outcome = run(&["tools", "add", empty.path().to_str().unwrap()]);
     assert_eq!(outcome.code, 1);
-    assert!(outcome.err.starts_with("No known tools were found in "), "{}", outcome.err);
+    assert!(
+        outcome.err.starts_with("No known tools were found in "),
+        "{}",
+        outcome.err
+    );
 
     let missing = empty.path().join("nowhere");
     let outcome = run(&["tools", "add", missing.to_str().unwrap()]);

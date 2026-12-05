@@ -18,15 +18,20 @@ fn context(generation: CpuGeneration, mode: ProcessorMode, dialect: Dialect, bac
     CompatibilityContext::of(generation, mode, Some(Vec::new()), dialect, Some(backend))
 }
 
-const INVALID_IN_LONG_MODE: [&str; 13] =
-    ["AAA", "AAD", "AAM", "AAS", "DAA", "DAS", "PUSHA", "POPA", "INTO", "BOUND", "LDS", "LES", "ARPL"];
+const INVALID_IN_LONG_MODE: [&str; 13] = [
+    "AAA", "AAD", "AAM", "AAS", "DAA", "DAS", "PUSHA", "POPA", "INTO", "BOUND", "LDS", "LES", "ARPL",
+];
 
 // --- ArchitectureBitnessTest ---
 
 fn supported_bitness(mnemonic: &str) -> [bool; 3] {
     let entry = instruction(mnemonic);
-    [ArchitectureBitness::Bits16, ArchitectureBitness::Bits32, ArchitectureBitness::Bits64]
-        .map(|bitness| bitness.supports_instruction(entry))
+    [
+        ArchitectureBitness::Bits16,
+        ArchitectureBitness::Bits32,
+        ArchitectureBitness::Bits64,
+    ]
+    .map(|bitness| bitness.supports_instruction(entry))
 }
 
 #[test]
@@ -38,7 +43,11 @@ fn mov_is_universal() {
 #[test]
 fn bcd_instructions_and_pusha_are_excluded_from_64_bit() {
     for mnemonic in ["AAA", "DAA", "PUSHA"] {
-        assert_eq!(supported_bitness(mnemonic), [true, true, false], "{mnemonic} is invalid in long mode");
+        assert_eq!(
+            supported_bitness(mnemonic),
+            [true, true, false],
+            "{mnemonic} is invalid in long mode"
+        );
     }
 }
 
@@ -50,16 +59,28 @@ fn instructions_introduced_at_32_bit_are_excluded_from_16_bit() {
 #[test]
 fn instructions_introduced_at_64_bit_are_excluded_from_16_and_32_bit() {
     for mnemonic in ["CQO", "SYSCALL"] {
-        assert_eq!(supported_bitness(mnemonic), [false, false, true], "{mnemonic} is 64-bit only");
+        assert_eq!(
+            supported_bitness(mnemonic),
+            [false, false, true],
+            "{mnemonic} is 64-bit only"
+        );
     }
 }
 
 #[test]
 fn registers_are_filtered_by_bitness() {
-    for (name, expected) in [("AX", [true, false, false]), ("EAX", [false, true, false]), ("RAX", [false, false, true])] {
+    for (name, expected) in [
+        ("AX", [true, false, false]),
+        ("EAX", [false, true, false]),
+        ("RAX", [false, false, true]),
+    ] {
         let register = corpus().find_register(name).expect(name);
-        let supported = [ArchitectureBitness::Bits16, ArchitectureBitness::Bits32, ArchitectureBitness::Bits64]
-            .map(|bitness| bitness.supports_register(register));
+        let supported = [
+            ArchitectureBitness::Bits16,
+            ArchitectureBitness::Bits32,
+            ArchitectureBitness::Bits64,
+        ]
+        .map(|bitness| bitness.supports_register(register));
         assert_eq!(supported, expected, "{name}");
     }
 }
@@ -79,7 +100,9 @@ fn from_bits() {
 /// why loading it takes two instructions.
 #[test]
 fn acceptance_case_3_at_data() {
-    let at_data = corpus().find_syntax_item("@DATA").expect("@DATA must be in the knowledge base");
+    let at_data = corpus()
+        .find_syntax_item("@DATA")
+        .expect("@DATA must be in the knowledge base");
     assert_eq!(at_data.syntax_class, SyntaxClass::PredefinedSymbol);
     assert!(at_data.supports_dialect(Dialect::Masm));
     assert!(at_data.supports_dialect(Dialect::Tasm));
@@ -89,7 +112,10 @@ fn acceptance_case_3_at_data() {
     let english = at_data.description_en.to_lowercase();
     assert!(contains_all(&spanish, &["segmento", "inmediato"]));
     assert!(contains_all(&english, &["segment", "immediate"]));
-    assert!(spanish.contains("ax") && english.contains("ax"), "the intermediate register step must be shown");
+    assert!(
+        spanish.contains("ax") && english.contains("ax"),
+        "the intermediate register step must be shown"
+    );
 }
 
 /// Acceptance case 8: switching the project profile between DOS 8086, Win32 and 64-bit changes what is available.
@@ -111,7 +137,11 @@ fn acceptance_case_8_project_target_switching() {
         assert_eq!(actual, expected, "{mnemonic} on DOS 8086, Win32 and 64-bit");
     }
     for mnemonic in INVALID_IN_LONG_MODE {
-        assert_eq!(availability(mnemonic, &long64), Unavailable, "{mnemonic} in 64-bit long mode");
+        assert_eq!(
+            availability(mnemonic, &long64),
+            Unavailable,
+            "{mnemonic} in 64-bit long mode"
+        );
     }
 }
 
@@ -131,7 +161,9 @@ fn long_mode_excludes_the_invalid_instructions_and_says_why() {
         let result = resolve_instruction(instruction(mnemonic), &context);
         assert_eq!(result.availability, Availability::Unavailable, "{mnemonic}");
         assert!(
-            result.reason().is_some_and(|reason| reason.to_lowercase().contains("modo")),
+            result
+                .reason()
+                .is_some_and(|reason| reason.to_lowercase().contains("modo")),
             "the reason for {mnemonic} should mention the mode: {:?}",
             result.reasons
         );
@@ -140,8 +172,13 @@ fn long_mode_excludes_the_invalid_instructions_and_says_why() {
 
 #[test]
 fn an_unknown_cpu_yields_unknown_availability_without_false_diagnostics() {
-    let unknown =
-        CompatibilityContext::of(CpuGeneration::Unknown, ProcessorMode::Unknown, None, Dialect::Common, Some("none"));
+    let unknown = CompatibilityContext::of(
+        CpuGeneration::Unknown,
+        ProcessorMode::Unknown,
+        None,
+        Dialect::Common,
+        Some("none"),
+    );
     assert_eq!(
         availability("BSWAP", &unknown),
         Availability::Unknown,
@@ -158,7 +195,11 @@ fn an_unknown_cpu_yields_unknown_availability_without_false_diagnostics() {
 fn unspecified_features_yield_an_unknown_state() {
     let form = InstructionForm {
         id: "test.form".to_owned(),
-        syntax: vec![SyntaxForm { dialect: Dialect::Common, version: None, text: "test".to_owned() }],
+        syntax: vec![SyntaxForm {
+            dialect: Dialect::Common,
+            version: None,
+            text: "test".to_owned(),
+        }],
         operands: Vec::new(),
         implicit_operands: Vec::new(),
         requirement: Requirement {
@@ -175,9 +216,15 @@ fn unspecified_features_yield_an_unknown_state() {
         sources: Vec::new(),
     };
     let known_features = context(CpuGeneration::P6, ProcessorMode::Protected32, Dialect::Nasm, "gdb");
-    assert_eq!(resolve_form(&form, &known_features).availability, Availability::Unavailable);
+    assert_eq!(
+        resolve_form(&form, &known_features).availability,
+        Availability::Unavailable
+    );
 
-    let unspecified = CompatibilityContext { features: None, ..known_features };
+    let unspecified = CompatibilityContext {
+        features: None,
+        ..known_features
+    };
     assert_eq!(resolve_form(&form, &unspecified).availability, Availability::Unknown);
 }
 
@@ -205,19 +252,27 @@ fn a_nasm_macro_is_a_preprocessor_directive() {
 
 #[test]
 fn the_offset_operator_is_documented() {
-    let offset = corpus().find_syntax_item("syntax.masm.op.offset").expect("syntax.masm.op.offset");
+    let offset = corpus()
+        .find_syntax_item("syntax.masm.op.offset")
+        .expect("syntax.masm.op.offset");
     assert_eq!(offset.token, "OFFSET");
     assert_eq!(offset.syntax_class, SyntaxClass::Operator);
     assert!(offset.assemblable);
     assert!(!offset.notation);
     for (dialect, version) in [(Dialect::Masm, "6.11"), (Dialect::Tasm, "4.1")] {
         assert!(
-            offset.dialects.iter().any(|d| d.dialect == dialect && d.version.as_deref() == Some(version)),
+            offset
+                .dialects
+                .iter()
+                .any(|d| d.dialect == dialect && d.version.as_deref() == Some(version)),
             "{dialect:?} {version}"
         );
     }
     for description in [&offset.description_en, &offset.description_es] {
-        assert!(contains_all(description, &["LENGTH", "SIZE"]), "the legacy operators should be mentioned");
+        assert!(
+            contains_all(description, &["LENGTH", "SIZE"]),
+            "the legacy operators should be mentioned"
+        );
     }
 }
 
@@ -226,7 +281,9 @@ fn the_meanings_of_the_colon_are_kept_apart() {
     let colons = corpus().find_syntax_items_by_token(":");
     assert!(colons.len() >= 4, "expected at least 4 syntax items for ':'");
     let has = |word: &str, assemblable: bool, notation: bool| {
-        colons.iter().any(|c| c.id.contains(word) && c.assemblable == assemblable && c.notation == notation)
+        colons
+            .iter()
+            .any(|c| c.id.contains(word) && c.assemblable == assemblable && c.notation == notation)
     };
     assert!(has("label", true, false), "the label definition is assemblable");
     assert!(colons.iter().any(|c| c.id.contains("segoverride") && c.assemblable));
@@ -237,7 +294,11 @@ fn the_meanings_of_the_colon_are_kept_apart() {
 #[test]
 fn struc_and_endstruc_directives() {
     assert_eq!(first_token_kind(Dialect::Nasm, "endstruc"), TokenType::Directive);
-    assert_ne!(first_token_kind(Dialect::Tasm, "endstruc"), TokenType::Directive, "not a directive in TASM");
+    assert_ne!(
+        first_token_kind(Dialect::Tasm, "endstruc"),
+        TokenType::Directive,
+        "not a directive in TASM"
+    );
 }
 
 // --- Not in the Java suite: the reason codes of ADR-014 that the frontend maps to text ---
@@ -250,5 +311,11 @@ fn reason_codes_are_stable() {
 
     let emu8086 = CompatibilityContext::dos_real_mode(CpuGeneration::I80486, Dialect::Tasm, Some("emu8086"));
     let fsqrt = resolve_form(&instruction("FSQRT").forms[0], &emu8086);
-    assert!(contains_any(&fsqrt.reasons.join(";"), &["extension-desconocida (X87)", "backend-no-soporta"]), "{fsqrt:?}");
+    assert!(
+        contains_any(
+            &fsqrt.reasons.join(";"),
+            &["extension-desconocida (X87)", "backend-no-soporta"]
+        ),
+        "{fsqrt:?}"
+    );
 }

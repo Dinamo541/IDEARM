@@ -32,8 +32,16 @@ const LISTING: &str = concat!(
     "      8\t\t\t\t     END\n",
 );
 
-const SOURCE: [&str; 8] =
-    [".MODEL tiny", ".CODE", "ORG 100h", "mov ax, 1234h", "mov bx, 5678h", "mov ax, 4C00h", "int 21h", "END"];
+const SOURCE: [&str; 8] = [
+    ".MODEL tiny",
+    ".CODE",
+    "ORG 100h",
+    "mov ax, 1234h",
+    "mov bx, 5678h",
+    "mov ax, 4C00h",
+    "int 21h",
+    "END",
+];
 
 /// The source line of the first instruction.
 const FIRST_LINE: u32 = 4;
@@ -140,7 +148,9 @@ const HELLO_LISTING: &str = concat!(
 /// in DX first, so it fails if the instruction does not write it.
 #[test]
 fn dx_holds_the_offset_of_message_in_the_hello_example() {
-    let source: Vec<&str> = include_str!("../../../../examples/hello/src/main.asm").lines().collect();
+    let source: Vec<&str> = include_str!("../../../../examples/hello/src/main.asm")
+        .lines()
+        .collect();
     let line_of = |text: &str| source.iter().position(|line| line.trim() == text).unwrap() as u32 + 1;
     let map = SourceMap::parse_listing_with_source("src/main.asm", HELLO_LISTING, &source);
     let mut session = Emu8086Debugger::launch(&hello_executable(), &[], map, &[], |_| {});
@@ -160,10 +170,17 @@ fn dx_holds_the_offset_of_message_in_the_hello_example() {
     assert_eq!(after.ip, 0x0008, "the instruction did run");
     // DS:DX is where the text is, which is what makes 0000h the right value.
     assert_eq!(session.read_memory(after.ds, after.dx, 5).bytes, b"Hello");
-    assert_eq!(after.ds, session.program().program_segment + 2, "@DATA is two paragraphs into the image");
+    assert_eq!(
+        after.ds,
+        session.program().program_segment + 2,
+        "@DATA is two paragraphs into the image"
+    );
     // The variable's own line reads the same byte.
     let message_line = line_of("message DB 'Hello from IDEARM!', 13, 10, '$'");
-    assert_eq!(session.evaluate_variable("src/main.asm", message_line, 1), Some(u64::from(b'H')));
+    assert_eq!(
+        session.evaluate_variable("src/main.asm", message_line, 1),
+        Some(u64::from(b'H'))
+    );
 }
 
 /// The engine runs on a worker thread while the IDE keeps its handles.

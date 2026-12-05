@@ -219,8 +219,13 @@ fn has_source_line(frame: Option<&MiValue>) -> bool {
 
 /// The source file and line of a frame; an empty file and line 0 when GDB knows neither.
 fn source_position(frame: Option<&MiValue>) -> (String, u32) {
-    let file = frame.and_then(|frame| frame.field("fullname").or_else(|| frame.field("file"))).unwrap_or("");
-    let line = frame.and_then(|frame| frame.field("line")).and_then(|line| line.parse().ok()).unwrap_or(0);
+    let file = frame
+        .and_then(|frame| frame.field("fullname").or_else(|| frame.field("file")))
+        .unwrap_or("");
+    let line = frame
+        .and_then(|frame| frame.field("line"))
+        .and_then(|line| line.parse().ok())
+        .unwrap_or(0);
     (file.to_string(), line)
 }
 
@@ -235,7 +240,10 @@ fn parse_number(text: &str) -> Option<u64> {
 
 fn parse_hex_bytes(hex: &str) -> Option<Vec<u8>> {
     let (pairs, _) = hex.as_bytes().as_chunks::<2>();
-    pairs.iter().map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()).collect()
+    pairs
+        .iter()
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+        .collect()
 }
 
 /// Watches are written as in the Assembly source: `RAX`, `[RSP+8]`, `dword [count]`
@@ -265,7 +273,10 @@ fn operand(text: &str, registers: &HashSet<String>) -> String {
     let hex = NASM_HEX.replace_all(text, "0x${1}");
     let translated = NAME.replace_all(&hex, |found: &Captures| {
         let word = &found[0];
-        let before = found.get(0).and_then(|word| hex[..word.start()].chars().next_back()).unwrap_or(' ');
+        let before = found
+            .get(0)
+            .and_then(|word| hex[..word.start()].chars().next_back())
+            .unwrap_or(' ');
         if before.is_ascii_digit() || before == '$' {
             // The x of 0x10, or a register already written as $rax.
             word.to_string()
@@ -314,7 +325,9 @@ impl Inner {
         let token = self.tokens.fetch_add(1, Ordering::SeqCst);
         locked(&self.waiters).insert(token, waiter);
         let written = match locked(&self.writer).as_mut() {
-            Some(writer) => writer.write_all(format!("{token}{command}\n").as_bytes()).and_then(|()| writer.flush()),
+            Some(writer) => writer
+                .write_all(format!("{token}{command}\n").as_bytes())
+                .and_then(|()| writer.flush()),
             None => Err(std::io::ErrorKind::BrokenPipe.into()),
         };
         // Checked after the command is registered, so a command sent as GDB ends is failed here or by the reader.
@@ -340,10 +353,12 @@ impl Inner {
 
     /// Sends a command and waits for its answer.
     fn request(&self, command: &str, timeout: Duration) -> Result<MiRecord, &'static str> {
-        self.send(command).recv_timeout(timeout).map_err(|failure| match failure {
-            RecvTimeoutError::Timeout => "GDB did not answer in time",
-            RecvTimeoutError::Disconnected => "GDB has ended",
-        })
+        self.send(command)
+            .recv_timeout(timeout)
+            .map_err(|failure| match failure {
+                RecvTimeoutError::Timeout => "GDB did not answer in time",
+                RecvTimeoutError::Disconnected => "GDB has ended",
+            })
     }
 
     fn initialize(&self, spec: &DebugLaunchSpec) -> Result<(), &'static str> {
@@ -357,15 +372,24 @@ impl Inner {
             self.request("-gdb-set new-console on", SETUP_TIMEOUT)?;
         }
 
-        let executable = absolute_normalized(&spec.executable).to_string_lossy().replace('\\', "/");
-        self.request(&format!("-file-exec-and-symbols \"{executable}\""), Duration::from_secs(5))?;
+        let executable = absolute_normalized(&spec.executable)
+            .to_string_lossy()
+            .replace('\\', "/");
+        self.request(
+            &format!("-file-exec-and-symbols \"{executable}\""),
+            Duration::from_secs(5),
+        )?;
 
         // Each argument is a quoted MI string, so one with spaces stays one argument. A line break
         // would start a new MI command, so such arguments are never sent.
         let mut arguments = String::from(EXEC_ARGUMENTS);
         if !spec.args.iter().any(|argument| has_line_break(argument)) {
             for argument in &spec.args {
-                let quoted = if argument.contains(' ') { format!("\"{argument}\"") } else { argument.clone() };
+                let quoted = if argument.contains(' ') {
+                    format!("\"{argument}\"")
+                } else {
+                    argument.clone()
+                };
                 arguments.push_str(&format!(" {}", mi_string(&quoted)));
             }
         }
@@ -406,9 +430,15 @@ impl Inner {
     /// Ends a session GDB could not start: without it the program never runs, the
     /// session never ends, and the IDE would wait on it until the user pressed Stop.
     fn fail_to_start(&self, reason: &str) {
-        self.emit(DebugEvent::Output(format!("Failed initializing GDB session: {reason}\n")));
+        self.emit(DebugEvent::Output(format!(
+            "Failed initializing GDB session: {reason}\n"
+        )));
         self.set_state(SessionState::Exited);
-        self.finish(ExitInfo::error(1, self.elapsed(), format!("GDB could not start the program: {reason}")));
+        self.finish(ExitInfo::error(
+            1,
+            self.elapsed(),
+            format!("GDB could not start the program: {reason}"),
+        ));
         self.close();
     }
 
@@ -446,7 +476,9 @@ impl Inner {
             Ok(_) => "the line has no code, or the program was built without debug information.",
             Err(reason) => reason,
         };
-        self.emit(DebugEvent::Output(format!("Breakpoint {target} could not be set: {why_not}\n")));
+        self.emit(DebugEvent::Output(format!(
+            "Breakpoint {target} could not be set: {why_not}\n"
+        )));
     }
 
     /// Gives GDB the breakpoints the user wants. GDB only accepts this while the
@@ -459,7 +491,9 @@ impl Inner {
         let Some(wanted) = locked(&self.pending_breakpoints).take() else {
             return;
         };
-        let replaced: Vec<String> = std::mem::take(&mut *locked(&self.breakpoint_numbers)).into_iter().collect();
+        let replaced: Vec<String> = std::mem::take(&mut *locked(&self.breakpoint_numbers))
+            .into_iter()
+            .collect();
         if !replaced.is_empty() {
             drop(self.send(&format!("-break-delete {}", replaced.join(" "))));
         }
@@ -574,14 +608,22 @@ impl Inner {
     fn select_program_thread(self: &Arc<Self>, then: impl FnOnce(Option<MiValue>) + Send + 'static) {
         let session = Arc::clone(self);
         self.send_then("-thread-info", move |info| {
-            let threads = info.as_ref().filter(|info| info.is_done()).and_then(|info| info.list("threads"));
+            let threads = info
+                .as_ref()
+                .filter(|info| info.is_done())
+                .and_then(|info| info.list("threads"));
             let own = threads.into_iter().flatten().find_map(|thread| {
-                let frame = thread.as_tuple()?.get("frame").filter(|frame| has_source_line(Some(*frame)))?;
+                let frame = thread
+                    .as_tuple()?
+                    .get("frame")
+                    .filter(|frame| has_source_line(Some(*frame)))?;
                 Some((thread.field("id")?.to_string(), frame.clone()))
             });
             match own {
                 Some((id, frame)) => {
-                    session.send_then(&format!("-thread-select {id}"), move |selected| then(selected.map(|_| frame)));
+                    session.send_then(&format!("-thread-select {id}"), move |selected| {
+                        then(selected.map(|_| frame))
+                    });
                 }
                 None => then(None),
             }
@@ -592,19 +634,22 @@ impl Inner {
         let numbers = locked(&self.general_register_numbers).clone();
         let separator = if numbers.is_empty() { "" } else { " " };
         let session = Arc::clone(self);
-        self.send_then(&format!("-data-list-register-values x{separator}{numbers}"), move |result| {
-            // GDB ended before answering: its end is reported instead of this stop.
-            let Some(result) = result else {
-                return;
-            };
-            if let Some(values) = result.list("register-values").filter(|_| result.is_done()) {
-                session.update_registers(values);
-            }
-            // Without line information the registers still update, but no editor line is marked.
-            let (file, line) = source_position(frame.as_ref());
-            let registers = locked(&session.registers).clone();
-            session.emit(DebugEvent::Paused { file, line, registers });
-        });
+        self.send_then(
+            &format!("-data-list-register-values x{separator}{numbers}"),
+            move |result| {
+                // GDB ended before answering: its end is reported instead of this stop.
+                let Some(result) = result else {
+                    return;
+                };
+                if let Some(values) = result.list("register-values").filter(|_| result.is_done()) {
+                    session.update_registers(values);
+                }
+                // Without line information the registers still update, but no editor line is marked.
+                let (file, line) = source_position(frame.as_ref());
+                let registers = locked(&session.registers).clone();
+                session.emit(DebugEvent::Paused { file, line, registers });
+            },
+        );
     }
 
     fn update_registers(&self, values: &[MiValue]) {
@@ -617,7 +662,11 @@ impl Inner {
                 Some((name.clone(), parse_number(entry.field("value")?)?))
             })
             .collect();
-        let general: &[&str] = if self.wide.load(Ordering::SeqCst) { &GENERAL_64 } else { &GENERAL_32 };
+        let general: &[&str] = if self.wide.load(Ordering::SeqCst) {
+            &GENERAL_64
+        } else {
+            &GENERAL_32
+        };
         let mut shown = all.clone();
         shown.retain(|(name, _)| general.contains(&name.as_str()));
         *locked(&self.registers) = RegisterState::from_extended(if shown.is_empty() { all } else { shown });
@@ -766,7 +815,11 @@ impl DebugSession for GdbProcessDebugSession {
 
     fn read_flat_memory(&self, address: u64, length: usize) -> MemoryView {
         let command = format!("-data-read-memory-bytes 0x{address:x} {}", length.max(1));
-        let answer = self.inner.request(&command, QUERY_TIMEOUT).ok().filter(MiRecord::is_done);
+        let answer = self
+            .inner
+            .request(&command, QUERY_TIMEOUT)
+            .ok()
+            .filter(MiRecord::is_done);
         let bytes = answer
             .as_ref()
             .and_then(|answer| answer.list("memory")?.first()?.field("contents"))
@@ -786,9 +839,15 @@ impl DebugSession for GdbProcessDebugSession {
         let Ok(answer) = self.inner.request(&command, QUERY_TIMEOUT) else {
             return Vec::new();
         };
-        let instructions = answer.list("asm_insns").filter(|_| answer.is_done()).unwrap_or_default();
+        let instructions = answer
+            .list("asm_insns")
+            .filter(|_| answer.is_done())
+            .unwrap_or_default();
         let mut lines: Vec<DisasmLine> = Vec::new();
-        for instruction in instructions.iter().take_while(|instruction| instruction.as_tuple().is_some()) {
+        for instruction in instructions
+            .iter()
+            .take_while(|instruction| instruction.as_tuple().is_some())
+        {
             if lines.len() >= count {
                 break;
             }
@@ -817,7 +876,13 @@ impl DebugSession for GdbProcessDebugSession {
             let frame = nested.filter(|frame| frame.as_tuple().is_some()).unwrap_or(entry);
             let level = frame.field("level").and_then(|level| level.parse().ok()).unwrap_or(0);
             let (file, line) = source_position(Some(frame));
-            CallFrame::new(level, frame.field("addr").unwrap_or(""), frame.field("func").unwrap_or("??"), &file, line)
+            CallFrame::new(
+                level,
+                frame.field("addr").unwrap_or(""),
+                frame.field("func").unwrap_or("??"),
+                &file,
+                line,
+            )
         });
         frames.collect()
     }
@@ -829,7 +894,11 @@ impl DebugSession for GdbProcessDebugSession {
         let registers: HashSet<String> = locked(&self.inner.register_names).values().cloned().collect();
         let translated = to_gdb_expression(expression, &registers, self.inner.wide.load(Ordering::SeqCst));
         let command = format!("-data-evaluate-expression {}", mi_string(&translated));
-        let answer = self.inner.request(&command, QUERY_TIMEOUT).ok().filter(MiRecord::is_done)?;
+        let answer = self
+            .inner
+            .request(&command, QUERY_TIMEOUT)
+            .ok()
+            .filter(MiRecord::is_done)?;
         answer.text("value").map(with_hex)
     }
 }
@@ -883,7 +952,12 @@ mod tests {
                 sink,
                 Instant::now(),
             );
-            Self { session, commands, gdb_output: Some(gdb_output), events }
+            Self {
+                session,
+                commands,
+                gdb_output: Some(gdb_output),
+                events,
+            }
         }
 
         /// Hands a line to the session as if the reader had read it.
@@ -893,7 +967,11 @@ mod tests {
 
         /// Makes GDB print a line.
         fn gdb_prints(&mut self, line: &str) {
-            self.gdb_output.as_mut().unwrap().write_all(format!("{line}\n").as_bytes()).unwrap();
+            self.gdb_output
+                .as_mut()
+                .unwrap()
+                .write_all(format!("{line}\n").as_bytes())
+                .unwrap();
         }
 
         fn sent(&self) -> String {
@@ -928,7 +1006,10 @@ mod tests {
         }
 
         fn exit(&self) -> ExitInfo {
-            self.session.wait_exit(Duration::from_secs(5)).expect("the session ended").unwrap()
+            self.session
+                .wait_exit(Duration::from_secs(5))
+                .expect("the session ended")
+                .unwrap()
         }
     }
 
@@ -968,7 +1049,10 @@ mod tests {
         assert_eq!(fixture.session.state(), SessionState::Exited);
         fixture.session.await_events();
         let events = fixture.events.lock().unwrap();
-        assert!(matches!(events.as_slice(), [DebugEvent::Exited(_), DebugEvent::Stopped]), "{events:?}");
+        assert!(
+            matches!(events.as_slice(), [DebugEvent::Exited(_), DebugEvent::Stopped]),
+            "{events:?}"
+        );
     }
 
     #[test]
@@ -1005,7 +1089,11 @@ mod tests {
 
         assert!(fixture.session.inner.paused.load(Ordering::SeqCst));
         assert_eq!(fixture.session.instructions_executed(), 1);
-        assert_eq!(fixture.paused_at(), None, "the stop is reported once the registers are known");
+        assert_eq!(
+            fixture.paused_at(),
+            None,
+            "the stop is reported once the registers are known"
+        );
 
         fixture.handle("1^done,register-values=[]");
         assert_eq!(fixture.paused_at(), Some(("main.asm".into(), 14)));
@@ -1026,12 +1114,17 @@ mod tests {
     #[test]
     fn the_general_registers_are_read_at_every_stop() {
         let fixture = Fixture::new();
-        *locked(&fixture.session.inner.register_names) =
-            [(0, "RAX"), (1, "RBX"), (16, "RIP"), (40, "AL")].map(|(number, name)| (number, name.to_string())).into();
+        *locked(&fixture.session.inner.register_names) = [(0, "RAX"), (1, "RBX"), (16, "RIP"), (40, "AL")]
+            .map(|(number, name)| (number, name.to_string()))
+            .into();
         fixture.session.inner.select_general_registers();
 
         fixture.handle("*stopped,reason=\"end-stepping-range\",frame={file=\"main.asm\",line=\"3\"}");
-        assert!(fixture.sent().contains("1-data-list-register-values x 0 1 16\n"), "{}", fixture.sent());
+        assert!(
+            fixture.sent().contains("1-data-list-register-values x 0 1 16\n"),
+            "{}",
+            fixture.sent()
+        );
         fixture.handle(concat!(
             "1^done,register-values=[{number=\"0\",value=\"0x1122334455667788\"},",
             "{number=\"1\",value=\"16\"},{number=\"16\",value=\"0x401050\"}]"
@@ -1075,7 +1168,14 @@ mod tests {
         assert!(fixture.sent().contains("2-exec-step\n"), "{}", fixture.sent());
         assert_eq!(fixture.session.state(), SessionState::Running);
         fixture.session.await_events();
-        assert!(fixture.events.lock().unwrap().iter().any(|event| matches!(event, DebugEvent::Resumed)));
+        assert!(
+            fixture
+                .events
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|event| matches!(event, DebugEvent::Resumed))
+        );
     }
 
     #[test]
@@ -1099,7 +1199,10 @@ mod tests {
                 CallFrame::new(1, "0x7FF61234", "__start", "crt0.c", 45),
             ]
         );
-        assert_eq!(frames[0].to_display_string(), "#0 0x00401000 in main at C:/repo/src/main.asm:15");
+        assert_eq!(
+            frames[0].to_display_string(),
+            "#0 0x00401000 in main at C:/repo/src/main.asm:15"
+        );
     }
 
     #[test]
@@ -1157,13 +1260,20 @@ mod tests {
 
         assert!(view.is_flat());
         assert_eq!(view.address, Some(0x7FF6_1234_5000));
-        assert!(view.to_hex_dump().starts_with("00007FF612345000  48 65 6C 6C"), "{}", view.to_hex_dump());
+        assert!(
+            view.to_hex_dump().starts_with("00007FF612345000  48 65 6C 6C"),
+            "{}",
+            view.to_hex_dump()
+        );
     }
 
     #[test]
     fn disassembles_from_the_program_counter_while_paused() {
         let fixture = Fixture::new();
-        assert!(fixture.session.disassemble(2).is_empty(), "a running program has no current instruction");
+        assert!(
+            fixture.session.disassemble(2).is_empty(),
+            "a running program has no current instruction"
+        );
 
         fixture.handle("*stopped,reason=\"breakpoint-hit\"");
         let lines = thread::scope(|scope| {
@@ -1178,7 +1288,10 @@ mod tests {
 
         assert_eq!(lines.len(), 2);
         let shown = |line: &DisasmLine| (line.to_display_string(), line.current);
-        assert_eq!(shown(&lines[0]), ("0x401000  b8 01 00 00 00 mov eax,0x1".to_string(), true));
+        assert_eq!(
+            shown(&lines[0]),
+            ("0x401000  b8 01 00 00 00 mov eax,0x1".to_string(), true)
+        );
         assert_eq!(shown(&lines[1]), ("0x401005                 ret".to_string(), false));
     }
 
@@ -1189,11 +1302,17 @@ mod tests {
         let waiting = fixture.session.inner.send("-data-list-register-names");
         fixture.gdb_output.take();
 
-        assert_eq!(waiting.recv_timeout(Duration::from_secs(5)), Err(RecvTimeoutError::Disconnected));
+        assert_eq!(
+            waiting.recv_timeout(Duration::from_secs(5)),
+            Err(RecvTimeoutError::Disconnected)
+        );
         let exit = fixture.exit();
         assert!(!exit.was_stopped);
         assert_eq!(fixture.session.state(), SessionState::Exited);
-        assert_eq!(fixture.session.inner.request("-exec-continue", SETUP_TIMEOUT), Err("GDB has ended"));
+        assert_eq!(
+            fixture.session.inner.request("-exec-continue", SETUP_TIMEOUT),
+            Err("GDB has ended")
+        );
     }
 
     #[test]
@@ -1213,10 +1332,18 @@ mod tests {
     fn breakpoints_changed_while_running_are_sent_at_the_next_stop_without_blocking() {
         let mut fixture = Fixture::new();
         let started = Instant::now();
-        fixture.session.set_breakpoints(&[Breakpoint::new("src/main.asm", 12, true).unwrap()]);
-        assert!(started.elapsed() < Duration::from_millis(100), "set_breakpoints must not wait for GDB");
+        fixture
+            .session
+            .set_breakpoints(&[Breakpoint::new("src/main.asm", 12, true).unwrap()]);
+        assert!(
+            started.elapsed() < Duration::from_millis(100),
+            "set_breakpoints must not wait for GDB"
+        );
         thread::sleep(Duration::from_millis(50));
-        assert!(!fixture.sent().contains("-break-insert"), "GDB refuses breakpoints while the program runs");
+        assert!(
+            !fixture.sent().contains("-break-insert"),
+            "GDB refuses breakpoints while the program runs"
+        );
 
         fixture.gdb_prints("*stopped,reason=\"signal-received\"");
 
@@ -1248,7 +1375,11 @@ mod tests {
         assert_eq!(fixture.session.state(), SessionState::Exited);
         // The session is closed by now; what it reported before is still delivered, on its own thread.
         let deadline = Instant::now() + Duration::from_secs(5);
-        while !fixture.outputs().iter().any(|text| text.starts_with("Failed initializing GDB session")) {
+        while !fixture
+            .outputs()
+            .iter()
+            .any(|text| text.starts_with("Failed initializing GDB session"))
+        {
             assert!(Instant::now() < deadline, "the failure was never reported");
             thread::yield_now();
         }

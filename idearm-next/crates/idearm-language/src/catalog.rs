@@ -130,17 +130,47 @@ pub struct FlagSummary {
 impl FlagSummary {
     pub const fn none() -> Self {
         use FlagEffect::Unaffected as U;
-        Self { o: U, d: U, i: U, t: U, s: U, z: U, a: U, p: U, c: U }
+        Self {
+            o: U,
+            d: U,
+            i: U,
+            t: U,
+            s: U,
+            z: U,
+            a: U,
+            p: U,
+            c: U,
+        }
     }
 
     pub const fn standard_arithmetic() -> Self {
         use FlagEffect::{Modified as M, Unaffected as U};
-        Self { o: M, d: U, i: U, t: U, s: M, z: M, a: M, p: M, c: M }
+        Self {
+            o: M,
+            d: U,
+            i: U,
+            t: U,
+            s: M,
+            z: M,
+            a: M,
+            p: M,
+            c: M,
+        }
     }
 
     pub const fn standard_logic() -> Self {
         use FlagEffect::{Cleared, Modified as M, Unaffected as U, Undefined};
-        Self { o: Cleared, d: U, i: U, t: U, s: M, z: M, a: Undefined, p: M, c: Cleared }
+        Self {
+            o: Cleared,
+            d: U,
+            i: U,
+            t: U,
+            s: M,
+            z: M,
+            a: Undefined,
+            p: M,
+            c: Cleared,
+        }
     }
 
     /// The flags in display order: O D I T S Z A P C.
@@ -312,14 +342,19 @@ impl InstructionInfo {
             &self.description_es,
             &self.example,
         ];
-        fields.into_iter().chain(&self.syntax_variants).any(|field| fold(field).contains(&clean))
+        fields
+            .into_iter()
+            .chain(&self.syntax_variants)
+            .any(|field| fold(field).contains(&clean))
     }
 }
 
 /// Looks up an instruction by its mnemonic or by a variant alias (JE or JZ, WAIT or FWAIT), ignoring case and
 /// surrounding whitespace.
 pub fn find(mnemonic: &str) -> Option<InstructionInfo> {
-    Corpus::get().find_instruction(mnemonic).map(|entry| entry.to_instruction_info())
+    Corpus::get()
+        .find_instruction(mnemonic)
+        .map(|entry| entry.to_instruction_info())
 }
 
 pub fn is_known_instruction(mnemonic: &str) -> bool {
@@ -327,21 +362,37 @@ pub fn is_known_instruction(mnemonic: &str) -> bool {
 }
 
 pub fn all() -> Vec<InstructionInfo> {
-    Corpus::get().instructions().iter().map(|entry| entry.to_instruction_info()).collect()
+    Corpus::get()
+        .instructions()
+        .iter()
+        .map(|entry| entry.to_instruction_info())
+        .collect()
 }
 
 /// The instructions a CPU can run. A blank or unrecognised CPU name returns all of them.
 pub fn for_cpu(target_cpu: &str) -> Vec<InstructionInfo> {
-    Corpus::get().for_cpu(target_cpu).into_iter().map(|entry| entry.to_instruction_info()).collect()
+    Corpus::get()
+        .for_cpu(target_cpu)
+        .into_iter()
+        .map(|entry| entry.to_instruction_info())
+        .collect()
 }
 
 /// The instructions of a category, or all of them for `None`.
 pub fn by_category(category: Option<InstructionCategory>) -> Vec<InstructionInfo> {
-    Corpus::get().by_category(category).into_iter().map(|entry| entry.to_instruction_info()).collect()
+    Corpus::get()
+        .by_category(category)
+        .into_iter()
+        .map(|entry| entry.to_instruction_info())
+        .collect()
 }
 
 pub fn search_starting_with(prefix: &str) -> Vec<InstructionInfo> {
-    Corpus::get().search_starting_with(prefix).into_iter().map(|entry| entry.to_instruction_info()).collect()
+    Corpus::get()
+        .search_starting_with(prefix)
+        .into_iter()
+        .map(|entry| entry.to_instruction_info())
+        .collect()
 }
 
 /// Filters by category, CPU compatibility and an accent-insensitive text search. `None` skips a criterion.

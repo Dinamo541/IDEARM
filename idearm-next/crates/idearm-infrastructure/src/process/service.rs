@@ -37,7 +37,11 @@ struct BoundedOutput {
 
 impl BoundedOutput {
     fn text(&self) -> String {
-        let marker = if self.truncated { "\n[process.output.truncated]\n" } else { "" };
+        let marker = if self.truncated {
+            "\n[process.output.truncated]\n"
+        } else {
+            ""
+        };
         format!("{}{marker}", String::from_utf8_lossy(&self.bytes))
     }
 }
@@ -56,7 +60,12 @@ fn drain(mut stream: impl Read, output: &Mutex<BoundedOutput>) {
 impl ProcessExecutor for ProcessService {
     fn run(&self, request: &ProcessRequest, cancellation: &CancellationToken) -> Result<ProcessResult, CodedError> {
         if cancellation.cancelled() {
-            return Ok(ProcessResult { exit_code: -1, output: String::new(), cancelled: true, timed_out: false });
+            return Ok(ProcessResult {
+                exit_code: -1,
+                output: String::new(),
+                cancelled: true,
+                timed_out: false,
+            });
         }
         let failed = |cause: io::Error| {
             let program = request.command()[0].clone();
@@ -67,7 +76,10 @@ impl ProcessExecutor for ProcessService {
         // Output and errors arrive merged, in the order the tool wrote them.
         let (reader, writer) = io::pipe().map_err(failed)?;
         let mut command = environment::command(request);
-        command.stdin(Stdio::null()).stdout(writer.try_clone().map_err(failed)?).stderr(writer);
+        command
+            .stdin(Stdio::null())
+            .stdout(writer.try_clone().map_err(failed)?)
+            .stderr(writer);
         let tree = ProcessTree::prepare(&mut command).map_err(failed)?;
         let mut child = command.spawn().map_err(failed)?;
         // The command keeps the writing ends of the pipe; the output only ends once they are closed.
@@ -104,7 +116,12 @@ impl ProcessExecutor for ProcessService {
             thread::sleep(POLL);
         }
         let output = output.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).text();
-        Ok(ProcessResult { exit_code: status.map_or(-1, exit_code), output, cancelled, timed_out })
+        Ok(ProcessResult {
+            exit_code: status.map_or(-1, exit_code),
+            output,
+            cancelled,
+            timed_out,
+        })
     }
 }
 
@@ -117,7 +134,11 @@ mod tests {
     use crate::testing::shell;
 
     const SHOW_ENVIRONMENT: &str = if cfg!(windows) { "set" } else { "env" };
-    const WAIT_LONG: &str = if cfg!(windows) { "ping -n 20 127.0.0.1 > nul" } else { "sleep 20" };
+    const WAIT_LONG: &str = if cfg!(windows) {
+        "ping -n 20 127.0.0.1 > nul"
+    } else {
+        "sleep 20"
+    };
     /// A variable every session defines that is not on the allowlist.
     const USER_VARIABLE: &str = if cfg!(windows) { "USERNAME" } else { "USER" };
     const KEPT_VARIABLE: &str = if cfg!(windows) { "SYSTEMROOT=" } else { "PATH=" };
@@ -139,7 +160,11 @@ mod tests {
     fn output_and_errors_arrive_merged() {
         let result = run(&shell("echo to-output && echo to-errors 1>&2", Duration::from_secs(30)));
 
-        assert!(result.output.contains("to-output") && result.output.contains("to-errors"), "{}", result.output);
+        assert!(
+            result.output.contains("to-output") && result.output.contains("to-errors"),
+            "{}",
+            result.output
+        );
     }
 
     #[test]
@@ -151,7 +176,11 @@ mod tests {
         let result = run(&shell(SHOW_ENVIRONMENT, Duration::from_secs(30)));
 
         let environment = result.output.to_uppercase();
-        assert!(environment.contains(KEPT_VARIABLE), "Essential variables must survive: {}", result.output);
+        assert!(
+            environment.contains(KEPT_VARIABLE),
+            "Essential variables must survive: {}",
+            result.output
+        );
         assert!(
             !environment.contains(&format!("{USER_VARIABLE}=")),
             "Non-essential variables must be dropped: {}",
@@ -166,7 +195,11 @@ mod tests {
             .with_environment([("INCLUDE".to_string(), "S:\\INCLUDE".to_string())]);
         let result = run(&request);
 
-        assert!(result.output.to_uppercase().contains("INCLUDE=S:\\INCLUDE"), "{}", result.output);
+        assert!(
+            result.output.to_uppercase().contains("INCLUDE=S:\\INCLUDE"),
+            "{}",
+            result.output
+        );
     }
 
     #[test]
@@ -177,7 +210,11 @@ mod tests {
         }
         let result = run(&shell(SHOW_ENVIRONMENT, Duration::from_secs(30)).inheriting_environment());
 
-        assert!(result.output.to_uppercase().contains(&format!("{USER_VARIABLE}=")), "{}", result.output);
+        assert!(
+            result.output.to_uppercase().contains(&format!("{USER_VARIABLE}=")),
+            "{}",
+            result.output
+        );
     }
 
     #[test]
@@ -186,17 +223,24 @@ mod tests {
         let started = Instant::now();
         let result = run(&shell(WAIT_LONG, Duration::from_millis(400)));
 
-        assert!(result.timed_out, "A process past its deadline must be reported as timed out.");
+        assert!(
+            result.timed_out,
+            "A process past its deadline must be reported as timed out."
+        );
         assert!(!result.cancelled);
-        assert!(started.elapsed() < Duration::from_secs(10), "the whole tree must be gone, not waited for");
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the whole tree must be gone, not waited for"
+        );
     }
 
     #[test]
     fn reports_cancellation_without_starting_the_process() {
         let cancellation = CancellationToken::new();
         cancellation.cancel();
-        let result =
-            ProcessService::new().run(&shell("echo unreachable", Duration::from_secs(30)), &cancellation).unwrap();
+        let result = ProcessService::new()
+            .run(&shell("echo unreachable", Duration::from_secs(30)), &cancellation)
+            .unwrap();
 
         assert!(result.cancelled);
         assert_eq!(result.output, "");
@@ -212,7 +256,9 @@ mod tests {
                 cancellation.cancel();
             })
         };
-        let result = ProcessService::new().run(&shell(WAIT_LONG, Duration::from_secs(60)), &cancellation).unwrap();
+        let result = ProcessService::new()
+            .run(&shell(WAIT_LONG, Duration::from_secs(60)), &cancellation)
+            .unwrap();
         canceller.join().unwrap();
 
         assert!(result.cancelled && !result.timed_out);
@@ -222,7 +268,9 @@ mod tests {
     fn a_program_that_does_not_exist_is_reported() {
         let request =
             ProcessRequest::isolated(vec!["idearm-no-such-tool".to_string()], None, Duration::from_secs(5)).unwrap();
-        let failure = ProcessService::new().run(&request, &CancellationToken::new()).unwrap_err();
+        let failure = ProcessService::new()
+            .run(&request, &CancellationToken::new())
+            .unwrap_err();
 
         assert_eq!(failure.code, "process.execution.failed");
         assert_eq!(failure.arguments[0], "idearm-no-such-tool");

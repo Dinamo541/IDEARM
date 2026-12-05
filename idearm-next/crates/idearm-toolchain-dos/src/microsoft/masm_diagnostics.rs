@@ -86,7 +86,10 @@ mod tests {
         assert_eq!(diagnostic.code, "A2006");
         assert_eq!(diagnostic.message, "undefined symbol : printNumber");
         assert_eq!(diagnostic.tool, "ml");
-        assert_eq!(diagnostic.location.as_ref().unwrap().path, "C:\\IDEARM-FIXTURE\\S\\ERRSYM.ASM");
+        assert_eq!(
+            diagnostic.location.as_ref().unwrap().path,
+            "C:\\IDEARM-FIXTURE\\S\\ERRSYM.ASM"
+        );
         assert_eq!(line(diagnostic), Some(12));
     }
 
@@ -94,8 +97,14 @@ mod tests {
     fn parses_multiple_syntax_errors() {
         let diagnostics = parse("ERRSYN");
         assert_eq!(diagnostics.len(), 2);
-        assert_eq!((line(&diagnostics[0]), diagnostics[0].code.as_str()), (Some(12), "A2008"));
-        assert_eq!((line(&diagnostics[1]), diagnostics[1].code.as_str()), (Some(13), "A2008"));
+        assert_eq!(
+            (line(&diagnostics[0]), diagnostics[0].code.as_str()),
+            (Some(12), "A2008")
+        );
+        assert_eq!(
+            (line(&diagnostics[1]), diagnostics[1].code.as_str()),
+            (Some(13), "A2008")
+        );
     }
 
     #[test]
@@ -111,8 +120,14 @@ mod tests {
     fn parses_cpu_instruction_error() {
         let diagnostics = parse("CPU186");
         assert_eq!(diagnostics.len(), 2);
-        assert_eq!((line(&diagnostics[0]), diagnostics[0].code.as_str()), (Some(8), "A2001"));
-        assert_eq!((line(&diagnostics[1]), diagnostics[1].code.as_str()), (Some(9), "A2070"));
+        assert_eq!(
+            (line(&diagnostics[0]), diagnostics[0].code.as_str()),
+            (Some(8), "A2001")
+        );
+        assert_eq!(
+            (line(&diagnostics[1]), diagnostics[1].code.as_str()),
+            (Some(9), "A2070")
+        );
     }
 
     #[test]
@@ -120,9 +135,15 @@ mod tests {
         let diagnostics = parse("WARN");
         assert_eq!(diagnostics.len(), 2);
         assert_eq!(diagnostics[0].severity, Severity::Warning);
-        assert_eq!((line(&diagnostics[0]), diagnostics[0].code.as_str()), (Some(3), "A4011"));
+        assert_eq!(
+            (line(&diagnostics[0]), diagnostics[0].code.as_str()),
+            (Some(3), "A4011")
+        );
         assert_eq!(diagnostics[1].severity, Severity::Error);
-        assert_eq!((line(&diagnostics[1]), diagnostics[1].code.as_str()), (Some(7), "A2008"));
+        assert_eq!(
+            (line(&diagnostics[1]), diagnostics[1].code.as_str()),
+            (Some(7), "A2008")
+        );
     }
 
     #[test]

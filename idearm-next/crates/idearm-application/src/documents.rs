@@ -24,7 +24,9 @@ impl<'a> ManageDocuments<'a> {
 
     /// The text of a document and how it is stored.
     pub fn read(&self, project_root: Option<&Path>, path: &str) -> Result<DecodedText, CodedError> {
-        Ok(text_decoding::decode(&self.files.read(&self.location(project_root, path)?)?))
+        Ok(text_decoding::decode(
+            &self.files.read(&self.location(project_root, path)?)?,
+        ))
     }
 
     /// The text of a document read in the encoding with this name, whatever its bytes look like. An unknown
@@ -33,18 +35,15 @@ impl<'a> ManageDocuments<'a> {
         let charset = Charset::named(encoding).ok_or_else(|| {
             CodedError::new("file.encoding.unknown", format!("Unknown encoding: {encoding}")).with_arguments([encoding])
         })?;
-        Ok(text_decoding::decode_as(&self.files.read(&self.location(project_root, path)?)?, charset))
+        Ok(text_decoding::decode_as(
+            &self.files.read(&self.location(project_root, path)?)?,
+            charset,
+        ))
     }
 
     /// Writes the text in the encoding with this name (UTF-8 when the name is unknown), keeping the byte
     /// order mark and the line separator the file had.
-    pub fn write(
-        &self,
-        project_root: Option<&Path>,
-        path: &str,
-        text: &str,
-        encoding: &str,
-    ) -> Result<(), CodedError> {
+    pub fn write(&self, project_root: Option<&Path>, path: &str, text: &str, encoding: &str) -> Result<(), CodedError> {
         let file = self.location(project_root, path)?;
         let charset = Charset::named(encoding).unwrap_or(Charset::Utf8);
         // Only a file that is not there is a new one; one that cannot be read is not overwritten blindly.
@@ -55,8 +54,11 @@ impl<'a> ManageDocuments<'a> {
         };
         let bytes = text_decoding::encode(text, &stored.with_charset(charset)).map_err(|unmappable| {
             let character = unmappable.character.to_string();
-            CodedError::new("file.write.unmappable", unmappable.to_string())
-                .with_arguments([path.to_string(), character, charset.display_name().to_string()])
+            CodedError::new("file.write.unmappable", unmappable.to_string()).with_arguments([
+                path.to_string(),
+                character,
+                charset.display_name().to_string(),
+            ])
         })?;
         self.files.write(&file, &bytes)
     }
@@ -66,8 +68,10 @@ impl<'a> ManageDocuments<'a> {
         let Some(root) = project_root else {
             let file = Path::new(path);
             if !file.is_absolute() {
-                return Err(CodedError::new("file.path.relative", format!("Not an absolute path: {path}"))
-                    .with_arguments([path]));
+                return Err(
+                    CodedError::new("file.path.relative", format!("Not an absolute path: {path}"))
+                        .with_arguments([path]),
+                );
             }
             return self.files.resolve(&absolute_normalized(file));
         };
@@ -76,8 +80,10 @@ impl<'a> ManageDocuments<'a> {
         let file = self.files.resolve(&absolute_normalized(&root.join(path)))?;
         let root = self.files.resolve(&root)?;
         if !file.starts_with(&root) || file == root {
-            return Err(CodedError::new("file.outside-project", format!("Not inside the project: {path}"))
-                .with_arguments([path]));
+            return Err(
+                CodedError::new("file.outside-project", format!("Not inside the project: {path}"))
+                    .with_arguments([path]),
+            );
         }
         Ok(file)
     }
@@ -119,7 +125,9 @@ mod tests {
         fn resolve(&self, file: &Path) -> Result<PathBuf, CodedError> {
             let file = folded(file);
             let through = self.links.iter().find_map(|(link, target)| {
-                file.strip_prefix(folded(link)).ok().map(|below| folded(target).join(below))
+                file.strip_prefix(folded(link))
+                    .ok()
+                    .map(|below| folded(target).join(below))
             });
             Ok(through.unwrap_or(file))
         }
@@ -132,7 +140,8 @@ mod tests {
             if self.locked.contains(&folded(file)) {
                 return Err(CodedError::new("file.read.failed", "permission denied"));
             }
-            self.get(file).ok_or_else(|| CodedError::new("file.read.failed", "missing"))
+            self.get(file)
+                .ok_or_else(|| CodedError::new("file.read.failed", "missing"))
         }
 
         fn write(&self, file: &Path, bytes: &[u8]) -> Result<(), CodedError> {
@@ -150,7 +159,9 @@ mod tests {
         let files = MemoryFiles::default();
         files.put(&root().join("src").join("main.asm"), b"mov ax, 1\r\n");
 
-        let document = ManageDocuments::new(&files).read(Some(&root()), "src/main.asm").unwrap();
+        let document = ManageDocuments::new(&files)
+            .read(Some(&root()), "src/main.asm")
+            .unwrap();
 
         assert_eq!(document.text, "mov ax, 1\n");
         assert_eq!(document.format.charset, Charset::Utf8);
@@ -180,31 +191,54 @@ mod tests {
         let documents = ManageDocuments::new(&files);
         let (lower, upper) = (folded(&root()), PathBuf::from(file.to_string_lossy().to_uppercase()));
 
-        assert_eq!(documents.read(Some(&root()), file.to_str().unwrap()).unwrap().text, "nop\n");
-        assert_eq!(documents.read(Some(&lower), upper.to_str().unwrap()).unwrap().text, "nop\n");
+        assert_eq!(
+            documents.read(Some(&root()), file.to_str().unwrap()).unwrap().text,
+            "nop\n"
+        );
+        assert_eq!(
+            documents.read(Some(&lower), upper.to_str().unwrap()).unwrap().text,
+            "nop\n"
+        );
         assert_eq!(documents.read(Some(&lower), "SRC/Main.ASM").unwrap().text, "nop\n");
     }
 
     #[test]
     fn a_link_inside_the_project_that_points_outside_it_is_refused() {
         let outside = root().parent().unwrap().join("elsewhere");
-        let files = MemoryFiles { links: vec![(root().join("shared"), outside.clone())], ..MemoryFiles::default() };
+        let files = MemoryFiles {
+            links: vec![(root().join("shared"), outside.clone())],
+            ..MemoryFiles::default()
+        };
         files.put(&outside.join("secret.txt"), b"secret");
         let documents = ManageDocuments::new(&files);
 
-        assert_eq!(documents.read(Some(&root()), "shared/secret.txt").unwrap_err().code, "file.outside-project");
+        assert_eq!(
+            documents.read(Some(&root()), "shared/secret.txt").unwrap_err().code,
+            "file.outside-project"
+        );
         // A file that does not exist yet is judged by where its folder really is.
-        let written = documents.write(Some(&root()), "shared/new.asm", "nop\n", "utf-8").unwrap_err();
+        let written = documents
+            .write(Some(&root()), "shared/new.asm", "nop\n", "utf-8")
+            .unwrap_err();
         assert_eq!(written.code, "file.outside-project");
         assert_eq!(files.get(&outside.join("new.asm")), None);
     }
 
     #[test]
     fn a_link_that_stays_inside_the_project_is_followed() {
-        let files = MemoryFiles { links: vec![(root().join("alias"), root().join("src"))], ..MemoryFiles::default() };
+        let files = MemoryFiles {
+            links: vec![(root().join("alias"), root().join("src"))],
+            ..MemoryFiles::default()
+        };
         files.put(&root().join("src").join("main.asm"), b"nop\n");
 
-        assert_eq!(ManageDocuments::new(&files).read(Some(&root()), "alias/main.asm").unwrap().text, "nop\n");
+        assert_eq!(
+            ManageDocuments::new(&files)
+                .read(Some(&root()), "alias/main.asm")
+                .unwrap()
+                .text,
+            "nop\n"
+        );
     }
 
     /// Open File and Save As work on a file that belongs to no project, wherever it is.
@@ -217,8 +251,17 @@ mod tests {
         documents.write(None, file.to_str().unwrap(), "nop\n", "utf-8").unwrap();
 
         assert_eq!(documents.read(None, file.to_str().unwrap()).unwrap().text, "nop\n");
-        assert_eq!(documents.read(None, "alone.asm").unwrap_err().code, "file.path.relative");
-        assert_eq!(documents.write(None, "../alone.asm", "nop\n", "utf-8").unwrap_err().code, "file.path.relative");
+        assert_eq!(
+            documents.read(None, "alone.asm").unwrap_err().code,
+            "file.path.relative"
+        );
+        assert_eq!(
+            documents
+                .write(None, "../alone.asm", "nop\n", "utf-8")
+                .unwrap_err()
+                .code,
+            "file.path.relative"
+        );
     }
 
     #[test]
@@ -227,7 +270,9 @@ mod tests {
         let file = root().join("main.asm");
         files.put(&file, b"; a\r\n");
 
-        ManageDocuments::new(&files).write(Some(&root()), "main.asm", "; \u{f1}\n", "cp437").unwrap();
+        ManageDocuments::new(&files)
+            .write(Some(&root()), "main.asm", "; \u{f1}\n", "cp437")
+            .unwrap();
 
         assert_eq!(files.get(&file).unwrap(), b"; \xA4\r\n");
     }
@@ -244,15 +289,26 @@ mod tests {
         assert_eq!(reopened.text, "; a\u{f1}o\n");
         assert_eq!(reopened.format.charset, Charset::Cp437);
         assert_eq!(reopened.format.line_separator.name(), "CRLF");
-        assert_eq!(documents.read_as(Some(&root()), "main.asm", "klingon").unwrap_err().code, "file.encoding.unknown");
+        assert_eq!(
+            documents
+                .read_as(Some(&root()), "main.asm", "klingon")
+                .unwrap_err()
+                .code,
+            "file.encoding.unknown"
+        );
     }
 
     #[test]
     fn a_file_that_is_there_and_cannot_be_read_is_not_saved_as_if_it_were_new() {
         let file = root().join("main.asm");
-        let files = MemoryFiles { locked: vec![folded(&file)], ..MemoryFiles::default() };
+        let files = MemoryFiles {
+            locked: vec![folded(&file)],
+            ..MemoryFiles::default()
+        };
 
-        let failure = ManageDocuments::new(&files).write(Some(&root()), "main.asm", "nop\n", "utf-8").unwrap_err();
+        let failure = ManageDocuments::new(&files)
+            .write(Some(&root()), "main.asm", "nop\n", "utf-8")
+            .unwrap_err();
 
         assert_eq!(failure.code, "file.read.failed");
         assert_eq!(files.get(&file), None);
@@ -262,7 +318,9 @@ mod tests {
     fn a_character_the_encoding_lacks_is_reported_and_nothing_is_written() {
         let files = MemoryFiles::default();
 
-        let failure = ManageDocuments::new(&files).write(Some(&root()), "main.asm", "\u{4e2d}", "cp437").unwrap_err();
+        let failure = ManageDocuments::new(&files)
+            .write(Some(&root()), "main.asm", "\u{4e2d}", "cp437")
+            .unwrap_err();
 
         assert_eq!(failure.code, "file.write.unmappable");
         assert!(files.files.lock().unwrap().is_empty());

@@ -67,7 +67,10 @@ impl TaskManager {
             return Err(CodedError::new("tasks.closed", "The task manager is closed."));
         }
         if registry.active.contains_key(&key) {
-            return Err(CodedError::new("project.busy", "Another task is active for this project."));
+            return Err(CodedError::new(
+                "project.busy",
+                "Another task is active for this project.",
+            ));
         }
         let id = registry.next_id;
         registry.next_id += 1;
@@ -75,7 +78,11 @@ impl TaskManager {
         // Released before the thread exists: a task that ends at once, or cannot start, frees its project itself.
         drop(registry);
 
-        let finished = Finished { registry: Arc::clone(&self.registry), key, id };
+        let finished = Finished {
+            registry: Arc::clone(&self.registry),
+            key,
+            id,
+        };
         let token = cancellation.clone();
         let thread = thread::Builder::new().name("idearm-task".into()).spawn(move || {
             // Dropped when the action returns or panics, so the project never stays busy.
@@ -84,8 +91,10 @@ impl TaskManager {
         });
         match thread {
             Ok(thread) => Ok(TaskHandle { cancellation, thread }),
-            Err(failure) => Err(CodedError::new("tasks.unavailable", format!("Cannot start a task: {failure}"))
-                .with_arguments([failure.to_string()])),
+            Err(failure) => Err(
+                CodedError::new("tasks.unavailable", format!("Cannot start a task: {failure}"))
+                    .with_arguments([failure.to_string()]),
+            ),
         }
     }
 
@@ -153,21 +162,32 @@ mod tests {
         let first = tasks.submit(Path::new("project"), until_cancelled(started)).unwrap();
         running.recv().unwrap();
 
-        let busy = tasks.submit(&Path::new("project").join("src").join(".."), |_| ()).err().unwrap();
+        let busy = tasks
+            .submit(&Path::new("project").join("src").join(".."), |_| ())
+            .err()
+            .unwrap();
         assert_eq!(busy.code, "project.busy");
-        assert!(tasks.submit(Path::new("other-project"), |_| ()).is_ok(), "another project is free");
+        assert!(
+            tasks.submit(Path::new("other-project"), |_| ()).is_ok(),
+            "another project is free"
+        );
 
         first.cancel();
         assert!(first.cancellation_requested());
         assert_eq!(first.join().unwrap(), "cancelled");
         // The project is released before the handle reports the end, so a new task can start at once.
-        assert_eq!(tasks.submit(Path::new("project"), |_| "again").unwrap().join().unwrap(), "again");
+        assert_eq!(
+            tasks.submit(Path::new("project"), |_| "again").unwrap().join().unwrap(),
+            "again"
+        );
     }
 
     #[test]
     fn a_task_that_panics_frees_its_project() {
         let tasks = TaskManager::new();
-        let handle = tasks.submit(Path::new("project"), |_| -> () { panic!("task failed") }).unwrap();
+        let handle = tasks
+            .submit(Path::new("project"), |_| -> () { panic!("task failed") })
+            .unwrap();
         assert!(handle.join().is_err());
         assert!(tasks.submit(Path::new("project"), |_| ()).is_ok());
     }
@@ -182,6 +202,9 @@ mod tests {
         tasks.close();
 
         assert_eq!(handle.join().unwrap(), "cancelled");
-        assert_eq!(tasks.submit(Path::new("project"), |_| ()).err().unwrap().code, "tasks.closed");
+        assert_eq!(
+            tasks.submit(Path::new("project"), |_| ()).err().unwrap().code,
+            "tasks.closed"
+        );
     }
 }

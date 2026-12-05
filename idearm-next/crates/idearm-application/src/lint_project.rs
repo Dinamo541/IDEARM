@@ -20,7 +20,11 @@ const MAX_SOURCE_BYTES: u64 = 4 * 1024 * 1024;
 
 /// How the linter needs to know a file is stored: only whether it is UTF-8.
 pub(crate) fn source_encoding(charset: Charset) -> SourceEncoding {
-    if charset == Charset::Utf8 { SourceEncoding::Utf8 } else { SourceEncoding::Other }
+    if charset == Charset::Utf8 {
+        SourceEncoding::Utf8
+    } else {
+        SourceEncoding::Other
+    }
 }
 
 #[derive(Default)]
@@ -33,7 +37,12 @@ impl LintProject {
         Self { linter }
     }
 
-    pub fn execute(&self, project_root: &Path, project: &Project, index: Option<&ProjectSymbolIndex>) -> Vec<Diagnostic> {
+    pub fn execute(
+        &self,
+        project_root: &Path,
+        project: &Project,
+        index: Option<&ProjectSymbolIndex>,
+    ) -> Vec<Diagnostic> {
         if !target_profiles::require(&project.target.profile).is_ok_and(|target| target.is_dos()) {
             return Vec::new();
         }
@@ -94,9 +103,15 @@ END main
     fn warns_about_every_module_of_a_dos_project() {
         let root = TempDir::new("lint");
         root.write("src/main.asm", NO_EXIT);
-        root.write("src/util.asm", ".MODEL small\n.CODE\nshow PROC\n    shl ax, 4\n    ret\nshow ENDP\nEND\n");
+        root.write(
+            "src/util.asm",
+            ".MODEL small\n.CODE\nshow PROC\n    shl ax, 4\n    ret\nshow ENDP\nEND\n",
+        );
         let project = Project {
-            sources: Sources { modules: vec!["src/*.asm".into()], ..Sources::entry_only("src/main.asm") },
+            sources: Sources {
+                modules: vec!["src/*.asm".into()],
+                ..Sources::entry_only("src/main.asm")
+            },
             ..Project::hello("LINT")
         };
 
@@ -108,7 +123,10 @@ END main
         assert!(codes.contains(&"lint.cpu-baseline-shift"), "{codes:?}");
         // Paths are project-relative, like build diagnostics, so the Problems panel can open them.
         assert!(
-            warnings.iter().all(|w| w.location.as_ref().is_some_and(|location| location.path.starts_with("src/"))),
+            warnings.iter().all(|w| w
+                .location
+                .as_ref()
+                .is_some_and(|location| location.path.starts_with("src/"))),
             "{warnings:?}"
         );
         assert!(warnings.iter().all(|warning| !warning.arguments.is_empty()));
@@ -130,6 +148,9 @@ END main
     #[test]
     fn a_missing_source_is_left_to_the_build() {
         let root = TempDir::new("lint-empty");
-        assert_eq!(LintProject::default().execute(root.path(), &Project::hello("EMPTY"), None), []);
+        assert_eq!(
+            LintProject::default().execute(root.path(), &Project::hello("EMPTY"), None),
+            []
+        );
     }
 }

@@ -33,7 +33,10 @@ pub fn plan_with_includes(
         ));
     }
     if project.info.name.trim().is_empty() || project.info.version.trim().is_empty() {
-        return Err(CodedError::new("project.info.invalid", "Project name and version must not be blank."));
+        return Err(CodedError::new(
+            "project.info.invalid",
+            "Project name and version must not be blank.",
+        ));
     }
     if !["debug", "release"].contains(&configuration) {
         return Err(fail(
@@ -58,7 +61,10 @@ pub fn plan_with_includes(
     let target = compatibility::resolve(&project.target, provider)?;
     let sources = &project.sources;
     if !flags.defines.is_empty() {
-        return Err(CodedError::new("build.defines.unsupported", "Build defines are not supported in this version."));
+        return Err(CodedError::new(
+            "build.defines.unsupported",
+            "Build defines are not supported in this version.",
+        ));
     }
     if !flags.extra_args.is_empty() {
         return Err(CodedError::new(
@@ -94,7 +100,11 @@ pub fn plan_with_includes(
             file_name_rules::validate_relative_path(folder, dos_names)?;
         }
     }
-    let include_dirs = if search_path.is_empty() { sources.include.clone() } else { search_path.to_vec() };
+    let include_dirs = if search_path.is_empty() {
+        sources.include.clone()
+    } else {
+        search_path.to_vec()
+    };
 
     // Generated names keep the source's spelling, with lower-case folders and extensions (file_names).
     // DOS upper-cases them inside the emulator; runners publish them exactly as spelled here.
@@ -126,8 +136,11 @@ pub fn plan_with_includes(
     }
 
     let extension = target.executable_extension();
-    let executable =
-        if extension.is_empty() { format!("bin/{entry_stem}") } else { format!("bin/{entry_stem}.{extension}") };
+    let executable = if extension.is_empty() {
+        format!("bin/{entry_stem}")
+    } else {
+        format!("bin/{entry_stem}.{extension}")
+    };
     let map = flags.map.then(|| format!("map/{entry_stem}.map"));
     steps.push(provider.linker().link(&LinkRequest {
         object_files,
@@ -165,7 +178,12 @@ mod tests {
     use crate::testing::FakeToolchain;
 
     fn listing_and_map(debug_info: bool) -> BuildConfiguration {
-        BuildConfiguration { debug_info, listing: true, map: true, ..BuildConfiguration::release() }
+        BuildConfiguration {
+            debug_info,
+            listing: true,
+            map: true,
+            ..BuildConfiguration::release()
+        }
     }
 
     fn sample_project() -> Project {
@@ -215,14 +233,24 @@ mod tests {
         assert_eq!(plan.executable, "bin/Game.exe");
         assert_eq!(
             plan.outputs,
-            strings(&["obj/Game.obj", "lst/Game.lst", "obj/IO.obj", "lst/IO.lst", "bin/Game.exe", "map/Game.map"])
+            strings(&[
+                "obj/Game.obj",
+                "lst/Game.lst",
+                "obj/IO.obj",
+                "lst/IO.lst",
+                "bin/Game.exe",
+                "map/Game.map"
+            ])
         );
     }
 
     #[test]
     fn records_which_listing_belongs_to_each_source() {
         let plan = plan(&sample_project(), "debug", &FakeToolchain::borland()).unwrap();
-        assert_eq!(plan.listings, vec![("src/main.asm".to_string(), "lst/main.lst".to_string())]);
+        assert_eq!(
+            plan.listings,
+            vec![("src/main.asm".to_string(), "lst/main.lst".to_string())]
+        );
     }
 
     #[test]
@@ -245,7 +273,11 @@ mod tests {
         assert_eq!(failure.code, "path.relative.required");
 
         let alone = plan(&with_sources("src/main.asm", &[]), "release", &FakeToolchain::borland()).unwrap();
-        assert!(alone.outputs.iter().any(|output| output == "obj/main.obj"), "{:?}", alone.outputs);
+        assert!(
+            alone.outputs.iter().any(|output| output == "obj/main.obj"),
+            "{:?}",
+            alone.outputs
+        );
     }
 
     #[test]
@@ -262,8 +294,17 @@ mod tests {
         assert_eq!(plan.steps[0].arguments[0], "src/main.asm");
         assert_eq!(plan.steps[1].arguments[0], "src/extras.asm");
         assert_eq!(plan.steps[2].arguments[0], "src/utils.asm");
-        assert_eq!(plan.steps[3].arguments, strings(&["obj/main.obj", "obj/extras.obj", "obj/utils.obj"]));
-        for output in ["obj/main.obj", "obj/extras.obj", "obj/utils.obj", "bin/main.exe", "map/main.map"] {
+        assert_eq!(
+            plan.steps[3].arguments,
+            strings(&["obj/main.obj", "obj/extras.obj", "obj/utils.obj"])
+        );
+        for output in [
+            "obj/main.obj",
+            "obj/extras.obj",
+            "obj/utils.obj",
+            "bin/main.exe",
+            "map/main.map",
+        ] {
             assert!(plan.outputs.iter().any(|path| path == output), "{output}");
         }
     }

@@ -45,7 +45,10 @@ pub(crate) fn expansion(project: &Project, project_root: &Path) -> Result<Expans
     let sources = &project.sources;
     let has_patterns = sources.modules.iter().any(|module| is_pattern(module)) || !sources.exclude.is_empty();
     if !has_patterns {
-        return Ok(Expansion { project: project.clone(), other_programs: Vec::new() });
+        return Ok(Expansion {
+            project: project.clone(),
+            other_programs: Vec::new(),
+        });
     }
     let root = absolute_normalized(project_root);
     let mut modules = BTreeSet::new();
@@ -78,7 +81,10 @@ pub(crate) fn expansion(project: &Project, project_root: &Path) -> Result<Expans
         },
         ..project.clone()
     };
-    Ok(Expansion { project: expanded, other_programs })
+    Ok(Expansion {
+        project: expanded,
+        other_programs,
+    })
 }
 
 /// Removes from `modules` each matched file that starts a program of its own, with a note for each.
@@ -115,7 +121,11 @@ fn leave_out_other_programs(
                      program. Make it the main file to build it.",
                     start.declaration
                 ),
-                Some(Location::new(file.to_string_lossy(), Some(start.line), Some(start.column))),
+                Some(Location::new(
+                    file.to_string_lossy(),
+                    Some(start.line),
+                    Some(start.column),
+                )),
                 "idearm",
                 "",
             )
@@ -147,8 +157,11 @@ fn matching(root: &Path, pattern: &str) -> Result<Vec<String>, CodedError> {
         .with_arguments([pattern]));
     }
     let files = paths::walk_files(root, MAX_DEPTH).map_err(|unreadable| {
-        CodedError::new("source.pattern.unreadable", format!("Cannot read the project folder: {unreadable}"))
-            .with_arguments([unreadable.to_string()])
+        CodedError::new(
+            "source.pattern.unreadable",
+            format!("Cannot read the project folder: {unreadable}"),
+        )
+        .with_arguments([unreadable.to_string()])
     })?;
     Ok(files
         .iter()

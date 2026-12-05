@@ -64,7 +64,11 @@ fn loads_mz_with_relocations_and_psp() {
     assert_eq!(regs.sp, 0x0200);
     assert_eq!(regs.ds, 0x1000, "DS starts on the PSP");
 
-    assert_eq!(memory.read16(0x1010, 1), 0x1010, "the relocation adds the program segment");
+    assert_eq!(
+        memory.read16(0x1010, 1),
+        0x1010,
+        "the relocation adds the program segment"
+    );
 
     assert_eq!(memory.read8(0x1000, 0), 0xCD);
     assert_eq!(memory.read8(0x1000, 1), 0x20);

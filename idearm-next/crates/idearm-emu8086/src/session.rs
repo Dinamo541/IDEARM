@@ -108,7 +108,13 @@ impl Emu8086DebugSession {
             let shared = Arc::clone(&shared);
             thread::spawn(move || work(&shared, queue)).thread().id()
         };
-        Self { shared, commands, control, keyboard, worker }
+        Self {
+            shared,
+            commands,
+            control,
+            keyboard,
+            worker,
+        }
     }
 
     fn send(&self, command: Command) {
@@ -227,7 +233,8 @@ impl DebugSession for Emu8086DebugSession {
     }
 
     fn evaluate_variable(&self, file_path: &str, line: u32, byte_size: usize) -> Option<u64> {
-        self.inspect(|engine| engine.evaluate_variable(file_path, line, byte_size)).flatten()
+        self.inspect(|engine| engine.evaluate_variable(file_path, line, byte_size))
+            .flatten()
     }
 
     fn evaluate_expression(&self, expression: &str) -> Option<String> {
@@ -276,8 +283,15 @@ fn forward_to(events: &DebugEventSink) -> impl FnMut(EngineEvent) + Send + 'stat
 /// Where the program is stopped. The file is empty and the line 0 when the listing does not
 /// know the instruction.
 fn paused_at(engine: &Emu8086Debugger) -> DebugEvent {
-    let (file, line) = engine.location().map(|location| (location.file, location.line)).unwrap_or_default();
-    DebugEvent::Paused { file, line, registers: engine.registers() }
+    let (file, line) = engine
+        .location()
+        .map(|location| (location.file, location.line))
+        .unwrap_or_default();
+    DebugEvent::Paused {
+        file,
+        line,
+        registers: engine.registers(),
+    }
 }
 
 /// Reports that the emulator itself broke if the worker thread dies of a panic, so nothing
@@ -287,7 +301,10 @@ struct ReportCrash<'a>(&'a Shared);
 impl Drop for ReportCrash<'_> {
     fn drop(&mut self) {
         if thread::panicking() {
-            self.0.end(Err(CodedError::new("debug.emulator.crashed", "The 8086 emulator stopped unexpectedly.")));
+            self.0.end(Err(CodedError::new(
+                "debug.emulator.crashed",
+                "The 8086 emulator stopped unexpectedly.",
+            )));
         }
     }
 }
@@ -337,9 +354,12 @@ fn work(shared: &Shared, queue: Receiver<Command>) {
             match reason {
                 StopReason::Paused => Ok(paused_at(&engine)),
                 StopReason::WaitingForInput => Ok(DebugEvent::WaitingForInput),
-                StopReason::Exited { exit_code, message } => {
-                    Err(ExitInfo { exit_code, duration, was_stopped: false, message })
-                }
+                StopReason::Exited { exit_code, message } => Err(ExitInfo {
+                    exit_code,
+                    duration,
+                    was_stopped: false,
+                    message,
+                }),
                 StopReason::Stopped => Err(ExitInfo::stopped(duration)),
             }
         };
@@ -349,7 +369,11 @@ fn work(shared: &Shared, queue: Receiver<Command>) {
             Err(exit) => {
                 // The exit is known before the event announces it, as in the Java session.
                 shared.end(Ok(exit.clone()));
-                (shared.events)(if exit.was_stopped { DebugEvent::Stopped } else { DebugEvent::Exited(exit) });
+                (shared.events)(if exit.was_stopped {
+                    DebugEvent::Stopped
+                } else {
+                    DebugEvent::Exited(exit)
+                });
             }
         }
     }

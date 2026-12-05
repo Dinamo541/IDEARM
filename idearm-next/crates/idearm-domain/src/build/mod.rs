@@ -258,7 +258,11 @@ impl CancellationToken {
 
     /// Fails with `task.cancelled` once cancellation was requested.
     pub fn check(&self) -> Result<(), CodedError> {
-        if self.cancelled() { Err(CodedError::cancelled()) } else { Ok(()) }
+        if self.cancelled() {
+            Err(CodedError::cancelled())
+        } else {
+            Ok(())
+        }
     }
 }
 

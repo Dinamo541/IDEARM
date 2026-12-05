@@ -43,9 +43,15 @@ impl Microsoft16ToolchainProvider {
     }
 
     pub fn with_ml_inside_dos(ml_inside_dos: bool) -> Self {
-        let assembler =
-            if ml_inside_dos { MasmAssemblerAdapter::inside_dos() } else { MasmAssemblerAdapter::native() };
-        Self { ml_inside_dos, assembler }
+        let assembler = if ml_inside_dos {
+            MasmAssemblerAdapter::inside_dos()
+        } else {
+            MasmAssemblerAdapter::native()
+        };
+        Self {
+            ml_inside_dos,
+            assembler,
+        }
     }
 }
 
@@ -74,8 +80,11 @@ impl ToolchainProvider for Microsoft16ToolchainProvider {
 
     fn resolve(&self, project: &Project, registry: &dyn ToolRegistry) -> Result<ResolvedToolchain, CodedError> {
         if project.toolchain.id != Self::ID {
-            return Err(CodedError::new("toolchain.mismatch", format!("The project does not select {}.", Self::ID))
-                .with_arguments([Self::ID]));
+            return Err(CodedError::new(
+                "toolchain.mismatch",
+                format!("The project does not select {}.", Self::ID),
+            )
+            .with_arguments([Self::ID]));
         }
         let mut ml = required(registry, "ml")?;
         let link = required(registry, "link")?;
@@ -84,14 +93,22 @@ impl ToolchainProvider for Microsoft16ToolchainProvider {
         check_version(&ml.version, &project.toolchain.version, "MASM")?;
 
         if !matches!(ml.host_kind, HostKind::Win32Console | HostKind::Win64) {
-            return Err(unsupported_host("ML must be a Win32/Win64 console executable", "ML.EXE", ml.host_kind));
+            return Err(unsupported_host(
+                "ML must be a Win32/Win64 console executable",
+                "ML.EXE",
+                ml.host_kind,
+            ));
         }
         if self.ml_inside_dos {
             ml = for_dosbox(ml)?;
         }
         let link = with_debug_packer(link);
         if !matches!(link.host_kind, HostKind::DosReal | HostKind::DosDpmi) {
-            return Err(unsupported_host("LINK must be a 16-bit DOS executable", "LINK.EXE", link.host_kind));
+            return Err(unsupported_host(
+                "LINK must be a 16-bit DOS executable",
+                "LINK.EXE",
+                link.host_kind,
+            ));
         }
 
         Ok(ResolvedToolchain {
@@ -112,7 +129,11 @@ impl ToolchainProvider for Microsoft16ToolchainProvider {
     }
 
     fn dialect(&self) -> SourceDialect {
-        SourceDialect { default_version: ">=6.11", own: MASM_ONLY, shared: MASM_FAMILY }
+        SourceDialect {
+            default_version: ">=6.11",
+            own: MASM_ONLY,
+            shared: MASM_FAMILY,
+        }
     }
 }
 
@@ -187,7 +208,11 @@ fn find_in(folder: Option<&Path>, name: &str) -> Option<PathBuf> {
         .ok()?
         .flatten()
         .map(|entry| entry.path())
-        .find(|path| path.file_name().is_some_and(|file| file.to_string_lossy().eq_ignore_ascii_case(name)) && path.is_file())
+        .find(|path| {
+            path.file_name()
+                .is_some_and(|file| file.to_string_lossy().eq_ignore_ascii_case(name))
+                && path.is_file()
+        })
 }
 
 #[cfg(test)]
@@ -208,7 +233,10 @@ mod tests {
         let mut registry = MapRegistry::default();
         registry
             .add("ml", installation("ml", "6.11", &touch(folder.join("ML.EXE")), ml_host))
-            .add("link", installation("link", "5.31", &touch(folder.join("LINK.EXE")), HostKind::DosReal));
+            .add(
+                "link",
+                installation("link", "5.31", &touch(folder.join("LINK.EXE")), HostKind::DosReal),
+            );
         registry
     }
 
@@ -226,7 +254,11 @@ mod tests {
     fn declares_correct_id_and_target_support() {
         let provider = native();
         assert_eq!(provider.id(), "microsoft-masm");
-        assert!(provider.supports().contains(&TargetSupport::new(16, "OMF", "MZ", "DOS")));
+        assert!(
+            provider
+                .supports()
+                .contains(&TargetSupport::new(16, "OMF", "MZ", "DOS"))
+        );
         assert_eq!(provider.assembler().host(), HostKind::Win32Console);
         assert_eq!(provider.linker().host(), HostKind::DosReal);
         assert_eq!(inside_dosbox().assembler().host(), HostKind::DosDpmi);
@@ -235,7 +267,10 @@ mod tests {
     #[test]
     fn codeview_reads_its_debug_information() {
         let debugger = native().external_debugger().unwrap();
-        assert_eq!((debugger.kind, debugger.executable, debugger.assembler), ("cv", "CV.EXE", "MASM"));
+        assert_eq!(
+            (debugger.kind, debugger.executable, debugger.assembler),
+            ("cv", "CV.EXE", "MASM")
+        );
         assert_eq!(debugger.tool_ids, ["cv", "codeview", "td"]);
     }
 
@@ -292,13 +327,21 @@ mod tests {
         let classic = touch(temp.path().join("dosbox.exe"));
         let auto = touch(temp.path().join("dosbox-x.exe"));
         registry
-            .add("dosbox-0.74", installation("dosbox-0.74", "0.74", &classic, HostKind::Win64))
+            .add(
+                "dosbox-0.74",
+                installation("dosbox-0.74", "0.74", &classic, HostKind::Win64),
+            )
             .add("dosbox", installation("dosbox-x", "auto", &auto, HostKind::Win64));
 
-        let resolved = native().resolve(&project("microsoft-masm", ">=6.11", "dosbox-0.74"), &registry).unwrap();
+        let resolved = native()
+            .resolve(&project("microsoft-masm", ">=6.11", "dosbox-0.74"), &registry)
+            .unwrap();
 
         let environment = resolved.environment.unwrap();
-        assert_eq!(environment.tool_id, "dosbox-0.74", "The build must use the selected dialect");
+        assert_eq!(
+            environment.tool_id, "dosbox-0.74",
+            "The build must use the selected dialect"
+        );
         assert_eq!(environment.executable, classic);
     }
 
@@ -310,7 +353,9 @@ mod tests {
         let auto = touch(temp.path().join("dosbox-x.exe"));
         registry.add("dosbox", installation("dosbox-x", "auto", &auto, HostKind::Win64));
 
-        let resolved = native().resolve(&project("microsoft-masm", ">=6.11", "dosbox-0.74"), &registry).unwrap();
+        let resolved = native()
+            .resolve(&project("microsoft-masm", ">=6.11", "dosbox-0.74"), &registry)
+            .unwrap();
 
         assert_eq!(resolved.environment.unwrap().executable, auto);
     }
@@ -320,9 +365,14 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let mut registry = masm(temp.path(), HostKind::Win32Console);
         let ghost = temp.path().join("gone").join("dosbox.exe"); // never created
-        registry.add("dosbox-0.74", installation("dosbox-0.74", "0.74", &ghost, HostKind::Win64));
+        registry.add(
+            "dosbox-0.74",
+            installation("dosbox-0.74", "0.74", &ghost, HostKind::Win64),
+        );
 
-        let failure = native().resolve(&project("microsoft-masm", ">=6.11", "dosbox-0.74"), &registry).unwrap_err();
+        let failure = native()
+            .resolve(&project("microsoft-masm", ">=6.11", "dosbox-0.74"), &registry)
+            .unwrap_err();
 
         assert_eq!(failure.code, "toolchain.invalid-path");
     }
@@ -337,7 +387,10 @@ mod tests {
         let resolved = inside_dosbox().resolve(&sample(), &registry).unwrap();
 
         assert_eq!(resolved.tools["ml"].host_kind, HostKind::DosDpmi);
-        assert_eq!(resolved.tools["ml"].companions["DOSXNT.EXE"], absolute_normalized(&extender));
+        assert_eq!(
+            resolved.tools["ml"].companions["DOSXNT.EXE"],
+            absolute_normalized(&extender)
+        );
     }
 
     #[test]

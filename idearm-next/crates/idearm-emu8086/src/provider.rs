@@ -29,18 +29,23 @@ impl DebugEnvironmentProvider for Emu8086DebugEnvironmentProvider {
         profile.is_dos() && profile.code_mode == 16
     }
 
-    fn launch_debug(
-        &self,
-        spec: DebugLaunchSpec,
-        events: DebugEventSink,
-    ) -> Result<Arc<dyn DebugSession>, CodedError> {
+    fn launch_debug(&self, spec: DebugLaunchSpec, events: DebugEventSink) -> Result<Arc<dyn DebugSession>, CodedError> {
         let image = fs::read(&spec.executable).map_err(|failure| {
             let path = spec.executable.display().to_string();
-            CodedError::new("debug.executable.unreadable", format!("Cannot read the program {path}: {failure}"))
-                .with_arguments([path])
+            CodedError::new(
+                "debug.executable.unreadable",
+                format!("Cannot read the program {path}: {failure}"),
+            )
+            .with_arguments([path])
         })?;
         let source_map = source_map(&spec);
-        Ok(Arc::new(Emu8086DebugSession::launch(&image, &spec.args, source_map, &spec.breakpoints, events)))
+        Ok(Arc::new(Emu8086DebugSession::launch(
+            &image,
+            &spec.args,
+            source_map,
+            &spec.breakpoints,
+            events,
+        )))
     }
 }
 

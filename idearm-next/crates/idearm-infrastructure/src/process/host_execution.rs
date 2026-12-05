@@ -68,23 +68,40 @@ impl HostExecutionEnvironmentProvider {
         created: &mut Option<PathBuf>,
     ) -> Result<HostExecutionSession, Failure> {
         fs::create_dir_all(staging_root)?;
-        let session = tempfile::Builder::new().prefix("native-run-").tempdir_in(staging_root)?.keep();
+        let session = tempfile::Builder::new()
+            .prefix("native-run-")
+            .tempdir_in(staging_root)?
+            .keep();
         *created = Some(session.clone());
         fs::write(session.join(MARKER), "IDEARM native run\n")?;
         let folder = session.join("app");
         fs::create_dir_all(&folder)?;
-        let name = executable.file_name().ok_or_else(|| reason("The executable has no name."))?;
+        let name = executable
+            .file_name()
+            .ok_or_else(|| reason("The executable has no name."))?;
         let program = folder.join(name);
         fs::copy(executable, &program)?;
         copy_resources(project_root, &folder, &spec.resources)?;
 
-        let command = if cfg!(windows) { console_window(&session, &program, spec)? } else { direct(&program, spec) };
+        let command = if cfg!(windows) {
+            console_window(&session, &program, spec)?
+        } else {
+            direct(&program, spec)
+        };
         let started = Instant::now();
         let request = ProcessRequest::isolated(command, Some(folder), NO_TIMEOUT)
             .map_err(|invalid| CodedError::new("process.request.invalid", invalid.0))?;
         // Outside Windows the program has no console window: its output and keyboard go through the IDE.
-        let request = if cfg!(windows) { request } else { request.as_interactive() };
-        Ok(HostExecutionSession::new(self.launcher.start(&request)?, Some(session), started))
+        let request = if cfg!(windows) {
+            request
+        } else {
+            request.as_interactive()
+        };
+        Ok(HostExecutionSession::new(
+            self.launcher.start(&request)?,
+            Some(session),
+            started,
+        ))
     }
 }
 
@@ -109,8 +126,10 @@ impl ExecutionEnvironmentProvider for HostExecutionEnvironmentProvider {
         let executable = absolute_normalized(&spec.executable);
         if !executable.is_file() {
             let executable = executable.display().to_string();
-            return Err(CodedError::new("run.executable.missing", format!("Executable not found: {executable}"))
-                .with_arguments([executable]));
+            return Err(
+                CodedError::new("run.executable.missing", format!("Executable not found: {executable}"))
+                    .with_arguments([executable]),
+            );
         }
         let project_root = absolute_normalized(&spec.project_root);
         let staging_root = absolute_normalized(&spec.staging_directory);
@@ -131,8 +150,11 @@ impl ExecutionEnvironmentProvider for HostExecutionEnvironmentProvider {
                     delete_session(&session);
                 }
                 Err(failure.coded_or(|cause| {
-                    CodedError::new("execution.launch.failed", format!("Failed to start the program: {cause}"))
-                        .with_arguments([cause.to_string()])
+                    CodedError::new(
+                        "execution.launch.failed",
+                        format!("Failed to start the program: {cause}"),
+                    )
+                    .with_arguments([cause.to_string()])
                 }))
             }
         }
@@ -150,7 +172,10 @@ pub(crate) fn runs_on_this_machine(profile: &TargetProfile) -> bool {
 /// /wait returns when it closes; the batch leaves the program's exit code in the
 /// sentinel file.
 fn console_window(session: &Path, program: &Path, spec: &LaunchSpec) -> Result<Vec<String>, Failure> {
-    let name = program.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = program
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let mut call = format!("\"{}\"", program.display());
     for argument in &spec.args {
         call.push(' ');
@@ -178,10 +203,23 @@ fn console_window(session: &Path, program: &Path, spec: &LaunchSpec) -> Result<V
     fs::write(&batch, lines.join("\r\n") + "\r\n")?;
 
     let system_root = env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
-    let shell = Path::new(&system_root).join("System32").join("cmd.exe").to_string_lossy().into_owned();
+    let shell = Path::new(&system_root)
+        .join("System32")
+        .join("cmd.exe")
+        .to_string_lossy()
+        .into_owned();
     // The empty title is passed as "", which start needs so it does not take the program for a title.
     let batch = batch.to_string_lossy().into_owned();
-    Ok(vec![shell.clone(), "/c".into(), "start".into(), String::new(), "/wait".into(), shell, "/c".into(), batch])
+    Ok(vec![
+        shell.clone(),
+        "/c".into(),
+        "start".into(),
+        String::new(),
+        "/wait".into(),
+        shell,
+        "/c".into(),
+        batch,
+    ])
 }
 
 fn direct(program: &Path, spec: &LaunchSpec) -> Vec<String> {
@@ -354,7 +392,9 @@ impl ExecutionSession for HostExecutionSession {
             }
             let remaining = deadline.saturating_duration_since(Instant::now());
             // The process is only held for a moment at a time, so Stop is never kept waiting.
-            let code = locked(&self.process).as_ref().and_then(|process| process.wait(remaining.min(POLL)));
+            let code = locked(&self.process)
+                .as_ref()
+                .and_then(|process| process.wait(remaining.min(POLL)));
             match code {
                 Some(code) if !self.stopped.load(Ordering::SeqCst) => {
                     // Everything the program printed is delivered before its end is reported.
@@ -488,7 +528,13 @@ mod tests {
             *program.screen.lock().unwrap() = Some(writer);
             screen = Some(reader);
         }
-        (Box::new(FakeProcess { program: Arc::clone(&program), screen }), program)
+        (
+            Box::new(FakeProcess {
+                program: Arc::clone(&program),
+                screen,
+            }),
+            program,
+        )
     }
 
     impl LaunchedProcess for FakeProcess {
@@ -516,7 +562,9 @@ mod tests {
         }
 
         fn take_output(&mut self) -> Option<Box<dyn Read + Send>> {
-            self.screen.take().map(|screen| Box::new(screen) as Box<dyn Read + Send>)
+            self.screen
+                .take()
+                .map(|screen| Box::new(screen) as Box<dyn Read + Send>)
         }
 
         fn take_input(&mut self) -> Option<Box<dyn Write + Send>> {
@@ -528,13 +576,19 @@ mod tests {
     fn collector() -> (Listener, Arc<Mutex<String>>) {
         let shown = Arc::new(Mutex::new(String::new()));
         let sink = Arc::clone(&shown);
-        (Box::new(move |text: String| sink.lock().unwrap().push_str(&text)), shown)
+        (
+            Box::new(move |text: String| sink.lock().unwrap().push_str(&text)),
+            shown,
+        )
     }
 
     const WAIT: Duration = Duration::from_secs(10);
     /// A shell line that reads a name and greets it.
-    const GREETER: &str =
-        if cfg!(windows) { "set /p NAME=& call echo Hello, %NAME%!" } else { "read NAME; echo \"Hello, $NAME!\"" };
+    const GREETER: &str = if cfg!(windows) {
+        "set /p NAME=& call echo Hello, %NAME%!"
+    } else {
+        "read NAME; echo \"Hello, $NAME!\""
+    };
 
     #[test]
     fn everything_the_program_printed_arrives_in_order_before_its_end() {
@@ -587,7 +641,11 @@ mod tests {
 
         session.stop();
 
-        assert_eq!(*program.exit.lock().unwrap(), Some(-1), "the process itself was stopped");
+        assert_eq!(
+            *program.exit.lock().unwrap(),
+            Some(-1),
+            "the process itself was stopped"
+        );
         assert!(session.wait_exit(WAIT).unwrap().was_stopped);
         assert_eq!(session.state(), SessionState::Stopped);
         session.close();
@@ -596,8 +654,9 @@ mod tests {
 
     #[test]
     fn a_real_program_reads_a_line_and_answers() {
-        let process =
-            JobProcessLauncher::new().start(&shell(GREETER, Duration::from_secs(30)).as_interactive()).unwrap();
+        let process = JobProcessLauncher::new()
+            .start(&shell(GREETER, Duration::from_secs(30)).as_interactive())
+            .unwrap();
         let session = HostExecutionSession::new(process, None, Instant::now());
         let (listener, shown) = collector();
         session.on_output(listener);
@@ -635,11 +694,20 @@ mod tests {
     impl Launch {
         fn new() -> Self {
             let (requests, program) = (Arc::default(), Arc::default());
-            let launcher = FakeLauncher { requests: Arc::clone(&requests), program: Arc::clone(&program) };
+            let launcher = FakeLauncher {
+                requests: Arc::clone(&requests),
+                program: Arc::clone(&program),
+            };
             let provider = HostExecutionEnvironmentProvider::with(Box::new(launcher));
             let project = TempDir::new();
             project.write("build/debug/bin/main.exe", "MZ");
-            Self { project, staging: TempDir::new(), requests, program, provider }
+            Self {
+                project,
+                staging: TempDir::new(),
+                requests,
+                program,
+                provider,
+            }
         }
 
         fn spec(&self, args: &[&str], resources: &[&str]) -> LaunchSpec {
@@ -674,10 +742,17 @@ mod tests {
         launch.project.write("data/levels/one.txt", "1");
         launch.project.write("font.bin", "f");
 
-        let session = launch.provider.launch(launch.spec(&["one", "two"], &["data", "font.bin"])).unwrap();
+        let session = launch
+            .provider
+            .launch(launch.spec(&["one", "two"], &["data", "font.bin"]))
+            .unwrap();
 
         let folder = session.staging_directory().join("app");
-        assert!(session.staging_directory().starts_with(absolute_normalized(launch.staging.path())));
+        assert!(
+            session
+                .staging_directory()
+                .starts_with(absolute_normalized(launch.staging.path()))
+        );
         assert_eq!(fs::read_to_string(folder.join("main.exe")).unwrap(), "MZ");
         assert!(folder.join("data").join("levels").join("one.txt").is_file() && folder.join("font.bin").is_file());
         let request = launch.requests.lock().unwrap()[0].clone();
@@ -687,7 +762,10 @@ mod tests {
             let batch = fs::read_to_string(session.staging_directory().join("run.cmd")).unwrap();
             let call = format!("\r\n\"{}\" one two\r\n", folder.join("main.exe").display());
             assert!(batch.contains(&call), "{batch}");
-            assert!(batch.contains("pause > nul\r\n"), "the window stays open when asked: {batch}");
+            assert!(
+                batch.contains("pause > nul\r\n"),
+                "the window stays open when asked: {batch}"
+            );
             assert_eq!(request.command()[1..5], ["/c", "start", "", "/wait"]);
 
             // The exit code the batch recorded wins over the one of the window that hosted it.
@@ -700,7 +778,10 @@ mod tests {
         }
 
         session.close();
-        assert!(!session.staging_directory().exists(), "closing the run removes its staging copy");
+        assert!(
+            !session.staging_directory().exists(),
+            "closing the run removes its staging copy"
+        );
     }
 
     #[test]
@@ -724,6 +805,10 @@ mod tests {
             assert_eq!(code(launch.spec(&["a & del x"], &[])), "run.argument.unsafe");
         }
         assert!(launch.requests.lock().unwrap().is_empty());
-        assert_eq!(fs::read_dir(launch.staging.path()).unwrap().count(), 0, "a failed launch leaves no staging behind");
+        assert_eq!(
+            fs::read_dir(launch.staging.path()).unwrap().count(),
+            0,
+            "a failed launch leaves no staging behind"
+        );
     }
 }

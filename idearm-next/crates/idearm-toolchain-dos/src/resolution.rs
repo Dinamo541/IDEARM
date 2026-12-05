@@ -18,7 +18,11 @@ pub fn for_build(registry: &dyn ToolRegistry, project: &Project) -> Result<ToolI
     let mut missing = Vec::new();
     for dialect in dosbox::candidates(&choice) {
         if let Some(tool) = registry.find(dialect) {
-            if exists(&tool) { installed.push(tool) } else { missing.push(tool) }
+            if exists(&tool) {
+                installed.push(tool)
+            } else {
+                missing.push(tool)
+            }
         }
     }
     let named = dosbox::PREFERENCE.contains(&choice.as_str());
@@ -32,8 +36,11 @@ pub fn for_build(registry: &dyn ToolRegistry, project: &Project) -> Result<ToolI
         // A registered DOSBox whose program was moved or deleted is reported as such, not as "not found".
         .or_else(|| missing.into_iter().next());
     let installation = chosen.ok_or_else(|| {
-        CodedError::new("toolchain.not-found", "Register your own dosbox installation before building.")
-            .with_arguments([dosbox::AUTO])
+        CodedError::new(
+            "toolchain.not-found",
+            "Register your own dosbox installation before building.",
+        )
+        .with_arguments([dosbox::AUTO])
     })?;
     if !exists(&installation) {
         let executable = installation.executable.display().to_string();
@@ -75,12 +82,17 @@ mod tests {
 
     fn chosen(dialects: &[&str], environment: &str) -> String {
         let tools = tempfile::tempdir().unwrap();
-        for_build(&registry(&tools, dialects), &project("borland-tasm", "*", environment)).unwrap().tool_id
+        for_build(&registry(&tools, dialects), &project("borland-tasm", "*", environment))
+            .unwrap()
+            .tool_id
     }
 
     #[test]
     fn builds_use_the_classic_dosbox_first() {
-        assert_eq!(chosen(&["dosbox-0.74", "dosbox-x", "dosbox-staging"], "dosbox"), "dosbox-0.74");
+        assert_eq!(
+            chosen(&["dosbox-0.74", "dosbox-x", "dosbox-staging"], "dosbox"),
+            "dosbox-0.74"
+        );
     }
 
     #[test]
@@ -95,7 +107,10 @@ mod tests {
 
     #[test]
     fn a_dialect_the_project_names_is_honoured() {
-        assert_eq!(chosen(&["dosbox-0.74", "dosbox-x", "dosbox-staging"], "dosbox-staging"), "dosbox-staging");
+        assert_eq!(
+            chosen(&["dosbox-0.74", "dosbox-x", "dosbox-staging"], "dosbox-staging"),
+            "dosbox-staging"
+        );
     }
 
     #[test]

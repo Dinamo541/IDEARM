@@ -24,13 +24,13 @@ impl DosNonAsciiStringRule {
     /// `is_utf8` tells, for a file path, whether the file is stored as UTF-8. It is asked only when the lint
     /// context does not state the encoding.
     pub fn new(is_utf8: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        Self { is_utf8: Box::new(is_utf8) }
+        Self {
+            is_utf8: Box::new(is_utf8),
+        }
     }
 
     /// Like [`Self::new`] with a function that gives the encoding of a file; an unknown encoding counts as UTF-8.
-    pub fn for_encoding_provider(
-        encoding_of: impl Fn(&str) -> Option<SourceEncoding> + Send + Sync + 'static,
-    ) -> Self {
+    pub fn for_encoding_provider(encoding_of: impl Fn(&str) -> Option<SourceEncoding> + Send + Sync + 'static) -> Self {
         Self::new(move |path| encoding_of(path).is_none_or(|encoding| encoding == SourceEncoding::Utf8))
     }
 }
@@ -45,9 +45,14 @@ impl LintRule for DosNonAsciiStringRule {
             return Vec::new();
         }
 
-        let data = ast.data_definitions.iter().map(|d| (d.initial_value.as_str(), d.line, d.column));
-        let operands =
-            ast.instructions.iter().flat_map(|i| i.operands.iter().map(|op| (op.as_str(), i.line, i.column)));
+        let data = ast
+            .data_definitions
+            .iter()
+            .map(|d| (d.initial_value.as_str(), d.line, d.column));
+        let operands = ast
+            .instructions
+            .iter()
+            .flat_map(|i| i.operands.iter().map(|op| (op.as_str(), i.line, i.column)));
         let constants = ast.constants.iter().map(|c| (c.value.as_str(), c.line, c.column));
 
         let mut diagnostics = Vec::new();

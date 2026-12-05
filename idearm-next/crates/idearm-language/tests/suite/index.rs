@@ -5,7 +5,10 @@ use idearm_language::index::{ProjectSymbolIndex, SymbolKind};
 #[test]
 fn indexes_single_file_symbols() {
     let mut index = ProjectSymbolIndex::default();
-    index.update_file("src/main.asm", ".code\nmain proc\nsaludo:\n    mov ax, 1\n    ret\nmain endp\n");
+    index.update_file(
+        "src/main.asm",
+        ".code\nmain proc\nsaludo:\n    mov ax, 1\n    ret\nmain endp\n",
+    );
     assert_eq!(index.file_count(), 1);
 
     let main = index.find_definition("main").expect("main is defined");
@@ -21,8 +24,14 @@ fn indexes_single_file_symbols() {
 #[test]
 fn resolves_cross_file_symbols() {
     let mut index = ProjectSymbolIndex::default();
-    index.update_file("src/main.asm", ".code\nmain proc\n    call calculate\n    ret\nmain endp\n");
-    index.update_file("src/extras.asm", ".code\ncalculate proc\n    add ax, 5\n    ret\ncalculate endp\n");
+    index.update_file(
+        "src/main.asm",
+        ".code\nmain proc\n    call calculate\n    ret\nmain endp\n",
+    );
+    index.update_file(
+        "src/extras.asm",
+        ".code\ncalculate proc\n    add ax, 5\n    ret\ncalculate endp\n",
+    );
     assert_eq!(index.file_count(), 2);
 
     let definition = index.find_definition("calculate").expect("calculate is defined");
@@ -36,7 +45,10 @@ fn resolves_cross_file_symbols() {
 #[test]
 fn searches_prefix_for_completion() {
     let mut index = ProjectSymbolIndex::default();
-    index.update_file("src/vars.asm", ".data\ncounter_total dw 0\ncounter_curr  dw 0\ncalc_val      dw 10\n");
+    index.update_file(
+        "src/vars.asm",
+        ".data\ncounter_total dw 0\ncounter_curr  dw 0\ncalc_val      dw 10\n",
+    );
     let matches = index.find_definitions_starting_with("count");
     assert_eq!(matches.len(), 2);
     assert!(matches.iter().all(|definition| definition.name.starts_with("counter_")));
@@ -54,7 +66,10 @@ fn removes_file_from_index() {
 #[test]
 fn indexes_macro_definition() {
     let mut index = ProjectSymbolIndex::default();
-    index.update_file("src/macros.inc", "MOV MACRO dest, src\n    push src\n    pop dest\nENDM\n");
+    index.update_file(
+        "src/macros.inc",
+        "MOV MACRO dest, src\n    push src\n    pop dest\nENDM\n",
+    );
     let definition = index.find_definition("MOV").expect("the macro is defined");
     assert_eq!(definition.kind, SymbolKind::Macro);
 }
@@ -73,9 +88,19 @@ fn paths_are_normalized_and_a_blank_source_removes_the_file() {
 #[test]
 fn a_line_belongs_to_the_nearest_procedure_or_label_above_it() {
     let mut index = ProjectSymbolIndex::default();
-    index.update_file("src/main.asm", "total DW 0\nstart:\n    mov ax, 1\nshow PROC\n    ret\nshow ENDP\nmsg DB 1\n    nop\n");
-    let name = |line| index.code_symbol_at("src/main.asm", line).map(|definition| definition.name.as_str());
+    index.update_file(
+        "src/main.asm",
+        "total DW 0\nstart:\n    mov ax, 1\nshow PROC\n    ret\nshow ENDP\nmsg DB 1\n    nop\n",
+    );
+    let name = |line| {
+        index
+            .code_symbol_at("src/main.asm", line)
+            .map(|definition| definition.name.as_str())
+    };
     // Nothing is code above the first label; a variable in between is not a place in the code.
-    assert_eq!([name(1), name(2), name(3), name(4), name(8)], [None, Some("start"), Some("start"), Some("show"), Some("show")]);
+    assert_eq!(
+        [name(1), name(2), name(3), name(4), name(8)],
+        [None, Some("start"), Some("start"), Some("show"), Some("show")]
+    );
     assert_eq!(index.code_symbol_at("src/other.asm", 3), None);
 }

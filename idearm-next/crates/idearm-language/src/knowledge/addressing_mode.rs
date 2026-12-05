@@ -180,11 +180,19 @@ pub struct Validation {
 
 impl Validation {
     pub fn valid() -> Self {
-        Self { is_valid: true, reason_en: None, reason_es: None }
+        Self {
+            is_valid: true,
+            reason_en: None,
+            reason_es: None,
+        }
     }
 
     pub fn invalid(reason_en: impl Into<String>, reason_es: impl Into<String>) -> Self {
-        Self { is_valid: false, reason_en: Some(reason_en.into()), reason_es: Some(reason_es.into()) }
+        Self {
+            is_valid: false,
+            reason_en: Some(reason_en.into()),
+            reason_es: Some(reason_es.into()),
+        }
     }
 }
 
@@ -208,9 +216,7 @@ pub fn validate_addressing(expression: &MemoryExpression, cpu_level: u8) -> Vali
         let register = index.text.to_uppercase();
         return Validation::invalid(
             format!("Stack pointer ({register}) cannot be used as index register in SIB addressing"),
-            format!(
-                "El puntero de pila ({register}) no puede utilizarse como registro índice en direccionamiento SIB"
-            ),
+            format!("El puntero de pila ({register}) no puede utilizarse como registro índice en direccionamiento SIB"),
         );
     }
     Validation::valid()

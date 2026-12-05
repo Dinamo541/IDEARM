@@ -147,7 +147,13 @@ pub fn search<'a>(
     if text.is_empty() {
         return Vec::new();
     }
-    let query = Query { text, normalized: normalize(text), language, bitness, dialect };
+    let query = Query {
+        text,
+        normalized: normalize(text),
+        language,
+        bitness,
+        dialect,
+    };
 
     let mut items = Vec::new();
     search_instructions(corpus, &query, &mut items);
@@ -163,7 +169,10 @@ pub fn search<'a>(
     for item in items {
         match groups.iter_mut().find(|group| group.kind == item.kind()) {
             Some(group) => group.items.push(item),
-            None => groups.push(SearchResultGroup { kind: item.kind(), items: vec![item] }),
+            None => groups.push(SearchResultGroup {
+                kind: item.kind(),
+                items: vec![item],
+            }),
         }
     }
     groups.sort_by_key(|group| (Reverse(group.items[0].score), group.kind));
@@ -178,8 +187,10 @@ pub fn search_flat<'a>(
     bitness: ArchitectureBitness,
     dialect: Dialect,
 ) -> Vec<KnowledgeSearchResult<'a>> {
-    let mut items: Vec<_> =
-        search(corpus, raw_query, language, bitness, dialect).into_iter().flat_map(|group| group.items).collect();
+    let mut items: Vec<_> = search(corpus, raw_query, language, bitness, dialect)
+        .into_iter()
+        .flat_map(|group| group.items)
+        .collect();
     best_first(&mut items);
     items
 }
@@ -278,7 +289,12 @@ fn search_registers<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<K
     let carry = query.is(&["acarreo", "carry"]);
     let extra_segment = query.is(&["segmento extra", "extra segment"]);
     let stack = query.is(&["stack", "pila"]);
-    let carry_flag = || query.language.pick("Carry Flag (CF)", "Bandera de acarreo (CF)").to_owned();
+    let carry_flag = || {
+        query
+            .language
+            .pick("Carry Flag (CF)", "Bandera de acarreo (CF)")
+            .to_owned()
+    };
 
     for register in corpus.registers() {
         if !query.bitness.supports_register(register) {
@@ -308,7 +324,11 @@ fn search_registers<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<K
             if query.equals(&field.name) || query.equals(&field.id) {
                 score = score.max(95);
                 let flag = query.language.pick("Flag", "Bandera");
-                subtitle = format!("{flag} {} ({})", field.name, corpus.localize(&field.meaning, query.language));
+                subtitle = format!(
+                    "{flag} {} ({})",
+                    field.name,
+                    corpus.localize(&field.meaning, query.language)
+                );
             }
             if carry && (field.name.eq_ignore_ascii_case("CF") || field.id.to_lowercase().contains("cf")) {
                 score = score.max(95);
@@ -321,11 +341,22 @@ fn search_registers<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<K
         }
         if extra_segment && (same(name, "ES") || register.id.to_lowercase().contains("es")) {
             score = score.max(95);
-            subtitle = query.language.pick("Extra Segment Register", "Registro de segmento extra").to_owned();
+            subtitle = query
+                .language
+                .pick("Extra Segment Register", "Registro de segmento extra")
+                .to_owned();
         }
-        if stack && ["SS", "SP", "BP"].iter().any(|stack_register| same(name, stack_register)) {
+        if stack
+            && ["SS", "SP", "BP"]
+                .iter()
+                .any(|stack_register| same(name, stack_register))
+        {
             score = score.max(90);
-            subtitle = if query.spanish() { format!("Registro de pila ({name})") } else { format!("Stack Register ({name})") };
+            subtitle = if query.spanish() {
+                format!("Registro de pila ({name})")
+            } else {
+                format!("Stack Register ({name})")
+            };
         }
         if score == 0 && query.appears_in(summary) {
             score = 55;
@@ -411,7 +442,8 @@ fn search_instructions<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Ve
 
 fn search_services<'a>(corpus: &'a Corpus, query: &Query<'_>, found: &mut Vec<KnowledgeSearchResult<'a>>) {
     let has = |text: &str| query.normalized.contains(text);
-    let int_21h = has("21h") || has("int 21") || has("int21") || ((has("interrupcion") || has("interrupt")) && has("21"));
+    let int_21h =
+        has("21h") || has("int 21") || has("int21") || ((has("interrupcion") || has("interrupt")) && has("21"));
 
     for service in corpus.services() {
         // Real-mode DOS and BIOS interrupt services do not exist in 64-bit long mode; the exceptions the CPU
@@ -507,17 +539,31 @@ mod tests {
     use super::*;
 
     fn groups(query: &str, language: Language) -> Vec<SearchResultGroup<'static>> {
-        let found = search(Corpus::get(), query, language, ArchitectureBitness::All, Dialect::Common);
+        let found = search(
+            Corpus::get(),
+            query,
+            language,
+            ArchitectureBitness::All,
+            Dialect::Common,
+        );
         assert!(!found.is_empty(), "no results for '{query}'");
         found
     }
 
-    fn of_kind<'a>(groups: &'a [SearchResultGroup<'static>], kind: KnowledgeEntityKind) -> &'a [KnowledgeSearchResult<'static>] {
-        groups.iter().find(|group| group.kind == kind).map_or(&[][..], |group| group.items.as_slice())
+    fn of_kind<'a>(
+        groups: &'a [SearchResultGroup<'static>],
+        kind: KnowledgeEntityKind,
+    ) -> &'a [KnowledgeSearchResult<'static>] {
+        groups
+            .iter()
+            .find(|group| group.kind == kind)
+            .map_or(&[][..], |group| group.items.as_slice())
     }
 
     fn titled(items: &[KnowledgeSearchResult<'_>], titles: &[&str]) -> bool {
-        items.iter().any(|item| titles.iter().any(|title| item.title.eq_ignore_ascii_case(title)))
+        items
+            .iter()
+            .any(|item| titles.iter().any(|title| item.title.eq_ignore_ascii_case(title)))
     }
 
     #[test]
@@ -525,7 +571,13 @@ mod tests {
         for query in ["dos puntos", ":"] {
             let found = groups(query, Language::Spanish);
             assert_eq!(found[0].kind, KnowledgeEntityKind::Syntax, "top group for '{query}'");
-            assert!(found[0].items.iter().any(|item| item.id.starts_with("syntax.common.colon")), "'{query}'");
+            assert!(
+                found[0]
+                    .items
+                    .iter()
+                    .any(|item| item.id.starts_with("syntax.common.colon")),
+                "'{query}'"
+            );
         }
     }
 
@@ -544,11 +596,16 @@ mod tests {
             let found = groups(query, Language::Spanish);
             let flag = of_kind(&found, KnowledgeEntityKind::Register).iter().any(|item| {
                 let subtitle = item.subtitle.to_lowercase();
-                titled(std::slice::from_ref(item), &["FLAGS", "EFLAGS"]) || subtitle.contains("cf") || subtitle.contains("acarreo")
+                titled(std::slice::from_ref(item), &["FLAGS", "EFLAGS"])
+                    || subtitle.contains("cf")
+                    || subtitle.contains("acarreo")
             });
             assert!(flag, "'{query}' must find the CF flag or the FLAGS register");
             assert!(
-                titled(of_kind(&found, KnowledgeEntityKind::Instruction), &["ADC", "SBB", "STC", "CLC"]),
+                titled(
+                    of_kind(&found, KnowledgeEntityKind::Instruction),
+                    &["ADC", "SBB", "STC", "CLC"]
+                ),
                 "'{query}' must find the carry instructions"
             );
         }
@@ -563,15 +620,24 @@ mod tests {
     #[test]
     fn stack_finds_the_stack_registers_and_instructions() {
         let found = groups("stack", Language::English);
-        assert!(titled(of_kind(&found, KnowledgeEntityKind::Register), &["SS", "SP", "BP"]));
-        assert!(titled(of_kind(&found, KnowledgeEntityKind::Instruction), &["PUSH", "POP"]));
+        assert!(titled(
+            of_kind(&found, KnowledgeEntityKind::Register),
+            &["SS", "SP", "BP"]
+        ));
+        assert!(titled(
+            of_kind(&found, KnowledgeEntityKind::Instruction),
+            &["PUSH", "POP"]
+        ));
     }
 
     #[test]
     fn interrupcion_21h_finds_the_dos_services() {
         let found = groups("interrupción 21h", Language::Spanish);
         let services = of_kind(&found, KnowledgeEntityKind::Service);
-        assert!(services.iter().any(|item| item.id.starts_with("dos.int21")), "{services:?}");
+        assert!(
+            services.iter().any(|item| item.id.starts_with("dos.int21")),
+            "{services:?}"
+        );
     }
 
     #[test]
@@ -583,16 +649,35 @@ mod tests {
     #[test]
     fn the_flat_list_is_ordered_by_score_and_a_blank_query_finds_nothing() {
         let corpus = Corpus::get();
-        let flat = search_flat(corpus, "carry", Language::English, ArchitectureBitness::All, Dialect::Common);
+        let flat = search_flat(
+            corpus,
+            "carry",
+            Language::English,
+            ArchitectureBitness::All,
+            Dialect::Common,
+        );
         assert!(!flat.is_empty());
         assert!(flat.windows(2).all(|pair| pair[0].score >= pair[1].score));
-        assert!(search(corpus, "  ", Language::English, ArchitectureBitness::All, Dialect::Common).is_empty());
+        assert!(
+            search(
+                corpus,
+                "  ",
+                Language::English,
+                ArchitectureBitness::All,
+                Dialect::Common
+            )
+            .is_empty()
+        );
     }
 
     #[test]
     fn a_cpu_exception_is_found_as_an_exception_and_a_dos_function_as_a_service() {
         let found = groups("divide error", Language::English);
-        assert!(of_kind(&found, KnowledgeEntityKind::Exception).iter().any(|item| item.id == "cpu.exc.00h"));
+        assert!(
+            of_kind(&found, KnowledgeEntityKind::Exception)
+                .iter()
+                .any(|item| item.id == "cpu.exc.00h")
+        );
 
         let dos = groups("interrupt 21h", Language::English);
         assert!(of_kind(&dos, KnowledgeEntityKind::Exception).is_empty());
@@ -603,10 +688,22 @@ mod tests {
     #[test]
     fn long_mode_hides_the_dos_and_bios_services_and_keeps_the_cpu_exceptions() {
         let corpus = Corpus::get();
-        let long = |query| search_flat(corpus, query, Language::English, ArchitectureBitness::Bits64, Dialect::Common);
+        let long = |query| {
+            search_flat(
+                corpus,
+                query,
+                Language::English,
+                ArchitectureBitness::Bits64,
+                Dialect::Common,
+            )
+        };
 
         assert!(long("divide error").iter().any(|item| item.id == "cpu.exc.00h"));
-        assert!(long("interrupt 21h").iter().all(|item| item.kind() != KnowledgeEntityKind::Service));
+        assert!(
+            long("interrupt 21h")
+                .iter()
+                .all(|item| item.kind() != KnowledgeEntityKind::Service)
+        );
     }
 
     #[test]
@@ -614,23 +711,44 @@ mod tests {
         let corpus = Corpus::get();
         let find = |query, language| search_flat(corpus, query, language, ArchitectureBitness::All, Dialect::Common);
 
-        let ah = find("ah", Language::Spanish).into_iter().find(|item| item.title == "AX").expect("AX");
+        let ah = find("ah", Language::Spanish)
+            .into_iter()
+            .find(|item| item.title == "AX")
+            .expect("AX");
         assert!(ah.subtitle.contains("parte de AX"), "{}", ah.subtitle);
-        let offset = find("offset", Language::Spanish).into_iter().find(|item| item.title == "OFFSET").expect("OFFSET");
+        let offset = find("offset", Language::Spanish)
+            .into_iter()
+            .find(|item| item.title == "OFFSET")
+            .expect("OFFSET");
         assert_eq!(offset.subtitle, "Operador");
-        let dos = find("interrupt 21h", Language::Spanish).into_iter().find(|item| item.id == "dos.int21.09h").unwrap();
-        assert_eq!((dos.subtitle.as_str(), dos.subtitle_code.as_deref()), ("DOS", Some("vectorStatus.DOS_KERNEL")));
+        let dos = find("interrupt 21h", Language::Spanish)
+            .into_iter()
+            .find(|item| item.id == "dos.int21.09h")
+            .unwrap();
+        assert_eq!(
+            (dos.subtitle.as_str(), dos.subtitle_code.as_deref()),
+            ("DOS", Some("vectorStatus.DOS_KERNEL"))
+        );
         let path = find("leer una instrucción", Language::Spanish).remove(0);
-        assert_eq!((path.subtitle.as_str(), path.subtitle_code.as_deref()), ("", Some("level.BASIC")));
+        assert_eq!(
+            (path.subtitle.as_str(), path.subtitle_code.as_deref()),
+            ("", Some("level.BASIC"))
+        );
     }
 
     #[test]
     fn a_learning_path_is_found_by_its_title_in_the_language_asked_for() {
         let english = groups("reading an instruction", Language::English);
-        assert_eq!(of_kind(&english, KnowledgeEntityKind::Path)[0].id, "path.r1.read_instruction");
+        assert_eq!(
+            of_kind(&english, KnowledgeEntityKind::Path)[0].id,
+            "path.r1.read_instruction"
+        );
 
         let spanish = groups("leer una instrucción", Language::Spanish);
-        assert_eq!(of_kind(&spanish, KnowledgeEntityKind::Path)[0].title, "Leer una instrucción");
+        assert_eq!(
+            of_kind(&spanish, KnowledgeEntityKind::Path)[0].title,
+            "Leer una instrucción"
+        );
     }
 
     #[test]

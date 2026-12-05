@@ -53,7 +53,12 @@ struct Decoder<'a> {
 
 impl<'a> Decoder<'a> {
     fn new(source: &'a dyn Fn(usize) -> u8, start: usize) -> Self {
-        Self { source, start, cursor: start, segment_prefix: "" }
+        Self {
+            source,
+            start,
+            cursor: start,
+            segment_prefix: "",
+        }
     }
 
     fn next(&mut self) -> u8 {
@@ -70,7 +75,10 @@ impl<'a> Decoder<'a> {
 
     fn run(mut self) -> Instruction {
         let text = self.instruction();
-        Instruction { length: (self.cursor - self.start).max(1), text }
+        Instruction {
+            length: (self.cursor - self.start).max(1),
+            text,
+        }
     }
 
     fn instruction(&mut self) -> String {
@@ -116,7 +124,11 @@ impl<'a> Decoder<'a> {
             0x58..=0x5F => format!("POP {}", REG16[low]),
             0x70..=0x7F => {
                 let displacement = self.next();
-                format!("{} {}", CONDITION[usize::from(opcode - 0x70)], self.short_label(displacement))
+                format!(
+                    "{} {}",
+                    CONDITION[usize::from(opcode - 0x70)],
+                    self.short_label(displacement)
+                )
             }
             0x91..=0x97 => format!("XCHG AX, {}", REG16[low]),
             0xB0..=0xB7 => format!("MOV {}, {}", REG8[low], hex8(self.next())),
@@ -253,14 +265,22 @@ impl<'a> Decoder<'a> {
         let modrm = self.next();
         let register = register(usize::from((modrm >> 3) & 7), wide);
         let rm = self.rm_operand(modrm, wide);
-        if to_rm { format!("{mnemonic} {rm}, {register}") } else { format!("{mnemonic} {register}, {rm}") }
+        if to_rm {
+            format!("{mnemonic} {rm}, {register}")
+        } else {
+            format!("{mnemonic} {register}, {rm}")
+        }
     }
 
     fn segment_move(&mut self, to_segment: bool) -> String {
         let modrm = self.next();
         let segment = SREG[usize::from((modrm >> 3) & 3)];
         let rm = self.rm_operand(modrm, true);
-        if to_segment { format!("MOV {segment}, {rm}") } else { format!("MOV {rm}, {segment}") }
+        if to_segment {
+            format!("MOV {segment}, {rm}")
+        } else {
+            format!("MOV {rm}, {segment}")
+        }
     }
 
     fn group1(&mut self, opcode: u8) -> String {
@@ -269,14 +289,22 @@ impl<'a> Decoder<'a> {
         let mnemonic = ALU[usize::from((modrm >> 3) & 7)];
         let rm = self.rm_operand(modrm, wide);
         // 83h is the compact form: one signed byte widened to a word.
-        let immediate = if opcode == 0x81 { hex16(self.next_word()) } else { hex8(self.next()) };
+        let immediate = if opcode == 0x81 {
+            hex16(self.next_word())
+        } else {
+            hex8(self.next())
+        };
         format!("{mnemonic} {}, {immediate}", sized(&rm, wide))
     }
 
     fn immediate_to_memory(&mut self, wide: bool) -> String {
         let modrm = self.next();
         let rm = self.rm_operand(modrm, wide);
-        let immediate = if wide { hex16(self.next_word()) } else { hex8(self.next()) };
+        let immediate = if wide {
+            hex16(self.next_word())
+        } else {
+            hex8(self.next())
+        };
         format!("MOV {}, {immediate}", sized(&rm, wide))
     }
 
@@ -294,7 +322,11 @@ impl<'a> Decoder<'a> {
         let rm = self.rm_operand(modrm, wide);
         let mnemonic = match operation {
             0 | 1 => {
-                let immediate = if wide { hex16(self.next_word()) } else { hex8(self.next()) };
+                let immediate = if wide {
+                    hex16(self.next_word())
+                } else {
+                    hex8(self.next())
+                };
                 return format!("TEST {}, {immediate}", sized(&rm, wide));
             }
             2 => "NOT",
@@ -412,5 +444,9 @@ fn hex16(value: u16) -> String {
 /// value would otherwise begin with a letter and read as a name.
 fn hex_literal(value: u16, digits: usize) -> String {
     let text = format!("{value:0digits$X}");
-    if text.starts_with(|first: char| first.is_ascii_digit()) { format!("{text}h") } else { format!("0{text}h") }
+    if text.starts_with(|first: char| first.is_ascii_digit()) {
+        format!("{text}h")
+    } else {
+        format!("0{text}h")
+    }
 }

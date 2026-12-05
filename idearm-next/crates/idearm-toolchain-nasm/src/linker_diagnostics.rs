@@ -31,8 +31,7 @@ static IN_FUNCTION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^.*:\s*i
 static OBJECT_SOURCE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:[A-Za-z]:)?[^:]+:((?:[A-Za-z]:)?[^:()]+):\(.+?\):\s*(.*)$").unwrap());
 /// object:(section+offset): message
-static OBJECT_ONLY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^((?:[A-Za-z]:)?[^:]+):\(.+?\):\s*(.*)$").unwrap());
+static OBJECT_ONLY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^((?:[A-Za-z]:)?[^:]+):\(.+?\):\s*(.*)$").unwrap());
 /// source:line:(section+offset): message, or source:line: message
 static SOURCE_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^((?:[A-Za-z]:)?[^:]+):(\d+):(?:\(.+?\):)?\s*(.*)$").unwrap());
@@ -58,20 +57,30 @@ impl DiagnosticParser for GnuLinkerDiagnosticParser {
                 continue;
             }
             let from_linker = from_ld.is_some();
-            let message = from_ld.as_ref().map_or(line, |captures| captures.get(1).map_or("", |text| text.as_str().trim()));
+            let message = from_ld
+                .as_ref()
+                .map_or(line, |captures| captures.get(1).map_or("", |text| text.as_str().trim()));
             if IN_FUNCTION.is_match(message) {
                 // Context for the next line, which carries the error itself.
                 continue;
             }
             if from_linker && let Some(warning) = WARNING.captures(message) {
                 let text = warning[1].trim();
-                let severity =
-                    if text.starts_with("cannot find entry symbol") { Severity::Error } else { Severity::Warning };
+                let severity = if text.starts_with("cannot find entry symbol") {
+                    Severity::Error
+                } else {
+                    Severity::Warning
+                };
                 result.push(Diagnostic::new(severity, "", text, None, "ld", raw));
                 continue;
             }
             if let Some(object_source) = OBJECT_SOURCE.captures(message) {
-                result.push(located(&object_source[2], source_paths(object_source[1].trim()), None, raw));
+                result.push(located(
+                    &object_source[2],
+                    source_paths(object_source[1].trim()),
+                    None,
+                    raw,
+                ));
                 continue;
             }
             if let Some(object_only) = OBJECT_ONLY.captures(message) {
@@ -99,7 +108,14 @@ fn source_name(reported: &str) -> String {
 }
 
 fn located(message: &str, path: String, line: Option<u32>, raw: &str) -> Diagnostic {
-    Diagnostic::new(Severity::Error, "", message.trim(), Some(Location::new(path, line, None)), "ld", raw)
+    Diagnostic::new(
+        Severity::Error,
+        "",
+        message.trim(),
+        Some(Location::new(path, line, None)),
+        "ld",
+        raw,
+    )
 }
 
 #[cfg(test)]
@@ -132,7 +148,10 @@ mod tests {
     fn parses_file_with_line() {
         let diagnostics = parse("src/main.asm:10: undefined reference to `_start'\n");
         assert_eq!(diagnostics.len(), 1);
-        assert_eq!(diagnostics[0].location, Some(Location::new("src/main.asm", Some(10), None)));
+        assert_eq!(
+            diagnostics[0].location,
+            Some(Location::new("src/main.asm", Some(10), None))
+        );
     }
 
     /// Lines exactly as ld 2.46 from MSYS2 prints them when started by its full path.
@@ -154,13 +173,19 @@ mod tests {
 
         assert_eq!(diagnostics.len(), 5, "{diagnostics:?}");
         // The compilation folder joined to the name is dropped: the name is the project-relative path.
-        assert_eq!(diagnostics[0].location, Some(Location::new("src/main.asm", Some(6), None)));
+        assert_eq!(
+            diagnostics[0].location,
+            Some(Location::new("src/main.asm", Some(6), None))
+        );
         assert_eq!(diagnostics[0].message, "undefined reference to `WriteFileX'");
         assert_eq!(diagnostics[1].location, Some(Location::new("src/main.asm", None, None)));
         assert_eq!(diagnostics[2].severity, Severity::Error);
         assert!(diagnostics[2].message.starts_with("cannot find entry symbol main"));
         assert_eq!(diagnostics[3].location, None);
-        assert_eq!(diagnostics[3].message, "cannot find -lkernel33: No such file or directory");
+        assert_eq!(
+            diagnostics[3].message,
+            "cannot find -lkernel33: No such file or directory"
+        );
         assert_eq!(diagnostics[4].severity, Severity::Warning);
     }
 

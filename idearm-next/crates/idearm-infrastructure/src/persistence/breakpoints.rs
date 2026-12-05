@@ -56,8 +56,11 @@ impl BreakpointStore for FileBreakpointStore {
         };
         write().map_err(|failure| {
             let file = file.display().to_string();
-            CodedError::new("breakpoints.save.failed", format!("Cannot save the breakpoints to {file}: {failure}"))
-                .with_arguments([file, failure.to_string()])
+            CodedError::new(
+                "breakpoints.save.failed",
+                format!("Cannot save the breakpoints to {file}: {failure}"),
+            )
+            .with_arguments([file, failure.to_string()])
         })
     }
 }
@@ -70,7 +73,12 @@ mod tests {
     #[test]
     fn returns_an_empty_list_when_the_file_does_not_exist() {
         let temp = TempDir::new();
-        assert!(FileBreakpointStore::new().load_breakpoints(temp.path()).unwrap().is_empty());
+        assert!(
+            FileBreakpointStore::new()
+                .load_breakpoints(temp.path())
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -91,10 +99,21 @@ mod tests {
     #[test]
     fn a_damaged_file_holds_no_breakpoints() {
         let temp = TempDir::new();
-        temp.write(".idearm/breakpoints.json", "[{\"path\":\"a.asm\",\"line\":0,\"enabled\":true}, broken");
-        assert!(FileBreakpointStore::new().load_breakpoints(temp.path()).unwrap().is_empty());
+        temp.write(
+            ".idearm/breakpoints.json",
+            "[{\"path\":\"a.asm\",\"line\":0,\"enabled\":true}, broken",
+        );
+        assert!(
+            FileBreakpointStore::new()
+                .load_breakpoints(temp.path())
+                .unwrap()
+                .is_empty()
+        );
 
-        temp.write(".idearm/breakpoints.json", "[{\"path\":\"a.asm\",\"line\":0},{\"path\":\"b.asm\",\"line\":3}]");
+        temp.write(
+            ".idearm/breakpoints.json",
+            "[{\"path\":\"a.asm\",\"line\":0},{\"path\":\"b.asm\",\"line\":3}]",
+        );
         let loaded = FileBreakpointStore::new().load_breakpoints(temp.path()).unwrap();
         assert_eq!(loaded, [Breakpoint::new("b.asm", 3, false).unwrap()]);
     }

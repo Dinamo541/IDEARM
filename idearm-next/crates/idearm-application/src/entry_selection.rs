@@ -56,7 +56,12 @@ pub fn choose_entry(current: &Sources, entry: &str, only_this_file: bool) -> Sou
         }
         modules
     };
-    Sources { entry: chosen, modules, include: current.include.clone(), exclude: current.exclude.clone() }
+    Sources {
+        entry: chosen,
+        modules,
+        include: current.include.clone(),
+        exclude: current.exclude.clone(),
+    }
 }
 
 /// Whether the project builds the main file on its own, which is how the IDE shows the choice as a switch.
@@ -69,7 +74,10 @@ mod tests {
     use super::*;
 
     fn sources(entry: &str, modules: &[&str]) -> Sources {
-        Sources { modules: modules.iter().map(|module| module.to_string()).collect(), ..Sources::entry_only(entry) }
+        Sources {
+            modules: modules.iter().map(|module| module.to_string()).collect(),
+            ..Sources::entry_only(entry)
+        }
     }
 
     #[test]
@@ -83,7 +91,10 @@ mod tests {
     #[test]
     fn a_literal_copy_of_the_new_main_file_is_taken_out_of_the_modules() {
         let current = sources("src/main.asm", &["src/video.asm", "src/*.inc.asm"]);
-        assert_eq!(choose_entry(&current, "src/video.asm", false).modules, ["src/*.inc.asm"]);
+        assert_eq!(
+            choose_entry(&current, "src/video.asm", false).modules,
+            ["src/*.inc.asm"]
+        );
     }
 
     /// An imported project names every file it builds, so the two simply swap places.
@@ -125,7 +136,10 @@ mod tests {
 
     #[test]
     fn a_main_file_at_the_project_root_gets_the_pattern_of_the_root() {
-        assert_eq!(choose_entry(&sources("main.asm", &[]), "main.asm", false).modules, ["*.asm"]);
+        assert_eq!(
+            choose_entry(&sources("main.asm", &[]), "main.asm", false).modules,
+            ["*.asm"]
+        );
     }
 
     #[test]

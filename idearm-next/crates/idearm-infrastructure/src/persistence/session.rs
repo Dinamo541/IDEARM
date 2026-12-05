@@ -39,7 +39,10 @@ fn write(file: &Path, mut root: Value) -> io::Result<()> {
     let folder = file.parent().ok_or_else(|| invalid("The file needs a folder."))?;
     fs::create_dir_all(folder)?;
     // Written beside the file and moved over it; the temporary file is removed if anything fails.
-    let mut temporary = tempfile::Builder::new().prefix("session-").suffix(".tmp").tempfile_in(folder)?;
+    let mut temporary = tempfile::Builder::new()
+        .prefix("session-")
+        .suffix(".tmp")
+        .tempfile_in(folder)?;
     temporary.write_all(serde_json::to_string_pretty(&root)?.as_bytes())?;
     temporary.persist(file).map_err(|failure| failure.error)?;
     Ok(())
@@ -61,7 +64,9 @@ pub struct FileSessionStore {
 
 impl FileSessionStore {
     pub fn new(file: impl AsRef<Path>) -> Self {
-        Self { file: absolute_normalized(file.as_ref()) }
+        Self {
+            file: absolute_normalized(file.as_ref()),
+        }
     }
 
     /// The session last saved; an empty one when none was.
@@ -77,13 +82,20 @@ impl FileSessionStore {
                 column: number(node, "column")?,
             })
         };
-        let documents = root.get("documents").and_then(Value::as_array).ok_or_else(|| invalid("No documents."))?;
+        let documents = root
+            .get("documents")
+            .and_then(Value::as_array)
+            .ok_or_else(|| invalid("No documents."))?;
         let documents: Vec<SessionDocument> = documents
             .iter()
             .map(|node| document(node).ok_or_else(|| invalid("Invalid document.")))
             .collect::<io::Result<_>>()?;
         let active = number::<usize>(&root, "active").filter(|active| *active < documents.len());
-        Ok(WorkSession { folder: text(&root, "folder"), documents, active })
+        Ok(WorkSession {
+            folder: text(&root, "folder"),
+            documents,
+            active,
+        })
     }
 
     pub fn save(&self, session: &WorkSession) -> io::Result<()> {
@@ -99,7 +111,10 @@ impl FileSessionStore {
                 })
             })
             .collect();
-        write(&self.file, json!({ "folder": session.folder, "documents": documents, "active": session.active }))
+        write(
+            &self.file,
+            json!({ "folder": session.folder, "documents": documents, "active": session.active }),
+        )
     }
 }
 
@@ -111,7 +126,9 @@ pub struct FileWindowPlacementStore {
 
 impl FileWindowPlacementStore {
     pub fn new(file: impl AsRef<Path>) -> Self {
-        Self { file: absolute_normalized(file.as_ref()) }
+        Self {
+            file: absolute_normalized(file.as_ref()),
+        }
     }
 
     /// The placement last saved, or `None` when none was.
@@ -128,12 +145,23 @@ impl FileWindowPlacementStore {
                 maximized: root.get("maximized")?.as_bool()?,
             })
         };
-        placement().map(Some).ok_or_else(|| invalid("Invalid window placement."))
+        placement()
+            .map(Some)
+            .ok_or_else(|| invalid("Invalid window placement."))
     }
 
     pub fn save(&self, placement: &WindowPlacement) -> io::Result<()> {
-        let WindowPlacement { x, y, width, height, maximized } = *placement;
-        write(&self.file, json!({ "x": x, "y": y, "width": width, "height": height, "maximized": maximized }))
+        let WindowPlacement {
+            x,
+            y,
+            width,
+            height,
+            maximized,
+        } = *placement;
+        write(
+            &self.file,
+            json!({ "x": x, "y": y, "width": width, "height": height, "maximized": maximized }),
+        )
     }
 }
 
@@ -151,7 +179,10 @@ mod tests {
         };
         WorkSession {
             folder: Some("C:/Cursos/Mi proyecto \u{e1}".into()),
-            documents: vec![document(Some("C:/Cursos/Mi proyecto \u{e1}"), "src/main.asm", 12), document(None, "C:/x/a.asm", 1)],
+            documents: vec![
+                document(Some("C:/Cursos/Mi proyecto \u{e1}"), "src/main.asm", 12),
+                document(None, "C:/x/a.asm", 1),
+            ],
             active: Some(1),
         }
     }
@@ -173,7 +204,8 @@ mod tests {
         assert!(store.load().is_err());
         let newer = FileSessionStore::new(temp.write("newer.json", r#"{"version": 2, "documents": []}"#));
         assert!(newer.load().is_err());
-        let beyond = FileSessionStore::new(temp.write("beyond.json", r#"{"version": 1, "documents": [], "active": 3}"#));
+        let beyond =
+            FileSessionStore::new(temp.write("beyond.json", r#"{"version": 1, "documents": [], "active": 3}"#));
         assert_eq!(beyond.load().unwrap(), WorkSession::default());
     }
 
@@ -182,7 +214,13 @@ mod tests {
         let temp = TempDir::new();
         let store = FileWindowPlacementStore::new(temp.file("window.json"));
         assert_eq!(store.load().unwrap(), None);
-        let placement = WindowPlacement { x: -1280, y: 40, width: 1100, height: 700, maximized: true };
+        let placement = WindowPlacement {
+            x: -1280,
+            y: 40,
+            width: 1100,
+            height: 700,
+            maximized: true,
+        };
         store.save(&placement).unwrap();
         assert_eq!(store.load().unwrap(), Some(placement));
         fs::write(temp.file("window.json"), r#"{"version": 1, "x": 0}"#).unwrap();

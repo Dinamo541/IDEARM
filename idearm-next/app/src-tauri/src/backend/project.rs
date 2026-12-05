@@ -45,9 +45,13 @@ impl Backend {
 
     pub fn list_directory(&self, project_root: &str, path: &str) -> Result<Vec<FileEntry>, CommandError> {
         let root = Path::new(project_root);
-        let children =
-            ManageProjectFiles::new(&self.services.files).children(root, &root.join(path)).map_err(wire::error)?;
-        Ok(children.iter().map(|entry| file_entry(root, &entry.path, entry.directory)).collect())
+        let children = ManageProjectFiles::new(&self.services.files)
+            .children(root, &root.join(path))
+            .map_err(wire::error)?;
+        Ok(children
+            .iter()
+            .map(|entry| file_entry(root, &entry.path, entry.directory))
+            .collect())
     }
 
     fn project_files(&self) -> ManageProjectFiles<'_> {
@@ -77,7 +81,14 @@ impl Backend {
         let renamed = renamed.map(|path| root.join(path));
         let check = self
             .project_files()
-            .check(root, &root.join(parent), name, wire::entry_kind(kind), self.dos_target(root), renamed.as_deref())
+            .check(
+                root,
+                &root.join(parent),
+                name,
+                wire::entry_kind(kind),
+                self.dos_target(root),
+                renamed.as_deref(),
+            )
             .map_err(wire::error)?;
         Ok(wire::name_check(check))
     }
@@ -104,8 +115,10 @@ impl Backend {
     /// they can: the entry has its new name by then, so a failure there does not fail the rename.
     pub fn rename_entry(&self, project_root: &str, path: &str, name: &str) -> Result<RenamedEntry, CommandError> {
         let root = Path::new(project_root);
-        let renamed =
-            self.project_files().rename(root, &root.join(path), name, self.dos_target(root)).map_err(wire::error)?;
+        let renamed = self
+            .project_files()
+            .rename(root, &root.join(path), name, self.dos_target(root))
+            .map_err(wire::error)?;
         let entry = file_entry(root, &renamed, renamed.is_dir());
         let _ = ManageBreakpoints::new(&self.services.breakpoints).move_path(root, path, &entry.path);
         let project = self.follow_rename(project_root, path, &entry.path);
@@ -130,7 +143,10 @@ impl Backend {
     /// Moves an entry to the recycle bin, or destroys it when `permanently` says so. Its breakpoints go with it.
     pub fn delete_entry(&self, project_root: &str, path: &str, permanently: bool) -> Result<Deletion, CommandError> {
         let root = Path::new(project_root);
-        let deletion = self.project_files().delete(root, &root.join(path), permanently).map_err(wire::error)?;
+        let deletion = self
+            .project_files()
+            .delete(root, &root.join(path), permanently)
+            .map_err(wire::error)?;
         let _ = ManageBreakpoints::new(&self.services.breakpoints).remove_path(root, path);
         self.forget_symbols(project_root);
         Ok(wire::deletion(deletion))
@@ -155,7 +171,11 @@ impl Backend {
                 }
                 on_change();
             });
-            *watch = Some(self.project_files().watch(Path::new(root), on_change).map_err(wire::error)?);
+            *watch = Some(
+                self.project_files()
+                    .watch(Path::new(root), on_change)
+                    .map_err(wire::error)?,
+            );
         }
         Ok(())
     }
@@ -208,8 +228,10 @@ impl Backend {
             model::RecentKind::Project => item.path().is_dir(),
             model::RecentKind::File => item.path().is_file(),
         };
-        let items =
-            self.recent_items().list_existing(on_disk).map_err(|cause| recent_failure("recent.load.failed", cause))?;
+        let items = self
+            .recent_items()
+            .list_existing(on_disk)
+            .map_err(|cause| recent_failure("recent.load.failed", cause))?;
         Ok(items.iter().map(wire::recent_item).collect())
     }
 
@@ -217,7 +239,10 @@ impl Backend {
     pub fn add_recent_item(&self, kind: RecentKind, path: &str) -> Result<Vec<RecentItem>, CommandError> {
         let opened = model::RecentItem::new(wire::recent_kind(kind), path);
         let _one_at_a_time = RECENT_ITEMS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let items = self.recent_items().add(opened).map_err(|cause| recent_failure("recent.save.failed", cause))?;
+        let items = self
+            .recent_items()
+            .add(opened)
+            .map_err(|cause| recent_failure("recent.save.failed", cause))?;
         Ok(items.iter().map(wire::recent_item).collect())
     }
 
@@ -225,14 +250,20 @@ impl Backend {
     pub fn remove_recent_item(&self, kind: RecentKind, path: &str) -> Result<Vec<RecentItem>, CommandError> {
         let forgotten = model::RecentItem::new(wire::recent_kind(kind), path);
         let _one_at_a_time = RECENT_ITEMS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let items =
-            self.recent_items().remove(&forgotten).map_err(|cause| recent_failure("recent.save.failed", cause))?;
+        let items = self
+            .recent_items()
+            .remove(&forgotten)
+            .map_err(|cause| recent_failure("recent.save.failed", cause))?;
         Ok(items.iter().map(wire::recent_item).collect())
     }
 
     /// Remembers a file the user opened in the editor; `path` is as in [`Self::read_file`]. Reading a file
     /// for any other reason does not make it a recent item. Returns the list after the change.
-    pub fn remember_opened_file(&self, project_root: Option<&str>, path: &str) -> Result<Vec<RecentItem>, CommandError> {
+    pub fn remember_opened_file(
+        &self,
+        project_root: Option<&str>,
+        path: &str,
+    ) -> Result<Vec<RecentItem>, CommandError> {
         let _one_at_a_time = RECENT_ITEMS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let items = self
             .recent_items()
@@ -242,7 +273,9 @@ impl Backend {
     }
 
     pub fn clear_recent_items(&self) -> Result<(), CommandError> {
-        self.recent_items().clear().map_err(|cause| recent_failure("recent.save.failed", cause))
+        self.recent_items()
+            .clear()
+            .map_err(|cause| recent_failure("recent.save.failed", cause))
     }
 
     /// What the workbench showed when it was last closed. A session that cannot be read is not worth
@@ -257,7 +290,10 @@ impl Backend {
                 .map(|document| SessionDocument {
                     project_root: document.project_root,
                     path: document.path,
-                    caret: TextPosition { line: document.line, column: document.column },
+                    caret: TextPosition {
+                        line: document.line,
+                        column: document.column,
+                    },
                 })
                 .collect(),
             active: session.active.and_then(|active| u32::try_from(active).ok()),
@@ -282,8 +318,11 @@ impl Backend {
         self.services.session.save(&session).map_err(|cause| {
             let reason = cause.to_string();
             wire::error(
-                CodedError::new("session.save.failed", format!("The session could not be saved: {reason}"))
-                    .with_arguments([reason]),
+                CodedError::new(
+                    "session.save.failed",
+                    format!("The session could not be saved: {reason}"),
+                )
+                .with_arguments([reason]),
             )
         })
     }
@@ -315,9 +354,15 @@ pub(super) fn summary(root: String, project: model::Project) -> ProjectSummary {
 
 /// An entry as the explorer names it: by its path below the project, with forward slashes.
 fn file_entry(root: &Path, path: &Path, directory: bool) -> FileEntry {
-    let relative = path.strip_prefix(root).or_else(|_| path.strip_prefix(absolute_normalized(root))).unwrap_or(path);
+    let relative = path
+        .strip_prefix(root)
+        .or_else(|_| path.strip_prefix(absolute_normalized(root)))
+        .unwrap_or(path);
     FileEntry {
-        name: path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+        name: path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
         path: wire::path(relative).replace('\\', "/"),
         directory,
     }

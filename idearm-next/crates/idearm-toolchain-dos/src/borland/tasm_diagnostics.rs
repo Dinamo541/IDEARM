@@ -24,13 +24,28 @@ impl DiagnosticParser for TasmDiagnosticParser {
             let line = raw.trim();
             if let Some(located) = WITH_LINE.captures(line) {
                 let location = Location::new(source_paths(&located[2]), located[3].parse().ok(), None);
-                result.push(Diagnostic::new(severity(&located[1]), "", &located[4], Some(location), "tasm", raw));
+                result.push(Diagnostic::new(
+                    severity(&located[1]),
+                    "",
+                    &located[4],
+                    Some(location),
+                    "tasm",
+                    raw,
+                ));
                 continue;
             }
             if let Some(plain) = WITHOUT_LINE.captures(line) {
-                let location =
-                    MISSING_FILE.captures(&plain[2]).map(|missing| Location::new(source_paths(&missing[1]), None, None));
-                result.push(Diagnostic::new(severity(&plain[1]), "", &plain[2], location, "tasm", raw));
+                let location = MISSING_FILE
+                    .captures(&plain[2])
+                    .map(|missing| Location::new(source_paths(&missing[1]), None, None));
+                result.push(Diagnostic::new(
+                    severity(&plain[1]),
+                    "",
+                    &plain[2],
+                    location,
+                    "tasm",
+                    raw,
+                ));
             }
         }
         result
@@ -100,7 +115,11 @@ mod tests {
     #[test]
     fn parses_warnings_from_fixture() {
         let diagnostics = parse("WARN");
-        assert!(diagnostics.iter().any(|diagnostic| diagnostic.severity == Severity::Warning));
+        assert!(
+            diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.severity == Severity::Warning)
+        );
     }
 
     #[test]

@@ -15,7 +15,11 @@ use idearm_language::parser::AssemblyParser;
 fn collect(directory: &Path, sources: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(directory).unwrap_or_else(|e| panic!("{}: {e}", directory.display())) {
         let path = entry.expect("a directory entry").path();
-        let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_lowercase();
+        let extension = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or_default()
+            .to_lowercase();
         if path.is_dir() {
             collect(&path, sources);
         } else if extension == "asm" || extension == "inc" {
@@ -32,11 +36,23 @@ fn repository_sources() -> Vec<(PathBuf, String)> {
     }
     assert!(!paths.is_empty(), "the repository ships Assembly sources");
     // DOS sources may be stored in a code page; the bytes that are not UTF-8 only occur in strings and comments.
-    paths.into_iter().map(|path| (path.clone(), String::from_utf8_lossy(&fs::read(&path).expect("readable")).into_owned())).collect()
+    paths
+        .into_iter()
+        .map(|path| {
+            (
+                path.clone(),
+                String::from_utf8_lossy(&fs::read(&path).expect("readable")).into_owned(),
+            )
+        })
+        .collect()
 }
 
 fn dialect_of(path: &Path) -> Dialect {
-    if path.to_string_lossy().to_lowercase().contains("nasm") { Dialect::Nasm } else { Dialect::Tasm }
+    if path.to_string_lossy().to_lowercase().contains("nasm") {
+        Dialect::Nasm
+    } else {
+        Dialect::Tasm
+    }
 }
 
 #[test]

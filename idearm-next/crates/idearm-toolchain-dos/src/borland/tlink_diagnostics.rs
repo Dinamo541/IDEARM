@@ -19,7 +19,9 @@ impl DiagnosticParser for TlinkDiagnosticParser {
     fn parse(&self, output: &str, source_paths: &dyn Fn(&str) -> String) -> Vec<Diagnostic> {
         let mut result = Vec::new();
         for raw in lines(output) {
-            let Some(diagnostic) = DIAGNOSTIC.captures(raw.trim()) else { continue };
+            let Some(diagnostic) = DIAGNOSTIC.captures(raw.trim()) else {
+                continue;
+            };
             let severity = severity(&diagnostic[1]);
             let message = &diagnostic[2];
             let mut modules: Vec<String> = Vec::new();
@@ -66,8 +68,10 @@ mod tests {
     #[test]
     fn parses_duplicate_symbol_from_fixture() {
         // Both modules of a duplicate symbol produce a diagnostic, for navigation.
-        let paths: Vec<String> =
-            parse("DUP").into_iter().map(|diagnostic| diagnostic.location.unwrap().path).collect();
+        let paths: Vec<String> = parse("DUP")
+            .into_iter()
+            .map(|diagnostic| diagnostic.location.unwrap().path)
+            .collect();
         assert_eq!(paths, ["S:\\DUPA.ASM", "S:\\DUPB.ASM"]);
     }
 

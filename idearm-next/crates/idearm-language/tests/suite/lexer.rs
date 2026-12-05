@@ -31,8 +31,16 @@ fn tokenizes_labels_and_strings_and_comments() {
     let tokens = lexer().tokenize("entrada:\n  mensaje DB 'Hola Mundo', '$' ; saludo");
     assert_eq!((tokens[0].kind, tokens[0].text), (TokenType::Identifier, "entrada"));
     assert_eq!(tokens[1].kind, TokenType::Colon);
-    assert!(tokens.iter().any(|t| t.is(TokenType::String) && t.text == "'Hola Mundo'"));
-    assert!(tokens.iter().any(|t| t.is(TokenType::Comment) && t.text.contains("saludo")));
+    assert!(
+        tokens
+            .iter()
+            .any(|t| t.is(TokenType::String) && t.text == "'Hola Mundo'")
+    );
+    assert!(
+        tokens
+            .iter()
+            .any(|t| t.is(TokenType::Comment) && t.text.contains("saludo"))
+    );
 }
 
 #[test]
@@ -44,7 +52,11 @@ fn tokenizes_directives_with_dot() {
 #[test]
 fn tokenizes_numeric_formats() {
     let tokens = lexer().tokenize("123 0x1A 0FFh 1010b 77o");
-    let numbers: Vec<&str> = tokens.iter().filter(|t| t.is(TokenType::Number)).map(|t| t.text).collect();
+    let numbers: Vec<&str> = tokens
+        .iter()
+        .filter(|t| t.is(TokenType::Number))
+        .map(|t| t.text)
+        .collect();
     assert_eq!(numbers, vec!["123", "0x1A", "0FFh", "1010b", "77o"]);
 }
 
@@ -55,7 +67,11 @@ fn classifies_as_an_instruction_exactly_what_the_catalog_knows() {
     for mnemonic in ["BSWAP", "XADD", "MOVZX", "CMOVZ", "PUSHAD", "CPUID", "RDTSC"] {
         let line = format!("  {mnemonic} eax");
         let tokens = lexer().tokenize_line(&line, 1);
-        assert_eq!(tokens[0].kind, TokenType::Instruction, "{mnemonic} should be an instruction");
+        assert_eq!(
+            tokens[0].kind,
+            TokenType::Instruction,
+            "{mnemonic} should be an instruction"
+        );
     }
     assert_eq!(lexer().tokenize_line("  MUV ax, 1", 1)[0].kind, TokenType::Identifier);
 }
@@ -122,7 +138,9 @@ fn reads_every_radix_form() {
 
 #[test]
 fn rejects_words_that_are_not_numbers() {
-    for word in ["", " ", "AH", "beach", "fah", "each", "1e", "0x", "0xg", "12a", "19o", "102b", "$0F"] {
+    for word in [
+        "", " ", "AH", "beach", "fah", "each", "1e", "0x", "0xg", "12a", "19o", "102b", "$0F",
+    ] {
         assert!(!numeric_literal::is_literal(word), "{word}");
         assert_eq!(numeric_literal::parse(word), None, "{word}");
     }

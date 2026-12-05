@@ -25,7 +25,9 @@ impl ProcessTree {
         {
             let _ = command;
             // Created before the child starts; it is assigned immediately after.
-            Ok(Self { job: job::Job::create()? })
+            Ok(Self {
+                job: job::Job::create()?,
+            })
         }
         #[cfg(unix)]
         {
@@ -175,7 +177,11 @@ mod job {
         pub(super) fn assign(&self, process: RawHandle) -> io::Result<()> {
             // SAFETY: both handles are open for as long as their owners live.
             let assigned = unsafe { AssignProcessToJobObject(self.0, process as HANDLE) };
-            if assigned == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
+            if assigned == 0 {
+                Err(io::Error::last_os_error())
+            } else {
+                Ok(())
+            }
         }
 
         pub(super) fn terminate(&self) {

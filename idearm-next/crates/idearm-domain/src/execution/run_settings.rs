@@ -46,12 +46,22 @@ pub fn problems(run: &RunConfiguration, target: &TargetProfile) -> Vec<Diagnosti
     if !(MIN_MEMSIZE..=MAX_MEMSIZE).contains(&run.memsize) {
         problems.push(problem(
             "run.memsize.invalid",
-            format!("memsize must be between {MIN_MEMSIZE} and {MAX_MEMSIZE} MB: {}", run.memsize),
-            vec![run.memsize.to_string(), MIN_MEMSIZE.to_string(), MAX_MEMSIZE.to_string()],
+            format!(
+                "memsize must be between {MIN_MEMSIZE} and {MAX_MEMSIZE} MB: {}",
+                run.memsize
+            ),
+            vec![
+                run.memsize.to_string(),
+                MIN_MEMSIZE.to_string(),
+                MAX_MEMSIZE.to_string(),
+            ],
         ));
     }
     for argument in &run.args {
-        if argument.chars().any(|c| !(' '..='~').contains(&c) || UNSAFE.contains(c)) {
+        if argument
+            .chars()
+            .any(|c| !(' '..='~').contains(&c) || UNSAFE.contains(c))
+        {
             let shown = printable(argument);
             problems.push(problem(
                 "run.argument.unsafe",
@@ -73,12 +83,14 @@ pub fn problems(run: &RunConfiguration, target: &TargetProfile) -> Vec<Diagnosti
 /// `auto`, `max`, `max N%`, `fixed N` or `N`, in any letter case.
 fn is_cycles(value: &str) -> bool {
     let value = value.to_ascii_lowercase();
-    let digits = |text: &str, max: usize| {
-        !text.is_empty() && text.len() <= max && text.bytes().all(|b| b.is_ascii_digit())
-    };
+    let digits =
+        |text: &str, max: usize| !text.is_empty() && text.len() <= max && text.bytes().all(|b| b.is_ascii_digit());
     value == "auto"
         || value == "max"
-        || value.strip_prefix("max ").and_then(|rest| rest.strip_suffix('%')).is_some_and(|n| digits(n, 3))
+        || value
+            .strip_prefix("max ")
+            .and_then(|rest| rest.strip_suffix('%'))
+            .is_some_and(|n| digits(n, 3))
         || value.strip_prefix("fixed ").is_some_and(|n| digits(n, 7))
         || digits(&value, 7)
 }
@@ -133,7 +145,14 @@ mod tests {
 
     #[test]
     fn cycles_that_could_inject_lines_are_rejected() {
-        for cycles in ["auto\r\n[autoexec]", "max\nmount d c:\\", "fast", "", "max 1000%", "fixed 12345678"] {
+        for cycles in [
+            "auto\r\n[autoexec]",
+            "max\nmount d c:\\",
+            "fast",
+            "",
+            "max 1000%",
+            "fixed 12345678",
+        ] {
             let problems = dos_problems(&run(cycles, 16, &[]));
             assert_eq!(problems[0].code, "run.cycles.invalid", "{cycles:?}");
             assert!(!problems[0].message.contains('\n'));
@@ -157,7 +176,10 @@ mod tests {
     #[test]
     fn arguments_longer_than_the_dos_command_tail_are_rejected() {
         let long = "a".repeat(127);
-        assert_eq!(dos_problems(&run("auto", 16, &[&long]))[0].code, "run.arguments.tooLong");
+        assert_eq!(
+            dos_problems(&run("auto", 16, &[&long]))[0].code,
+            "run.arguments.tooLong"
+        );
     }
 
     #[test]

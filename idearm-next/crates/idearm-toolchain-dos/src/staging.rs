@@ -39,7 +39,12 @@ pub(crate) struct Step {
 }
 
 pub(crate) fn steps(plan: &BuildPlan) -> Vec<Step> {
-    plan.steps.iter().cloned().enumerate().map(|(index, invocation)| Step { index, invocation }).collect()
+    plan.steps
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(index, invocation)| Step { index, invocation })
+        .collect()
 }
 
 /// Every project file the staged drive must hold: the planned sources and the files they INCLUDE.
@@ -71,9 +76,12 @@ pub(crate) fn require_mountable(root: &Path) -> Result<(), CodedError> {
 pub(crate) fn create_session(staging_root: &Path, prefix: &str, project_root: &Path) -> Result<PathBuf, Failure> {
     if staging_root.starts_with(project_root) {
         let shown = staging_root.display().to_string();
-        return Err(CodedError::new("build.unsafe-staging", format!("Tool staging must be outside the project: {shown}"))
-            .with_arguments([shown])
-            .into());
+        return Err(CodedError::new(
+            "build.unsafe-staging",
+            format!("Tool staging must be outside the project: {shown}"),
+        )
+        .with_arguments([shown])
+        .into());
     }
     fs::create_dir_all(staging_root)?;
     reject_links(staging_root)?;
@@ -95,7 +103,10 @@ pub(crate) fn delete_session(staging_root: &Path, session: &Path) -> io::Result<
         && fs::symlink_metadata(&absolute).is_ok_and(|metadata| !metadata.file_type().is_symlink())
         && is_regular_file(&absolute.join(MARKER));
     if !owned {
-        return Err(io::Error::other(format!("Refusing to delete an unowned DOS session: {}", absolute.display())));
+        return Err(io::Error::other(format!(
+            "Refusing to delete an unowned DOS session: {}",
+            absolute.display()
+        )));
     }
     fs::remove_dir_all(&absolute)
 }
@@ -106,8 +117,12 @@ pub(crate) fn sweep_stale_sessions(staging_root: &Path, max_age: Duration) {
     if !is_directory(staging_root) {
         return;
     }
-    let Some(deadline) = SystemTime::now().checked_sub(max_age) else { return };
-    let Ok(entries) = fs::read_dir(staging_root) else { return };
+    let Some(deadline) = SystemTime::now().checked_sub(max_age) else {
+        return;
+    };
+    let Ok(entries) = fs::read_dir(staging_root) else {
+        return;
+    };
     for candidate in entries.flatten().map(|entry| entry.path()) {
         if !is_directory(&candidate) || !is_regular_file(&candidate.join(MARKER)) {
             continue;
@@ -154,9 +169,12 @@ pub(crate) fn copy_includes(project_root: &Path, drive_s: &Path, include_dirs: &
     for logical in include_dirs {
         let directory = resolve(project_root, logical);
         if !directory.starts_with(project_root) || !is_directory(&directory) {
-            return Err(CodedError::new("build.include-not-found", format!("Include directory is missing: {logical}"))
-                .with_arguments([logical])
-                .into());
+            return Err(CodedError::new(
+                "build.include-not-found",
+                format!("Include directory is missing: {logical}"),
+            )
+            .with_arguments([logical])
+            .into());
         }
         reject_links(&directory)?;
         let staged_root = safe_output(drive_s, logical)?;
@@ -178,14 +196,21 @@ pub(crate) fn copy_includes(project_root: &Path, drive_s: &Path, include_dirs: &
 
 /// Copies the DOS-hosted tools and their companions; host-executed tools are left
 /// to the caller. Returns the program name on drive T: of each tool.
-pub(crate) fn copy_dos_tools(toolchain: &ResolvedToolchain, drive_t: &Path) -> Result<BTreeMap<String, String>, Failure> {
+pub(crate) fn copy_dos_tools(
+    toolchain: &ResolvedToolchain,
+    drive_t: &Path,
+) -> Result<BTreeMap<String, String>, Failure> {
     let mut executables = BTreeMap::new();
     let mut copied = HashMap::new();
     for tool in toolchain.tools.values() {
         if !matches!(tool.host_kind, HostKind::DosReal | HostKind::DosDpmi) {
             continue;
         }
-        let name = tool.executable.file_name().map(|name| name.to_string_lossy().to_uppercase()).unwrap_or_default();
+        let name = tool
+            .executable
+            .file_name()
+            .map(|name| name.to_string_lossy().to_uppercase())
+            .unwrap_or_default();
         copy_tool_file(&tool.executable, &name, drive_t, &mut copied)?;
         executables.insert(tool.tool_id.clone(), name);
         for (companion, file) in &tool.companions {
@@ -195,18 +220,29 @@ pub(crate) fn copy_dos_tools(toolchain: &ResolvedToolchain, drive_t: &Path) -> R
     Ok(executables)
 }
 
-fn copy_tool_file(file: &Path, name: &str, drive_t: &Path, copied: &mut HashMap<String, PathBuf>) -> Result<(), Failure> {
+fn copy_tool_file(
+    file: &Path,
+    name: &str,
+    drive_t: &Path,
+    copied: &mut HashMap<String, PathBuf>,
+) -> Result<(), Failure> {
     if name.contains(['/', '\\']) {
-        return Err(CodedError::new("toolchain.invalid-companion", format!("Tool files need plain DOS names: {name}"))
-            .with_arguments([name])
-            .into());
+        return Err(CodedError::new(
+            "toolchain.invalid-companion",
+            format!("Tool files need plain DOS names: {name}"),
+        )
+        .with_arguments([name])
+        .into());
     }
     let target = safe_output(drive_t, name)?;
     if !is_regular_file(file) {
         let shown = file.display().to_string();
-        return Err(CodedError::new("toolchain.missing-file", format!("A registered tool file is missing: {shown}"))
-            .with_arguments([shown])
-            .into());
+        return Err(CodedError::new(
+            "toolchain.missing-file",
+            format!("A registered tool file is missing: {shown}"),
+        )
+        .with_arguments([shown])
+        .into());
     }
     if let Some(previous) = copied.get(name) {
         if fs::read(previous)? != fs::read(file)? {
@@ -280,8 +316,11 @@ pub(crate) fn run_dos_session(
     results: &mut Vec<ToolResult>,
 ) -> Result<BuildStatus, Failure> {
     let environment = tools.environment.as_ref().ok_or_else(|| {
-        CodedError::new("toolchain.not-found", "Register your own dosbox installation before building.")
-            .with_arguments([dosbox::AUTO])
+        CodedError::new(
+            "toolchain.not-found",
+            "Register your own dosbox installation before building.",
+        )
+        .with_arguments([dosbox::AUTO])
     })?;
     let drive_c = session.join("C");
     let executables = copy_dos_tools(tools, &session.join("T"))?;
@@ -324,14 +363,18 @@ pub(crate) fn write_batch(
     executables: &BTreeMap<String, String>,
     log: &mut String,
 ) -> Result<(), Failure> {
-    let mut batch: Vec<String> =
-        ["@echo off", "set PATH=T:\\", "set FAILED=0", "C:", "cd \\"].map(String::from).to_vec();
+    let mut batch: Vec<String> = ["@echo off", "set PATH=T:\\", "set FAILED=0", "C:", "cd \\"]
+        .map(String::from)
+        .to_vec();
     for step in steps {
         let invocation = &step.invocation;
         let name = step_name(step.index);
         let executable = executables.get(&invocation.tool_id).ok_or_else(|| {
-            CodedError::new("toolchain.missing-tool", format!("No installation for build step {}", invocation.tool_id))
-                .with_arguments([&invocation.tool_id])
+            CodedError::new(
+                "toolchain.missing-tool",
+                format!("No installation for build step {}", invocation.tool_id),
+            )
+            .with_arguments([&invocation.tool_id])
         })?;
         let mut arguments = invocation.arguments.clone();
         if let Some(response_file_name) = &invocation.response_file_name {
@@ -470,8 +513,11 @@ fn read_step(step: &Step, drive_c: &Path, log: &mut String) -> io::Result<Option
     if fs::symlink_metadata(&log_file).is_err() && fs::symlink_metadata(&exit_file).is_err() {
         return Ok(None);
     }
-    let text =
-        if is_regular_file(&log_file) { decode_as(&fs::read(&log_file)?, Charset::Cp437).text } else { String::new() };
+    let text = if is_regular_file(&log_file) {
+        decode_as(&fs::read(&log_file)?, Charset::Cp437).text
+    } else {
+        String::new()
+    };
     let mut exit_code = None;
     if is_regular_file(&exit_file) {
         let content = String::from_utf8_lossy(&fs::read(&exit_file)?).trim().to_string();
@@ -484,7 +530,11 @@ fn read_step(step: &Step, drive_c: &Path, log: &mut String) -> io::Result<Option
     }
     let shown = exit_code.map_or_else(|| "null".to_string(), |code| code.to_string());
     log.push_str(&format!("[{name} exit={shown}]\n{text}\n"));
-    Ok(Some(ToolResult { invocation: step.invocation.clone(), exit_code, output: text }))
+    Ok(Some(ToolResult {
+        invocation: step.invocation.clone(),
+        exit_code,
+        output: text,
+    }))
 }
 
 /// A build only succeeds when every planned step reported zero and every planned artifact exists.
@@ -531,7 +581,10 @@ pub(crate) fn require_safe_text(text: Option<&str>) -> Result<(), CodedError> {
     if safe {
         return Ok(());
     }
-    Err(CodedError::new("build.unsafe-command", "DOS commands and response files must contain safe ASCII arguments."))
+    Err(CodedError::new(
+        "build.unsafe-command",
+        "DOS commands and response files must contain safe ASCII arguments.",
+    ))
 }
 
 /// Fails when the path or any folder above it is a link or a special file.
@@ -573,8 +626,14 @@ mod tests {
             let conf = fs::read_to_string(write_configuration(session.path(), dialect).unwrap()).unwrap();
             let last_mount = conf.rfind("mount C").unwrap();
             let secure = conf.find(DosBoxDialect::SECURE_MODE).unwrap();
-            assert!(secure > last_mount && secure < conf.find("build.bat").unwrap(), "{dialect:?}: {conf}");
-            assert!(conf.contains("nosound=true"), "{dialect:?}: a build needs no sound device");
+            assert!(
+                secure > last_mount && secure < conf.find("build.bat").unwrap(),
+                "{dialect:?}: {conf}"
+            );
+            assert!(
+                conf.contains("nosound=true"),
+                "{dialect:?}: a build needs no sound device"
+            );
         }
     }
 
@@ -593,7 +652,10 @@ mod tests {
 
         // DOS sees upper-case names inside the emulator; the staging copy follows that convention.
         assert!(drive_s.join("SRC").join("MAIN.ASM").is_file());
-        assert_eq!(fs::read_to_string(drive_s.join("SRC").join("COMMON.INC")).unwrap(), "DOS_EXIT EQU 4Ch");
+        assert_eq!(
+            fs::read_to_string(drive_s.join("SRC").join("COMMON.INC")).unwrap(),
+            "DOS_EXIT EQU 4Ch"
+        );
     }
 
     /// A resolved INCLUDE is staged as one more source file, under the folder it has in the project, so the /i
@@ -612,7 +674,10 @@ mod tests {
         copy_sources(&project, &drive_s, &strings(&["src/main.asm", "sprite/manzana.inc"])).unwrap();
 
         assert!(drive_s.join("SRC").join("MAIN.ASM").is_file());
-        assert_eq!(fs::read_to_string(drive_s.join("SPRITE").join("MANZANA.INC")).unwrap(), "MANZANA DB 'x'");
+        assert_eq!(
+            fs::read_to_string(drive_s.join("SPRITE").join("MANZANA.INC")).unwrap(),
+            "MANZANA DB 'x'"
+        );
     }
 
     #[test]
@@ -621,7 +686,9 @@ mod tests {
         let project = temp.path().join("project");
         fs::create_dir_all(&project).unwrap();
         let failure = copy_sources(&project, &temp.path().join("S"), &strings(&["src/main.asm"])).unwrap_err();
-        let Failure::Coded(failure) = failure else { panic!("{failure:?}") };
+        let Failure::Coded(failure) = failure else {
+            panic!("{failure:?}")
+        };
         assert_eq!(failure.code, "build.source-not-found");
         assert_eq!(failure.arguments, ["src/main.asm"]);
     }
@@ -629,9 +696,16 @@ mod tests {
     #[test]
     fn staged_paths_never_leave_their_drive() {
         let root = Path::new("drive");
-        assert_eq!(safe_output(root, "obj/Main.obj").unwrap(), root.join("OBJ").join("MAIN.OBJ"));
+        assert_eq!(
+            safe_output(root, "obj/Main.obj").unwrap(),
+            root.join("OBJ").join("MAIN.OBJ")
+        );
         for unsafe_path in ["../x.asm", "a//b.asm", "", "long_file_name.asm", "C:/x.asm"] {
-            assert_eq!(safe_output(root, unsafe_path).unwrap_err().code, "build.invalid-dos-path", "{unsafe_path}");
+            assert_eq!(
+                safe_output(root, unsafe_path).unwrap_err().code,
+                "build.invalid-dos-path",
+                "{unsafe_path}"
+            );
         }
     }
 
@@ -639,7 +713,11 @@ mod tests {
     fn commands_with_shell_characters_or_line_breaks_are_rejected() {
         assert!(require_safe_text(Some("T:\\TASM.EXE @C:\\s001.rsp")).is_ok());
         for text in ["a & b", "a\r\nb", "a > b", "50%", "caf\u{e9}"] {
-            assert_eq!(require_safe_text(Some(text)).unwrap_err().code, "build.unsafe-command", "{text:?}");
+            assert_eq!(
+                require_safe_text(Some(text)).unwrap_err().code,
+                "build.unsafe-command",
+                "{text:?}"
+            );
         }
         assert!(require_safe_text(None).is_err());
     }
@@ -668,7 +746,9 @@ mod tests {
         let project = temp.path().join("project");
         fs::create_dir_all(&project).unwrap();
         let failure = create_session(&project.join("staging"), "S", &project).unwrap_err();
-        let Failure::Coded(failure) = failure else { panic!("{failure:?}") };
+        let Failure::Coded(failure) = failure else {
+            panic!("{failure:?}")
+        };
         assert_eq!(failure.code, "build.unsafe-staging");
     }
 
@@ -689,7 +769,12 @@ mod tests {
             response_file_contents: None,
             outputs: vec![],
         };
-        let steps: Vec<Step> = (0..3).map(|index| Step { index, invocation: invocation.clone() }).collect();
+        let steps: Vec<Step> = (0..3)
+            .map(|index| Step {
+                index,
+                invocation: invocation.clone(),
+            })
+            .collect();
 
         let mut log = String::new();
         let results = read_steps(&steps, temp.path(), &mut log).unwrap();

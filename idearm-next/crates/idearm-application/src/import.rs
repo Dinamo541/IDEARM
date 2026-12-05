@@ -3,11 +3,11 @@ use std::path::{Path, PathBuf};
 
 use idearm_domain::CodedError;
 use idearm_domain::files::absolute_normalized;
-use idearm_domain::model::{
-    DebugConfiguration, DistConfiguration, Project, ProjectInfo, Resources, RunConfiguration, Sources,
-    TargetSelection, ToolchainSelection, default_build_configurations,
-};
 use idearm_domain::model::target_profiles;
+use idearm_domain::model::{
+    DebugConfiguration, DistConfiguration, Project, ProjectInfo, Resources, RunConfiguration, Sources, TargetSelection,
+    ToolchainSelection, default_build_configurations,
+};
 use idearm_domain::port::{GENERATED_MARKER, GENERATED_MARKER_CONTENT, ProjectRepository, ToolchainProvider};
 
 use crate::create::{GITIGNORE, chosen, require_valid_name};
@@ -43,7 +43,10 @@ pub struct ImportRequest {
 
 impl ImportRequest {
     pub fn new(directory: impl Into<PathBuf>) -> Self {
-        Self { directory: directory.into(), ..Self::default() }
+        Self {
+            directory: directory.into(),
+            ..Self::default()
+        }
     }
 }
 
@@ -72,7 +75,10 @@ impl<'a> ImportProject<'a> {
             ));
         }
         if root.join("idearm.toml").exists() {
-            return Err(fail("project.already.configured", format!("Project is already configured at: {shown}")));
+            return Err(fail(
+                "project.already.configured",
+                format!("Project is already configured at: {shown}"),
+            ));
         }
         let sources = discover_sources(&root).map_err(|failure| {
             fail(
@@ -81,7 +87,10 @@ impl<'a> ImportProject<'a> {
             )
         })?;
         let Some(entry) = entry_point(&sources) else {
-            return Err(fail("project.no_sources", format!("No .ASM source files found in: {shown}")));
+            return Err(fail(
+                "project.no_sources",
+                format!("No .ASM source files found in: {shown}"),
+            ));
         };
         let relative = |file: &PathBuf| paths::relative_slashed(&root, file).unwrap_or_default();
         let mut modules: Vec<String> = sources.iter().filter(|file| *file != entry).map(relative).collect();
@@ -103,17 +112,20 @@ impl<'a> ImportProject<'a> {
         let project = Project {
             schema: 1,
             info: ProjectInfo::new(name, "0.1.0"),
-            target: TargetSelection::new(
-                profile,
-                chosen(&request.cpu).unwrap_or("8086"),
-            ),
+            target: TargetSelection::new(profile, chosen(&request.cpu).unwrap_or("8086")),
             toolchain: ToolchainSelection::new(toolchain, version),
-            sources: Sources { modules, ..Sources::entry_only(relative(entry)) },
+            sources: Sources {
+                modules,
+                ..Sources::entry_only(relative(entry))
+            },
             resources: Resources::default(),
             build: default_build_configurations(),
             run: RunConfiguration::default(),
             debug: DebugConfiguration::new(DebugConfiguration::EMULATOR),
-            dist: DistConfiguration { launcher: true, zip: false },
+            dist: DistConfiguration {
+                launcher: true,
+                zip: false,
+            },
         };
         self.repository.save(&root, &project)?;
         Ok(project)
@@ -131,14 +143,24 @@ impl ImportProject<'_> {
     ) -> Result<(String, &'static str), CodedError> {
         if let Some(preferred) = preferred {
             let known = self.toolchains.iter().find(|provider| provider.id() == preferred);
-            return Ok((preferred.to_string(), known.map_or("", |provider| provider.dialect().default_version)));
+            return Ok((
+                preferred.to_string(),
+                known.map_or("", |provider| provider.dialect().default_version),
+            ));
         }
         let target = target_profiles::require(profile)?.support();
-        let able: Vec<&dyn ToolchainProvider> =
-            self.toolchains.iter().copied().filter(|provider| provider.supports().contains(&target)).collect();
+        let able: Vec<&dyn ToolchainProvider> = self
+            .toolchains
+            .iter()
+            .copied()
+            .filter(|provider| provider.supports().contains(&target))
+            .collect();
         let provider = classify::toolchain_of(sources, &able).ok_or_else(|| {
-            CodedError::new("toolchain.provider.unavailable", format!("No toolchain builds {profile} programs."))
-                .with_arguments([profile])
+            CodedError::new(
+                "toolchain.provider.unavailable",
+                format!("No toolchain builds {profile} programs."),
+            )
+            .with_arguments([profile])
         })?;
         Ok((provider.id().to_string(), provider.dialect().default_version))
     }
@@ -159,9 +181,15 @@ pub(crate) fn discover_sources(root: &Path) -> std::io::Result<Vec<PathBuf>> {
 
 /// `main.asm` wherever it is, else the first file that declares a start, else the first file.
 fn entry_point(sources: &[PathBuf]) -> Option<&PathBuf> {
-    let named_main =
-        |file: &&PathBuf| file.file_name().is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("main.asm"));
-    sources.iter().find(named_main).or_else(|| sources.iter().find(|file| declares_start(file))).or(sources.first())
+    let named_main = |file: &&PathBuf| {
+        file.file_name()
+            .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("main.asm"))
+    };
+    sources
+        .iter()
+        .find(named_main)
+        .or_else(|| sources.iter().find(|file| declares_start(file)))
+        .or(sources.first())
 }
 
 /// Whether the source says a program starts in it: with `.STARTUP`, or with a procedure of a usual name.
@@ -199,7 +227,10 @@ fn words(content: &str) -> Vec<Word> {
             current.clear();
             gap_is_space = false;
         } else if !current.is_empty() {
-            words.push(Word { text: std::mem::take(&mut current), spaced: gap_is_space });
+            words.push(Word {
+                text: std::mem::take(&mut current),
+                spaced: gap_is_space,
+            });
             gap_is_space = true;
         }
         gap_is_space &= c.is_whitespace();
@@ -208,10 +239,25 @@ fn words(content: &str) -> Vec<Word> {
 }
 
 pub(crate) fn sanitized_name(root: &Path) -> String {
-    let folder = root.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let cleaned: String =
-        folder.chars().map(|c| if c.is_ascii_alphanumeric() || "_.-".contains(c) { c } else { '_' }).collect();
-    if cleaned.trim().is_empty() { "ImportedProject".to_string() } else { cleaned }
+    let folder = root
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let cleaned: String = folder
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "_.-".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.trim().is_empty() {
+        "ImportedProject".to_string()
+    } else {
+        cleaned
+    }
 }
 
 /// Marks pre-existing `build` and `dist` folders as generated, so cleaning and invalidation may remove them.
@@ -245,8 +291,14 @@ mod tests {
     #[test]
     fn imports_multi_module_project_with_main_entry() {
         let outer = TempDir::new("import-multi");
-        outer.write("MyGame/src/main.asm", ".model small\n.code\nmain proc\n    ret\nmain endp\nend main\n");
-        outer.write("MyGame/src/extras.asm", ".model small\n.code\ncalc proc\n    ret\ncalc endp\nend\n");
+        outer.write(
+            "MyGame/src/main.asm",
+            ".model small\n.code\nmain proc\n    ret\nmain endp\nend main\n",
+        );
+        outer.write(
+            "MyGame/src/extras.asm",
+            ".model small\n.code\ncalc proc\n    ret\ncalc endp\nend\n",
+        );
         let repository = FakeRepository::empty();
 
         let project = importing(&repository, &ImportRequest::new(outer.file("MyGame"))).unwrap();
@@ -261,9 +313,15 @@ mod tests {
     #[test]
     fn infers_masm_when_masm_directives_present() {
         let folder = TempDir::new("import-masm");
-        folder.write("MAIN.ASM", ".386\n.model flat\noption scoped\ninvoke ExitProcess, 0\nend\n");
+        folder.write(
+            "MAIN.ASM",
+            ".386\n.model flat\noption scoped\ninvoke ExitProcess, 0\nend\n",
+        );
         let project = import(folder.path()).unwrap();
-        assert_eq!((project.toolchain.id.as_str(), project.toolchain.version.as_str()), ("microsoft-masm", ">=6.11"));
+        assert_eq!(
+            (project.toolchain.id.as_str(), project.toolchain.version.as_str()),
+            ("microsoft-masm", ">=6.11")
+        );
     }
 
     #[test]
@@ -271,7 +329,10 @@ mod tests {
         let folder = TempDir::new("import-tasm");
         folder.write("MAIN.ASM", "ideal\nmodel small\np386\nends\nend\n");
         let project = import(folder.path()).unwrap();
-        assert_eq!((project.toolchain.id.as_str(), project.toolchain.version.as_str()), ("borland-tasm", ">=3.2"));
+        assert_eq!(
+            (project.toolchain.id.as_str(), project.toolchain.version.as_str()),
+            ("borland-tasm", ">=3.2")
+        );
     }
 
     #[test]
@@ -295,17 +356,36 @@ mod tests {
     fn the_toolchain_is_one_that_builds_the_target_and_its_version_is_the_providers() {
         let folder = TempDir::new("import-providers");
         folder.write("MAIN.ASM", "; simple code");
-        let request = ImportRequest { target_profile: Some("win-pe64-console".into()), ..ImportRequest::new(folder.path()) };
+        let request = ImportRequest {
+            target_profile: Some("win-pe64-console".into()),
+            ..ImportRequest::new(folder.path())
+        };
         let project = importing(&FakeRepository::empty(), &request).unwrap();
-        assert_eq!((project.toolchain.id.as_str(), project.toolchain.version.as_str()), ("nasm", ">=2.14"));
+        assert_eq!(
+            (project.toolchain.id.as_str(), project.toolchain.version.as_str()),
+            ("nasm", ">=2.14")
+        );
 
         let dos = [idearm_domain::model::target_profiles::dos_exe_16()];
-        let other = Offered::new("other-assembler", dos.to_vec(), SourceDialect { default_version: ">=9", ..Default::default() }, true);
-        let project = ImportProject::new(&FakeRepository::empty(), vec![&other]).execute(&ImportRequest::new(folder.path()));
+        let other = Offered::new(
+            "other-assembler",
+            dos.to_vec(),
+            SourceDialect {
+                default_version: ">=9",
+                ..Default::default()
+            },
+            true,
+        );
+        let project =
+            ImportProject::new(&FakeRepository::empty(), vec![&other]).execute(&ImportRequest::new(folder.path()));
         let project = project.unwrap();
-        assert_eq!((project.toolchain.id.as_str(), project.toolchain.version.as_str()), ("other-assembler", ">=9"));
+        assert_eq!(
+            (project.toolchain.id.as_str(), project.toolchain.version.as_str()),
+            ("other-assembler", ">=9")
+        );
 
-        let nobody = ImportProject::new(&FakeRepository::empty(), Vec::new()).execute(&ImportRequest::new(folder.path()));
+        let nobody =
+            ImportProject::new(&FakeRepository::empty(), Vec::new()).execute(&ImportRequest::new(folder.path()));
         assert_eq!(nobody.unwrap_err().code, "toolchain.provider.unavailable");
     }
 
@@ -355,7 +435,10 @@ mod tests {
         let texts = |content: &str| words(content).into_iter().map(|word| word.text).collect::<Vec<_>>();
         assert_eq!(texts("  .startup\nmov ax,@data"), [".STARTUP", "MOV", "AX", "DATA"]);
         assert_eq!(texts("idealism p386x"), ["IDEALISM", "P386X"]);
-        let spaced: Vec<bool> = words("option  scoped, proto:near").into_iter().map(|word| word.spaced).collect();
+        let spaced: Vec<bool> = words("option  scoped, proto:near")
+            .into_iter()
+            .map(|word| word.spaced)
+            .collect();
         assert_eq!(spaced, [false, true, false, false]);
     }
 }

@@ -30,7 +30,11 @@ pub struct CompletionItem {
 }
 
 /// Completes for DOS real mode on the given CPU, in English. A blank CPU filters nothing.
-pub fn complete_for_cpu(prefix: &str, target_cpu: Option<&str>, index: Option<&ProjectSymbolIndex>) -> Vec<CompletionItem> {
+pub fn complete_for_cpu(
+    prefix: &str,
+    target_cpu: Option<&str>,
+    index: Option<&ProjectSymbolIndex>,
+) -> Vec<CompletionItem> {
     let context = target_cpu
         .filter(|cpu| !cpu.trim().is_empty())
         .map(|cpu| CompatibilityContext::for_cpu(CpuGeneration::parse(cpu)));
@@ -92,7 +96,10 @@ pub fn complete(
 
     results.sort_by(|a, b| {
         let exact = |item: &CompletionItem| item.label.to_uppercase() == typed;
-        exact(b).cmp(&exact(a)).then(a.kind.cmp(&b.kind)).then_with(|| a.label.cmp(&b.label))
+        exact(b)
+            .cmp(&exact(a))
+            .then(a.kind.cmp(&b.kind))
+            .then_with(|| a.label.cmp(&b.label))
     });
     results
 }
@@ -128,7 +135,10 @@ mod tests {
         let context = real_mode_8086();
         let detail = |language| {
             let items = complete("MOV", Some(&context), language, None);
-            let mov = items.into_iter().find(|item| item.label.eq_ignore_ascii_case("MOV")).expect("MOV is offered");
+            let mov = items
+                .into_iter()
+                .find(|item| item.label.eq_ignore_ascii_case("MOV"))
+                .expect("MOV is offered");
             mov.detail.expect("MOV has a detail")
         };
         let spanish = detail(Language::Spanish);
@@ -140,14 +150,23 @@ mod tests {
     fn what_the_context_cannot_use_is_left_out() {
         // AAA, AAS, DAA and DAS do not exist in 64-bit long mode.
         assert!(!offers(&complete("AA", Some(&win64()), Language::English, None), "AAA"));
-        assert!(offers(&complete("AA", Some(&real_mode_8086()), Language::English, None), "AAA"));
+        assert!(offers(
+            &complete("AA", Some(&real_mode_8086()), Language::English, None),
+            "AAA"
+        ));
     }
 
     #[test]
     fn aliases_and_64_bit_registers_are_offered_when_they_fit() {
         assert!(offers(&complete("RA", Some(&win64()), Language::English, None), "RAX"));
-        assert!(!offers(&complete("RA", Some(&real_mode_8086()), Language::English, None), "RAX"));
-        assert!(offers(&complete("SA", Some(&real_mode_8086()), Language::English, None), "SAL"));
+        assert!(!offers(
+            &complete("RA", Some(&real_mode_8086()), Language::English, None),
+            "RAX"
+        ));
+        assert!(offers(
+            &complete("SA", Some(&real_mode_8086()), Language::English, None),
+            "SAL"
+        ));
     }
 
     /// AL is its own register and a view of AX, EAX and RAX; it was offered four times.
@@ -155,7 +174,10 @@ mod tests {
     fn each_register_is_offered_once() {
         let items = complete("AL", Some(&win64()), Language::English, None);
         let mut labels: Vec<&str> = items.iter().map(|item| item.label.as_str()).collect();
-        assert!(labels.iter().any(|label| label.eq_ignore_ascii_case("AL")), "{labels:?}");
+        assert!(
+            labels.iter().any(|label| label.eq_ignore_ascii_case("AL")),
+            "{labels:?}"
+        );
         let offered = labels.len();
         labels.sort_unstable();
         labels.dedup();
@@ -166,7 +188,10 @@ mod tests {
     #[test]
     fn instructions_newer_than_the_486_keep_their_cpu() {
         let items = complete("CPUI", Some(&win64()), Language::English, None);
-        let cpuid = items.iter().find(|item| item.label.eq_ignore_ascii_case("CPUID")).expect("CPUID is offered");
+        let cpuid = items
+            .iter()
+            .find(|item| item.label.eq_ignore_ascii_case("CPUID"))
+            .expect("CPUID is offered");
         assert_eq!(cpuid.min_cpu, CpuLevel::Pentium);
     }
 }

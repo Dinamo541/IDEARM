@@ -21,7 +21,10 @@ pub struct SourceLocation {
 
 impl SourceLocation {
     pub fn new(file: impl Into<String>, line: u32) -> Self {
-        Self { file: file.into(), line }
+        Self {
+            file: file.into(),
+            line,
+        }
     }
 }
 
@@ -48,7 +51,9 @@ impl SourceMap {
     /// Maps the instruction at code offset `offset` to a source line. The first mapping of an
     /// offset stays.
     pub fn add_mapping(&mut self, file: &str, line: u32, offset: u16) {
-        self.by_offset.entry(offset).or_insert_with(|| SourceLocation::new(file, line));
+        self.by_offset
+            .entry(offset)
+            .or_insert_with(|| SourceLocation::new(file, line));
     }
 
     /// Maps the data defined on a source line to its offset in the data segment. The first
@@ -99,7 +104,10 @@ impl SourceMap {
 
     /// Reads a listing, matching each line to the source line it echoes.
     pub fn parse_listing_with_source<S: AsRef<str>>(file: &str, listing: &str, source_lines: &[S]) -> SourceMap {
-        let normalized: Vec<String> = source_lines.iter().map(|line| collapse_whitespace(line.as_ref())).collect();
+        let normalized: Vec<String> = source_lines
+            .iter()
+            .map(|line| collapse_whitespace(line.as_ref()))
+            .collect();
         parse(file, listing, Some(&normalized))
     }
 }
@@ -108,7 +116,8 @@ fn same_file(known: &str, asked: &str) -> bool {
     let known = known.replace('\\', "/").to_lowercase();
     let asked = asked.replace('\\', "/").to_lowercase();
     let ends_with_path = |long: &str, short: &str| {
-        long.strip_suffix(short).is_some_and(|parent| parent.is_empty() || parent.ends_with('/'))
+        long.strip_suffix(short)
+            .is_some_and(|parent| parent.is_empty() || parent.ends_with('/'))
     };
     ends_with_path(&known, &asked) || ends_with_path(&asked, &known)
 }
@@ -143,7 +152,11 @@ fn parse(file: &str, listing: &str, source: Option<&[String]>) -> SourceMap {
         if trimmed == "Symbol Table" || trimmed.starts_with("Segments and Groups:") {
             break;
         }
-        let Some(line) = (if numbered { numbered_line(raw) } else { unnumbered_line(raw) }) else {
+        let Some(line) = (if numbered {
+            numbered_line(raw)
+        } else {
+            unnumbered_line(raw)
+        }) else {
             continue;
         };
         if line.text.is_empty() {
@@ -211,9 +224,19 @@ fn numbered_line(raw: &str) -> Option<ListingLine<'_>> {
         && let Some(offset) = leading_offset(column)
     {
         let (has_bytes, text) = bytes_and_text(&column[4..]);
-        return Some(ListingLine { number, offset: Some(offset), has_bytes, text });
+        return Some(ListingLine {
+            number,
+            offset: Some(offset),
+            has_bytes,
+            text,
+        });
     }
-    Some(ListingLine { number, offset: None, has_bytes: false, text: after.trim() })
+    Some(ListingLine {
+        number,
+        offset: None,
+        has_bytes: false,
+        text: after.trim(),
+    })
 }
 
 /// A line of a MASM listing: the offset starts in column 2 when the line has one.
@@ -222,9 +245,19 @@ fn unnumbered_line(raw: &str) -> Option<ListingLine<'_>> {
         && let Some(offset) = leading_offset(column)
     {
         let (has_bytes, text) = bytes_and_text(&column[4..]);
-        return Some(ListingLine { number: None, offset: Some(offset), has_bytes, text });
+        return Some(ListingLine {
+            number: None,
+            offset: Some(offset),
+            has_bytes,
+            text,
+        });
     }
-    Some(ListingLine { number: None, offset: None, has_bytes: false, text: raw.trim() })
+    Some(ListingLine {
+        number: None,
+        offset: None,
+        has_bytes: false,
+        text: raw.trim(),
+    })
 }
 
 /// Four upper-case hexadecimal digits followed by a blank or the end of the line.
@@ -256,8 +289,11 @@ fn bytes_and_text(rest: &str) -> (bool, &str) {
         let remaining = &rest[position..];
         let gap = remaining.len() - remaining.trim_start().len();
         let token_start = position + gap;
-        let token_length = repeat_length(&rest[token_start..])
-            .unwrap_or_else(|| rest[token_start..].find([' ', '\t']).unwrap_or(rest.len() - token_start));
+        let token_length = repeat_length(&rest[token_start..]).unwrap_or_else(|| {
+            rest[token_start..]
+                .find([' ', '\t'])
+                .unwrap_or(rest.len() - token_start)
+        });
         if token_length == 0 {
             return (has_bytes, "");
         }
@@ -305,9 +341,8 @@ fn repeat_length(text: &str) -> Option<usize> {
 /// continuation or segment-prefix marker.
 fn is_byte_group(token: &str) -> bool {
     let digits = token.strip_suffix(['s', 'r', 'e', '+', ':']).unwrap_or(token);
-    let even_run_of = |accepted: fn(u8) -> bool| {
-        digits.len() >= 2 && digits.len().is_multiple_of(2) && digits.bytes().all(accepted)
-    };
+    let even_run_of =
+        |accepted: fn(u8) -> bool| digits.len() >= 2 && digits.len().is_multiple_of(2) && digits.bytes().all(accepted);
     digits == "----"
         || even_run_of(is_upper_hex)
         || even_run_of(|byte| byte == b'?')
@@ -325,7 +360,17 @@ fn segment_change(text: &str, open_segment: &mut Option<String>) -> Option<bool>
     if first == ".code" || first == "codeseg" {
         return Some(true);
     }
-    if [".data", ".data?", ".const", ".stack", ".fardata", ".fardata?", "dataseg"].contains(&first) {
+    if [
+        ".data",
+        ".data?",
+        ".const",
+        ".stack",
+        ".fardata",
+        ".fardata?",
+        "dataseg",
+    ]
+    .contains(&first)
+    {
         return Some(false);
     }
     if second == "segment" {

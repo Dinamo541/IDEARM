@@ -19,7 +19,12 @@ pub struct Location {
 
 impl Location {
     pub fn new(path: impl Into<String>, line: Option<u32>, column: Option<u32>) -> Self {
-        Self { path: path.into(), line, column, length: None }
+        Self {
+            path: path.into(),
+            line,
+            column,
+            length: None,
+        }
     }
 
     pub fn with_length(mut self, length: u32) -> Self {
@@ -36,9 +41,16 @@ impl Location {
         length: Option<u32>,
     ) -> Result<Self, crate::DomainError> {
         if [line, column, length].contains(&Some(0)) {
-            return Err(crate::DomainError("Source line, column and length must be positive.".into()));
+            return Err(crate::DomainError(
+                "Source line, column and length must be positive.".into(),
+            ));
         }
-        Ok(Self { path: path.into(), line, column, length })
+        Ok(Self {
+            path: path.into(),
+            line,
+            column,
+            length,
+        })
     }
 }
 
@@ -93,7 +105,10 @@ mod tests {
     #[test]
     fn carries_the_span_of_the_problem_when_one_is_known() {
         let location = Location::new("main.asm", Some(12), Some(5)).with_length(3);
-        assert_eq!((location.line, location.column, location.length), (Some(12), Some(5), Some(3)));
+        assert_eq!(
+            (location.line, location.column, location.length),
+            (Some(12), Some(5), Some(3))
+        );
     }
 
     #[test]

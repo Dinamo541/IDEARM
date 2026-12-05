@@ -80,7 +80,10 @@ mod tests {
         assert_eq!(invocation.host_kind, HostKind::DosReal);
         assert_eq!(invocation.arguments, ["@C:\\asm.rsp"]);
         assert_eq!(invocation.response_file_name.as_deref(), Some("asm.rsp"));
-        assert_eq!(invocation.response_file_contents.as_deref(), Some("/w2 S:\\SRC\\MAIN.ASM,C:\\OBJ\\MAIN.OBJ"));
+        assert_eq!(
+            invocation.response_file_contents.as_deref(),
+            Some("/w2 S:\\SRC\\MAIN.ASM,C:\\OBJ\\MAIN.OBJ")
+        );
         assert_eq!(invocation.outputs, ["OBJ/MAIN.OBJ"]);
     }
 
@@ -115,7 +118,9 @@ mod tests {
 
     #[test]
     fn provides_tasm_diagnostic_parser() {
-        let diagnostics = TasmAssemblerAdapter.diagnostics().parse("**Error** S:\\A.ASM(3) Illegal instruction", &identity);
+        let diagnostics = TasmAssemblerAdapter
+            .diagnostics()
+            .parse("**Error** S:\\A.ASM(3) Illegal instruction", &identity);
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].tool, "tasm");
     }

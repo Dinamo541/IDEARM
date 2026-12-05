@@ -47,8 +47,11 @@ impl HostProcessToolRunner {
     }
 
     pub fn with(processes: Box<dyn ProcessExecutor>, staging_root: &Path) -> Self {
-        let runner =
-            Self { processes, staging_root: absolute_normalized(staging_root), sessions: Mutex::default() };
+        let runner = Self {
+            processes,
+            staging_root: absolute_normalized(staging_root),
+            sessions: Mutex::default(),
+        };
         runner.sweep_stale_sessions();
         runner
     }
@@ -56,7 +59,10 @@ impl HostProcessToolRunner {
     /// Whether every step of a plan is a native program this runner can start directly.
     pub fn can_run(plan: &BuildPlan) -> bool {
         plan.steps.iter().all(|step| {
-            matches!(step.host_kind, HostKind::Win64 | HostKind::Win32Console | HostKind::LinuxElf)
+            matches!(
+                step.host_kind,
+                HostKind::Win64 | HostKind::Win32Console | HostKind::LinuxElf
+            )
         })
     }
 
@@ -154,7 +160,10 @@ impl HostProcessToolRunner {
         }
         let create = || -> std::io::Result<PathBuf> {
             fs::create_dir_all(&self.staging_root)?;
-            let session = tempfile::Builder::new().prefix("native-").tempdir_in(&self.staging_root)?.keep();
+            let session = tempfile::Builder::new()
+                .prefix("native-")
+                .tempdir_in(&self.staging_root)?
+                .keep();
             fs::write(session.join(MARKER), "IDEARM native build session\n")?;
             Ok(session)
         };
@@ -195,19 +204,30 @@ impl ToolRunner for HostProcessToolRunner {
     ) -> Result<ToolRunResult, CodedError> {
         let root = absolute_normalized(project_root);
         if cancellation.cancelled() {
-            return Ok(ToolRunResult::new(BuildStatus::Cancelled, Vec::new(), None, "Build cancelled."));
+            return Ok(ToolRunResult::new(
+                BuildStatus::Cancelled,
+                Vec::new(),
+                None,
+                "Build cancelled.",
+            ));
         }
         let session = self.create_session(&root)?;
         match self.run_steps(plan, &root, toolchain, cancellation, timeout, &session) {
             Ok((status, results, log)) => {
-                self.sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(session.clone());
+                self.sessions
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .insert(session.clone());
                 Ok(ToolRunResult::new(status, results, Some(session), log))
             }
             Err(failure) => {
                 delete_quietly(&session);
                 Err(failure.coded_or(|cause| {
-                    CodedError::new("build.staging-failed", format!("Cannot prepare the native build folder: {cause}"))
-                        .with_arguments([cause.to_string()])
+                    CodedError::new(
+                        "build.staging-failed",
+                        format!("Cannot prepare the native build folder: {cause}"),
+                    )
+                    .with_arguments([cause.to_string()])
                 }))
             }
         }
@@ -217,7 +237,12 @@ impl ToolRunner for HostProcessToolRunner {
         let Some(session) = &result.output_directory else {
             return;
         };
-        if self.sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(session) {
+        if self
+            .sessions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(session)
+        {
             delete_quietly(session);
         }
     }
@@ -250,8 +275,11 @@ fn staged(session: &Path, output: &str) -> Result<PathBuf, CodedError> {
         }
     }
     if !target.starts_with(session) || target == session {
-        return Err(CodedError::new("build.unsafe-path", format!("A build output escaped its build folder: {output}"))
-            .with_arguments([output]));
+        return Err(CodedError::new(
+            "build.unsafe-path",
+            format!("A build output escaped its build folder: {output}"),
+        )
+        .with_arguments([output]));
     }
     Ok(target)
 }
@@ -364,13 +392,19 @@ mod tests {
     }
 
     fn dos_plan() -> BuildPlan {
-        plan_of(vec![step("tasm", BuildPhase::Assemble, HostKind::DosReal, &[], &[])], &[])
+        plan_of(
+            vec![step("tasm", BuildPhase::Assemble, HostKind::DosReal, &[], &[])],
+            &[],
+        )
     }
 
     fn tools(project: &TempDir) -> ResolvedToolchain {
         let tool = |id: &str, version: &str| {
             let executable = project.file(&format!("{id}.exe"));
-            (id.to_string(), ToolInstallation::registered(id, version, executable, HostKind::Win64))
+            (
+                id.to_string(),
+                ToolInstallation::registered(id, version, executable, HostKind::Win64),
+            )
         };
         ResolvedToolchain {
             provider_id: "nasm".into(),
@@ -393,13 +427,22 @@ mod tests {
     }
 
     fn result(exit_code: i32, output: &str) -> ProcessResult {
-        ProcessResult { exit_code, output: output.into(), cancelled: false, timed_out: false }
+        ProcessResult {
+            exit_code,
+            output: output.into(),
+            cancelled: false,
+            timed_out: false,
+        }
     }
 
     /// Writes every file the tool was told to produce, as NASM and ld do.
     fn writing_outputs(request: &ProcessRequest) -> ProcessResult {
         let command = request.command();
-        let named = command.iter().zip(&command[1..]).filter(|(flag, _)| *flag == "-o").map(|(_, path)| path.as_str());
+        let named = command
+            .iter()
+            .zip(&command[1..])
+            .filter(|(flag, _)| *flag == "-o")
+            .map(|(_, path)| path.as_str());
         let maps = command.iter().filter_map(|argument| argument.strip_prefix("-Map="));
         for file in named.chain(maps) {
             fs::create_dir_all(Path::new(file).parent().unwrap()).unwrap();
@@ -412,7 +455,10 @@ mod tests {
 
     fn runner(staging: &Path, behaviour: fn(&ProcessRequest) -> ProcessResult) -> (HostProcessToolRunner, Seen) {
         let seen = Seen::default();
-        let processes = FakeProcesses { seen: Arc::clone(&seen), behaviour };
+        let processes = FakeProcesses {
+            seen: Arc::clone(&seen),
+            behaviour,
+        };
         (HostProcessToolRunner::with(Box::new(processes), staging), seen)
     }
 
@@ -429,7 +475,15 @@ mod tests {
         let (project, staging) = (TempDir::new(), TempDir::new());
         let (runner, seen) = runner(staging.path(), writing_outputs);
 
-        let result = runner.run(&plan(), project.path(), &tools(&project), &CancellationToken::new(), TIMEOUT).unwrap();
+        let result = runner
+            .run(
+                &plan(),
+                project.path(),
+                &tools(&project),
+                &CancellationToken::new(),
+                TIMEOUT,
+            )
+            .unwrap();
 
         assert_eq!(result.status, BuildStatus::Succeeded, "{}", result.output);
         assert_eq!(result.steps.len(), 2);
@@ -444,7 +498,12 @@ mod tests {
         assert!(seen[0].command().contains(&"src/main.asm".to_string()));
         assert!(!project.file("obj").exists() && !project.file("bin").exists());
         let session_text = session.to_string_lossy();
-        assert!(seen[1].command().iter().any(|a| a.starts_with("-Map=") && a.contains(session_text.as_ref())));
+        assert!(
+            seen[1]
+                .command()
+                .iter()
+                .any(|a| a.starts_with("-Map=") && a.contains(session_text.as_ref()))
+        );
         assert!(result.output.starts_with("[ASSEMBLE] "), "{}", result.output);
 
         runner.release(&result);
@@ -454,10 +513,19 @@ mod tests {
     #[test]
     fn failed_assembly_skips_the_link_step() {
         let (project, staging) = (TempDir::new(), TempDir::new());
-        let (runner, seen) =
-            runner(staging.path(), |_| result(1, "src/main.asm:3: error: parser: instruction expected"));
+        let (runner, seen) = runner(staging.path(), |_| {
+            result(1, "src/main.asm:3: error: parser: instruction expected")
+        });
 
-        let result = runner.run(&plan(), project.path(), &tools(&project), &CancellationToken::new(), TIMEOUT).unwrap();
+        let result = runner
+            .run(
+                &plan(),
+                project.path(),
+                &tools(&project),
+                &CancellationToken::new(),
+                TIMEOUT,
+            )
+            .unwrap();
 
         assert_eq!(result.status, BuildStatus::Failed);
         assert_eq!(seen.lock().unwrap().len(), 1, "ld must not run after NASM failed");
@@ -470,7 +538,15 @@ mod tests {
         let (project, staging) = (TempDir::new(), TempDir::new());
         let (runner, _) = runner(staging.path(), |_| result(0, ""));
 
-        let result = runner.run(&plan(), project.path(), &tools(&project), &CancellationToken::new(), TIMEOUT).unwrap();
+        let result = runner
+            .run(
+                &plan(),
+                project.path(),
+                &tools(&project),
+                &CancellationToken::new(),
+                TIMEOUT,
+            )
+            .unwrap();
 
         assert_eq!(result.status, BuildStatus::Failed);
         assert!(result.output.contains("expected output is missing"));
@@ -484,7 +560,9 @@ mod tests {
         let cancellation = CancellationToken::new();
         cancellation.cancel();
 
-        let result = runner.run(&plan(), project.path(), &tools(&project), &cancellation, TIMEOUT).unwrap();
+        let result = runner
+            .run(&plan(), project.path(), &tools(&project), &cancellation, TIMEOUT)
+            .unwrap();
 
         assert_eq!(result.status, BuildStatus::Cancelled);
         assert!(seen.lock().unwrap().is_empty());
@@ -496,8 +574,15 @@ mod tests {
         let project = TempDir::new();
         let (runner, _) = runner(&project.file("tmp"), writing_outputs);
 
-        let error =
-            runner.run(&plan(), project.path(), &tools(&project), &CancellationToken::new(), TIMEOUT).unwrap_err();
+        let error = runner
+            .run(
+                &plan(),
+                project.path(),
+                &tools(&project),
+                &CancellationToken::new(),
+                TIMEOUT,
+            )
+            .unwrap_err();
         assert_eq!(error.code, "build.unsafe-staging");
     }
 
@@ -505,15 +590,34 @@ mod tests {
     fn a_missing_tool_and_an_escaping_output_leave_no_session_behind() {
         let (project, staging) = (TempDir::new(), TempDir::new());
         let (runner, _) = runner(staging.path(), writing_outputs);
-        let no_tools = ResolvedToolchain { provider_id: "nasm".into(), tools: [].into(), environment: None };
+        let no_tools = ResolvedToolchain {
+            provider_id: "nasm".into(),
+            tools: [].into(),
+            environment: None,
+        };
 
-        let error = runner.run(&plan(), project.path(), &no_tools, &CancellationToken::new(), TIMEOUT).unwrap_err();
+        let error = runner
+            .run(&plan(), project.path(), &no_tools, &CancellationToken::new(), TIMEOUT)
+            .unwrap_err();
         assert_eq!(error.code, "toolchain.missing-tool");
 
-        let escaping = step("nasm", BuildPhase::Assemble, HostKind::Win64, &["-o", "../main.obj"], &["../main.obj"]);
+        let escaping = step(
+            "nasm",
+            BuildPhase::Assemble,
+            HostKind::Win64,
+            &["-o", "../main.obj"],
+            &["../main.obj"],
+        );
         let escaping = plan_of(vec![escaping], &["../main.obj"]);
-        let error =
-            runner.run(&escaping, project.path(), &tools(&project), &CancellationToken::new(), TIMEOUT).unwrap_err();
+        let error = runner
+            .run(
+                &escaping,
+                project.path(),
+                &tools(&project),
+                &CancellationToken::new(),
+                TIMEOUT,
+            )
+            .unwrap_err();
         assert_eq!(error.code, "build.unsafe-path");
         assert_eq!(fs::read_dir(staging.path()).unwrap().count(), 0);
     }
@@ -540,12 +644,16 @@ mod tests {
         let composite = CompositeToolRunner::new(host, Box::new(Fallback(Arc::clone(&fallback_called))));
         let cancellation = CancellationToken::new();
 
-        let host_result = composite.run(&plan(), project.path(), &tools(&project), &cancellation, TIMEOUT).unwrap();
+        let host_result = composite
+            .run(&plan(), project.path(), &tools(&project), &cancellation, TIMEOUT)
+            .unwrap();
         assert!(!fallback_called.load(Ordering::SeqCst));
         composite.release(&host_result);
         assert!(!host_result.output_directory.unwrap().exists());
 
-        composite.run(&dos_plan(), project.path(), &tools(&project), &cancellation, TIMEOUT).unwrap();
+        composite
+            .run(&dos_plan(), project.path(), &tools(&project), &cancellation, TIMEOUT)
+            .unwrap();
         assert!(fallback_called.load(Ordering::SeqCst));
     }
 }

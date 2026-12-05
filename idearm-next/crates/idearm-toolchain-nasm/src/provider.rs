@@ -45,8 +45,11 @@ impl ToolchainProvider for NasmToolchainProvider {
 
     fn resolve(&self, project: &Project, registry: &dyn ToolRegistry) -> Result<ResolvedToolchain, CodedError> {
         if project.toolchain.id != Self::ID {
-            return Err(CodedError::new("toolchain.mismatch", format!("The project does not select {}.", Self::ID))
-                .with_arguments([Self::ID]));
+            return Err(CodedError::new(
+                "toolchain.mismatch",
+                format!("The project does not select {}.", Self::ID),
+            )
+            .with_arguments([Self::ID]));
         }
         if native_host::windows() {
             let target = target_profiles::require(&project.target.profile)?;
@@ -74,7 +77,11 @@ impl ToolchainProvider for NasmToolchainProvider {
     }
 
     fn dialect(&self) -> SourceDialect {
-        SourceDialect { default_version: ">=2.14", own: NASM_ONLY, shared: &[] }
+        SourceDialect {
+            default_version: ">=2.14",
+            own: NASM_ONLY,
+            shared: &[],
+        }
     }
 }
 
@@ -107,8 +114,11 @@ const NASM_ONLY: &[SourceMark] = &[
 
 fn required(registry: &dyn ToolRegistry, id: &str) -> Result<ToolInstallation, CodedError> {
     let installation = registry.find(id).ok_or_else(|| {
-        CodedError::new("toolchain.not-found", format!("Register your own {id} installation before building."))
-            .with_arguments([id])
+        CodedError::new(
+            "toolchain.not-found",
+            format!("Register your own {id} installation before building."),
+        )
+        .with_arguments([id])
     })?;
     if !installation.executable.is_file() {
         let executable = installation.executable.display().to_string();
@@ -145,7 +155,10 @@ mod tests {
                 .map(|tool| {
                     let executable = folder.join(format!("{tool}.exe"));
                     fs::write(&executable, "").unwrap();
-                    (tool.to_string(), ToolInstallation::registered(*tool, "1", executable, HostKind::Win64))
+                    (
+                        tool.to_string(),
+                        ToolInstallation::registered(*tool, "1", executable, HostKind::Win64),
+                    )
                 })
                 .collect(),
         )
@@ -163,9 +176,11 @@ mod tests {
     fn toolchain_provider_declares_supported_profiles() {
         let provider = NasmToolchainProvider;
         assert_eq!(provider.id(), "nasm");
-        for profile in
-            [target_profiles::win_pe64_console(), target_profiles::win_pe32_console(), target_profiles::linux_elf64()]
-        {
+        for profile in [
+            target_profiles::win_pe64_console(),
+            target_profiles::win_pe32_console(),
+            target_profiles::linux_elf64(),
+        ] {
             assert!(provider.supports().contains(&profile.support()), "{}", profile.id);
         }
     }
@@ -180,7 +195,9 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let registry = registry(temp.path(), &["nasm", "ld"]);
 
-        let resolved = NasmToolchainProvider.resolve(&project("nasm", "win-pe64-console"), &registry).unwrap();
+        let resolved = NasmToolchainProvider
+            .resolve(&project("nasm", "win-pe64-console"), &registry)
+            .unwrap();
 
         assert_eq!(resolved.provider_id, "nasm");
         assert_eq!(resolved.tools.keys().collect::<Vec<_>>(), ["ld", "nasm"]);
@@ -191,7 +208,10 @@ mod tests {
     fn rejects_a_project_of_another_toolchain() {
         let temp = tempfile::tempdir().unwrap();
         let failure = NasmToolchainProvider
-            .resolve(&project("borland-tasm", "win-pe64-console"), &registry(temp.path(), &["nasm", "ld"]))
+            .resolve(
+                &project("borland-tasm", "win-pe64-console"),
+                &registry(temp.path(), &["nasm", "ld"]),
+            )
             .unwrap_err();
         assert_eq!(failure.code, "toolchain.mismatch");
     }
@@ -211,7 +231,9 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let registry = registry(temp.path(), &["nasm", "ld"]);
         fs::remove_file(temp.path().join("nasm.exe")).unwrap();
-        let failure = NasmToolchainProvider.resolve(&project("nasm", "win-pe64-console"), &registry).unwrap_err();
+        let failure = NasmToolchainProvider
+            .resolve(&project("nasm", "win-pe64-console"), &registry)
+            .unwrap_err();
         assert_eq!(failure.code, "toolchain.invalid-path");
     }
 

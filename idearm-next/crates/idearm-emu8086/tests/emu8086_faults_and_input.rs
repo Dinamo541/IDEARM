@@ -35,7 +35,10 @@ fn aam_sets_the_zero_flag_from_al() {
 fn division_by_zero_pauses_on_the_div_line_with_an_explanation() {
     let mut cpu = machine();
     // 0000: MOV AX, 10 / 0003: MOV BL, 0 / 0005: DIV BL / 0007: MOV AX, 4C00h / 000A: INT 21h
-    write_code(&mut cpu, &[0xB8, 0x0A, 0x00, 0xB3, 0x00, 0xF6, 0xF3, 0xB8, 0x00, 0x4C, 0xCD, 0x21]);
+    write_code(
+        &mut cpu,
+        &[0xB8, 0x0A, 0x00, 0xB3, 0x00, 0xF6, 0xF3, 0xB8, 0x00, 0x4C, 0xCD, 0x21],
+    );
     let mut map = SourceMap::new();
     map.add_mapping("src/main.asm", 7, 0x0000);
     map.add_mapping("src/main.asm", 8, 0x0003);
@@ -139,24 +142,41 @@ fn a_program_reading_a_line_waits_for_the_user_to_type_it() {
     let mut cpu = machine();
     // Buffer at DS:0100 (size 10) / MOV AH, 0Ah / MOV DX, 0100h / INT 21h / MOV AX, 4C00h / INT 21h
     cpu.memory.write8(0x2000, 0x0100, 10);
-    write_code(&mut cpu, &[0xB4, 0x0A, 0xBA, 0x00, 0x01, 0xCD, 0x21, 0xB8, 0x00, 0x4C, 0xCD, 0x21]);
+    write_code(
+        &mut cpu,
+        &[0xB4, 0x0A, 0xBA, 0x00, 0x01, 0xCD, 0x21, 0xB8, 0x00, 0x4C, 0xCD, 0x21],
+    );
     let (mut session, _) = debugger(cpu, SourceMap::new(), &[]);
 
     assert_eq!(session.resume(), StopReason::WaitingForInput);
     assert!(session.is_waiting_for_input());
-    assert!(!session.is_finished(), "the program waits for the keyboard instead of reading Enter");
-    assert_eq!(session.continue_after_input(), StopReason::WaitingForInput, "nothing was typed yet");
+    assert!(
+        !session.is_finished(),
+        "the program waits for the keyboard instead of reading Enter"
+    );
+    assert_eq!(
+        session.continue_after_input(),
+        StopReason::WaitingForInput,
+        "nothing was typed yet"
+    );
 
     session.send_input("Ana\r");
     assert_eq!(
         session.continue_after_input(),
-        StopReason::Exited { exit_code: 0, message: "The program exited with code 0.".into() }
+        StopReason::Exited {
+            exit_code: 0,
+            message: "The program exited with code 0.".into()
+        }
     );
 
     let memory = &session.cpu().memory;
     assert_eq!(memory.read8(0x2000, 0x0101), 3, "characters read");
     assert_eq!(memory.read_block(0x2000, 0x0102, 3), b"Ana");
-    assert!(session.captured_output().starts_with("Ana"), "the typed line is echoed: {}", session.captured_output());
+    assert!(
+        session.captured_output().starts_with("Ana"),
+        "the typed line is echoed: {}",
+        session.captured_output()
+    );
 }
 
 /// The line may arrive in pieces; what was typed before the keyboard ran dry is kept.
@@ -169,7 +189,11 @@ fn a_line_typed_in_two_parts_is_read_as_one() {
 
     session.send_input("An");
     assert_eq!(session.resume(), StopReason::WaitingForInput);
-    assert_eq!(events.outputs().concat(), "An", "what was typed is echoed before the program waits");
+    assert_eq!(
+        events.outputs().concat(),
+        "An",
+        "what was typed is echoed before the program waits"
+    );
 
     session.send_input("a\r");
     assert!(matches!(session.continue_after_input(), StopReason::Exited { .. }));

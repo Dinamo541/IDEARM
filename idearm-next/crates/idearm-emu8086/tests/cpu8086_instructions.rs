@@ -51,7 +51,11 @@ fn call_and_ret() {
 
     cpu.step(&mut NoInterruptHandler);
     assert_eq!(cpu.registers.ip, 0x0005);
-    assert_eq!(cpu.memory.read16(cpu.registers.ss, cpu.registers.sp), 0x0003, "return address pushed");
+    assert_eq!(
+        cpu.memory.read16(cpu.registers.ss, cpu.registers.sp),
+        0x0003,
+        "return address pushed"
+    );
 
     cpu.step(&mut NoInterruptHandler);
     assert_eq!(cpu.registers.ax, 0x0042);
@@ -65,7 +69,10 @@ fn call_and_ret() {
 fn conditional_jumps() {
     let mut cpu = machine();
     // CMP AX, 0 / JZ +3 / MOV BX, 1 / MOV BX, 2
-    write_code(&mut cpu, &[0x3D, 0x00, 0x00, 0x74, 0x03, 0xBB, 0x01, 0x00, 0xBB, 0x02, 0x00]);
+    write_code(
+        &mut cpu,
+        &[0x3D, 0x00, 0x00, 0x74, 0x03, 0xBB, 0x01, 0x00, 0xBB, 0x02, 0x00],
+    );
     cpu.registers.ax = 0;
 
     cpu.step(&mut NoInterruptHandler);

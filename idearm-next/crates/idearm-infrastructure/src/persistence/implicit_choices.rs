@@ -21,7 +21,9 @@ pub struct FileImplicitChoiceStore {
 
 impl FileImplicitChoiceStore {
     pub fn new(file: impl AsRef<Path>) -> Self {
-        Self { file: absolute_normalized(file.as_ref()) }
+        Self {
+            file: absolute_normalized(file.as_ref()),
+        }
     }
 }
 
@@ -37,7 +39,12 @@ fn record(node: &Value) -> Option<Vec<ImplicitChoice>> {
     }
     let answer = |node: &Value| {
         let text = |key: &str| node.get(key)?.as_str();
-        Some(ImplicitChoice::new(folder, text("file")?, text("toolchain")?, text("targetProfile")?))
+        Some(ImplicitChoice::new(
+            folder,
+            text("file")?,
+            text("toolchain")?,
+            text("targetProfile")?,
+        ))
     };
     node.get("files")?.as_array()?.iter().map(answer).collect()
 }
@@ -53,8 +60,10 @@ impl ImplicitChoiceStore for FileImplicitChoiceStore {
             return Err(invalid("The remembered choices exceed 1 MiB."));
         }
         let root: Value = serde_json::from_str(&fs::read_to_string(&self.file)?)?;
-        let folders = match (root.get("version").and_then(Value::as_i64), root.get("folders").and_then(Value::as_array))
-        {
+        let folders = match (
+            root.get("version").and_then(Value::as_i64),
+            root.get("folders").and_then(Value::as_array),
+        ) {
             (Some(1), Some(folders)) => folders,
             _ => return Err(invalid("Unsupported or damaged remembered choices.")),
         };
@@ -81,10 +90,16 @@ impl ImplicitChoiceStore for FileImplicitChoiceStore {
             .map(|(folder, files)| json!({ "folder": folder.to_string_lossy(), "files": files }))
             .collect();
         let root = json!({ "version": 1, "folders": folders });
-        let folder = self.file.parent().ok_or_else(|| invalid("The remembered choices need a folder."))?;
+        let folder = self
+            .file
+            .parent()
+            .ok_or_else(|| invalid("The remembered choices need a folder."))?;
         fs::create_dir_all(folder)?;
         // Written beside the file and moved over it; the temporary file is removed if anything fails.
-        let mut temporary = tempfile::Builder::new().prefix("implicit-").suffix(".tmp").tempfile_in(folder)?;
+        let mut temporary = tempfile::Builder::new()
+            .prefix("implicit-")
+            .suffix(".tmp")
+            .tempfile_in(folder)?;
         temporary.write_all(serde_json::to_string_pretty(&root)?.as_bytes())?;
         temporary.persist(&self.file).map_err(|failure| failure.error)?;
         Ok(())
@@ -116,9 +131,17 @@ mod tests {
         let loaded = FileImplicitChoiceStore::new(&file).load().unwrap();
         assert_eq!(loaded, [choices[0].clone(), choices[2].clone(), choices[1].clone()]);
         let stored: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
-        assert_eq!(stored["folders"].as_array().unwrap().len(), 2, "the store is keyed by the folder path");
+        assert_eq!(
+            stored["folders"].as_array().unwrap().len(),
+            2,
+            "the store is keyed by the folder path"
+        );
         assert_eq!(stored["folders"][0]["files"][1]["file"], "a.asm");
-        assert_eq!(fs::read_dir(&folder).unwrap().count(), 0, "nothing is written into the folder");
+        assert_eq!(
+            fs::read_dir(&folder).unwrap().count(),
+            0,
+            "nothing is written into the folder"
+        );
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
     }
 

@@ -64,7 +64,11 @@ pub fn detect_host_kind(executable: &Path) -> io::Result<HostKind> {
         return Ok(HostKind::DosReal);
     }
     // The ELF signature is 0x7F 'E' 'L' 'F'.
-    Ok(if magic == [0x7F, b'E'] { HostKind::LinuxElf } else { HostKind::DosReal })
+    Ok(if magic == [0x7F, b'E'] {
+        HostKind::LinuxElf
+    } else {
+        HostKind::DosReal
+    })
 }
 
 /// The version a tool names in its own banner text.
@@ -79,8 +83,17 @@ pub fn scan_version(executable: &Path, tool_hint: &str) -> io::Result<Option<Str
         _ => None,
     };
     // A tool the hint does not cover may still carry one of the known banners.
-    let known: [&Regex; 5] = [&TASM_VERSION, &TLINK_VERSION, &ML_VERSION, &LINK_VERSION, &DOSBOX_VERSION];
-    let found = hinted.into_iter().chain(known).find_map(|version| version.captures(&content));
+    let known: [&Regex; 5] = [
+        &TASM_VERSION,
+        &TLINK_VERSION,
+        &ML_VERSION,
+        &LINK_VERSION,
+        &DOSBOX_VERSION,
+    ];
+    let found = hinted
+        .into_iter()
+        .chain(known)
+        .find_map(|version| version.captures(&content));
     Ok(found.map(|captures| captures[1].to_string()))
 }
 
@@ -95,8 +108,12 @@ pub fn product_version(executable: &Path) -> io::Result<Option<String>> {
     file.take(length).read_to_end(&mut tail)?;
 
     let key: Vec<u8> = "ProductVersion".encode_utf16().flat_map(u16::to_le_bytes).collect();
-    let occurrences: Vec<usize> =
-        tail.windows(key.len()).enumerate().filter(|(_, window)| *window == key).map(|(at, _)| at).collect();
+    let occurrences: Vec<usize> = tail
+        .windows(key.len())
+        .enumerate()
+        .filter(|(_, window)| *window == key)
+        .map(|(at, _)| at)
+        .collect();
     for at in occurrences.into_iter().rev() {
         // The value follows the key's terminating null and padding, as UTF-16LE text ending in a null.
         let (pairs, _) = tail[at + key.len()..].as_chunks::<2>();
@@ -127,7 +144,10 @@ pub struct DosBoxIdentity {
 pub fn identify_dosbox(executable: &Path) -> io::Result<Option<DosBoxIdentity>> {
     let content = read_ascii_sample(executable, MAX_IDENTITY_SCAN_BYTES)?;
     let identity = |dialect, text: &Regex| {
-        text.captures(&content).map(|captures| DosBoxIdentity { dialect, version: captures[1].to_string() })
+        text.captures(&content).map(|captures| DosBoxIdentity {
+            dialect,
+            version: captures[1].to_string(),
+        })
     };
     Ok(identity(dosbox::STAGING, &STAGING_TEXT).or_else(|| identity(dosbox::CLASSIC, &CLASSIC_TEXT)))
 }
@@ -143,7 +163,10 @@ pub fn compute_sha256(file: &Path) -> io::Result<String> {
 fn read_ascii_sample(file: &Path, max_bytes: u64) -> io::Result<String> {
     let mut bytes = Vec::new();
     File::open(file)?.take(max_bytes).read_to_end(&mut bytes)?;
-    Ok(bytes.into_iter().map(|byte| if (32..=126).contains(&byte) { byte as char } else { ' ' }).collect())
+    Ok(bytes
+        .into_iter()
+        .map(|byte| if (32..=126).contains(&byte) { byte as char } else { ' ' })
+        .collect())
 }
 
 #[cfg(test)]
@@ -189,10 +212,17 @@ mod tests {
     #[test]
     fn extracts_the_version_string_from_binary_content() {
         let temp = TempDir::new();
-        let exe = temp.write("TASM.EXE", "Dummy header... Turbo Assembler Version 4.1 Copyright 1996 ... more data");
+        let exe = temp.write(
+            "TASM.EXE",
+            "Dummy header... Turbo Assembler Version 4.1 Copyright 1996 ... more data",
+        );
 
         assert_eq!(scan_version(&exe, "tasm").unwrap().as_deref(), Some("4.1"));
-        assert_eq!(scan_version(&exe, "td").unwrap().as_deref(), Some("4.1"), "an unknown hint tries every banner");
+        assert_eq!(
+            scan_version(&exe, "td").unwrap().as_deref(),
+            Some("4.1"),
+            "an unknown hint tries every banner"
+        );
         assert_eq!(scan_version(&temp.write("EMPTY.EXE", "MZ"), "tasm").unwrap(), None);
     }
 
@@ -212,7 +242,12 @@ mod tests {
         }
         content.extend([0u8; 64]);
 
-        assert_eq!(product_version(&temp.write("dosbox-x.exe", content)).unwrap().as_deref(), Some("2026.08.31"));
+        assert_eq!(
+            product_version(&temp.write("dosbox-x.exe", content))
+                .unwrap()
+                .as_deref(),
+            Some("2026.08.31")
+        );
         assert_eq!(product_version(&temp.write("dosbox-x.exe", [0u8; 256])).unwrap(), None);
     }
 
@@ -222,7 +257,12 @@ mod tests {
         let classic = temp.write("dosbox.exe", "MZ padding DOSBox 0.74-3 padding");
         let staging = temp.write("staging.exe", "MZ padding dosbox-staging 0.82.2 padding");
 
-        let identity = |dialect, version: &str| Some(DosBoxIdentity { dialect, version: version.into() });
+        let identity = |dialect, version: &str| {
+            Some(DosBoxIdentity {
+                dialect,
+                version: version.into(),
+            })
+        };
         assert_eq!(identify_dosbox(&classic).unwrap(), identity("dosbox-0.74", "0.74-3"));
         assert_eq!(identify_dosbox(&staging).unwrap(), identity("dosbox-staging", "0.82.2"));
     }

@@ -25,7 +25,11 @@ fn hex(value: u64) -> String {
 }
 
 pub fn error(error: CodedError) -> wire::CommandError {
-    wire::CommandError { code: error.code, message: error.message, arguments: error.arguments }
+    wire::CommandError {
+        code: error.code,
+        message: error.message,
+        arguments: error.arguments,
+    }
 }
 
 pub fn diagnostic(diagnostic: Diagnostic) -> wire::Diagnostic {
@@ -46,7 +50,12 @@ pub fn diagnostic(diagnostic: Diagnostic) -> wire::Diagnostic {
 }
 
 pub fn location(location: Location) -> wire::Location {
-    wire::Location { path: location.path, line: location.line, column: location.column, length: location.length }
+    wire::Location {
+        path: location.path,
+        line: location.line,
+        column: location.column,
+        length: location.length,
+    }
 }
 
 pub fn diagnostics(diagnostics: Vec<Diagnostic>) -> Vec<wire::Diagnostic> {
@@ -64,14 +73,17 @@ pub fn exit_info(exit: ExitInfo) -> wire::ExitInfo {
 
 pub fn build_event(event: application::BuildEvent) -> events::BuildEvent {
     match event {
-        application::BuildEvent::Started { project, configuration } => {
-            events::BuildEvent::Started { project_root: path(&project), configuration }
-        }
+        application::BuildEvent::Started { project, configuration } => events::BuildEvent::Started {
+            project_root: path(&project),
+            configuration,
+        },
         application::BuildEvent::Output(text) => events::BuildEvent::Output { text },
-        application::BuildEvent::DiagnosticsPublished(found) => {
-            events::BuildEvent::DiagnosticsPublished { diagnostics: diagnostics(found) }
-        }
-        application::BuildEvent::Finished(result) => events::BuildEvent::Finished { result: build_result(result) },
+        application::BuildEvent::DiagnosticsPublished(found) => events::BuildEvent::DiagnosticsPublished {
+            diagnostics: diagnostics(found),
+        },
+        application::BuildEvent::Finished(result) => events::BuildEvent::Finished {
+            result: build_result(result),
+        },
     }
 }
 
@@ -93,13 +105,18 @@ fn build_result(result: application::BuildResult) -> wire::BuildResult {
 /// `None` for the event that only hands the session to the shell.
 pub fn run_event(event: application::RunEvent) -> Option<events::RunEvent> {
     Some(match event {
-        application::RunEvent::Started { project, environment } => {
-            events::RunEvent::Started { project_root: path(&project), environment }
-        }
+        application::RunEvent::Started { project, environment } => events::RunEvent::Started {
+            project_root: path(&project),
+            environment,
+        },
         application::RunEvent::Output(text) => events::RunEvent::Output { text },
-        application::RunEvent::Built(result) => events::RunEvent::Built { result: build_result(result) },
+        application::RunEvent::Built(result) => events::RunEvent::Built {
+            result: build_result(result),
+        },
         application::RunEvent::ProgramOutput(text) => events::RunEvent::ProgramOutput { text },
-        application::RunEvent::Exited(exit) => events::RunEvent::Exited { exit_info: exit_info(exit) },
+        application::RunEvent::Exited(exit) => events::RunEvent::Exited {
+            exit_info: exit_info(exit),
+        },
         application::RunEvent::SessionAttached(_) => return None,
     })
 }
@@ -107,18 +124,29 @@ pub fn run_event(event: application::RunEvent) -> Option<events::RunEvent> {
 /// `None` for the event that only hands the session to the shell.
 pub fn debug_event(event: debug::DebugEvent) -> Option<events::DebugEvent> {
     Some(match event {
-        debug::DebugEvent::Started { project_root, debugger } => {
-            events::DebugEvent::Started { project_root: path(&project_root), debugger }
-        }
-        debug::DebugEvent::Paused { file, line, registers: state } => {
-            events::DebugEvent::Paused { file, line, registers: registers(state) }
-        }
+        debug::DebugEvent::Started { project_root, debugger } => events::DebugEvent::Started {
+            project_root: path(&project_root),
+            debugger,
+        },
+        debug::DebugEvent::Paused {
+            file,
+            line,
+            registers: state,
+        } => events::DebugEvent::Paused {
+            file,
+            line,
+            registers: registers(state),
+        },
         debug::DebugEvent::Resumed => events::DebugEvent::Resumed,
         debug::DebugEvent::Output(text) => events::DebugEvent::Output { text },
         debug::DebugEvent::WaitingForInput => events::DebugEvent::WaitingForInput,
-        debug::DebugEvent::Problem(problem) => events::DebugEvent::Problem { diagnostic: diagnostic(problem) },
+        debug::DebugEvent::Problem(problem) => events::DebugEvent::Problem {
+            diagnostic: diagnostic(problem),
+        },
         debug::DebugEvent::Stopped => events::DebugEvent::Stopped,
-        debug::DebugEvent::Exited(exit) => events::DebugEvent::Exited { exit_info: exit_info(exit) },
+        debug::DebugEvent::Exited(exit) => events::DebugEvent::Exited {
+            exit_info: exit_info(exit),
+        },
         debug::DebugEvent::SessionAttached(_) => return None,
     })
 }
@@ -142,7 +170,10 @@ pub fn registers(state: debug::RegisterState) -> wire::RegisterState {
         extended: state
             .extended
             .into_iter()
-            .map(|(name, value)| wire::ExtendedRegister { name, value: hex(value) })
+            .map(|(name, value)| wire::ExtendedRegister {
+                name,
+                value: hex(value),
+            })
             .collect(),
     }
 }
@@ -197,11 +228,20 @@ pub fn call_frame(frame: debug::CallFrame) -> wire::CallFrame {
 }
 
 pub fn disasm_line(line: debug::DisasmLine) -> wire::DisasmLine {
-    wire::DisasmLine { location: line.location, bytes: line.bytes, text: line.text, current: line.current }
+    wire::DisasmLine {
+        location: line.location,
+        bytes: line.bytes,
+        text: line.text,
+        current: line.current,
+    }
 }
 
 pub fn breakpoint(breakpoint: &debug::Breakpoint) -> wire::Breakpoint {
-    wire::Breakpoint { path: breakpoint.path().to_string(), line: breakpoint.line(), enabled: breakpoint.enabled }
+    wire::Breakpoint {
+        path: breakpoint.path().to_string(),
+        line: breakpoint.line(),
+        enabled: breakpoint.enabled,
+    }
 }
 
 // ---------------------------------------------------------------- editor
@@ -325,7 +365,11 @@ pub fn name_check(check: entry_names::Check) -> Option<wire::NameCheck> {
         entry_names::Severity::Warning => wire::Severity::Warning,
         entry_names::Severity::Error => wire::Severity::Error,
     };
-    Some(wire::NameCheck { severity, code: check.code, arguments: check.arguments })
+    Some(wire::NameCheck {
+        severity,
+        code: check.code,
+        arguments: check.arguments,
+    })
 }
 
 pub fn deletion(deletion: Deletion) -> wire::Deletion {

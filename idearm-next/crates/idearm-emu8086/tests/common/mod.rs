@@ -8,12 +8,20 @@ use std::sync::{Arc, Mutex};
 use idearm_domain::debug::Breakpoint;
 use idearm_domain::diagnostic::Diagnostic;
 use idearm_emu8086::{
-    Cpu8086, CpuRegisters, DosInterruptHandler, Emu8086Debugger, EngineEvent, LoadedProgram, RealModeMemory,
-    SourceMap, StopReason,
+    Cpu8086, CpuRegisters, DosInterruptHandler, Emu8086Debugger, EngineEvent, LoadedProgram, RealModeMemory, SourceMap,
+    StopReason,
 };
 
 pub fn machine() -> Cpu8086 {
-    let registers = CpuRegisters { cs: 0x1000, ip: 0x0000, ds: 0x2000, es: 0x2000, ss: 0x3000, sp: 0xFFFE, ..CpuRegisters::new() };
+    let registers = CpuRegisters {
+        cs: 0x1000,
+        ip: 0x0000,
+        ds: 0x2000,
+        es: 0x2000,
+        ss: 0x3000,
+        sp: 0xFFFE,
+        ..CpuRegisters::new()
+    };
     Cpu8086::new(registers, RealModeMemory::new())
 }
 
@@ -85,9 +93,14 @@ impl Events {
 pub fn debugger(cpu: Cpu8086, source_map: SourceMap, breakpoints: &[Breakpoint]) -> (Emu8086Debugger, Events) {
     let events = Events::default();
     let sink = events.clone();
-    let debugger = Emu8086Debugger::new(cpu, DosInterruptHandler::new(), program(), source_map, breakpoints, move |event| {
-        sink.0.lock().unwrap().push(event)
-    });
+    let debugger = Emu8086Debugger::new(
+        cpu,
+        DosInterruptHandler::new(),
+        program(),
+        source_map,
+        breakpoints,
+        move |event| sink.0.lock().unwrap().push(event),
+    );
     (debugger, events)
 }
 
@@ -106,7 +119,18 @@ pub fn line(debugger: &Emu8086Debugger) -> u32 {
 
 /// A file of the repository's `fixtures/listings` folder.
 pub fn listing_fixture(assembler: &str, name: &str) -> PathBuf {
-    [env!("CARGO_MANIFEST_DIR"), "..", "..", "..", "fixtures", "listings", assembler, name].iter().collect()
+    [
+        env!("CARGO_MANIFEST_DIR"),
+        "..",
+        "..",
+        "..",
+        "fixtures",
+        "listings",
+        assembler,
+        name,
+    ]
+    .iter()
+    .collect()
 }
 
 /// Listings are in the DOS code page; every byte is read as the character with that code.

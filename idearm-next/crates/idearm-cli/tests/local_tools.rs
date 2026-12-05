@@ -19,11 +19,11 @@ use common::run;
 use idearm_application::{CreateProject, ProjectOptions};
 use idearm_domain::debug::{Breakpoint, DebugEvent, DebugLaunchSpec};
 use idearm_domain::execution::{LaunchSpec, SessionState, dosbox};
-use idearm_emu8086::{Emu8086Debugger, SourceMap, StopReason};
 use idearm_domain::port::{
     DebugEnvironmentProvider, DebugEventSink, DebugSession, ExecutionEnvironmentProvider, ProjectRepository,
     ToolRegistry,
 };
+use idearm_emu8086::{Emu8086Debugger, SourceMap, StopReason};
 use idearm_infrastructure::persistence::TomlProjectRepository;
 use idearm_infrastructure::process::{GdbDebugEnvironmentProvider, JobProcessLauncher};
 use idearm_infrastructure::tools::DefaultToolRegistry;
@@ -34,7 +34,11 @@ use idearm_toolchain_dos::execution::DosBoxExecutionEnvironmentProvider;
 /// it. Each test builds in its own copy, so they can run in parallel and leave the example clean.
 fn hello_copy() -> (tempfile::TempDir, PathBuf) {
     let hello = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/hello");
-    assert!(hello.join("idearm.toml").is_file(), "examples/hello/idearm.toml must exist at: {}", hello.display());
+    assert!(
+        hello.join("idearm.toml").is_file(),
+        "examples/hello/idearm.toml must exist at: {}",
+        hello.display()
+    );
     let parent = tempfile::tempdir().unwrap();
     let root = parent.path().join("hello");
     fs::create_dir_all(root.join("src")).unwrap();
@@ -77,9 +81,15 @@ fn builds_and_cleans_hello_project_end_to_end() {
     let release = hello.join("build").join("release");
     let executable = release.join("bin").join("main.exe");
     assert!(executable.is_file(), "Built binary main.exe must exist");
-    assert!(fs::metadata(&executable).unwrap().len() > 0, "Built binary main.exe must not be empty");
+    assert!(
+        fs::metadata(&executable).unwrap().len() > 0,
+        "Built binary main.exe must not be empty"
+    );
     // DOS writes MAIN.EXE inside the emulator; the project must receive the planned lower-case names.
-    assert_eq!(files_under(&release), names(&["obj/main.obj", "lst/main.lst", "bin/main.exe", "map/main.map"]));
+    assert_eq!(
+        files_under(&release),
+        names(&["obj/main.obj", "lst/main.lst", "bin/main.exe", "map/main.map"])
+    );
 
     assert_eq!(run(&["clean", project]).code, 0, "Clean must succeed with exit code 0");
     assert!(!executable.exists(), "Binary must be removed after clean");
@@ -93,7 +103,11 @@ fn packages_hello_world_project_successfully() {
     let project = hello.to_str().unwrap();
 
     let packaged = run(&["dist", project]);
-    assert_eq!(packaged.code, 0, "Packaging hello should exit with 0. Out: {} Err: {}", packaged.out, packaged.err);
+    assert_eq!(
+        packaged.code, 0,
+        "Packaging hello should exit with 0. Out: {} Err: {}",
+        packaged.out, packaged.err
+    );
 
     let distribution = hello.join("dist");
     assert!(distribution.is_dir(), "dist/ directory must be generated");
@@ -119,11 +133,16 @@ fn dx_points_at_the_message_after_it_is_loaded_in_a_built_copy_of_hello() {
     assert_eq!(built.code, 0, "Build failed.\n{}{}", built.out, built.err);
 
     let source = fs::read_to_string(root.join("src/main.asm")).unwrap();
-    let listing: String =
-        fs::read(root.join("build/debug/lst/main.lst")).unwrap().into_iter().map(char::from).collect();
+    let listing: String = fs::read(root.join("build/debug/lst/main.lst"))
+        .unwrap()
+        .into_iter()
+        .map(char::from)
+        .collect();
     let map = SourceMap::parse_listing_with_source("src/main.asm", &listing, &source.lines().collect::<Vec<_>>());
     let message_line = line_of(&root, "message DB 'Hello from IDEARM!', 13, 10, '$'");
-    let message_offset = map.find_data_offset("src/main.asm", message_line).expect("the listing places message");
+    let message_offset = map
+        .find_data_offset("src/main.asm", message_line)
+        .expect("the listing places message");
     let program = root.join("build/debug/bin/main.exe");
     let mut debugger = Emu8086Debugger::launch_file(&program, &[], map, &[], |_| {}).unwrap();
 
@@ -136,10 +155,16 @@ fn dx_points_at_the_message_after_it_is_loaded_in_a_built_copy_of_hello() {
     assert_eq!(debugger.step_into(), StopReason::Paused);
 
     let registers = debugger.registers();
-    assert_eq!(debugger.location().map(|location| location.line), Some(line_of(&root, "mov ah, 09h")));
+    assert_eq!(
+        debugger.location().map(|location| location.line),
+        Some(line_of(&root, "mov ah, 09h"))
+    );
     assert_eq!(registers.dx, message_offset);
     assert_eq!(debugger.read_memory(registers.ds, registers.dx, 5).bytes, b"Hello");
-    assert_eq!(debugger.evaluate_variable("src/main.asm", message_line, 1), Some(u64::from(b'H')));
+    assert_eq!(
+        debugger.evaluate_variable("src/main.asm", message_line, 1),
+        Some(u64::from(b'H'))
+    );
     // With this source and TASM/TLINK that offset is 0000h: message opens the data segment.
     assert_eq!(registers.dx, 0x0000);
 }
@@ -152,7 +177,9 @@ fn a_dos_program_ends_with_its_exit_code_in_the_automatic_dosbox() {
     /// `MOV AX,4C07h / INT 21h`: ends with exit code 7.
     const EXIT_7: [u8; 5] = [0xB8, 0x07, 0x4C, 0xCD, 0x21];
 
-    let emulator = DefaultToolRegistry::system().find(dosbox::AUTO).expect("No DOSBox is installed or registered.");
+    let emulator = DefaultToolRegistry::system()
+        .find(dosbox::AUTO)
+        .expect("No DOSBox is installed or registered.");
     let project = tempfile::tempdir().unwrap();
     let program = project.path().join("exit7.com");
     fs::write(&program, EXIT_7).unwrap();
@@ -168,10 +195,21 @@ fn a_dos_program_ends_with_its_exit_code_in_the_automatic_dosbox() {
         environment_installation: emulator.clone(),
     };
 
-    let session = DosBoxExecutionEnvironmentProvider::new(Arc::new(JobProcessLauncher::new())).launch(spec).unwrap();
-    let exit = session.wait_exit(Duration::from_secs(60)).expect("the program ends within a minute");
+    let session = DosBoxExecutionEnvironmentProvider::new(Arc::new(JobProcessLauncher::new()))
+        .launch(spec)
+        .unwrap();
+    let exit = session
+        .wait_exit(Duration::from_secs(60))
+        .expect("the program ends within a minute");
     session.close();
-    assert_eq!(exit.exit_code, 7, "{} ({} {})", exit.message, emulator.tool_id, emulator.executable.display());
+    assert_eq!(
+        exit.exit_code,
+        7,
+        "{} ({} {})",
+        exit.message,
+        emulator.tool_id,
+        emulator.executable.display()
+    );
 }
 
 /// What a program prints is on the emulated screen, at its top: the session clears the emulator's
@@ -192,7 +230,9 @@ fn what_a_dos_program_prints_is_at_the_top_of_the_emulated_screen() {
         b'S', b'C', b'R', b'E', b'E', b'N', b'.', b'B', b'I', b'N', 0,
     ];
 
-    let emulator = DefaultToolRegistry::system().find(dosbox::AUTO).expect("No DOSBox is installed or registered.");
+    let emulator = DefaultToolRegistry::system()
+        .find(dosbox::AUTO)
+        .expect("No DOSBox is installed or registered.");
     let project = tempfile::tempdir().unwrap();
     let program = project.path().join("screen.com");
     fs::write(&program, PRINT_AND_COPY_THE_SCREEN).unwrap();
@@ -208,28 +248,42 @@ fn what_a_dos_program_prints_is_at_the_top_of_the_emulated_screen() {
         environment_installation: emulator,
     };
 
-    let session = DosBoxExecutionEnvironmentProvider::new(Arc::new(JobProcessLauncher::new())).launch(spec).unwrap();
-    let exit = session.wait_exit(Duration::from_secs(60)).expect("the program ends within a minute");
+    let session = DosBoxExecutionEnvironmentProvider::new(Arc::new(JobProcessLauncher::new()))
+        .launch(spec)
+        .unwrap();
+    let exit = session
+        .wait_exit(Duration::from_secs(60))
+        .expect("the program ends within a minute");
     let cells = fs::read(session.staging_directory().join("SCREEN.BIN"));
     session.close();
     assert_eq!(exit.exit_code, 0, "{}", exit.message);
 
     // A text cell is a character and its colour: the characters are the even bytes, 80 to a row.
-    let characters: Vec<u8> = cells.expect("the program copied the screen").into_iter().step_by(2).collect();
-    let rows: Vec<String> =
-        characters.chunks(80).map(|row| String::from_utf8_lossy(row).trim_end().to_string()).collect();
+    let characters: Vec<u8> = cells
+        .expect("the program copied the screen")
+        .into_iter()
+        .step_by(2)
+        .collect();
+    let rows: Vec<String> = characters
+        .chunks(80)
+        .map(|row| String::from_utf8_lossy(row).trim_end().to_string())
+        .collect();
     assert_eq!(rows.len(), 25, "{rows:?}");
     assert_eq!(rows[0], "On screen", "{rows:?}");
-    assert!(rows[1..].iter().all(String::is_empty), "nothing else is on the screen: {rows:?}");
+    assert!(
+        rows[1..].iter().all(String::is_empty),
+        "nothing else is on the screen: {rows:?}"
+    );
 }
 
 #[cfg(windows)]
 #[test]
 #[ignore = "needs NASM, GNU ld and GDB on this machine; the program opens a console window"]
 fn a_new_windows_project_builds_runs_and_debugs() {
-    for (profile, cpu, call_line) in
-        [("win-pe64-console", "x86-64", "call WriteFile"), ("win-pe32-console", "80386", "call _WriteFile@20")]
-    {
+    for (profile, cpu, call_line) in [
+        ("win-pe64-console", "x86-64", "call WriteFile"),
+        ("win-pe32-console", "80386", "call _WriteFile@20"),
+    ] {
         build_run_and_debug(profile, cpu, call_line, "main.exe");
     }
 }
@@ -278,10 +332,16 @@ fn a_linux_program_reading_the_keyboard_under_gdb_reaches_its_breakpoint() {
     let after_read = line_of(&root, AFTER_READ);
 
     let (session, paused) = debug(&root, &root.join("build/debug/bin/main"), after_read, staging.path());
-    assert_eq!(first_pause(&paused, "The program never got past its read").1, after_read);
+    assert_eq!(
+        first_pause(&paused, "The program never got past its read").1,
+        after_read
+    );
 
     session.resume();
-    let exit = session.wait_exit(Duration::from_secs(30)).expect("the program ends").unwrap();
+    let exit = session
+        .wait_exit(Duration::from_secs(30))
+        .expect("the program ends")
+        .unwrap();
     assert_eq!(exit.exit_code, 0, "An empty input reads 0 bytes");
     session.close().unwrap();
 }
@@ -294,7 +354,9 @@ fn create(parent: &Path, name: &str, profile: &str, cpu: &str) -> PathBuf {
         toolchain_id: Some("nasm".into()),
         ..ProjectOptions::default()
     };
-    CreateProject::new(&TomlProjectRepository::new()).create_in_parent(parent, name, &options).unwrap();
+    CreateProject::new(&TomlProjectRepository::new())
+        .create_in_parent(parent, name, &options)
+        .unwrap();
     parent.join(name)
 }
 
@@ -309,7 +371,9 @@ type Pauses = Arc<Mutex<Vec<(String, u32)>>>;
 
 /// Starts `executable` under GDB with one breakpoint in `src/main.asm`.
 fn debug(root: &Path, executable: &Path, line: u32, staging: &Path) -> (Arc<dyn DebugSession>, Pauses) {
-    let gdb = DefaultToolRegistry::system().find("gdb").expect("GDB is not installed on this machine");
+    let gdb = DefaultToolRegistry::system()
+        .find("gdb")
+        .expect("GDB is not installed on this machine");
     let paused = Pauses::default();
     let sink: DebugEventSink = {
         let paused = Arc::clone(&paused);
@@ -331,7 +395,10 @@ fn debug(root: &Path, executable: &Path, line: u32, staging: &Path) -> (Arc<dyn 
         debugger_kind: "gdb".into(),
         listings: Vec::new(),
     };
-    (GdbDebugEnvironmentProvider::new().launch_debug(spec, sink).unwrap(), paused)
+    (
+        GdbDebugEnvironmentProvider::new().launch_debug(spec, sink).unwrap(),
+        paused,
+    )
 }
 
 /// The first place the session stopped, waiting up to ten seconds for it.
@@ -377,7 +444,10 @@ fn build_run_and_debug(profile: &str, cpu: &str, call_line: &str, program: &str)
     assert_eq!(stopped_at, line);
 
     session.resume();
-    let exit = session.wait_exit(Duration::from_secs(30)).expect("the program ends").unwrap();
+    let exit = session
+        .wait_exit(Duration::from_secs(30))
+        .expect("the program ends")
+        .unwrap();
     assert_eq!(exit.exit_code, 0);
     assert_eq!(session.state(), SessionState::Exited);
     session.close().unwrap();

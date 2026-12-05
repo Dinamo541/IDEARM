@@ -43,7 +43,11 @@ struct BuildOptions {
 
 impl BuildOptions {
     fn parse(args: &[String]) -> Self {
-        let mut options = Self { project: PathBuf::from("."), configuration: "debug".into(), json: false };
+        let mut options = Self {
+            project: PathBuf::from("."),
+            configuration: "debug".into(),
+            json: false,
+        };
         let mut index = 0;
         while index < args.len() {
             let arg = args[index].as_str();
@@ -69,8 +73,13 @@ pub fn build(args: &[String], out: &Stream, err: &Stream) -> i32 {
     let options = BuildOptions::parse(args);
     if let Some(problem) = missing_project_file(&options.project) {
         if options.json {
-            let diagnostic = JsonObject::new().text("severity", "ERROR").text("message", &problem).finish();
-            let failed = JsonObject::new().text("status", "FAILED").raw("diagnostics", &json::array([diagnostic]));
+            let diagnostic = JsonObject::new()
+                .text("severity", "ERROR")
+                .text("message", &problem)
+                .finish();
+            let failed = JsonObject::new()
+                .text("status", "FAILED")
+                .raw("diagnostics", &json::array([diagnostic]));
             println(out, &failed.finish());
         } else {
             println(err, &format!("Error: {problem}"));
@@ -79,14 +88,21 @@ pub fn build(args: &[String], out: &Stream, err: &Stream) -> i32 {
     }
 
     let services = Composition::system();
-    let builder = services.build_project(build_timeout()).expect("the build timeout is positive");
-    let result = builder.execute(&options.project, &options.configuration, &CancellationToken::new(), &|event| {
-        if let BuildEvent::Output(text) = event
-            && !options.json
-        {
-            print(out, &text);
-        }
-    });
+    let builder = services
+        .build_project(build_timeout())
+        .expect("the build timeout is positive");
+    let result = builder.execute(
+        &options.project,
+        &options.configuration,
+        &CancellationToken::new(),
+        &|event| {
+            if let BuildEvent::Output(text) = event
+                && !options.json
+            {
+                print(out, &text);
+            }
+        },
+    );
 
     if options.json {
         println(out, &build_json(&result));
@@ -103,7 +119,9 @@ pub fn run(args: &[String], keyboard: Option<Keyboard>, out: &Stream, err: &Stre
     }
 
     let services = Composition::system();
-    let builder = services.build_project(build_timeout()).expect("the build timeout is positive");
+    let builder = services
+        .build_project(build_timeout())
+        .expect("the build timeout is positive");
     let runner = services.run_project(&builder);
 
     let json = options.json;
@@ -125,9 +143,19 @@ pub fn run(args: &[String], keyboard: Option<Keyboard>, out: &Stream, err: &Stre
         }
         _ => {}
     });
-    let result = runner.execute(&options.project, &options.configuration, None, &CancellationToken::new(), &events);
+    let result = runner.execute(
+        &options.project,
+        &options.configuration,
+        None,
+        &CancellationToken::new(),
+        &events,
+    );
 
-    let exited = if result.state == SessionState::Exited { result.exit_info.as_ref() } else { None };
+    let exited = if result.state == SessionState::Exited {
+        result.exit_info.as_ref()
+    } else {
+        None
+    };
     if json {
         let exit = result.exit_info.as_ref();
         let status = JsonObject::new()
@@ -138,14 +166,21 @@ pub fn run(args: &[String], keyboard: Option<Keyboard>, out: &Stream, err: &Stre
         println(out, &status);
     } else if let Some(exit) = exited {
         let (code, millis) = (exit.exit_code, exit.duration.as_millis());
-        println(out, &format!("[RUN] Program finished with exit code {code} after {millis} ms."));
+        println(
+            out,
+            &format!("[RUN] Program finished with exit code {code} after {millis} ms."),
+        );
     } else {
         println(err, &format!("[RUN] Execution failed: {}", result.output));
         for diagnostic in &result.diagnostics {
             println(err, &format!("  {}", diagnostic.message));
         }
     }
-    if exited.is_some_and(|exit| exit.exit_code == 0) { 0 } else { 1 }
+    if exited.is_some_and(|exit| exit.exit_code == 0) {
+        0
+    } else {
+        1
+    }
 }
 
 pub fn dist(args: &[String], out: &Stream, err: &Stream) -> i32 {
@@ -155,8 +190,13 @@ pub fn dist(args: &[String], out: &Stream, err: &Stream) -> i32 {
     }
 
     let services = Composition::system();
-    let builder = services.build_project(build_timeout()).expect("the build timeout is positive");
-    let result = match services.package_project(&builder).execute(&project, &CancellationToken::new()) {
+    let builder = services
+        .build_project(build_timeout())
+        .expect("the build timeout is positive");
+    let result = match services
+        .package_project(&builder)
+        .execute(&project, &CancellationToken::new())
+    {
         Ok(result) => result,
         Err(failure) => {
             if json {
@@ -179,8 +219,17 @@ pub fn dist(args: &[String], out: &Stream, err: &Stream) -> i32 {
         return 0;
     }
     println(out, "[DIST] Distribution packaged successfully!");
-    println(out, &format!("  Output directory: {}", absolute_normalized(&result.dist_directory).display()));
-    println(out, &format!("  Executable:       {}", file_name(&result.main_executable)));
+    println(
+        out,
+        &format!(
+            "  Output directory: {}",
+            absolute_normalized(&result.dist_directory).display()
+        ),
+    );
+    println(
+        out,
+        &format!("  Executable:       {}", file_name(&result.main_executable)),
+    );
     // Native programs start by themselves; only DOS distributions have a launcher script.
     if let Some(launcher) = &result.launcher_script {
         println(out, &format!("  Launcher:         {}", file_name(launcher)));
@@ -210,10 +259,19 @@ pub fn clean(args: &[String], out: &Stream, err: &Stream) -> i32 {
         return 1;
     }
     if json {
-        let cleaned = JsonObject::new().text("status", "CLEANED").text("project", &project.to_string_lossy()).finish();
+        let cleaned = JsonObject::new()
+            .text("status", "CLEANED")
+            .text("project", &project.to_string_lossy())
+            .finish();
         println(out, &cleaned);
     } else {
-        println(out, &format!("Successfully cleaned project at: {}", absolute_normalized(&project).display()));
+        println(
+            out,
+            &format!(
+                "Successfully cleaned project at: {}",
+                absolute_normalized(&project).display()
+            ),
+        );
     }
     0
 }
@@ -259,12 +317,18 @@ pub fn import(args: &[String], out: &Stream, err: &Stream) -> i32 {
         return 0;
     }
     println(out, &format!("Successfully imported project: {}", project.info.name));
-    println(out, &format!("  Directory:  {}", absolute_normalized(&request.directory).display()));
+    println(
+        out,
+        &format!("  Directory:  {}", absolute_normalized(&request.directory).display()),
+    );
     println(out, &format!("  Entry:      {}", project.sources.entry));
     if !project.sources.modules.is_empty() {
         println(out, &format!("  Modules:    {}", bracketed(&project.sources.modules)));
     }
-    println(out, &format!("  Toolchain:  {} {}", project.toolchain.id, project.toolchain.version));
+    println(
+        out,
+        &format!("  Toolchain:  {} {}", project.toolchain.id, project.toolchain.version),
+    );
     0
 }
 
@@ -301,7 +365,10 @@ pub fn new(args: &[String], out: &Stream, err: &Stream) -> i32 {
         if json {
             println(out, &json_error("Project folder must be specified"));
         } else {
-            println(err, "Error: Project folder must be specified. Usage: idearm new <folder> [options]");
+            println(
+                err,
+                "Error: Project folder must be specified. Usage: idearm new <folder> [options]",
+            );
         }
         return 2;
     };
@@ -337,8 +404,14 @@ pub fn new(args: &[String], out: &Stream, err: &Stream) -> i32 {
     }
     println(out, &format!("Successfully created project: {}", project.info.name));
     println(out, &format!("  Directory:  {}", root.display()));
-    println(out, &format!("  Target:     {} ({})", project.target.profile, project.target.cpu));
-    println(out, &format!("  Toolchain:  {} {}", project.toolchain.id, project.toolchain.version));
+    println(
+        out,
+        &format!("  Target:     {} ({})", project.target.profile, project.target.cpu),
+    );
+    println(
+        out,
+        &format!("  Toolchain:  {} {}", project.toolchain.id, project.toolchain.version),
+    );
     println(out, &format!("  Debugger:   {}", project.debug.backend));
     0
 }
@@ -348,12 +421,23 @@ pub fn tools_add(folder: &str, out: &Stream, err: &Stream) -> i32 {
     let folder = Path::new(folder);
     match DefaultToolRegistry::system().register_folder(folder) {
         Ok(added) if added.is_empty() => {
-            println(err, &format!("No known tools were found in {}", absolute_normalized(folder).display()));
+            println(
+                err,
+                &format!("No known tools were found in {}", absolute_normalized(folder).display()),
+            );
             1
         }
         Ok(added) => {
             for tool in added {
-                println(out, &format!("Registered {} {}: {}", tool.tool_id, tool.version, tool.executable.display()));
+                println(
+                    out,
+                    &format!(
+                        "Registered {} {}: {}",
+                        tool.tool_id,
+                        tool.version,
+                        tool.executable.display()
+                    ),
+                );
             }
             0
         }
@@ -375,10 +459,16 @@ pub fn doctor(out: &Stream) -> i32 {
     }
 
     for (role, tool) in &tools {
-        let version =
-            if tool.version == "unknown" { "(version unknown)".to_string() } else { format!("v{}", tool.version) };
+        let version = if tool.version == "unknown" {
+            "(version unknown)".to_string()
+        } else {
+            format!("v{}", tool.version)
+        };
         let host = host_kind_name(tool.host_kind);
-        println(out, &format!("[{}] {} {version} ({host})", role.to_uppercase(), tool.tool_id));
+        println(
+            out,
+            &format!("[{}] {} {version} ({host})", role.to_uppercase(), tool.tool_id),
+        );
         println(out, &format!("  Path: {}", tool.executable.display()));
         if !tool.companions.is_empty() {
             let roles: Vec<String> = tool.companions.keys().cloned().collect();
@@ -394,13 +484,15 @@ pub fn doctor(out: &Stream) -> i32 {
 /// Lines typed in this terminal go to the program, until it ends.
 fn forward_keyboard(keyboard: Keyboard, session: Arc<dyn ExecutionSession>) {
     // Without the thread the program simply gets no input, as when there is no terminal to read from.
-    let _ = thread::Builder::new().name("idearm-cli-keyboard".into()).spawn(move || {
-        let mut lines = BufReader::new(keyboard).lines();
-        while session.wait_exit(Duration::ZERO).is_none() {
-            let Some(Ok(line)) = lines.next() else { break };
-            session.send_input(&format!("{line}\n"));
-        }
-    });
+    let _ = thread::Builder::new()
+        .name("idearm-cli-keyboard".into())
+        .spawn(move || {
+            let mut lines = BufReader::new(keyboard).lines();
+            while session.wait_exit(Duration::ZERO).is_none() {
+                let Some(Ok(line)) = lines.next() else { break };
+                session.send_input(&format!("{line}\n"));
+            }
+        });
 }
 
 /// How long one build may take before its session is killed.
@@ -431,7 +523,10 @@ fn missing_project_file(project: &Path) -> Option<String> {
     if project.join(PROJECT_FILE).exists() {
         return None;
     }
-    Some(format!("No {PROJECT_FILE} found at {}", absolute_normalized(project).display()))
+    Some(format!(
+        "No {PROJECT_FILE} found at {}",
+        absolute_normalized(project).display()
+    ))
 }
 
 fn fail_without_project(problem: &str, json: bool, out: &Stream, err: &Stream) -> i32 {
@@ -451,7 +546,10 @@ fn print_build_result(result: &BuildResult, out: &Stream, err: &Stream) {
             println(out, &format!("  -> {}", artifact.display()));
         }
     } else {
-        println(err, &format!("BUILD {} [{}]", build_status_name(result.status), result.configuration));
+        println(
+            err,
+            &format!("BUILD {} [{}]", build_status_name(result.status), result.configuration),
+        );
     }
 
     if result.diagnostics.is_empty() {
@@ -465,7 +563,10 @@ fn print_build_result(result: &BuildResult, out: &Stream, err: &Stream) {
             Severity::Warning => ("[WARN]", out),
             Severity::Info => ("[INFO]", out),
         };
-        println(target, &format!("  {prefix} {}: {}", describe(diagnostic), diagnostic.message));
+        println(
+            target,
+            &format!("  {prefix} {}: {}", describe(diagnostic), diagnostic.message),
+        );
     }
 }
 
@@ -485,7 +586,10 @@ fn describe(diagnostic: &Diagnostic) -> String {
 }
 
 fn build_json(result: &BuildResult) -> String {
-    let artifacts = result.artifacts.iter().map(|artifact| json::quoted(&artifact.to_string_lossy()));
+    let artifacts = result
+        .artifacts
+        .iter()
+        .map(|artifact| json::quoted(&artifact.to_string_lossy()));
     let diagnostics = result.diagnostics.iter().map(|diagnostic| {
         let mut node = JsonObject::new()
             .text("severity", severity_name(diagnostic.severity))
@@ -512,7 +616,9 @@ fn json_error(error: &str) -> String {
 }
 
 fn file_name(path: &Path) -> String {
-    path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// A list as `[first, second]`.
@@ -572,23 +678,44 @@ mod tests {
     #[test]
     fn a_build_reads_its_folder_configuration_and_format() {
         let options = BuildOptions::parse(&args(&["--json", "app", "--config", "fast", "--unknown"]));
-        assert_eq!((options.project, options.configuration.as_str(), options.json), ("app".into(), "fast", true));
+        assert_eq!(
+            (options.project, options.configuration.as_str(), options.json),
+            ("app".into(), "fast", true)
+        );
 
         let defaults = BuildOptions::parse(&[]);
-        assert_eq!((defaults.project, defaults.configuration.as_str(), defaults.json), (".".into(), "debug", false));
+        assert_eq!(
+            (defaults.project, defaults.configuration.as_str(), defaults.json),
+            (".".into(), "debug", false)
+        );
 
         // The last of the configuration options wins, and `--config` without a name is ignored.
-        assert_eq!(BuildOptions::parse(&args(&["--release", "--debug"])).configuration, "debug");
-        assert_eq!(BuildOptions::parse(&args(&["--release", "--config"])).configuration, "release");
+        assert_eq!(
+            BuildOptions::parse(&args(&["--release", "--debug"])).configuration,
+            "debug"
+        );
+        assert_eq!(
+            BuildOptions::parse(&args(&["--release", "--config"])).configuration,
+            "release"
+        );
     }
 
     #[test]
     fn a_problem_is_located_by_file_line_and_column_or_by_its_tool() {
         let problem = |location| Diagnostic::new(Severity::Error, "code", "message", location, "tasm", "");
         assert_eq!(describe(&problem(None)), "tasm");
-        assert_eq!(describe(&problem(Some(Location::new("src/main.asm", None, Some(3))))), "src/main.asm");
-        assert_eq!(describe(&problem(Some(Location::new("src/main.asm", Some(7), None)))), "src/main.asm:7");
-        assert_eq!(describe(&problem(Some(Location::new("src/main.asm", Some(7), Some(3))))), "src/main.asm:7:3");
+        assert_eq!(
+            describe(&problem(Some(Location::new("src/main.asm", None, Some(3))))),
+            "src/main.asm"
+        );
+        assert_eq!(
+            describe(&problem(Some(Location::new("src/main.asm", Some(7), None)))),
+            "src/main.asm:7"
+        );
+        assert_eq!(
+            describe(&problem(Some(Location::new("src/main.asm", Some(7), Some(3))))),
+            "src/main.asm:7:3"
+        );
     }
 
     #[test]

@@ -31,7 +31,11 @@ pub(crate) struct TempDir(PathBuf);
 impl TempDir {
     pub(crate) fn new(tag: &str) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("idearm-test-{}-{}-{tag}", std::process::id(), NEXT.fetch_add(1, Ordering::SeqCst));
+        let name = format!(
+            "idearm-test-{}-{}-{tag}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        );
         let path = absolute_normalized(&std::env::temp_dir().join(name));
         fs::create_dir_all(&path).unwrap();
         Self(path)
@@ -95,7 +99,11 @@ pub(crate) fn publish_build(
         set_modified(&file, time);
     };
     write(root.join("idearm.toml"), "schema = 1\n", sources_written);
-    write(paths::resolve(root, &project.sources.entry), "; entry\n", sources_written);
+    write(
+        paths::resolve(root, &project.sources.entry),
+        "; entry\n",
+        sources_written,
+    );
     for module in &project.sources.modules {
         write(paths::resolve(root, module), "; module\n", sources_written);
     }
@@ -113,7 +121,12 @@ pub(crate) fn mark_edited(file: &Path) {
 }
 
 fn set_modified(file: &Path, time: SystemTime) {
-    fs::File::options().write(true).open(file).unwrap().set_modified(time).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(file)
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
 }
 
 type Report = Box<dyn Fn(&str) -> Vec<Diagnostic> + Send + Sync>;
@@ -129,7 +142,10 @@ struct Silent;
 
 impl FakeToolchain {
     pub(crate) fn borland() -> Self {
-        Self { assembler_report: Box::new(|_| Vec::new()), silent: Silent }
+        Self {
+            assembler_report: Box::new(|_| Vec::new()),
+            silent: Silent,
+        }
     }
 
     pub(crate) fn reporting(mut self, report: impl Fn(&str) -> Vec<Diagnostic> + Send + Sync + 'static) -> Self {
@@ -144,7 +160,10 @@ impl ToolchainProvider for FakeToolchain {
     }
 
     fn supports(&self) -> Vec<TargetSupport> {
-        vec![TargetSupport::new(16, "OMF", "MZ", "DOS"), TargetSupport::new(64, "COFF", "PE32+", "Windows")]
+        vec![
+            TargetSupport::new(16, "OMF", "MZ", "DOS"),
+            TargetSupport::new(64, "COFF", "PE32+", "Windows"),
+        ]
     }
 
     fn assembler(&self) -> &dyn AssemblerAdapter {
@@ -159,7 +178,12 @@ impl ToolchainProvider for FakeToolchain {
         Ok(ResolvedToolchain {
             provider_id: "borland-tasm".into(),
             tools: Default::default(),
-            environment: Some(ToolInstallation::registered("dosbox", "0.74", "dosbox.exe", HostKind::Win32Console)),
+            environment: Some(ToolInstallation::registered(
+                "dosbox",
+                "0.74",
+                "dosbox.exe",
+                HostKind::Win32Console,
+            )),
         })
     }
 
@@ -188,7 +212,12 @@ fn invocation(tool_id: &str, phase: BuildPhase, arguments: Vec<String>, output: 
 
 impl AssemblerAdapter for FakeToolchain {
     fn assemble(&self, request: &AssembleRequest) -> ToolInvocation {
-        invocation("tasm", BuildPhase::Assemble, vec![request.source.clone()], &request.object_file)
+        invocation(
+            "tasm",
+            BuildPhase::Assemble,
+            vec![request.source.clone()],
+            &request.object_file,
+        )
     }
 
     fn diagnostics(&self) -> &dyn DiagnosticParser {
@@ -202,7 +231,12 @@ impl AssemblerAdapter for FakeToolchain {
 
 impl LinkerAdapter for FakeToolchain {
     fn link(&self, request: &LinkRequest) -> ToolInvocation {
-        invocation("tlink", BuildPhase::Link, request.object_files.clone(), &request.executable)
+        invocation(
+            "tlink",
+            BuildPhase::Link,
+            request.object_files.clone(),
+            &request.executable,
+        )
     }
 
     fn diagnostics(&self) -> &dyn DiagnosticParser {
@@ -234,11 +268,17 @@ pub(crate) struct FakeRepository {
 
 impl FakeRepository {
     pub(crate) fn empty() -> Self {
-        Self { project: Mutex::new(None), saved: Mutex::new(Vec::new()) }
+        Self {
+            project: Mutex::new(None),
+            saved: Mutex::new(Vec::new()),
+        }
     }
 
     pub(crate) fn holding(project: Project) -> Self {
-        Self { project: Mutex::new(Some(project)), saved: Mutex::new(Vec::new()) }
+        Self {
+            project: Mutex::new(Some(project)),
+            saved: Mutex::new(Vec::new()),
+        }
     }
 
     pub(crate) fn update(&self, change: impl FnOnce(&mut Project)) {
@@ -247,17 +287,29 @@ impl FakeRepository {
 
     /// The folders projects were saved to, in order.
     pub(crate) fn saved_roots(&self) -> Vec<PathBuf> {
-        self.saved.lock().unwrap().iter().map(|(root, _)| root.clone()).collect()
+        self.saved
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(root, _)| root.clone())
+            .collect()
     }
 }
 
 impl ProjectRepository for FakeRepository {
     fn load(&self, _project_root: &Path) -> Result<Project, CodedError> {
-        self.project.lock().unwrap().clone().ok_or_else(|| CodedError::new("project.not-found", "Not found"))
+        self.project
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| CodedError::new("project.not-found", "Not found"))
     }
 
     fn save(&self, project_root: &Path, project: &Project) -> Result<(), CodedError> {
-        self.saved.lock().unwrap().push((project_root.to_path_buf(), project.clone()));
+        self.saved
+            .lock()
+            .unwrap()
+            .push((project_root.to_path_buf(), project.clone()));
         Ok(())
     }
 }
@@ -277,7 +329,14 @@ impl FakeRegistry {
 
     /// Answers every id with an installation of that id.
     pub(crate) fn echoing() -> Self {
-        Self::with(|id| Some(ToolInstallation::registered(id, "1.0", format!("{id}.exe"), HostKind::Win64)))
+        Self::with(|id| {
+            Some(ToolInstallation::registered(
+                id,
+                "1.0",
+                format!("{id}.exe"),
+                HostKind::Win64,
+            ))
+        })
     }
 }
 
@@ -355,7 +414,12 @@ pub(crate) struct FakeRunner {
 
 impl FakeRunner {
     pub(crate) fn new(run: impl Fn(&BuildPlan) -> Result<ToolRunResult, CodedError> + Send + Sync + 'static) -> Self {
-        Self { run: Box::new(run), assembled: Mutex::default(), runs: AtomicUsize::new(0), released: AtomicUsize::new(0) }
+        Self {
+            run: Box::new(run),
+            assembled: Mutex::default(),
+            runs: AtomicUsize::new(0),
+            released: AtomicUsize::new(0),
+        }
     }
 
     /// Every step of the plan exits with 0.
@@ -364,9 +428,18 @@ impl FakeRunner {
             let steps = plan
                 .steps
                 .iter()
-                .map(|step| ToolResult { invocation: step.clone(), exit_code: Some(0), output: "OK".into() })
+                .map(|step| ToolResult {
+                    invocation: step.clone(),
+                    exit_code: Some(0),
+                    output: "OK".into(),
+                })
                 .collect();
-            Ok(ToolRunResult::new(BuildStatus::Succeeded, steps, Some("temp-out".into()), "Build OK"))
+            Ok(ToolRunResult::new(
+                BuildStatus::Succeeded,
+                steps,
+                Some("temp-out".into()),
+                "Build OK",
+            ))
         })
     }
 
@@ -395,7 +468,10 @@ impl ToolRunner for FakeRunner {
     ) -> Result<ToolRunResult, CodedError> {
         self.runs.fetch_add(1, Ordering::SeqCst);
         let assembled = plan.steps.iter().filter(|step| step.phase == BuildPhase::Assemble);
-        self.assembled.lock().unwrap().extend(assembled.flat_map(|step| step.arguments.clone()));
+        self.assembled
+            .lock()
+            .unwrap()
+            .extend(assembled.flat_map(|step| step.arguments.clone()));
         (self.run)(plan)
     }
 

@@ -44,8 +44,11 @@ impl<'a> InstantiateExampleProject<'a> {
         let name = unique_project_name(&parent, &sanitize_project_name(request.base_project_name));
         let profile = chosen(request.target_profile).unwrap_or("dos-exe-16");
         let cpu = chosen(request.cpu).unwrap_or("8086");
-        let toolchain =
-            chosen(request.toolchain_id).unwrap_or(if profile == "dos-exe-16" { "borland-tasm" } else { "nasm" });
+        let toolchain = chosen(request.toolchain_id).unwrap_or(if profile == "dos-exe-16" {
+            "borland-tasm"
+        } else {
+            "nasm"
+        });
 
         let options = ProjectOptions {
             target_profile: Some(profile.to_owned()),
@@ -61,10 +64,17 @@ impl<'a> InstantiateExampleProject<'a> {
         let source = format_runnable_source(&name, profile, cpu, request.example_code);
         fs::write(&main_source_file, source).map_err(|_| {
             let shown = main_source_file.to_string_lossy();
-            CodedError::new("project.create.io_error", format!("Failed to write example assembly code to: {shown}"))
-                .with_arguments([shown])
+            CodedError::new(
+                "project.create.io_error",
+                format!("Failed to write example assembly code to: {shown}"),
+            )
+            .with_arguments([shown])
         })?;
-        Ok(ExampleProject { project, project_directory, main_source_file })
+        Ok(ExampleProject {
+            project,
+            project_directory,
+            main_source_file,
+        })
     }
 }
 
@@ -107,8 +117,9 @@ fn unique_project_name(parent: &Path, base_name: &str) -> String {
 /// that already has the structure of a program is left as it is.
 pub fn format_runnable_source(project_name: &str, profile: &str, cpu: &str, code: &str) -> String {
     let code = code.trim_matches(|c: char| c <= ' ');
-    let has_structure =
-        [".MODEL", ".model", "PROC", "proc", "section .text", "global "].iter().any(|mark| code.contains(mark));
+    let has_structure = [".MODEL", ".model", "PROC", "proc", "section .text", "global "]
+        .iter()
+        .any(|mark| code.contains(mark));
     if has_structure {
         return format!("{code}\n");
     }
@@ -149,13 +160,28 @@ mod tests {
 
         let parent = TempDir::new("example-default");
         let repository = FakeRepository::empty();
-        let plain = ExampleRequest { target_profile: None, cpu: None, toolchain_id: None, ..request(&parent, "plain", "nop") };
+        let plain = ExampleRequest {
+            target_profile: None,
+            cpu: None,
+            toolchain_id: None,
+            ..request(&parent, "plain", "nop")
+        };
 
-        let project = InstantiateExampleProject::new(&repository).execute(&plain).unwrap().project;
-        assert_eq!((project.target.profile.as_str(), project.target.cpu.as_str()), ("dos-exe-16", "8086"));
+        let project = InstantiateExampleProject::new(&repository)
+            .execute(&plain)
+            .unwrap()
+            .project;
+        assert_eq!(
+            (project.target.profile.as_str(), project.target.cpu.as_str()),
+            ("dos-exe-16", "8086")
+        );
         assert_eq!(project.debug.backend, DebugConfiguration::EMULATOR);
 
-        let com = ExampleRequest { target_profile: Some("dos-com-16"), toolchain_id: Some("internal-emu"), ..plain };
+        let com = ExampleRequest {
+            target_profile: Some("dos-com-16"),
+            toolchain_id: Some("internal-emu"),
+            ..plain
+        };
         let refused = InstantiateExampleProject::new(&repository).execute(&com).unwrap_err();
         assert_eq!(refused.code, "target.profile.unsupported");
     }
@@ -173,9 +199,15 @@ mod tests {
         let source = fs::read_to_string(&result.main_source_file).unwrap();
         assert!(source.contains(".MODEL small"), "the DOS memory model");
         assert!(source.contains("MAIN PROC"), "the main procedure");
-        assert!(source.contains("    mov ax, 5\n    shl ax, 1\n"), "the example, indented: {source}");
+        assert!(
+            source.contains("    mov ax, 5\n    shl ax, 1\n"),
+            "the example, indented: {source}"
+        );
         assert!(source.contains("4C00h"), "a clean exit through INT 21h AH=4Ch");
-        assert_eq!(repository.saved_roots(), std::slice::from_ref(&result.project_directory));
+        assert_eq!(
+            repository.saved_roots(),
+            std::slice::from_ref(&result.project_directory)
+        );
         assert_eq!(result.project.info.name, "Example_SHL");
     }
 
@@ -197,11 +229,17 @@ MAIN PROC
 MAIN ENDP
 END MAIN
 ";
-        let request = ExampleRequest { toolchain_id: Some("microsoft-masm"), ..request(&parent, "FullProgram", full_source) };
+        let request = ExampleRequest {
+            toolchain_id: Some("microsoft-masm"),
+            ..request(&parent, "FullProgram", full_source)
+        };
 
         let result = InstantiateExampleProject::new(&repository).execute(&request).unwrap();
 
-        assert_eq!(fs::read_to_string(&result.main_source_file).unwrap(), format!("{}\n", full_source.trim()));
+        assert_eq!(
+            fs::read_to_string(&result.main_source_file).unwrap(),
+            format!("{}\n", full_source.trim())
+        );
     }
 
     #[test]
@@ -261,7 +299,10 @@ main:
     xor eax, eax
     ret
 ";
-        assert_eq!(format_runnable_source("Demo", "linux-elf64", "x86-64", "mov rax, 60\nsyscall\n"), expected);
+        assert_eq!(
+            format_runnable_source("Demo", "linux-elf64", "x86-64", "mov rax, 60\nsyscall\n"),
+            expected
+        );
     }
 
     #[test]

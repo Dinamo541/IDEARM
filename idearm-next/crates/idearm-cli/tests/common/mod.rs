@@ -17,5 +17,9 @@ pub fn run(args: &[&str]) -> Outcome {
     let (out_stream, err_stream): (Stream, Stream) = (out.clone(), err.clone());
     let code = idearm_cli::run(&args, None, &out_stream, &err_stream);
     let text = |buffer: &Mutex<Vec<u8>>| String::from_utf8_lossy(&buffer.lock().unwrap()).into_owned();
-    Outcome { code, out: text(&out), err: text(&err) }
+    Outcome {
+        code,
+        out: text(&out),
+        err: text(&err),
+    }
 }

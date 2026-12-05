@@ -77,7 +77,10 @@ fn data_definitions_keep_their_offset_in_the_data_segment() {
     assert_eq!(map.find_offset("src/main.asm", 3), None);
     assert_eq!(map.find_data_offset("src/other.asm", 3), None);
     // The numbers the listing prints are used when the source is not at hand.
-    assert_eq!(SourceMap::parse_listing("src/main.asm", listing).find_data_offset("src/main.asm", 6), Some(0x0015));
+    assert_eq!(
+        SourceMap::parse_listing("src/main.asm", listing).find_data_offset("src/main.asm", 6),
+        Some(0x0015)
+    );
 }
 
 #[test]
@@ -145,8 +148,16 @@ const DATA: [&str; 28] = [
 
 /// Source line to data offset. The instructions that load `flag`, `count` and `text` name the
 /// same offsets in both listings (`A0 0012`, `8B 1E 0013`, `BA 0025`).
-const DATA_OFFSETS: [(u32, u16); 8] =
-    [(6, 0x0000), (7, 0x000A), (8, 0x0012), (9, 0x0013), (10, 0x0015), (11, 0x001B), (12, 0x001F), (13, 0x0025)];
+const DATA_OFFSETS: [(u32, u16); 8] = [
+    (6, 0x0000),
+    (7, 0x000A),
+    (8, 0x0012),
+    (9, 0x0013),
+    (10, 0x0015),
+    (11, 0x001B),
+    (12, 0x001F),
+    (13, 0x0025),
+];
 
 const DATA_CODE: [(u32, u16); 9] = [
     (17, 0x0000),
@@ -167,15 +178,34 @@ fn every_shape_of_data_definition_has_its_offset() {
         let map = SourceMap::parse_listing_with_source("src/data.asm", &listing, &DATA);
 
         for (line, offset) in DATA_OFFSETS {
-            assert_eq!(map.find_data_offset("src/data.asm", line), Some(offset), "{assembler} line {line}");
-            assert_eq!(map.find_offset("src/data.asm", line), None, "{assembler}: line {line} is not code");
+            assert_eq!(
+                map.find_data_offset("src/data.asm", line),
+                Some(offset),
+                "{assembler} line {line}"
+            );
+            assert_eq!(
+                map.find_offset("src/data.asm", line),
+                None,
+                "{assembler}: line {line} is not code"
+            );
         }
         // The instructions, and nothing else, are code: no directive and no data line among them.
         for line in 1..=DATA.len() as u32 {
-            let expected = DATA_CODE.iter().find(|(code_line, _)| *code_line == line).map(|&(_, offset)| offset);
-            assert_eq!(map.find_offset("src/data.asm", line), expected, "{assembler} line {line}");
+            let expected = DATA_CODE
+                .iter()
+                .find(|(code_line, _)| *code_line == line)
+                .map(|&(_, offset)| offset);
+            assert_eq!(
+                map.find_offset("src/data.asm", line),
+                expected,
+                "{assembler} line {line}"
+            );
             if expected.is_some() {
-                assert_eq!(map.find_data_offset("src/data.asm", line), None, "{assembler} line {line}");
+                assert_eq!(
+                    map.find_data_offset("src/data.asm", line),
+                    None,
+                    "{assembler} line {line}"
+                );
             }
         }
     }
@@ -210,8 +240,15 @@ const HELLO: [&str; 18] = [
 ];
 
 /// Source line to code offset, identical for every assembler.
-const EXPECTED: [(u32, u16); 7] =
-    [(10, 0x0000), (11, 0x0003), (12, 0x0005), (13, 0x0008), (14, 0x000A), (15, 0x000C), (16, 0x000F)];
+const EXPECTED: [(u32, u16); 7] = [
+    (10, 0x0000),
+    (11, 0x0003),
+    (12, 0x0005),
+    (13, 0x0008),
+    (14, 0x000A),
+    (15, 0x000C),
+    (16, 0x000F),
+];
 
 const ASSEMBLERS: [&str; 3] = ["tasm-3.2", "tasm-4.1", "ml-6.11"];
 
@@ -225,7 +262,11 @@ fn maps_every_instruction_to_its_source_line() {
         let map = SourceMap::parse_listing_with_source("src/hello.asm", &listing(assembler), &HELLO);
 
         for (line, offset) in EXPECTED {
-            assert_eq!(map.find_offset("src/hello.asm", line), Some(offset), "{assembler} line {line}");
+            assert_eq!(
+                map.find_offset("src/hello.asm", line),
+                Some(offset),
+                "{assembler} line {line}"
+            );
             assert_eq!(
                 map.find_location(offset),
                 Some(&SourceLocation::new("src/hello.asm", line)),
@@ -243,8 +284,16 @@ fn never_maps_data_or_directives() {
         // The string sits at offset 0000 of the data segment, like the first instruction of the
         // code segment.
         assert_eq!(map.find_offset("src/hello.asm", 6), None, "{assembler}: data line");
-        assert_eq!(map.find_offset("src/hello.asm", 9), None, "{assembler}: main PROC generates no code");
-        assert_eq!(map.find_offset("src/hello.asm", 8), None, "{assembler}: .CODE generates no code");
+        assert_eq!(
+            map.find_offset("src/hello.asm", 9),
+            None,
+            "{assembler}: main PROC generates no code"
+        );
+        assert_eq!(
+            map.find_offset("src/hello.asm", 8),
+            None,
+            "{assembler}: .CODE generates no code"
+        );
     }
 }
 

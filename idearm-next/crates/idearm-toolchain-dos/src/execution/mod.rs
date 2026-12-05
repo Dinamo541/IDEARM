@@ -27,7 +27,8 @@ const EXIT_SENTINEL: &str = "EXITCODE.TXT";
 /// DOS programs DOSBox can start: MZ executables and COM files.
 fn supports_dos_program(profile: &TargetProfile) -> bool {
     profile.platform.eq_ignore_ascii_case("DOS")
-        && (profile.executable_format.eq_ignore_ascii_case("MZ") || profile.executable_format.eq_ignore_ascii_case("COM"))
+        && (profile.executable_format.eq_ignore_ascii_case("MZ")
+            || profile.executable_format.eq_ignore_ascii_case("COM"))
 }
 
 fn require_mountable(directory: &Path, message: &str) -> Result<(), CodedError> {
@@ -40,7 +41,10 @@ fn require_mountable(directory: &Path, message: &str) -> Result<(), CodedError> 
 
 /// The name DOS gives the program on drive C:.
 fn dos_name(executable: &Path) -> String {
-    executable.file_name().map(|name| name.to_string_lossy().to_uppercase()).unwrap_or_default()
+    executable
+        .file_name()
+        .map(|name| name.to_string_lossy().to_uppercase())
+        .unwrap_or_default()
 }
 
 /// The lines that find the exact status of the program that just ended.

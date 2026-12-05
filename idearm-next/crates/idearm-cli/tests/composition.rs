@@ -17,7 +17,10 @@ use idearm_infrastructure::tools::DefaultToolRegistry;
 
 /// The providers of this program, with no tools and a staging folder nothing is written to.
 fn composition() -> Composition {
-    Composition::new(DefaultToolRegistry::empty(), std::env::temp_dir().join("idearm-cli-composition-test"))
+    Composition::new(
+        DefaultToolRegistry::empty(),
+        std::env::temp_dir().join("idearm-cli-composition-test"),
+    )
 }
 
 #[test]
@@ -32,7 +35,11 @@ fn toolchains_are_wired() {
 #[test]
 fn execution_environments_are_wired() {
     let composition = composition();
-    let ids: Vec<&str> = composition.execution_environments().iter().map(|provider| provider.id()).collect();
+    let ids: Vec<&str> = composition
+        .execution_environments()
+        .iter()
+        .map(|provider| provider.id())
+        .collect();
     assert!(ids.contains(&"dosbox"), "{ids:?}");
     assert!(ids.contains(&"host"), "{ids:?}");
 }
@@ -40,7 +47,11 @@ fn execution_environments_are_wired() {
 #[test]
 fn debug_environments_are_wired() {
     let composition = composition();
-    let ids: Vec<&str> = composition.debug_environments().iter().map(|provider| provider.id()).collect();
+    let ids: Vec<&str> = composition
+        .debug_environments()
+        .iter()
+        .map(|provider| provider.id())
+        .collect();
     assert!(ids.contains(&"gdb"), "{ids:?}");
     assert!(ids.contains(&"emu8086"), "{ids:?}");
 }
@@ -49,11 +60,22 @@ fn debug_environments_are_wired() {
 fn dist_packagers_are_wired() {
     let composition = composition();
     let packagers = composition.dist_packagers();
-    assert!(!packagers.is_empty(), "Packaging a project needs at least one packager.");
-    let targets =
-        [target_profiles::win_pe64_console(), target_profiles::win_pe32_console(), target_profiles::linux_elf64(), target_profiles::dos_exe_16()];
+    assert!(
+        !packagers.is_empty(),
+        "Packaging a project needs at least one packager."
+    );
+    let targets = [
+        target_profiles::win_pe64_console(),
+        target_profiles::win_pe32_console(),
+        target_profiles::linux_elf64(),
+        target_profiles::dos_exe_16(),
+    ];
     for native in targets {
-        assert!(packagers.iter().any(|packager| packager.supports(&native)), "{}", native.id);
+        assert!(
+            packagers.iter().any(|packager| packager.supports(&native)),
+            "{}",
+            native.id
+        );
     }
 }
 
@@ -109,7 +131,11 @@ fn await_pause(events: &Mutex<Vec<DebugEvent>>, expected: usize) -> Pause {
         if seen.len() >= expected {
             return seen.pop().unwrap();
         }
-        assert!(Instant::now() < deadline, "Only {} pauses arrived, expected {expected}", seen.len());
+        assert!(
+            Instant::now() < deadline,
+            "Only {} pauses arrived, expected {expected}",
+            seen.len()
+        );
         thread::sleep(Duration::from_millis(5));
     }
 }
@@ -188,7 +214,10 @@ fn a_student_can_step_through_a_dos_program_and_read_its_registers() {
 
     // And from there it runs to the DOS exit call.
     session.resume();
-    let exit = session.wait_exit(Duration::from_secs(5)).expect("the program ends").unwrap();
+    let exit = session
+        .wait_exit(Duration::from_secs(5))
+        .expect("the program ends")
+        .unwrap();
     assert_eq!(exit.exit_code, 0, "{}", exit.message);
     session.close().unwrap();
 }
@@ -226,15 +255,20 @@ fn project_source_tree_remains_intact_during_isolated_execution() {
 
     let composition = composition();
     let environments = composition.execution_environments();
-    let dosbox = environments.iter().find(|provider| provider.id() == "dosbox").expect("DOSBox is wired");
+    let dosbox = environments
+        .iter()
+        .find(|provider| provider.id() == "dosbox")
+        .expect("DOSBox is wired");
     let refusal = match dosbox.launch(rogue) {
         Ok(_) => panic!("Launching staging inside the project root must be rejected!"),
         Err(refusal) => refusal,
     };
     assert_eq!(refusal.code, "execution.staging.insideProject");
 
-    let left_behind: Vec<PathBuf> =
-        fs::read_dir(&source_directory).unwrap().map(|entry| entry.unwrap().path()).collect();
+    let left_behind: Vec<PathBuf> = fs::read_dir(&source_directory)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
     assert_eq!(left_behind, std::slice::from_ref(&source_file));
     assert_eq!(fs::read_to_string(&source_file).unwrap(), original);
 }

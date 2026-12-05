@@ -32,46 +32,85 @@ pub struct TaskEvent<E> {
 #[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "type")]
 #[ts(export)]
 pub enum BuildEvent {
-    Started { project_root: String, configuration: String },
-    Output { text: String },
-    DiagnosticsPublished { diagnostics: Vec<Diagnostic> },
-    Finished { result: BuildResult },
+    Started {
+        project_root: String,
+        configuration: String,
+    },
+    Output {
+        text: String,
+    },
+    DiagnosticsPublished {
+        diagnostics: Vec<Diagnostic>,
+    },
+    Finished {
+        result: BuildResult,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "type")]
 #[ts(export)]
 pub enum RunEvent {
-    Started { project_root: String, environment: String },
+    Started {
+        project_root: String,
+        environment: String,
+    },
     /// Text from the IDE or the environment, not from the user's program.
-    Output { text: String },
+    Output {
+        text: String,
+    },
     /// The build this run started has ended, well or not. A run whose program was up to date sends none.
-    Built { result: BuildResult },
-    ProgramOutput { text: String },
-    Exited { exit_info: ExitInfo },
+    Built {
+        result: BuildResult,
+    },
+    ProgramOutput {
+        text: String,
+    },
+    Exited {
+        exit_info: ExitInfo,
+    },
     /// The program never started: the build failed, or nothing on this machine can run it. It ends the
     /// task in place of `Exited`. `message` says why in one line and `diagnostics` are the problems found.
-    Failed { diagnostics: Vec<Diagnostic>, message: String },
+    Failed {
+        diagnostics: Vec<Diagnostic>,
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "type")]
 #[ts(export)]
 pub enum DebugEvent {
-    Started { project_root: String, debugger: String },
+    Started {
+        project_root: String,
+        debugger: String,
+    },
     /// The session exists: from here on the `debug_*` commands answer for the task. A session reports
     /// its first `Paused` while it is launched, so that one may arrive just before this.
     Attached,
-    Paused { file: String, line: u32, registers: RegisterState },
+    Paused {
+        file: String,
+        line: u32,
+        registers: RegisterState,
+    },
     Resumed,
-    Output { text: String },
+    Output {
+        text: String,
+    },
     WaitingForInput,
-    Problem { diagnostic: Diagnostic },
+    Problem {
+        diagnostic: Diagnostic,
+    },
     Stopped,
-    Exited { exit_info: ExitInfo },
+    Exited {
+        exit_info: ExitInfo,
+    },
     /// No debug session started: the build failed, or no debugger could be launched. It ends the task in
     /// place of `Stopped` and `Exited`. `message` says why in one line and `diagnostics` are the problems found.
-    Failed { diagnostics: Vec<Diagnostic>, message: String },
+    Failed {
+        diagnostics: Vec<Diagnostic>,
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

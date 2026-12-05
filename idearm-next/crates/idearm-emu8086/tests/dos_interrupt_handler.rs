@@ -2,8 +2,16 @@ use idearm_emu8086::dos::{CAPTURED_OUTPUT_LIMIT, OUTPUT_CHUNK};
 use idearm_emu8086::{Cpu8086, CpuRegisters, DosInterruptHandler, KeyStroke, RealModeMemory, State};
 
 fn setup() -> (Cpu8086, DosInterruptHandler) {
-    let registers = CpuRegisters { cs: 0x1000, ip: 0x0000, ds: 0x2000, ..CpuRegisters::new() };
-    (Cpu8086::new(registers, RealModeMemory::new()), DosInterruptHandler::new())
+    let registers = CpuRegisters {
+        cs: 0x1000,
+        ip: 0x0000,
+        ds: 0x2000,
+        ..CpuRegisters::new()
+    };
+    (
+        Cpu8086::new(registers, RealModeMemory::new()),
+        DosInterruptHandler::new(),
+    )
 }
 
 fn write_bytes(cpu: &mut Cpu8086, offset: u16, bytes: &[u8]) {
@@ -22,7 +30,10 @@ fn int21h_char_output_and_string_output() {
     cpu.trigger_interrupt(0x21, &mut handler);
 
     assert_eq!(handler.captured_output(), "X");
-    assert!(handler.take_output().is_empty(), "output is handed out in chunks, on flush");
+    assert!(
+        handler.take_output().is_empty(),
+        "output is handed out in chunks, on flush"
+    );
     handler.flush_output();
     assert_eq!(handler.take_output(), ["X"]);
 
@@ -56,7 +67,11 @@ fn endless_output_is_chunked_and_the_capture_is_bounded() {
 
     assert!(handler.captured_output().chars().count() <= 2 * CAPTURED_OUTPUT_LIMIT);
     assert!(chunks.len() <= printed / OUTPUT_CHUNK + 1, "chunks: {}", chunks.len());
-    assert_eq!(chunks.iter().map(String::len).sum::<usize>(), printed, "no character is lost");
+    assert_eq!(
+        chunks.iter().map(String::len).sum::<usize>(),
+        printed,
+        "no character is lost"
+    );
 }
 
 #[test]
@@ -113,7 +128,11 @@ fn int21h_write_handle_stdout_and_stderr() {
     cpu.trigger_interrupt(0x21, &mut handler);
 
     assert!(!cpu.registers.cf(), "CF is clear on success");
-    assert_eq!(usize::from(cpu.registers.ax), first.len(), "AX is the number of bytes written");
+    assert_eq!(
+        usize::from(cpu.registers.ax),
+        first.len(),
+        "AX is the number of bytes written"
+    );
     assert_eq!(handler.captured_output(), "Output to stdout");
 
     let second = b" [err]";
@@ -155,7 +174,9 @@ fn int21h_read_handle_stdin() {
     assert!(!cpu.registers.cf());
     let read = cpu.registers.ax;
     assert!(read > 0, "AX is the number of bytes read");
-    let text: String = (0..read).map(|index| char::from(cpu.memory.read8(0x2000, 0x0300 + index))).collect();
+    let text: String = (0..read)
+        .map(|index| char::from(cpu.memory.read8(0x2000, 0x0300 + index)))
+        .collect();
     assert_eq!(text, "INPUT_DATA\r\n");
 
     // AH = 3Fh with a handle that does not exist
@@ -272,7 +293,11 @@ fn int10h_write_string() {
 
     assert_eq!(handler.captured_output(), "HELLO DOS");
     assert_eq!(handler.cursor_row(0), 2);
-    assert_eq!(handler.cursor_col(0), 5, "mode 0 leaves the cursor where the call put it");
+    assert_eq!(
+        handler.cursor_col(0),
+        5,
+        "mode 0 leaves the cursor where the call put it"
+    );
 
     // Mode 1: characters only, cursor updated
     cpu.registers.set_ah(0x13);
@@ -393,6 +418,14 @@ fn int21h_buffered_input_zero_and_one_max_len() {
 
     assert_eq!(cpu.memory.read8(0x2000, 0x0200), 1);
     assert_eq!(cpu.memory.read8(0x2000, 0x0201), 0, "no characters fit");
-    assert_eq!(cpu.memory.read8(0x2000, 0x0202), b'\r', "the carriage return ends the line");
-    assert_eq!(cpu.memory.read8(0x2000, 0x0203), 0x77, "the byte past the buffer is untouched");
+    assert_eq!(
+        cpu.memory.read8(0x2000, 0x0202),
+        b'\r',
+        "the carriage return ends the line"
+    );
+    assert_eq!(
+        cpu.memory.read8(0x2000, 0x0203),
+        0x77,
+        "the byte past the buffer is untouched"
+    );
 }

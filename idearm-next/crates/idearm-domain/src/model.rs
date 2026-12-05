@@ -17,11 +17,23 @@ pub struct BuildConfiguration {
 
 impl BuildConfiguration {
     pub fn debug() -> Self {
-        Self { debug_info: true, listing: true, map: true, defines: BTreeMap::new(), extra_args: Vec::new() }
+        Self {
+            debug_info: true,
+            listing: true,
+            map: true,
+            defines: BTreeMap::new(),
+            extra_args: Vec::new(),
+        }
     }
 
     pub fn release() -> Self {
-        Self { debug_info: false, listing: false, map: false, defines: BTreeMap::new(), extra_args: Vec::new() }
+        Self {
+            debug_info: false,
+            listing: false,
+            map: false,
+            defines: BTreeMap::new(),
+            extra_args: Vec::new(),
+        }
     }
 }
 
@@ -46,7 +58,9 @@ impl DebugConfiguration {
     pub const GDB: &'static str = "gdb";
 
     pub fn new(backend: impl Into<String>) -> Self {
-        Self { backend: backend.into() }
+        Self {
+            backend: backend.into(),
+        }
     }
 
     /// Whether this project asks for the built-in emulator, under either of its names.
@@ -98,7 +112,10 @@ impl Project {
             build: default_build_configurations(),
             run: RunConfiguration::default(),
             debug: DebugConfiguration::new(DebugConfiguration::EMULATOR),
-            dist: DistConfiguration { launcher: true, zip: false },
+            dist: DistConfiguration {
+                launcher: true,
+                zip: false,
+            },
         }
     }
 }
@@ -119,7 +136,10 @@ pub struct ProjectInfo {
 
 impl ProjectInfo {
     pub fn new(name: impl Into<String>, version: impl Into<String>) -> Self {
-        Self { name: name.into(), version: version.into() }
+        Self {
+            name: name.into(),
+            version: version.into(),
+        }
     }
 }
 
@@ -139,7 +159,10 @@ pub struct RecentItem {
 impl RecentItem {
     /// The path is made absolute and normalized, so two spellings of one place are equal.
     pub fn new(kind: RecentKind, path: impl AsRef<Path>) -> Self {
-        Self { kind, path: absolute_normalized(path.as_ref()) }
+        Self {
+            kind,
+            path: absolute_normalized(path.as_ref()),
+        }
     }
 
     pub fn kind(&self) -> RecentKind {
@@ -219,7 +242,10 @@ impl WindowPlacement {
         if own && now.reachable_on(screens) {
             return Some(now);
         }
-        before.map(|placement| Self { maximized: if own { placement.maximized } else { now.maximized }, ..placement })
+        before.map(|placement| Self {
+            maximized: if own { placement.maximized } else { now.maximized },
+            ..placement
+        })
     }
 }
 
@@ -329,7 +355,12 @@ pub struct Sources {
 
 impl Sources {
     pub fn entry_only(entry: impl Into<String>) -> Self {
-        Self { entry: entry.into(), modules: Vec::new(), include: Vec::new(), exclude: Vec::new() }
+        Self {
+            entry: entry.into(),
+            modules: Vec::new(),
+            include: Vec::new(),
+            exclude: Vec::new(),
+        }
     }
 }
 
@@ -349,7 +380,12 @@ pub struct TargetProfile {
 
 impl TargetProfile {
     pub fn support(&self) -> TargetSupport {
-        TargetSupport::new(self.code_mode, &self.object_format, &self.executable_format, &self.platform)
+        TargetSupport::new(
+            self.code_mode,
+            &self.object_format,
+            &self.executable_format,
+            &self.platform,
+        )
     }
 
     /// Whether programs for this target run under DOS, whose tools only accept 8.3 file names.
@@ -359,7 +395,11 @@ impl TargetProfile {
 
     /// The extension of object files for this target, without the dot, always lower case.
     pub fn object_extension(&self) -> &'static str {
-        if self.object_format.eq_ignore_ascii_case("ELF") { "o" } else { "obj" }
+        if self.object_format.eq_ignore_ascii_case("ELF") {
+            "o"
+        } else {
+            "obj"
+        }
     }
 
     /// The extension of the program file, without the dot, always lower case; empty
@@ -408,11 +448,29 @@ pub mod target_profiles {
     }
 
     pub fn win_pe64_console() -> TargetProfile {
-        profile("win-pe64-console", "x86-64", 64, "long", "Windows", "PE32+", "flat", "COFF")
+        profile(
+            "win-pe64-console",
+            "x86-64",
+            64,
+            "long",
+            "Windows",
+            "PE32+",
+            "flat",
+            "COFF",
+        )
     }
 
     pub fn win_pe32_console() -> TargetProfile {
-        profile("win-pe32-console", "80386", 32, "protected", "Windows", "PE32", "flat", "COFF")
+        profile(
+            "win-pe32-console",
+            "80386",
+            32,
+            "protected",
+            "Windows",
+            "PE32",
+            "flat",
+            "COFF",
+        )
     }
 
     pub fn linux_elf64() -> TargetProfile {
@@ -425,8 +483,11 @@ pub mod target_profiles {
 
     pub fn require(id: &str) -> Result<TargetProfile, CodedError> {
         all().into_iter().find(|profile| profile.id == id).ok_or_else(|| {
-            CodedError::new("target.profile.unsupported", format!("Unsupported target profile: {id}"))
-                .with_arguments([id])
+            CodedError::new(
+                "target.profile.unsupported",
+                format!("Unsupported target profile: {id}"),
+            )
+            .with_arguments([id])
         })
     }
 }
@@ -439,7 +500,10 @@ pub struct TargetSelection {
 
 impl TargetSelection {
     pub fn new(profile: impl Into<String>, cpu: impl Into<String>) -> Self {
-        Self { profile: profile.into(), cpu: cpu.into() }
+        Self {
+            profile: profile.into(),
+            cpu: cpu.into(),
+        }
     }
 }
 
@@ -505,7 +569,10 @@ pub struct ToolchainSelection {
 
 impl ToolchainSelection {
     pub fn new(id: impl Into<String>, version: impl Into<String>) -> Self {
-        Self { id: id.into(), version: version.into() }
+        Self {
+            id: id.into(),
+            version: version.into(),
+        }
     }
 }
 
@@ -531,7 +598,10 @@ mod tests {
     fn catalog_contains_32_and_64_bit_profiles() {
         let pe64 = target_profiles::require("win-pe64-console").unwrap();
         assert_eq!((pe64.code_mode, pe64.platform.as_str()), (64, "Windows"));
-        assert_eq!((pe64.executable_format.as_str(), pe64.object_format.as_str()), ("PE32+", "COFF"));
+        assert_eq!(
+            (pe64.executable_format.as_str(), pe64.object_format.as_str()),
+            ("PE32+", "COFF")
+        );
 
         let pe32 = target_profiles::require("win-pe32-console").unwrap();
         assert_eq!((pe32.code_mode, pe32.platform.as_str()), (32, "Windows"));
@@ -539,7 +609,10 @@ mod tests {
 
         let elf64 = target_profiles::require("linux-elf64").unwrap();
         assert_eq!((elf64.code_mode, elf64.platform.as_str()), (64, "Linux"));
-        assert_eq!((elf64.executable_format.as_str(), elf64.object_format.as_str()), ("ELF64", "ELF"));
+        assert_eq!(
+            (elf64.executable_format.as_str(), elf64.object_format.as_str()),
+            ("ELF64", "ELF")
+        );
     }
 
     #[test]
@@ -558,15 +631,27 @@ mod tests {
 
     #[test]
     fn a_recent_item_is_named_after_its_last_segment() {
-        let item = RecentItem::new(RecentKind::File, Path::new("project").join("src").join("..").join("main.asm"));
+        let item = RecentItem::new(
+            RecentKind::File,
+            Path::new("project").join("src").join("..").join("main.asm"),
+        );
         assert_eq!(item.name(), "main.asm");
-        assert_eq!(item, RecentItem::new(RecentKind::File, Path::new("project").join("main.asm")));
+        assert_eq!(
+            item,
+            RecentItem::new(RecentKind::File, Path::new("project").join("main.asm"))
+        );
     }
 
     #[test]
     fn a_window_is_reachable_when_enough_of_its_top_edge_is_on_a_screen() {
         let screens = [(0, 0, 1920, 1080), (1920, 0, 1280, 1024)];
-        let window = |x, y| WindowPlacement { x, y, width: 1280, height: 800, maximized: false };
+        let window = |x, y| WindowPlacement {
+            x,
+            y,
+            width: 1280,
+            height: 800,
+            maximized: false,
+        };
         assert!(window(100, 50).reachable_on(&screens));
         assert!(window(2000, 100).reachable_on(&screens));
         // A strip of the left edge of the second screen is enough to drag it back.
@@ -576,26 +661,76 @@ mod tests {
         assert!(!window(100, -30).reachable_on(&screens));
         assert!(!window(100, 1070).reachable_on(&screens));
         assert!(!window(100, 50).reachable_on(&[]));
-        assert!(!WindowPlacement { width: 0, ..window(100, 50) }.reachable_on(&screens));
+        assert!(
+            !WindowPlacement {
+                width: 0,
+                ..window(100, 50)
+            }
+            .reachable_on(&screens)
+        );
     }
 
     #[test]
     fn a_maximized_window_keeps_the_place_it_had_before_and_says_it_was_maximized() {
         let screens = [(0, 0, 1920, 1080)];
-        let normal = WindowPlacement { x: 100, y: 50, width: 1280, height: 800, maximized: false };
+        let normal = WindowPlacement {
+            x: 100,
+            y: 50,
+            width: 1280,
+            height: 800,
+            maximized: false,
+        };
         // Maximizing first moves the window over the whole screen, and only then reports it as maximized.
-        let covering = WindowPlacement { x: -8, y: -8, width: 1920, height: 1079, maximized: false };
+        let covering = WindowPlacement {
+            x: -8,
+            y: -8,
+            width: 1920,
+            height: 1079,
+            maximized: false,
+        };
         let moved = WindowPlacement::following(Some(normal), covering, true, &screens);
         assert_eq!(moved, Some(normal));
-        let maximized = WindowPlacement::following(moved, WindowPlacement { maximized: true, ..covering }, false, &screens);
-        assert_eq!(maximized, Some(WindowPlacement { maximized: true, ..normal }));
+        let maximized = WindowPlacement::following(
+            moved,
+            WindowPlacement {
+                maximized: true,
+                ..covering
+            },
+            false,
+            &screens,
+        );
+        assert_eq!(
+            maximized,
+            Some(WindowPlacement {
+                maximized: true,
+                ..normal
+            })
+        );
 
         // Restoring it down makes its place its own again.
-        let smaller = WindowPlacement { x: 300, y: 200, width: 900, height: 600, maximized: false };
-        assert_eq!(WindowPlacement::following(maximized, smaller, true, &screens), Some(smaller));
+        let smaller = WindowPlacement {
+            x: 300,
+            y: 200,
+            width: 900,
+            height: 600,
+            maximized: false,
+        };
+        assert_eq!(
+            WindowPlacement::following(maximized, smaller, true, &screens),
+            Some(smaller)
+        );
         // Minimized, it is neither maximized nor anywhere worth keeping.
-        let minimized = WindowPlacement { x: -32000, y: -32000, width: 160, height: 28, maximized: false };
-        assert_eq!(WindowPlacement::following(Some(smaller), minimized, false, &screens), Some(smaller));
+        let minimized = WindowPlacement {
+            x: -32000,
+            y: -32000,
+            width: 160,
+            height: 28,
+            maximized: false,
+        };
+        assert_eq!(
+            WindowPlacement::following(Some(smaller), minimized, false, &screens),
+            Some(smaller)
+        );
         assert_eq!(WindowPlacement::following(None, covering, false, &screens), None);
     }
 }

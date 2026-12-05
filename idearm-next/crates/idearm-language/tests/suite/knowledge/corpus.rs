@@ -71,8 +71,10 @@ fn cpu_level_corrections_are_accurate() {
 #[test]
 fn identifiers_are_unique_across_all_entities() {
     let corpus = corpus();
-    let instruction_ids =
-        corpus.instructions().iter().flat_map(|e| std::iter::once(&e.id).chain(e.forms.iter().map(|f| &f.id)));
+    let instruction_ids = corpus
+        .instructions()
+        .iter()
+        .flat_map(|e| std::iter::once(&e.id).chain(e.forms.iter().map(|f| &f.id)));
     let ids = instruction_ids
         .chain(corpus.registers().iter().map(|r| &r.id))
         .chain(corpus.syntax_items().iter().map(|s| &s.id))
@@ -86,8 +88,17 @@ fn identifiers_are_unique_across_all_entities() {
 #[test]
 fn every_instruction_cites_its_sources() {
     for entry in corpus().instructions() {
-        assert!(!entry.sources.is_empty(), "{} ({}) lacks a source citation", entry.mnemonic, entry.id);
-        assert!(entry.sources.iter().all(|s| !s.trim().is_empty()), "{} has a blank source", entry.mnemonic);
+        assert!(
+            !entry.sources.is_empty(),
+            "{} ({}) lacks a source citation",
+            entry.mnemonic,
+            entry.id
+        );
+        assert!(
+            entry.sources.iter().all(|s| !s.trim().is_empty()),
+            "{} has a blank source",
+            entry.mnemonic
+        );
     }
 }
 
@@ -97,11 +108,16 @@ fn every_instruction_has_both_languages() {
         .instructions()
         .iter()
         .filter(|e| {
-            [&e.summary_en, &e.summary_es, &e.description_en, &e.description_es].iter().any(|t| t.trim().is_empty())
+            [&e.summary_en, &e.summary_es, &e.description_en, &e.description_es]
+                .iter()
+                .any(|t| t.trim().is_empty())
         })
         .map(|e| e.mnemonic.as_str())
         .collect();
-    assert!(lacking.is_empty(), "instructions with a missing summary or description: {lacking:?}");
+    assert!(
+        lacking.is_empty(),
+        "instructions with a missing summary or description: {lacking:?}"
+    );
 }
 
 #[test]
@@ -109,7 +125,12 @@ fn every_alias_resolves_to_its_instruction() {
     for entry in corpus().instructions() {
         for alias in &entry.aliases {
             let resolved = corpus().find_instruction(&alias.name.to_uppercase());
-            assert_eq!(resolved.map(|e| e.mnemonic.as_str()), Some(entry.mnemonic.as_str()), "alias {}", alias.name);
+            assert_eq!(
+                resolved.map(|e| e.mnemonic.as_str()),
+                Some(entry.mnemonic.as_str()),
+                "alias {}",
+                alias.name
+            );
         }
     }
 }
@@ -117,7 +138,11 @@ fn every_alias_resolves_to_its_instruction() {
 #[test]
 fn every_instruction_has_syntax_variants() {
     for entry in corpus().instructions() {
-        assert!(!entry.syntax_variants.is_empty(), "{} has no syntax variants", entry.mnemonic);
+        assert!(
+            !entry.syntax_variants.is_empty(),
+            "{} has no syntax variants",
+            entry.mnemonic
+        );
     }
 }
 
@@ -126,21 +151,45 @@ fn every_instruction_has_syntax_variants() {
 #[test]
 fn search_finds_an_instruction_by_its_example() {
     let data = catalog::filter(None, None, Some("@data"));
-    assert!(data.iter().any(|i| i.mnemonic == "MOV"), "MOV should match '@data' through its example");
+    assert!(
+        data.iter().any(|i| i.mnemonic == "MOV"),
+        "MOV should match '@data' through its example"
+    );
     let offset = catalog::filter(None, None, Some("offset"));
-    assert!(offset.iter().any(|i| i.mnemonic == "XLAT" || i.mnemonic == "LEA"), "XLAT or LEA should match 'offset'");
+    assert!(
+        offset.iter().any(|i| i.mnemonic == "XLAT" || i.mnemonic == "LEA"),
+        "XLAT or LEA should match 'offset'"
+    );
 }
 
 #[test]
 fn search_finds_an_instruction_by_its_alias() {
-    assert!(catalog::filter(None, None, Some("jnbe")).iter().any(|i| i.mnemonic == "JA"));
-    assert!(catalog::filter(None, None, Some("sal")).iter().any(|i| i.mnemonic == "SHL"));
+    assert!(
+        catalog::filter(None, None, Some("jnbe"))
+            .iter()
+            .any(|i| i.mnemonic == "JA")
+    );
+    assert!(
+        catalog::filter(None, None, Some("sal"))
+            .iter()
+            .any(|i| i.mnemonic == "SHL")
+    );
 }
 
 #[test]
 fn search_through_the_corpus_matches_directly() {
-    assert!(corpus().filter(None, None, Some("@data")).iter().any(|e| e.mnemonic == "MOV"));
-    assert!(corpus().filter(None, None, Some("sal")).iter().any(|e| e.mnemonic == "SHL"));
+    assert!(
+        corpus()
+            .filter(None, None, Some("@data"))
+            .iter()
+            .any(|e| e.mnemonic == "MOV")
+    );
+    assert!(
+        corpus()
+            .filter(None, None, Some("sal"))
+            .iter()
+            .any(|e| e.mnemonic == "SHL")
+    );
 }
 
 // --- CorpusTranslationTest: single-language corpus texts are translated ---
@@ -213,19 +262,28 @@ fn every_single_language_prose_text_has_both_languages() {
                 || corpus().localize(text, Language::Spanish).trim().is_empty()
         })
         .collect();
-    assert!(missing.is_empty(), "add these texts to text/translations.json: {missing:?}");
+    assert!(
+        missing.is_empty(),
+        "add these texts to text/translations.json: {missing:?}"
+    );
 }
 
 #[test]
 fn localize_picks_the_language_and_keeps_unknown_texts() {
     let spanish = "Escribir en EBX pone a cero los 32 bits superiores de RBX.";
-    assert_eq!(corpus().localize(spanish, Language::English), "Writing EBX zeroes the upper 32 bits of RBX.");
+    assert_eq!(
+        corpus().localize(spanish, Language::English),
+        "Writing EBX zeroes the upper 32 bits of RBX."
+    );
     assert_eq!(corpus().localize(spanish, Language::Spanish), spanish);
     assert_eq!(
         corpus().localize("Set Video Mode function selector", Language::Spanish),
         "Selector de la función Establecer modo de vídeo"
     );
-    assert_eq!(corpus().localize("a text nobody translated", Language::English), "a text nobody translated");
+    assert_eq!(
+        corpus().localize("a text nobody translated", Language::English),
+        "a text nobody translated"
+    );
 }
 
 // --- CoverageReportTest (AA-P5-01) ---
@@ -237,17 +295,27 @@ fn the_coverage_report_lists_all_18_families_without_omissions() {
     assert!(summary.complete_count > 0);
     assert!(summary.minimal_count > 0);
     assert!(summary.outline_count > 0);
-    assert_eq!(summary.family_stats.len(), 18, "all 18 families F-01 to F-18 must be present");
+    assert_eq!(
+        summary.family_stats.len(),
+        18,
+        "all 18 families F-01 to F-18 must be present"
+    );
     for number in 1..=18 {
         let family = format!("F-{number:02}");
-        let stats = summary.family_stats.get(&family).unwrap_or_else(|| panic!("family {family} must exist"));
+        let stats = summary
+            .family_stats
+            .get(&family)
+            .unwrap_or_else(|| panic!("family {family} must exist"));
         assert!(stats.total > 0, "family {family} must contain at least one instruction");
     }
 
     let markdown = generate_markdown(corpus());
     assert!(!markdown.trim().is_empty());
     for abbreviation in ["etc.", "…", "..."] {
-        assert!(!markdown.contains(abbreviation), "the report must not contain '{abbreviation}'");
+        assert!(
+            !markdown.contains(abbreviation),
+            "the report must not contain '{abbreviation}'"
+        );
     }
 }
 
@@ -255,7 +323,10 @@ fn the_coverage_report_lists_all_18_families_without_omissions() {
 /// opposite direction: the report it generates is the committed one, byte for byte apart from line endings.
 #[test]
 fn the_coverage_report_equals_the_committed_document() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../docs/academic-assistant/coverage.md");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../docs/academic-assistant/coverage.md"
+    );
     let committed = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
     assert_eq!(generate_markdown(corpus()), committed.replace("\r\n", "\n"));
 }
@@ -265,7 +336,11 @@ fn the_coverage_report_equals_the_committed_document() {
 #[test]
 fn the_nine_learning_paths_exist() {
     let paths = corpus().learning_paths();
-    assert_eq!(paths.len(), 9, "the corpus must contain exactly 9 learning paths (R-1 to R-9)");
+    assert_eq!(
+        paths.len(),
+        9,
+        "the corpus must contain exactly 9 learning paths (R-1 to R-9)"
+    );
     for sequence in 1..=9 {
         let path = paths
             .iter()
@@ -273,11 +348,23 @@ fn the_nine_learning_paths_exist() {
             .unwrap_or_else(|| panic!("missing path with sequence number {sequence}"));
         assert!(path.id.starts_with(&format!("path.r{sequence}")), "{}", path.id);
         for text in [&path.title_es, &path.title_en, &path.objective_es, &path.objective_en] {
-            assert!(!text.trim().is_empty(), "path R-{sequence} has a blank title or objective");
+            assert!(
+                !text.trim().is_empty(),
+                "path R-{sequence} has a blank title or objective"
+            );
         }
-        assert!(!path.step_concept_ids.is_empty(), "path R-{sequence} must link to concepts");
-        assert!(!path.step_instruction_ids.is_empty(), "path R-{sequence} must link to instructions");
-        assert!(!path.sources.is_empty(), "path R-{sequence} must have authoritative sources");
+        assert!(
+            !path.step_concept_ids.is_empty(),
+            "path R-{sequence} must link to concepts"
+        );
+        assert!(
+            !path.step_instruction_ids.is_empty(),
+            "path R-{sequence} must link to instructions"
+        );
+        assert!(
+            !path.sources.is_empty(),
+            "path R-{sequence} must have authoritative sources"
+        );
     }
 }
 
@@ -291,7 +378,10 @@ fn the_prerequisites_of_the_learning_paths_form_a_progression() {
     assert!(by_sequence(2).prerequisites.contains(&r1.id), "R-2 must require R-1");
     let r7 = by_sequence(7);
     for required in ["path.r5.stack_and_procedures", "path.r6.environment_services"] {
-        assert!(r7.prerequisites.iter().any(|p| p == required), "R-7 must require {required}");
+        assert!(
+            r7.prerequisites.iter().any(|p| p == required),
+            "R-7 must require {required}"
+        );
     }
 
     for path in paths {
@@ -312,7 +402,11 @@ fn the_prerequisites_of_the_learning_paths_form_a_progression() {
 #[test]
 fn every_learning_path_has_exercises_with_solutions() {
     for path in corpus().learning_paths() {
-        assert!(!path.exercises.is_empty(), "path {} must have at least one exercise", path.id);
+        assert!(
+            !path.exercises.is_empty(),
+            "path {} must have at least one exercise",
+            path.id
+        );
         for exercise in &path.exercises {
             let texts = [
                 &exercise.prompt_es,
@@ -321,7 +415,11 @@ fn every_learning_path_has_exercises_with_solutions() {
                 &exercise.solution_explanation_es,
                 &exercise.solution_explanation_en,
             ];
-            assert!(texts.iter().all(|t| !t.trim().is_empty()), "exercise {} is incomplete", exercise.id);
+            assert!(
+                texts.iter().all(|t| !t.trim().is_empty()),
+                "exercise {} is incomplete",
+                exercise.id
+            );
         }
     }
 }
@@ -341,7 +439,9 @@ fn access_to_the_loaded_corpus_is_immediate() {
 
 #[test]
 fn an_instruction_lookup_takes_microseconds() {
-    let mnemonics = ["MOV", "ADD", "XOR", "SUB", "CMP", "IMUL", "DIV", "CALL", "RET", "FSQRT", "VADDPS", "SALC"];
+    let mnemonics = [
+        "MOV", "ADD", "XOR", "SUB", "CMP", "IMUL", "DIV", "CALL", "RET", "FSQRT", "VADDPS", "SALC",
+    ];
     let corpus = corpus();
     assert!(corpus.find_syntax_item("@DATA").is_some());
     assert!(corpus.find_service_by_selector("21h", "09h").is_some());
@@ -364,7 +464,10 @@ fn diagrams_and_texts_have_no_control_sequences() {
     ];
     for diagram in &diagrams {
         assert!(!diagram.contains('\0'), "a diagram must not contain null characters");
-        assert!(!diagram.contains('\u{1B}'), "a diagram must not contain ANSI escape sequences");
+        assert!(
+            !diagram.contains('\u{1B}'),
+            "a diagram must not contain ANSI escape sequences"
+        );
     }
     for entry in corpus().instructions() {
         assert!(!entry.description_es.contains('\0') && !entry.description_en.contains('\0'));

@@ -27,7 +27,10 @@ int main(void) {
 
 fn tool(role: &str) -> ToolInstallation {
     let detected = detector::detect_all();
-    detected.first(role).unwrap_or_else(|| panic!("{role} is not installed on this machine")).clone()
+    detected
+        .first(role)
+        .unwrap_or_else(|| panic!("{role} is not installed on this machine"))
+        .clone()
 }
 
 #[test]
@@ -36,8 +39,14 @@ fn native_tools_are_detected_with_their_versions() {
     for role in ["gcc", "gdb"] {
         let found = tool(role);
         assert!(found.executable.is_file(), "{found:?}");
-        assert!(found.version.chars().next().is_some_and(|c| c.is_ascii_digit()), "{found:?}");
-        assert!(matches!(found.host_kind, HostKind::Win64 | HostKind::Win32Console | HostKind::LinuxElf));
+        assert!(
+            found.version.chars().next().is_some_and(|c| c.is_ascii_digit()),
+            "{found:?}"
+        );
+        assert!(matches!(
+            found.host_kind,
+            HostKind::Win64 | HostKind::Win32Console | HostKind::LinuxElf
+        ));
         assert_eq!(found.source, "detected");
     }
 }
@@ -57,7 +66,11 @@ fn gdb_stops_at_a_breakpoint_inspects_the_program_and_reports_its_exit_code() {
         .env("PATH", gcc.executable.parent().unwrap())
         .output()
         .unwrap();
-    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    assert!(
+        compiled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compiled.stderr)
+    );
 
     let (sender, events) = mpsc::channel();
     let sender = Mutex::new(sender);
@@ -80,7 +93,10 @@ fn gdb_stops_at_a_breakpoint_inspects_the_program_and_reports_its_exit_code() {
 
     let session = GdbDebugEnvironmentProvider::new().launch_debug(spec, sink).unwrap();
     let (file, line, registers) = loop {
-        match events.recv_timeout(Duration::from_secs(60)).expect("the program never reached the breakpoint") {
+        match events
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the program never reached the breakpoint")
+        {
             DebugEvent::Paused { file, line, registers } => break (file, line, registers),
             DebugEvent::Exited(exit) => panic!("the program ended before the breakpoint: {exit:?}"),
             _ => {}
@@ -88,8 +104,17 @@ fn gdb_stops_at_a_breakpoint_inspects_the_program_and_reports_its_exit_code() {
     };
     assert!(file.replace('\\', "/").ends_with("/main.c"), "{file}");
     assert_eq!(line, 4);
-    let stack_pointer = registers.extended_value("RSP").or(registers.extended_value("ESP")).expect("a stack pointer");
-    assert!(registers.extended_value("RIP").or(registers.extended_value("EIP")).is_some(), "{registers:?}");
+    let stack_pointer = registers
+        .extended_value("RSP")
+        .or(registers.extended_value("ESP"))
+        .expect("a stack pointer");
+    assert!(
+        registers
+            .extended_value("RIP")
+            .or(registers.extended_value("EIP"))
+            .is_some(),
+        "{registers:?}"
+    );
 
     assert_eq!(session.call_stack(5)[0].function, "main");
     assert_eq!(session.evaluate_expression("(int)total").as_deref(), Some("0 (0x0)"));
@@ -98,11 +123,17 @@ fn gdb_stops_at_a_breakpoint_inspects_the_program_and_reports_its_exit_code() {
     assert_eq!(disassembly.len(), 3, "{disassembly:?}");
     assert!(disassembly[0].current && !disassembly[0].text.is_empty());
     assert_eq!(session.read_flat_memory(stack_pointer, 8).len(), 8);
-    assert!(session.read_flat_memory(0, 8).is_empty(), "unmapped memory reads as nothing");
+    assert!(
+        session.read_flat_memory(0, 8).is_empty(),
+        "unmapped memory reads as nothing"
+    );
 
     session.set_breakpoints(&[]);
     session.resume();
-    let exit = session.wait_exit(Duration::from_secs(60)).expect("the program never ended").unwrap();
+    let exit = session
+        .wait_exit(Duration::from_secs(60))
+        .expect("the program never ended")
+        .unwrap();
     assert_eq!((exit.exit_code, exit.was_stopped), (6, false));
     assert_eq!(session.state(), SessionState::Exited);
     session.close().unwrap();
@@ -124,7 +155,11 @@ fn gdb_pauses_and_stops_a_program_that_never_ends() {
         .env("PATH", gcc.executable.parent().unwrap())
         .output()
         .unwrap();
-    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    assert!(
+        compiled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compiled.stderr)
+    );
 
     let (sender, events) = mpsc::channel();
     let sender = Mutex::new(sender);
@@ -145,7 +180,10 @@ fn gdb_pauses_and_stops_a_program_that_never_ends() {
         listings: Vec::new(),
     };
     let next_pause = || loop {
-        match events.recv_timeout(Duration::from_secs(60)).expect("the program never paused") {
+        match events
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the program never paused")
+        {
             DebugEvent::Paused { file, line, .. } => break (file, line),
             DebugEvent::Exited(exit) => panic!("the program ended: {exit:?}"),
             _ => {}
@@ -160,11 +198,17 @@ fn gdb_pauses_and_stops_a_program_that_never_ends() {
     std::thread::sleep(Duration::from_millis(500));
     session.pause();
     let (file, line) = next_pause();
-    assert!(file.replace('\\', "/").ends_with("/spin.c"), "the program's own thread is reported: {file}:{line}");
+    assert!(
+        file.replace('\\', "/").ends_with("/spin.c"),
+        "the program's own thread is reported: {file}:{line}"
+    );
     assert_eq!(line, 3);
 
     session.stop();
-    let exit = session.wait_exit(Duration::from_secs(30)).expect("the session never ended").unwrap();
+    let exit = session
+        .wait_exit(Duration::from_secs(30))
+        .expect("the session never ended")
+        .unwrap();
     assert!(exit.was_stopped);
     assert_eq!(session.state(), SessionState::Stopped);
 }
@@ -181,7 +225,9 @@ fn a_native_program_runs_in_its_own_console_window_and_reports_its_exit_code() {
 
     let (project, staging) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     // The command interpreter stands in for the user's program: it ends with the code it is told to.
-    let shell = std::path::Path::new(&std::env::var("SystemRoot").unwrap()).join("System32").join("cmd.exe");
+    let shell = std::path::Path::new(&std::env::var("SystemRoot").unwrap())
+        .join("System32")
+        .join("cmd.exe");
     let executable = project.path().join("main.exe");
     fs::copy(shell, &executable).unwrap();
     let spec = LaunchSpec {
@@ -199,9 +245,14 @@ fn a_native_program_runs_in_its_own_console_window_and_reports_its_exit_code() {
     let session = HostExecutionEnvironmentProvider::new().launch(spec).unwrap();
     assert_eq!(session.state(), SessionState::Running);
     assert!(!session.interactive());
-    let exit = session.wait_exit(Duration::from_secs(60)).expect("the program never ended");
+    let exit = session
+        .wait_exit(Duration::from_secs(60))
+        .expect("the program never ended");
     assert_eq!((exit.exit_code, exit.was_stopped), (7, false));
 
     session.close();
-    assert!(!session.staging_directory().exists(), "closing the run removes its staging copy");
+    assert!(
+        !session.staging_directory().exists(),
+        "closing the run removes its staging copy"
+    );
 }

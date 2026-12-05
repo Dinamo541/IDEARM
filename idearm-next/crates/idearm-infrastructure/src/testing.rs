@@ -20,7 +20,9 @@ impl TempDir {
 
     /// The path of an entry given relative to this folder, with forward slashes.
     pub(crate) fn file(&self, relative: &str) -> PathBuf {
-        relative.split('/').fold(self.path().to_path_buf(), |path, segment| path.join(segment))
+        relative
+            .split('/')
+            .fold(self.path().to_path_buf(), |path, segment| path.join(segment))
     }
 
     /// Writes a file, creating its folders; an existing file is replaced.
@@ -40,6 +42,10 @@ impl TempDir {
 
 /// A request that runs a line of the system shell.
 pub(crate) fn shell(line: &str, timeout: Duration) -> ProcessRequest {
-    let command = if cfg!(windows) { ["cmd", "/c", line] } else { ["sh", "-c", line] };
+    let command = if cfg!(windows) {
+        ["cmd", "/c", line]
+    } else {
+        ["sh", "-c", line]
+    };
     ProcessRequest::isolated(command.map(str::to_string).to_vec(), None, timeout).unwrap()
 }

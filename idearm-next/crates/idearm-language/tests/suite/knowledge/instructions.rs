@@ -3,8 +3,7 @@
 
 use idearm_language::catalog::FlagEffect;
 use idearm_language::knowledge::{
-    Availability, CpuGeneration, Dialect, Feature, FlagEffectSpec, InstructionEntry, InstructionForm,
-    PedagogicalLevel,
+    Availability, CpuGeneration, Dialect, Feature, FlagEffectSpec, InstructionEntry, InstructionForm, PedagogicalLevel,
 };
 
 use super::{contains_all, contains_any, corpus, instruction};
@@ -25,7 +24,10 @@ fn flag<'a>(form: &'a InstructionForm, flag_id: &str) -> &'a FlagEffectSpec {
 }
 
 fn implicit_registers(form: &InstructionForm) -> Vec<&str> {
-    form.implicit_operands.iter().filter_map(|operand| operand.register.as_deref()).collect()
+    form.implicit_operands
+        .iter()
+        .filter_map(|operand| operand.register.as_deref())
+        .collect()
 }
 
 // --- FamilyF05SemanticsTest: shifts and rotations ---
@@ -40,7 +42,11 @@ fn f05_all_ten_instructions_exist() {
 #[test]
 fn f05_sal_is_an_alias_of_shl() {
     let shl = instruction("SHL");
-    assert!(shl.aliases.iter().any(|alias| alias.name == "SAL" && alias.dialect == Dialect::Common));
+    assert!(
+        shl.aliases
+            .iter()
+            .any(|alias| alias.name == "SAL" && alias.dialect == Dialect::Common)
+    );
     assert_eq!(instruction("SAL").mnemonic, "SHL");
 }
 
@@ -65,8 +71,16 @@ fn f05_arithmetic_and_logical_shifts_differ() {
     assert_eq!(flag(shr, "SF").effect, FlagEffect::Cleared, "SHR always clears SF");
 
     let sar = form_named(instruction("SAR"), "SAR reg, 1");
-    assert_eq!(flag(sar, "SF").effect, FlagEffect::Modified, "SAR preserves the sign in SF");
-    assert_eq!(flag(sar, "OF").effect, FlagEffect::Cleared, "SAR clears OF for a count of 1");
+    assert_eq!(
+        flag(sar, "SF").effect,
+        FlagEffect::Modified,
+        "SAR preserves the sign in SF"
+    );
+    assert_eq!(
+        flag(sar, "OF").effect,
+        FlagEffect::Cleared,
+        "SAR clears OF for a count of 1"
+    );
 }
 
 #[test]
@@ -84,7 +98,11 @@ fn f05_rotations_preserve_the_status_flags() {
 #[test]
 fn f05_cpu_requirements() {
     let immediate = form_named(instruction("SHL"), "SHL reg, imm8");
-    assert_eq!(immediate.requirement.min_generation, CpuGeneration::I80186, "an immediate count needs an 80186");
+    assert_eq!(
+        immediate.requirement.min_generation,
+        CpuGeneration::I80186,
+        "an immediate count needs an 80186"
+    );
     assert_eq!(instruction("SHLD").min_cpu_gen, CpuGeneration::I80386);
     assert_eq!(instruction("SHRD").min_cpu_gen, CpuGeneration::I80386);
 }
@@ -94,7 +112,10 @@ fn f05_every_instruction_has_pitfalls_and_a_verified_example() {
     for mnemonic in ["SHL", "SHR", "SAR", "ROL", "ROR", "RCL", "RCR", "SHLD", "SHRD"] {
         let entry = instruction(mnemonic);
         assert!(!entry.pitfalls.is_empty(), "{mnemonic} must have pedagogical pitfalls");
-        assert!(entry.example.contains("ASSEMBLED"), "the example of {mnemonic} must carry the ASSEMBLED marker");
+        assert!(
+            entry.example.contains("ASSEMBLED"),
+            "the example of {mnemonic} must carry the ASSEMBLED marker"
+        );
         assert!(!entry.sources.is_empty(), "{mnemonic} must cite authoritative sources");
     }
 }
@@ -103,12 +124,26 @@ fn f05_every_instruction_has_pitfalls_and_a_verified_example() {
 
 #[test]
 fn no_x87_instruction_declares_the_8086_as_its_minimum_cpu() {
-    let family: Vec<_> = corpus().instructions().iter().filter(|e| e.family.eq_ignore_ascii_case("F-15")).collect();
+    let family: Vec<_> = corpus()
+        .instructions()
+        .iter()
+        .filter(|e| e.family.eq_ignore_ascii_case("F-15"))
+        .collect();
     assert!(!family.is_empty(), "family F-15 must contain the x87 instructions");
     for entry in family {
-        assert_ne!(entry.min_cpu_gen.display_name(), "8086", "{}: the coprocessor was the 8087", entry.mnemonic);
+        assert_ne!(
+            entry.min_cpu_gen.display_name(),
+            "8086",
+            "{}: the coprocessor was the 8087",
+            entry.mnemonic
+        );
         for form in &entry.forms {
-            assert_ne!(form.requirement.min_generation, CpuGeneration::I8086, "form {}", form.id);
+            assert_ne!(
+                form.requirement.min_generation,
+                CpuGeneration::I8086,
+                "form {}",
+                form.id
+            );
         }
     }
 }
@@ -123,9 +158,15 @@ fn acceptance_case_11_fsqrt_is_unavailable_in_emu8086() {
     let spanish = fsqrt.description_es.to_lowercase();
     let english = fsqrt.description_en.to_lowercase();
     assert!(contains_all(&spanish, &["emu8086", "8087", "opcode"]));
-    assert!(contains_any(&spanish, &["dosbox", "nativos"]), "the Spanish text must give alternatives");
+    assert!(
+        contains_any(&spanish, &["dosbox", "nativos"]),
+        "the Spanish text must give alternatives"
+    );
     assert!(contains_all(&english, &["emu8086", "8087", "opcode"]));
-    assert!(contains_any(&english, &["dosbox", "native"]), "the English text must give alternatives");
+    assert!(
+        contains_any(&english, &["dosbox", "native"]),
+        "the English text must give alternatives"
+    );
 
     let form = fsqrt.forms.first().expect("FSQRT has a form");
     assert!(form.requirement.features.contains(&Feature::X87));
@@ -150,7 +191,9 @@ fn fstsw_ax_bridges_to_the_cpu_flags() {
 
 #[test]
 fn the_core_x87_instructions_are_sourced() {
-    for mnemonic in ["FLD", "FST", "FSTP", "FADD", "FSUB", "FMUL", "FDIV", "FCOM", "FTST", "FXCH"] {
+    for mnemonic in [
+        "FLD", "FST", "FSTP", "FADD", "FSUB", "FMUL", "FDIV", "FCOM", "FTST", "FXCH",
+    ] {
         let entry = instruction(mnemonic);
         assert_eq!(entry.family, "F-15", "{mnemonic}");
         assert!(!entry.sources.is_empty(), "{mnemonic}");
@@ -170,7 +213,15 @@ struct Flags {
 }
 
 fn flags_of(result: u32, cf: bool, of: bool) -> (u32, Flags) {
-    (result, Flags { cf, of, zf: result == 0, sf: result & 0x80 != 0 })
+    (
+        result,
+        Flags {
+            cf,
+            of,
+            zf: result == 0,
+            sf: result & 0x80 != 0,
+        },
+    )
 }
 
 fn oracle_add8(a: u32, b: u32) -> (u32, Flags) {
@@ -224,9 +275,15 @@ fn case_6_2_inc_and_dec_preserve_the_carry_flag() {
 #[test]
 fn case_6_3_shift_effects_depend_on_the_count() {
     let shl = instruction("SHL");
-    assert_eq!(shl.flag_summary.o, FlagEffect::Modified, "SHL modifies OF conditionally");
+    assert_eq!(
+        shl.flag_summary.o,
+        FlagEffect::Modified,
+        "SHL modifies OF conditionally"
+    );
     assert!(
-        shl.pitfalls.iter().any(|pitfall| contains_all(pitfall, &["OF", "indefinida"])),
+        shl.pitfalls
+            .iter()
+            .any(|pitfall| contains_all(pitfall, &["OF", "indefinida"])),
         "the pitfalls of SHL must explain that OF is undefined for a count above 1"
     );
     let declares_undefined_of = shl
@@ -234,7 +291,10 @@ fn case_6_3_shift_effects_depend_on_the_count() {
         .iter()
         .flat_map(|form| &form.flags)
         .any(|spec| spec.flag_id == "OF" && spec.effect == FlagEffect::Undefined);
-    assert!(declares_undefined_of, "a form of SHL must declare OF as undefined for a count above 1");
+    assert!(
+        declares_undefined_of,
+        "a form of SHL must declare OF as undefined for a count above 1"
+    );
 }
 
 #[test]
@@ -260,11 +320,18 @@ fn signed_and_unsigned_comparison_read_different_flags() {
 #[test]
 fn imul_has_thirteen_forms_in_three_groups() {
     let forms = &instruction("IMUL").forms;
-    assert_eq!(forms.len(), 13, "IMUL must declare exactly 13 forms according to the Intel SDM");
+    assert_eq!(
+        forms.len(),
+        13,
+        "IMUL must declare exactly 13 forms according to the Intel SDM"
+    );
 
     assert_eq!(forms[0].operands.len(), 1);
     assert_eq!(forms[0].requirement.min_generation, CpuGeneration::I8086);
-    assert!(!forms[0].implicit_operands.is_empty(), "one-operand IMUL has implicit operands (AL -> AX)");
+    assert!(
+        !forms[0].implicit_operands.is_empty(),
+        "one-operand IMUL has implicit operands (AL -> AX)"
+    );
     assert_eq!(forms[2].requirement.min_generation, CpuGeneration::I80386);
     assert_eq!(forms[3].requirement.min_generation, CpuGeneration::X86_64);
 
@@ -277,10 +344,16 @@ fn imul_has_thirteen_forms_in_three_groups() {
 #[test]
 fn implicit_operands_are_declared() {
     let mul_byte = implicit_registers(&instruction("MUL").forms[0]);
-    assert!(mul_byte.contains(&"x86.reg.al") && mul_byte.contains(&"x86.reg.ax"), "{mul_byte:?}");
+    assert!(
+        mul_byte.contains(&"x86.reg.al") && mul_byte.contains(&"x86.reg.ax"),
+        "{mul_byte:?}"
+    );
 
     let div_word = implicit_registers(&instruction("DIV").forms[1]);
-    assert!(div_word.contains(&"x86.reg.dx") && div_word.contains(&"x86.reg.ax"), "{div_word:?}");
+    assert!(
+        div_word.contains(&"x86.reg.dx") && div_word.contains(&"x86.reg.ax"),
+        "{div_word:?}"
+    );
 
     let xlat = &instruction("XLAT").forms[0];
     assert_eq!(xlat.implicit_operands.len(), 3);
@@ -289,7 +362,10 @@ fn implicit_operands_are_declared() {
     let movsb = &instruction("MOVSB").forms[0];
     assert_eq!(movsb.implicit_operands.len(), 2);
     let registers = implicit_registers(movsb);
-    assert!(registers.contains(&"x86.reg.si") && registers.contains(&"x86.reg.di"), "{registers:?}");
+    assert!(
+        registers.contains(&"x86.reg.si") && registers.contains(&"x86.reg.di"),
+        "{registers:?}"
+    );
 }
 
 #[test]
@@ -304,15 +380,25 @@ fn homonyms_are_declared() {
 fn conditional_flag_specifications_are_read() {
     let forms = &instruction("SHL").forms;
     let first = flag(&forms[0], "OF");
-    assert_eq!((first.effect, first.condition.as_deref()), (FlagEffect::Modified, Some("count == 1")));
+    assert_eq!(
+        (first.effect, first.condition.as_deref()),
+        (FlagEffect::Modified, Some("count == 1"))
+    );
     let second = flag(&forms[1], "OF");
-    assert_eq!((second.effect, second.condition.as_deref()), (FlagEffect::Undefined, Some("count > 1")));
+    assert_eq!(
+        (second.effect, second.condition.as_deref()),
+        (FlagEffect::Undefined, Some("count > 1"))
+    );
 }
 
 #[test]
 fn x87_instructions_declare_their_other_state() {
-    let cases =
-        [("FLD", "x87.status.TOP"), ("FSQRT", "x87.status.C1"), ("FCOM", "x87.status.C0"), ("FSTSW", "x87.status")];
+    let cases = [
+        ("FLD", "x87.status.TOP"),
+        ("FSQRT", "x87.status.C1"),
+        ("FCOM", "x87.status.C0"),
+        ("FSTSW", "x87.status"),
+    ];
     for (mnemonic, state) in cases {
         let other_state = &instruction(mnemonic).forms[0].other_state;
         assert!(other_state.iter().any(|s| s == state), "{mnemonic}: {other_state:?}");
@@ -326,20 +412,30 @@ fn mmx_instructions_are_present() {
     for mnemonic in ["MOVD", "MOVQ", "PADDB", "PADDW", "PADDD", "EMMS"] {
         let entry = instruction(mnemonic);
         assert_eq!(entry.family, "F-18", "{mnemonic}");
-        assert!(!entry.description_es.trim().is_empty() && !entry.description_en.trim().is_empty(), "{mnemonic}");
+        assert!(
+            !entry.description_es.trim().is_empty() && !entry.description_en.trim().is_empty(),
+            "{mnemonic}"
+        );
     }
     let emms = instruction("EMMS").description_es.to_lowercase();
-    assert!(contains_any(&emms, &["x87", "fpu"]), "EMMS must explain that it restores the x87 tag word");
+    assert!(
+        contains_any(&emms, &["x87", "fpu"]),
+        "EMMS must explain that it restores the x87 tag word"
+    );
 }
 
 #[test]
 fn sse_and_sse2_instructions_are_present() {
-    let sse =
-        ["MOVAPS", "MOVUPS", "ADDPS", "SUBPS", "MULPS", "DIVPS", "SQRTPS", "MAXPS", "MINPS", "RCPPS", "RSQRTPS"];
+    let sse = [
+        "MOVAPS", "MOVUPS", "ADDPS", "SUBPS", "MULPS", "DIVPS", "SQRTPS", "MAXPS", "MINPS", "RCPPS", "RSQRTPS",
+    ];
     for mnemonic in sse {
         let entry = instruction(mnemonic);
         assert_eq!(entry.family, "F-18", "{mnemonic}");
-        assert!(contains_any(&entry.description_es, &["128", "XMM", "SSE"]), "{mnemonic}");
+        assert!(
+            contains_any(&entry.description_es, &["128", "XMM", "SSE"]),
+            "{mnemonic}"
+        );
     }
     for mnemonic in ["MOVAPD", "MOVUPD", "ADDPD", "SUBPD", "MULPD", "DIVPD", "PADDQ", "PSUBQ"] {
         assert_eq!(instruction(mnemonic).family, "F-18", "{mnemonic}");
@@ -349,8 +445,18 @@ fn sse_and_sse2_instructions_are_present() {
 #[test]
 fn later_simd_extensions_are_outlined() {
     let later = [
-        "ADDSUBPS", "HADDPS", "PSHUFB", "DPPS", "ROUNDPS", "PCMPESTRI", "CRC32", "VADDPS", "VMULPS", "VMOVUPS",
-        "VZEROUPPER", "VPADDD",
+        "ADDSUBPS",
+        "HADDPS",
+        "PSHUFB",
+        "DPPS",
+        "ROUNDPS",
+        "PCMPESTRI",
+        "CRC32",
+        "VADDPS",
+        "VMULPS",
+        "VMOVUPS",
+        "VZEROUPPER",
+        "VPADDD",
     ];
     for mnemonic in later {
         assert_eq!(instruction(mnemonic).family, "F-18", "{mnemonic}");
@@ -358,7 +464,10 @@ fn later_simd_extensions_are_outlined() {
     let vaddps = instruction("VADDPS");
     assert!(contains_any(&vaddps.description_es, &["VEX", "YMM", "3 operandos"]));
     assert!(contains_any(&vaddps.description_en, &["VEX", "YMM", "3-operand"]));
-    assert!(contains_any(&instruction("VZEROUPPER").description_es, &["AVX", "SSE", "YMM"]));
+    assert!(contains_any(
+        &instruction("VZEROUPPER").description_es,
+        &["AVX", "SSE", "YMM"]
+    ));
 }
 
 #[test]
@@ -367,12 +476,26 @@ fn undocumented_instructions_are_marked_and_sourced() {
         let entry = instruction(mnemonic);
         assert_eq!(entry.family, "F-16", "{mnemonic}");
         assert_eq!(entry.pedagogical_level, PedagogicalLevel::Advanced, "{mnemonic}");
-        assert!(entry.sources.iter().any(|s| s.contains("intel-sdm") || s.contains(opcode)), "{mnemonic}");
+        assert!(
+            entry
+                .sources
+                .iter()
+                .any(|s| s.contains("intel-sdm") || s.contains(opcode)),
+            "{mnemonic}"
+        );
         assert!(entry.sources.iter().any(|s| s.contains("undocumented")), "{mnemonic}");
         let spanish = entry.description_es.to_lowercase();
-        assert!(contains_any(&spanish, &["no documentada", "indocumentada"]), "{mnemonic}");
+        assert!(
+            contains_any(&spanish, &["no documentada", "indocumentada"]),
+            "{mnemonic}"
+        );
     }
-    assert!(instruction("SALC").description_en.to_lowercase().contains("undocumented"));
+    assert!(
+        instruction("SALC")
+            .description_en
+            .to_lowercase()
+            .contains("undocumented")
+    );
 }
 
 #[test]

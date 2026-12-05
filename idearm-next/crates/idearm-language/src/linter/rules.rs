@@ -19,12 +19,18 @@ impl LintRule for AddressingModeRule {
     fn check(&self, ast: &SourceFileNode, context: &LintContext<'_>) -> Vec<Diagnostic> {
         let cpu = context.target_cpu.unwrap_or("8086");
         // A generic x86 target has no specific CPU; assume at least an 80386 rather than report false positives.
-        let level = if cpu.eq_ignore_ascii_case("x86") { 3 } else { CpuLevel::parse_level(cpu) };
+        let level = if cpu.eq_ignore_ascii_case("x86") {
+            3
+        } else {
+            CpuLevel::parse_level(cpu)
+        };
 
         let mut diagnostics = Vec::new();
         for instruction in &ast.instructions {
             for operand in &instruction.parsed_operands {
-                let ParsedOperand::Memory(memory) = operand else { continue };
+                let ParsedOperand::Memory(memory) = operand else {
+                    continue;
+                };
                 let validation = validate_addressing(&memory.expression, level);
                 if validation.is_valid {
                     continue;
@@ -77,7 +83,10 @@ impl LintRule for MissingTerminationRule {
 
 fn has_dos_exit(ast: &SourceFileNode, procedure: &ProcedureNode) -> bool {
     let mut prepared_ah = false;
-    let body = ast.instructions.iter().filter(|i| (procedure.line..=procedure.end_line).contains(&i.line));
+    let body = ast
+        .instructions
+        .iter()
+        .filter(|i| (procedure.line..=procedure.end_line).contains(&i.line));
     for instruction in body {
         let operands = &instruction.operands;
         match instruction.mnemonic.as_str() {
@@ -89,7 +98,12 @@ fn has_dos_exit(ast: &SourceFileNode, procedure: &ProcedureNode) -> bool {
                     prepared_ah = true;
                 }
             }
-            "INT" if prepared_ah && operands.first().is_some_and(|v| v.to_uppercase().replace('H', "") == "21") => {
+            "INT"
+                if prepared_ah
+                    && operands
+                        .first()
+                        .is_some_and(|v| v.to_uppercase().replace('H', "") == "21") =>
+            {
                 return true;
             }
             _ => {}
@@ -103,17 +117,17 @@ fn has_dos_exit(ast: &SourceFileNode, procedure: &ProcedureNode) -> bool {
 pub struct UndefinedSymbolRule;
 
 const BRANCH_INSTRUCTIONS: &[&str] = &[
-    "JMP", "CALL", "JE", "JZ", "JNE", "JNZ", "JA", "JNBE", "JAE", "JNB", "JNC", "JB", "JNAE", "JC", "JBE", "JNA",
-    "JG", "JNLE", "JGE", "JNL", "JL", "JNGE", "JLE", "JNG", "JS", "JNS", "JO", "JNO", "JP", "JPE", "JNP", "JPO",
-    "JCXZ", "JECXZ", "LOOP", "LOOPE", "LOOPZ", "LOOPNE", "LOOPNZ",
+    "JMP", "CALL", "JE", "JZ", "JNE", "JNZ", "JA", "JNBE", "JAE", "JNB", "JNC", "JB", "JNAE", "JC", "JBE", "JNA", "JG",
+    "JNLE", "JGE", "JNL", "JL", "JNGE", "JLE", "JNG", "JS", "JNS", "JO", "JNO", "JP", "JPE", "JNP", "JPO", "JCXZ",
+    "JECXZ", "LOOP", "LOOPE", "LOOPZ", "LOOPNE", "LOOPNZ",
 ];
 
 /// Distance and size keywords written before a jump target: `JMP SHORT fin`, `CALL FAR PTR sub`.
 const TARGET_KEYWORDS: &[&str] = &["SHORT", "NEAR", "FAR", "PTR", "WORD", "DWORD"];
 
 const BRANCHABLE_REGISTERS: &[&str] = &[
-    "AX", "BX", "CX", "DX", "SI", "DI", "BP", "SP", "AL", "AH", "BL", "BH", "CL", "CH", "DL", "DH", "CS", "DS",
-    "ES", "SS", "EAX", "EBX", "ECX", "EDX", "ESI", "EDI", "EBP", "ESP",
+    "AX", "BX", "CX", "DX", "SI", "DI", "BP", "SP", "AL", "AH", "BL", "BH", "CL", "CH", "DL", "DH", "CS", "DS", "ES",
+    "SS", "EAX", "EBX", "ECX", "EDX", "ESI", "EDI", "EBP", "ESP",
 ];
 
 impl LintRule for UndefinedSymbolRule {
@@ -141,7 +155,9 @@ impl LintRule for UndefinedSymbolRule {
             };
             let defined = is_any_ignore_case(target, BRANCHABLE_REGISTERS)
                 || local.contains(&target.to_uppercase())
-                || context.index.is_some_and(|index| index.find_definition(target).is_some());
+                || context
+                    .index
+                    .is_some_and(|index| index.find_definition(target).is_some());
             if !defined {
                 diagnostics.push(diagnostic(
                     Severity::Warning,
@@ -166,7 +182,9 @@ fn jump_label(operand: &str) -> Option<&str> {
     }
     let target = words.next()?;
     let mut chars = target.chars();
-    let starts_a_name = chars.next().is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '_' | '@' | '?' | '.'));
+    let starts_a_name = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '_' | '@' | '?' | '.'));
     let is_name = starts_a_name && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '@' | '?' | '$' | '.'));
     (!memory && words.next().is_none() && is_name).then_some(target)
 }
@@ -216,13 +234,17 @@ impl LintRule for UnknownInstructionRule {
                 || corpus.is_known_instruction(&upper)
                 || corpus.recognized_assembler_mnemonics(Dialect::Unknown).contains(&upper)
                 || !has_mnemonic_shape(word)
-                || declared_here.get_or_insert_with(|| names_declared_in(ast)).contains(&upper)
+                || declared_here
+                    .get_or_insert_with(|| names_declared_in(ast))
+                    .contains(&upper)
                 || context.index.is_some_and(|index| index.find_definition(word).is_some());
             if is_known {
                 continue;
             }
 
-            let location = context.location(candidate.line, candidate.column).with_length(candidate.length);
+            let location = context
+                .location(candidate.line, candidate.column)
+                .with_length(candidate.length);
             diagnostics.push(match catalog::suggest(&upper).into_iter().next() {
                 Some(suggestion) => diagnostic(
                     Severity::Error,

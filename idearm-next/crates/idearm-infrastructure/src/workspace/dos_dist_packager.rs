@@ -131,7 +131,9 @@ impl DosDistPackager {
 impl DistPackager for DosDistPackager {
     fn supports(&self, profile: &TargetProfile) -> bool {
         profile.platform.eq_ignore_ascii_case("DOS")
-            && ["MZ", "COM"].iter().any(|format| profile.executable_format.eq_ignore_ascii_case(format))
+            && ["MZ", "COM"]
+                .iter()
+                .any(|format| profile.executable_format.eq_ignore_ascii_case(format))
     }
 
     fn package(
@@ -163,7 +165,9 @@ fn package(
     fs::write(dist_directory.join(GENERATED_MARKER), GENERATED_MARKER_CONTENT)?;
 
     // 1. The release program, with the extension spelled as the IDE writes it.
-    let name = release_executable.file_name().ok_or_else(|| reason("The release executable has no name."))?;
+    let name = release_executable
+        .file_name()
+        .ok_or_else(|| reason("The release executable has no name."))?;
     let executable_name = with_lower_case_extension(&name.to_string_lossy());
     let main_executable = dist_directory.join(&executable_name);
     fs::copy(release_executable, &main_executable)?;
@@ -186,7 +190,9 @@ fn package(
 
     // 3. What starts the program: the DOSBox configuration, the launcher and the readme.
     let launcher_script = dist_directory.join("run.bat");
-    let readme = README.replace("{{NAME}}", &project.info.name).replace("{{VERSION}}", &project.info.version);
+    let readme = README
+        .replace("{{NAME}}", &project.info.name)
+        .replace("{{VERSION}}", &project.info.version);
     for (file, template) in [
         (dist_directory.join("dosbox.conf"), DOSBOX_CONF),
         (launcher_script.clone(), RUN_BAT),
@@ -230,7 +236,10 @@ mod tests {
     use super::*;
     use crate::testing::TempDir;
 
-    const NO_ZIP: DistConfiguration = DistConfiguration { launcher: true, zip: false };
+    const NO_ZIP: DistConfiguration = DistConfiguration {
+        launcher: true,
+        zip: false,
+    };
 
     fn stored_names(directory: &Path) -> BTreeSet<String> {
         fs::read_dir(directory)
@@ -258,13 +267,21 @@ mod tests {
         let resource = temp.write("game/LEVEL.DAT", "LEVEL_DATA");
         let dist = temp.file("game/dist");
 
-        let result =
-            DosDistPackager::new().package(&Project::hello("demo"), &release, &dist, &[resource], &NO_ZIP).unwrap();
+        let result = DosDistPackager::new()
+            .package(&Project::hello("demo"), &release, &dist, &[resource], &NO_ZIP)
+            .unwrap();
 
         // The user's resource keeps its name, because the program opens it by that name.
         assert_eq!(
             stored_names(&dist),
-            names(&[".idearm-generated", "MAIN.exe", "LEVEL.DAT", "dosbox.conf", "run.bat", "readme.txt"])
+            names(&[
+                ".idearm-generated",
+                "MAIN.exe",
+                "LEVEL.DAT",
+                "dosbox.conf",
+                "run.bat",
+                "readme.txt"
+            ])
         );
         assert_eq!(result.main_executable, dist.join("MAIN.exe"));
         assert_eq!(result.launcher_script, Some(dist.join("run.bat")));
@@ -272,7 +289,10 @@ mod tests {
         assert!(result.warnings.is_empty(), "{:?}", result.warnings);
 
         let conf = fs::read_to_string(dist.join("dosbox.conf")).unwrap();
-        assert!(conf.contains("lfn=true"), "DOSBox-X needs long file names for non 8.3 resources: {conf}");
+        assert!(
+            conf.contains("lfn=true"),
+            "DOSBox-X needs long file names for non 8.3 resources: {conf}"
+        );
         assert!(conf.contains("mount C .\nC:\nMAIN.exe\nexit\n"), "{conf}");
 
         let launcher = fs::read_to_string(dist.join("run.bat")).unwrap();
@@ -295,7 +315,13 @@ mod tests {
         let dist = temp.file("game/dist");
 
         let result = DosDistPackager::new()
-            .package(&Project::hello("demo"), &release, &dist, &[temp.file("game/sprites")], &NO_ZIP)
+            .package(
+                &Project::hello("demo"),
+                &release,
+                &dist,
+                &[temp.file("game/sprites")],
+                &NO_ZIP,
+            )
             .unwrap();
 
         assert!(dist.join("sprites").join("hero.spr").is_file());
@@ -327,7 +353,10 @@ mod tests {
                 &release,
                 &dist,
                 &[],
-                &DistConfiguration { launcher: true, zip: true },
+                &DistConfiguration {
+                    launcher: true,
+                    zip: true,
+                },
             )
             .unwrap();
 
@@ -350,9 +379,14 @@ mod tests {
         temp.write("game/dist/OLD.DAT", "old");
         let dist = temp.file("game/dist");
 
-        DosDistPackager::new().package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP).unwrap();
+        DosDistPackager::new()
+            .package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP)
+            .unwrap();
 
-        assert_eq!(stored_names(&dist), names(&[".idearm-generated", "game.exe", "dosbox.conf", "run.bat", "readme.txt"]));
+        assert_eq!(
+            stored_names(&dist),
+            names(&[".idearm-generated", "game.exe", "dosbox.conf", "run.bat", "readme.txt"])
+        );
     }
 
     #[test]
@@ -362,10 +396,15 @@ mod tests {
         let dist = temp.file("game/dist");
         fs::create_dir_all(&dist).unwrap();
 
-        DosDistPackager::new().package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP).unwrap();
+        DosDistPackager::new()
+            .package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP)
+            .unwrap();
 
         assert!(dist.join(GENERATED_MARKER).is_file());
-        assert!(fs::read_dir(&dist).unwrap().count() > 1, "The program was packaged next to the marker");
+        assert!(
+            fs::read_dir(&dist).unwrap().count() > 1,
+            "The program was packaged next to the marker"
+        );
     }
 
     #[test]

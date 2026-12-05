@@ -19,7 +19,9 @@ use super::{Backend, wire};
 /// Where the examples go when no project is open: `IDEARM_Projects` in the home of the user, as in the Java
 /// product.
 fn examples_folder() -> PathBuf {
-    env::home_dir().unwrap_or_else(|| PathBuf::from(".")).join("IDEARM_Projects")
+    env::home_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("IDEARM_Projects")
 }
 
 fn choices(choices: &ProjectChoices) -> application::ProjectOptions {
@@ -48,7 +50,11 @@ fn target_option(target: application::TargetOptions) -> TargetOption {
             .collect(),
     };
     TargetOption {
-        family: if target.profile.is_dos() { TargetFamily::Dos } else { TargetFamily::Native },
+        family: if target.profile.is_dos() {
+            TargetFamily::Dos
+        } else {
+            TargetFamily::Native
+        },
         bits: target.profile.code_mode,
         default_cpu: target.profile.cpu_baseline,
         platform: target.profile.platform,
@@ -81,7 +87,13 @@ impl Backend {
     /// What the project dialogs offer on this machine. Nothing is written.
     pub fn project_options(&self) -> ProjectOptions {
         ProjectOptions {
-            targets: self.services.project_setup().options().into_iter().map(target_option).collect(),
+            targets: self
+                .services
+                .project_setup()
+                .options()
+                .into_iter()
+                .map(target_option)
+                .collect(),
             default_target: application::DEFAULT_TARGET_PROFILE.into(),
         }
     }
@@ -98,7 +110,10 @@ impl Backend {
             .map_err(wire::error)?;
         let root = absolute_normalized(Path::new(parent)).join(&project.info.name);
         self.remember_project(&root, &project);
-        Ok(CreatedProject { starter: project.sources.entry.clone(), project: summary(wire::path(&root), project) })
+        Ok(CreatedProject {
+            starter: project.sources.entry.clone(),
+            project: summary(wire::path(&root), project),
+        })
     }
 
     /// Makes a project out of the code of an example of the Academic Center, in a folder of its own next
@@ -118,7 +133,9 @@ impl Backend {
             cpu: None,
             toolchain_id: None,
         };
-        let example = InstantiateExampleProject::new(&self.services.projects).execute(&request).map_err(wire::error)?;
+        let example = InstantiateExampleProject::new(&self.services.projects)
+            .execute(&request)
+            .map_err(wire::error)?;
         self.remember_project(&example.project_directory, &example.project);
         Ok(CreatedProject {
             starter: example.project.sources.entry.clone(),
@@ -128,7 +145,11 @@ impl Backend {
 
     /// What a folder holds, for the dialog that sets it up. Nothing is written.
     pub fn survey_folder(&self, folder: &str) -> Result<FolderSurvey, CommandError> {
-        let survey = self.services.project_setup().survey(Path::new(folder)).map_err(wire::error)?;
+        let survey = self
+            .services
+            .project_setup()
+            .survey(Path::new(folder))
+            .map_err(wire::error)?;
         let (target_profile, toolchain) = survey.proposal.unzip();
         Ok(FolderSurvey {
             has_description: survey.has_description,
@@ -176,9 +197,10 @@ impl Backend {
         let root = Path::new(project_root);
         match self.load_project(root) {
             Ok(project) => Ok(properties(&project, false)),
-            Err(failure) => {
-                self.last_read(root).map(|project| properties(&project, true)).ok_or_else(|| wire::error(failure))
-            }
+            Err(failure) => self
+                .last_read(root)
+                .map(|project| properties(&project, true))
+                .ok_or_else(|| wire::error(failure)),
         }
     }
 

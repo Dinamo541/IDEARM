@@ -19,10 +19,17 @@ impl<'a> ManageBreakpoints<'a> {
         self.store.load_breakpoints(project_root)
     }
 
-    pub fn breakpoints_for_file(&self, project_root: &Path, relative_path: &str) -> Result<Vec<Breakpoint>, CodedError> {
+    pub fn breakpoints_for_file(
+        &self,
+        project_root: &Path,
+        relative_path: &str,
+    ) -> Result<Vec<Breakpoint>, CodedError> {
         let file = normalize(relative_path);
         let all = self.store.load_breakpoints(project_root)?;
-        Ok(all.into_iter().filter(|breakpoint| same_path(breakpoint.path(), &file)).collect())
+        Ok(all
+            .into_iter()
+            .filter(|breakpoint| same_path(breakpoint.path(), &file))
+            .collect())
     }
 
     /// Toggles a breakpoint on a file line: removes it if present, adds it if
@@ -97,8 +104,11 @@ impl<'a> ManageBreakpoints<'a> {
     pub fn remove_path(&self, project_root: &Path, relative: &str) -> Result<(), CodedError> {
         let removed = normalize(relative);
         let breakpoints = self.store.load_breakpoints(project_root)?;
-        let kept: Vec<Breakpoint> =
-            breakpoints.iter().filter(|breakpoint| !within(breakpoint.path(), &removed)).cloned().collect();
+        let kept: Vec<Breakpoint> = breakpoints
+            .iter()
+            .filter(|breakpoint| !within(breakpoint.path(), &removed))
+            .cloned()
+            .collect();
         if kept.len() != breakpoints.len() {
             self.store.save_breakpoints(project_root, &kept)?;
         }
@@ -117,7 +127,8 @@ fn same_path(first: &str, second: &str) -> bool {
 /// Whether `path` is the file or folder itself, or lies below the folder.
 fn within(path: &str, folder_or_file: &str) -> bool {
     let (path, folder_or_file) = (path.to_lowercase(), folder_or_file.to_lowercase());
-    path.strip_prefix(&folder_or_file).is_some_and(|below| below.is_empty() || below.starts_with('/'))
+    path.strip_prefix(&folder_or_file)
+        .is_some_and(|below| below.is_empty() || below.starts_with('/'))
 }
 
 fn normalize(path: &str) -> String {
@@ -140,7 +151,12 @@ mod tests {
 
     impl FakeStore {
         fn paths(&self) -> Vec<String> {
-            self.breakpoints.lock().unwrap().iter().map(|breakpoint| breakpoint.path().to_string()).collect()
+            self.breakpoints
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|breakpoint| breakpoint.path().to_string())
+                .collect()
         }
     }
 
@@ -162,11 +178,17 @@ mod tests {
         let breakpoints = ManageBreakpoints::new(&store);
         let root = Path::new("project");
 
-        let added = breakpoints.toggle_breakpoint(root, "src/main.asm", 15).unwrap().unwrap();
+        let added = breakpoints
+            .toggle_breakpoint(root, "src/main.asm", 15)
+            .unwrap()
+            .unwrap();
         assert_eq!((added.path(), added.line(), added.enabled), ("src/main.asm", 15, true));
         assert_eq!(breakpoints.breakpoints(root).unwrap().len(), 1);
 
-        assert_eq!(breakpoints.toggle_breakpoint(root, "\\SRC\\MAIN.ASM", 15).unwrap(), None);
+        assert_eq!(
+            breakpoints.toggle_breakpoint(root, "\\SRC\\MAIN.ASM", 15).unwrap(),
+            None
+        );
         assert!(breakpoints.breakpoints(root).unwrap().is_empty());
     }
 
@@ -180,12 +202,29 @@ mod tests {
         breakpoints.toggle_breakpoint(root, "src/UTILS.ASM", 30).unwrap();
 
         assert_eq!(breakpoints.breakpoints_for_file(root, "src/main.asm").unwrap().len(), 2);
-        assert_eq!(breakpoints.breakpoints_for_file(root, "src/UTILS.ASM").unwrap().len(), 1);
+        assert_eq!(
+            breakpoints.breakpoints_for_file(root, "src/UTILS.ASM").unwrap().len(),
+            1
+        );
 
-        breakpoints.set_breakpoint_enabled(root, "src/main.asm", 10, false).unwrap();
+        breakpoints
+            .set_breakpoint_enabled(root, "src/main.asm", 10, false)
+            .unwrap();
         let in_main = breakpoints.breakpoints_for_file(root, "src/main.asm").unwrap();
-        assert!(!in_main.iter().find(|breakpoint| breakpoint.line() == 10).unwrap().enabled);
-        assert!(in_main.iter().find(|breakpoint| breakpoint.line() == 20).unwrap().enabled);
+        assert!(
+            !in_main
+                .iter()
+                .find(|breakpoint| breakpoint.line() == 10)
+                .unwrap()
+                .enabled
+        );
+        assert!(
+            in_main
+                .iter()
+                .find(|breakpoint| breakpoint.line() == 20)
+                .unwrap()
+                .enabled
+        );
 
         breakpoints.clear_breakpoints(root).unwrap();
         assert!(breakpoints.breakpoints(root).unwrap().is_empty());
@@ -221,7 +260,9 @@ mod tests {
 
         breakpoints.move_path(root, "docs", "notes").unwrap();
         breakpoints.remove_path(root, "docs").unwrap();
-        breakpoints.set_breakpoint_enabled(root, "src/main.asm", 99, false).unwrap();
+        breakpoints
+            .set_breakpoint_enabled(root, "src/main.asm", 99, false)
+            .unwrap();
 
         assert_eq!(*store.saves.lock().unwrap(), 1);
     }

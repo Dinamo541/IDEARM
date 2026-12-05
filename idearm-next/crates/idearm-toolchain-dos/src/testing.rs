@@ -31,7 +31,10 @@ impl ToolRegistry for MapRegistry {
 }
 
 pub(crate) fn installation(tool_id: &str, version: &str, executable: &Path, host_kind: HostKind) -> ToolInstallation {
-    ToolInstallation { source: "test".into(), ..ToolInstallation::registered(tool_id, version, executable, host_kind) }
+    ToolInstallation {
+        source: "test".into(),
+        ..ToolInstallation::registered(tool_id, version, executable, host_kind)
+    }
 }
 
 /// An empty file standing for a tool's program.
@@ -49,15 +52,23 @@ pub(crate) fn project(toolchain: &str, version: &str, environment: &str) -> Proj
         sources: Sources::entry_only("src/MAIN.ASM"),
         resources: Resources::default(),
         build: BTreeMap::from([("release".to_string(), BuildConfiguration::release())]),
-        run: RunConfiguration { environment: environment.into(), ..RunConfiguration::default() },
+        run: RunConfiguration {
+            environment: environment.into(),
+            ..RunConfiguration::default()
+        },
         debug: DebugConfiguration::new("external"),
-        dist: DistConfiguration { launcher: true, zip: false },
+        dist: DistConfiguration {
+            launcher: true,
+            zip: false,
+        },
     }
 }
 
 /// A fixture captured from a real tool, under `fixtures/diagnostics` at the repository root.
 pub(crate) fn fixture(path: &str) -> String {
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/diagnostics").join(path);
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../fixtures/diagnostics")
+        .join(path);
     std::fs::read_to_string(&file).unwrap_or_else(|error| panic!("Fixture not found: {}: {error}", file.display()))
 }
 
@@ -84,7 +95,12 @@ impl ProcessExecutor for FakeExecutor {
 }
 
 pub(crate) fn finished(output: &str) -> ProcessResult {
-    ProcessResult { exit_code: 0, output: output.into(), cancelled: false, timed_out: false }
+    ProcessResult {
+        exit_code: 0,
+        output: output.into(),
+        cancelled: false,
+        timed_out: false,
+    }
 }
 
 /// A launcher that remembers the session folder it was started in and hands out one controllable process.
@@ -96,7 +112,12 @@ pub(crate) struct CapturingLauncher {
 
 impl CapturingLauncher {
     pub(crate) fn working_directory(&self) -> PathBuf {
-        self.request.lock().unwrap().as_ref().and_then(|request| request.working_directory().cloned()).unwrap()
+        self.request
+            .lock()
+            .unwrap()
+            .as_ref()
+            .and_then(|request| request.working_directory().cloned())
+            .unwrap()
     }
 }
 

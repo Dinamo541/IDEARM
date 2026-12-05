@@ -15,9 +15,7 @@ use idearm_domain::diagnostic::Severity;
 use idearm_domain::execution::{ExitInfo, SessionState};
 use idearm_domain::model::{HostKind, ToolInstallation, target_profiles};
 use idearm_domain::port::{DebugEnvironmentProvider, DebugEventSink, DebugSession};
-use idearm_emu8086::{
-    Cpu8086, DosInterruptHandler, Emu8086DebugEnvironmentProvider, Emu8086DebugSession, SourceMap,
-};
+use idearm_emu8086::{Cpu8086, DosInterruptHandler, Emu8086DebugEnvironmentProvider, Emu8086DebugSession, SourceMap};
 
 const PATIENCE: Duration = Duration::from_secs(3);
 
@@ -46,7 +44,11 @@ impl Recorder {
             if let Some(found) = self.all().iter().skip(from).find_map(&pick) {
                 return found;
             }
-            assert!(Instant::now() < deadline, "no such event from index {from} in {:?}", self.all());
+            assert!(
+                Instant::now() < deadline,
+                "no such event from index {from} in {:?}",
+                self.all()
+            );
             sleep(Duration::from_millis(5));
         }
     }
@@ -76,13 +78,22 @@ impl Recorder {
 
 fn session(cpu: Cpu8086, source_map: SourceMap, breakpoints: &[Breakpoint]) -> (Emu8086DebugSession, Recorder) {
     let events = Recorder::default();
-    let session =
-        Emu8086DebugSession::new(cpu, DosInterruptHandler::new(), program(), source_map, breakpoints, events.sink());
+    let session = Emu8086DebugSession::new(
+        cpu,
+        DosInterruptHandler::new(),
+        program(),
+        source_map,
+        breakpoints,
+        events.sink(),
+    );
     (session, events)
 }
 
 fn exit_of(session: &dyn DebugSession) -> ExitInfo {
-    session.wait_exit(PATIENCE).expect("the session ended").expect("the emulator did not break")
+    session
+        .wait_exit(PATIENCE)
+        .expect("the session ended")
+        .expect("the emulator did not break")
 }
 
 #[test]
@@ -108,8 +119,16 @@ fn initial_pause_and_step_into() {
     let (line, registers) = events.wait_for_pause(1);
     assert_eq!(line, 2);
     assert_eq!((registers.ax, registers.ip), (0x1234, 0x0003));
-    assert_eq!(kinds(&events.all()), ["paused", "paused"], "a step into reports no Resumed");
-    assert_eq!(session.registers(), registers, "the session reads the machine the event described");
+    assert_eq!(
+        kinds(&events.all()),
+        ["paused", "paused"],
+        "a step into reports no Resumed"
+    );
+    assert_eq!(
+        session.registers(),
+        registers,
+        "the session reads the machine the event described"
+    );
 }
 
 /// What each event is, without what it carries.
@@ -133,7 +152,12 @@ fn resumed_is_reported_only_by_the_commands_that_run_freely() {
     // 0000: MOV AX, 1 / 0003: CALL 000A / 0006: NOP / 0007: CALL 000A / 000A: MOV BX, 2 / 000D: RET
     // After the second CALL returns to 000A the procedure's code runs once more as plain code,
     // and its RET, with nothing to return to, is where Resume is left to go.
-    write_code(&mut cpu, &[0xB8, 0x01, 0x00, 0xE8, 0x04, 0x00, 0x90, 0xE8, 0x00, 0x00, 0xBB, 0x02, 0x00, 0xC3]);
+    write_code(
+        &mut cpu,
+        &[
+            0xB8, 0x01, 0x00, 0xE8, 0x04, 0x00, 0x90, 0xE8, 0x00, 0x00, 0xBB, 0x02, 0x00, 0xC3,
+        ],
+    );
     let (session, events) = session(cpu, SourceMap::new(), &[]);
     let after = |command: &dyn Fn(), ip: u16| {
         let from = events.count();
@@ -158,7 +182,10 @@ fn resumed_is_reported_only_by_the_commands_that_run_freely() {
     let from = events.count();
     session.resume();
     session.stop();
-    session.wait_exit(PATIENCE).expect("the session ended").expect("the emulator did not break");
+    session
+        .wait_exit(PATIENCE)
+        .expect("the session ended")
+        .expect("the emulator did not break");
     assert_eq!(kinds(&events.all()[from..])[0], "resumed");
 }
 
@@ -177,9 +204,17 @@ fn a_variable_is_read_through_ds_as_a_byte_or_a_word() {
     assert_eq!(session.evaluate_variable("MAIN.ASM", 3, 1), Some(0x48));
     assert_eq!(session.evaluate_variable("src/main.asm", 4, 2), Some(0x1234));
     assert_eq!(session.evaluate_variable("MAIN.ASM", 4, 1), Some(0x34));
-    assert_eq!(session.evaluate_variable("MAIN.ASM", 9, 2), None, "a code line holds no variable");
+    assert_eq!(
+        session.evaluate_variable("MAIN.ASM", 9, 2),
+        None,
+        "a code line holds no variable"
+    );
     assert_eq!(session.evaluate_variable("OTHER.ASM", 3, 1), None);
-    assert_eq!(session.evaluate_variable("MAIN.ASM", 4, 4), None, "only bytes and words are read");
+    assert_eq!(
+        session.evaluate_variable("MAIN.ASM", 4, 4),
+        None,
+        "only bytes and words are read"
+    );
 }
 
 #[test]
@@ -229,11 +264,21 @@ fn a_stopped_machine_answers_the_panels() {
     assert_eq!(session.read_memory(0x2000, 0x0010, 2).bytes, [0xAA, 0xBB]);
     assert_eq!(session.stack(1)[0].value, 0x1234);
     assert_eq!(session.evaluate_expression("bx").as_deref(), Some("16 (0x0010)"));
-    assert_eq!(session.evaluate_expression("message"), None, "labels are not known to the emulator");
+    assert_eq!(
+        session.evaluate_expression("message"),
+        None,
+        "labels are not known to the emulator"
+    );
     assert_eq!(session.disassemble(1)[0].text, "MOV AX, 1234h");
     let frames = session.call_stack(5);
-    assert_eq!((frames[0].address.as_str(), frames[0].file.as_str(), frames[0].line), ("1000:0000", "MAIN.ASM", 1));
-    assert!(session.registers().extended.is_empty(), "a 16-bit machine has no wider registers");
+    assert_eq!(
+        (frames[0].address.as_str(), frames[0].file.as_str(), frames[0].line),
+        ("1000:0000", "MAIN.ASM", 1)
+    );
+    assert!(
+        session.registers().extended.is_empty(),
+        "a 16-bit machine has no wider registers"
+    );
     assert_eq!(session.instructions_executed(), 0);
 }
 
@@ -267,13 +312,20 @@ fn a_paused_endless_loop_reports_where_it_is_and_can_be_stopped() {
     session.registers();
     session.read_memory(0x1000, 0, 16);
     session.call_stack(4);
-    assert!(asked.elapsed() < Duration::from_secs(1), "a query waited for the running program");
+    assert!(
+        asked.elapsed() < Duration::from_secs(1),
+        "a query waited for the running program"
+    );
 
     let mark = events.count();
     session.pause();
     let (line, registers) = events.wait_for_pause(mark);
 
-    assert_eq!(session.state(), SessionState::Running, "the program is paused, not finished");
+    assert_eq!(
+        session.state(),
+        SessionState::Running,
+        "the program is paused, not finished"
+    );
     assert!(matches!(line, 7 | 8), "paused on line {line}");
     assert_eq!(registers.cs, 0x1000);
     assert!(session.instructions_executed() > 100, "the loop was running");
@@ -321,7 +373,10 @@ fn stopping_a_running_program_does_not_report_an_exit() {
     sleep(Duration::from_millis(100));
     let reported = events.all();
     assert!(matches!(reported.last(), Some(DebugEvent::Stopped)), "{reported:?}");
-    assert!(!reported.iter().any(|event| matches!(event, DebugEvent::Exited(_))), "{reported:?}");
+    assert!(
+        !reported.iter().any(|event| matches!(event, DebugEvent::Exited(_))),
+        "{reported:?}"
+    );
 }
 
 /// A program printing in an endless loop sent one event per character, which flooded the IDE.
@@ -341,14 +396,21 @@ fn an_endless_printing_loop_sends_chunks_and_still_pauses() {
     let outputs = events.outputs();
     let printed: usize = outputs.iter().map(String::len).sum();
     assert!(printed > 1000, "printed {printed}");
-    assert!(outputs.len() * 100 < printed, "{} events for {printed} characters", outputs.len());
+    assert!(
+        outputs.len() * 100 < printed,
+        "{} events for {printed} characters",
+        outputs.len()
+    );
 }
 
 #[test]
 fn a_program_that_ends_reports_its_exit_once_and_last() {
     let mut cpu = machine();
     // MOV AH, 02h / MOV DL, 'A' / INT 21h / MOV AX, 4C07h / INT 21h
-    write_code(&mut cpu, &[0xB4, 0x02, 0xB2, 0x41, 0xCD, 0x21, 0xB8, 0x07, 0x4C, 0xCD, 0x21]);
+    write_code(
+        &mut cpu,
+        &[0xB4, 0x02, 0xB2, 0x41, 0xCD, 0x21, 0xB8, 0x07, 0x4C, 0xCD, 0x21],
+    );
     let (session, events) = session(cpu, SourceMap::new(), &[]);
 
     session.resume();
@@ -362,17 +424,31 @@ fn a_program_that_ends_reports_its_exit_once_and_last() {
     sleep(Duration::from_millis(50));
 
     let reported = events.all();
-    assert!(matches!(reported.last(), Some(DebugEvent::Exited(reported)) if *reported == exit), "{reported:?}");
-    assert_eq!(reported.iter().filter(|event| event.is_terminal()).count(), 1, "{reported:?}");
+    assert!(
+        matches!(reported.last(), Some(DebugEvent::Exited(reported)) if *reported == exit),
+        "{reported:?}"
+    );
+    assert_eq!(
+        reported.iter().filter(|event| event.is_terminal()).count(),
+        1,
+        "{reported:?}"
+    );
     assert_eq!(events.outputs().concat(), "A");
-    assert_eq!(session.state(), SessionState::Exited, "a late stop does not rewrite how the program ended");
+    assert_eq!(
+        session.state(),
+        SessionState::Exited,
+        "a late stop does not rewrite how the program ended"
+    );
 }
 
 #[test]
 fn division_by_zero_pauses_on_the_div_line_with_an_explanation() {
     let mut cpu = machine();
     // 0000: MOV AX, 10 / 0003: MOV BL, 0 / 0005: DIV BL / 0007: MOV AX, 4C00h / 000A: INT 21h
-    write_code(&mut cpu, &[0xB8, 0x0A, 0x00, 0xB3, 0x00, 0xF6, 0xF3, 0xB8, 0x00, 0x4C, 0xCD, 0x21]);
+    write_code(
+        &mut cpu,
+        &[0xB8, 0x0A, 0x00, 0xB3, 0x00, 0xF6, 0xF3, 0xB8, 0x00, 0x4C, 0xCD, 0x21],
+    );
     let mut map = SourceMap::new();
     map.add_mapping("src/main.asm", 7, 0x0000);
     map.add_mapping("src/main.asm", 8, 0x0003);
@@ -427,12 +503,18 @@ fn a_program_reading_a_line_waits_for_the_user_to_type_it() {
     let mut cpu = machine();
     // Buffer at DS:0100 (size 10) / MOV AH, 0Ah / MOV DX, 0100h / INT 21h / MOV AX, 4C00h / INT 21h
     cpu.memory.write8(0x2000, 0x0100, 10);
-    write_code(&mut cpu, &[0xB4, 0x0A, 0xBA, 0x00, 0x01, 0xCD, 0x21, 0xB8, 0x00, 0x4C, 0xCD, 0x21]);
+    write_code(
+        &mut cpu,
+        &[0xB4, 0x0A, 0xBA, 0x00, 0x01, 0xCD, 0x21, 0xB8, 0x00, 0x4C, 0xCD, 0x21],
+    );
     let (session, events) = session(cpu, SourceMap::new(), &[]);
 
     session.resume();
     events.wait_for_input_request(1);
-    assert!(session.wait_exit(Duration::ZERO).is_none(), "the program waits for the keyboard instead of reading Enter");
+    assert!(
+        session.wait_exit(Duration::ZERO).is_none(),
+        "the program waits for the keyboard instead of reading Enter"
+    );
     assert_eq!(session.state(), SessionState::Running);
 
     // The line arrives in two parts: the program asks again in between, then goes on by itself.
@@ -442,9 +524,21 @@ fn a_program_reading_a_line_waits_for_the_user_to_type_it() {
     session.send_input("a\r");
     exit_of(&session);
 
-    assert_eq!(session.read_memory(0x2000, 0x0101, 4).bytes, [3, b'A', b'n', b'a'], "count, then the characters");
-    assert!(events.outputs().concat().starts_with("Ana"), "the typed line is echoed: {:?}", events.outputs());
-    let requests = events.all().iter().filter(|event| matches!(event, DebugEvent::WaitingForInput)).count();
+    assert_eq!(
+        session.read_memory(0x2000, 0x0101, 4).bytes,
+        [3, b'A', b'n', b'a'],
+        "count, then the characters"
+    );
+    assert!(
+        events.outputs().concat().starts_with("Ana"),
+        "the typed line is echoed: {:?}",
+        events.outputs()
+    );
+    let requests = events
+        .all()
+        .iter()
+        .filter(|event| matches!(event, DebugEvent::WaitingForInput))
+        .count();
     assert_eq!(requests, 2, "{:?}", events.all());
 }
 
@@ -460,7 +554,14 @@ fn read_character_returns_the_key_typed_before_the_program_ran() {
     exit_of(&session);
 
     assert_eq!(session.registers().al(), b'x');
-    assert!(!events.all().iter().any(|event| matches!(event, DebugEvent::WaitingForInput)), "{:?}", events.all());
+    assert!(
+        !events
+            .all()
+            .iter()
+            .any(|event| matches!(event, DebugEvent::WaitingForInput)),
+        "{:?}",
+        events.all()
+    );
 }
 
 #[test]
@@ -474,12 +575,19 @@ fn stopping_while_the_program_waits_for_a_key_ends_the_session() {
 
     let asked = Instant::now();
     session.stop();
-    let exit = session.wait_exit(Duration::from_secs(1)).expect("the session ended").unwrap();
+    let exit = session
+        .wait_exit(Duration::from_secs(1))
+        .expect("the session ended")
+        .unwrap();
 
     assert!(exit.was_stopped);
     assert!(asked.elapsed() < Duration::from_secs(1));
     events.wait_for(1, |event| matches!(event, DebugEvent::Stopped).then_some(()));
-    assert!(matches!(events.all().last(), Some(DebugEvent::Stopped)), "{:?}", events.all());
+    assert!(
+        matches!(events.all().last(), Some(DebugEvent::Stopped)),
+        "{:?}",
+        events.all()
+    );
 }
 
 /// The workbench reads the panels and gives the next command from inside its event handler.
@@ -498,7 +606,9 @@ fn the_event_sink_may_call_back_into_the_session() {
             };
             match event {
                 DebugEvent::Paused { line: 2, .. } => {
-                    seen.lock().unwrap().push(format!("paused with AX={:04X}", session.registers().ax));
+                    seen.lock()
+                        .unwrap()
+                        .push(format!("paused with AX={:04X}", session.registers().ax));
                     session.resume();
                 }
                 DebugEvent::Exited(_) => {
@@ -527,7 +637,10 @@ fn the_event_sink_may_call_back_into_the_session() {
     while seen.lock().unwrap().len() < 2 && Instant::now() < deadline {
         sleep(Duration::from_millis(5));
     }
-    assert_eq!(*seen.lock().unwrap(), ["paused with AX=1234", "exited, exit known: true"]);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        ["paused with AX=1234", "exited, exit known: true"]
+    );
 }
 
 #[test]
@@ -624,7 +737,9 @@ fn the_provider_starts_a_session_on_the_first_source_line_of_the_program() {
     let events = Recorder::default();
     let breakpoints = vec![breakpoint("src/main.asm", 6, true)];
 
-    let session = Emu8086DebugEnvironmentProvider.launch_debug(project.spec(breakpoints), events.sink()).unwrap();
+    let session = Emu8086DebugEnvironmentProvider
+        .launch_debug(project.spec(breakpoints), events.sink())
+        .unwrap();
 
     // The path is the one the project uses, so the editor can open it.
     match &events.all()[..] {
@@ -648,18 +763,27 @@ fn only_the_listing_of_the_entry_module_maps_source_lines() {
     let project = Project::new("modules");
     // The entry listing does not describe the instruction at 0109.
     let unlisted = b"      7\t0109  CD 21\t\t\t     int 21h\r\n";
-    let at = LISTING.windows(unlisted.len()).position(|window| window == unlisted).unwrap();
-    std::fs::write(project.0.join("build/main.lst"), [&LISTING[..at], &LISTING[at + unlisted.len()..]].concat())
+    let at = LISTING
+        .windows(unlisted.len())
+        .position(|window| window == unlisted)
         .unwrap();
+    std::fs::write(
+        project.0.join("build/main.lst"),
+        [&LISTING[..at], &LISTING[at + unlisted.len()..]].concat(),
+    )
+    .unwrap();
     // A second module: its listing counts from its own start, wherever the linker placed its code.
     std::fs::write(project.0.join("src/util.asm"), ".CODE\r\n    int 21h\r\nEND\r\n").unwrap();
     let listing = b"Turbo Assembler\t Version 4.1\r\n      1\t0000\t\t\t     .CODE\r\n      2\t0109  CD 21\t\t\t     int 21h\r\n      3\t\t\t\t     END\r\n";
     std::fs::write(project.0.join("build/util.lst"), listing).unwrap();
     let mut spec = project.spec(vec![breakpoint("src/util.asm", 2, true)]);
-    spec.listings.push(("src/util.asm".into(), project.0.join("build/util.lst")));
+    spec.listings
+        .push(("src/util.asm".into(), project.0.join("build/util.lst")));
     let events = Recorder::default();
 
-    let session = Emu8086DebugEnvironmentProvider.launch_debug(spec, events.sink()).unwrap();
+    let session = Emu8086DebugEnvironmentProvider
+        .launch_debug(spec, events.sink())
+        .unwrap();
 
     // The breakpoint in the other module resolves to nothing, so the program runs to its end.
     session.resume();
@@ -673,7 +797,9 @@ fn a_program_without_a_listing_is_still_debugged() {
     std::fs::remove_file(project.0.join("build/main.lst")).unwrap();
     let events = Recorder::default();
 
-    let session = Emu8086DebugEnvironmentProvider.launch_debug(project.spec(Vec::new()), events.sink()).unwrap();
+    let session = Emu8086DebugEnvironmentProvider
+        .launch_debug(project.spec(Vec::new()), events.sink())
+        .unwrap();
 
     assert!(matches!(&events.all()[..], [DebugEvent::Paused { file, line: 0, .. }] if file.is_empty()));
     assert_eq!(session.disassemble(1)[0].text, "MOV AX, 1234h");
@@ -686,7 +812,10 @@ fn a_program_that_cannot_be_read_fails_the_launch() {
     std::fs::remove_file(project.0.join("build/main.com")).unwrap();
     let events = Recorder::default();
 
-    let failure = Emu8086DebugEnvironmentProvider.launch_debug(project.spec(Vec::new()), events.sink()).err().unwrap();
+    let failure = Emu8086DebugEnvironmentProvider
+        .launch_debug(project.spec(Vec::new()), events.sink())
+        .err()
+        .unwrap();
 
     assert_eq!(failure.code, "debug.executable.unreadable");
     assert!(events.all().is_empty());

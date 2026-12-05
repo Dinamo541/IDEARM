@@ -23,7 +23,9 @@ pub(crate) fn root(root: &Path) -> io::Result<PathBuf> {
 pub(crate) fn relative(root: &Path, relative: &str) -> io::Result<PathBuf> {
     let normalized = relative.replace('\\', "/");
     let path = Path::new(&normalized);
-    let rooted = path.components().any(|part| matches!(part, Component::Prefix(_) | Component::RootDir));
+    let rooted = path
+        .components()
+        .any(|part| matches!(part, Component::Prefix(_) | Component::RootDir));
     let segments: Vec<&str> = normalized.split('/').filter(|segment| !segment.is_empty()).collect();
     if rooted || segments.is_empty() || relative.trim().is_empty() {
         return Err(reason(format!("path.invalid: {relative}")));
@@ -31,7 +33,9 @@ pub(crate) fn relative(root: &Path, relative: &str) -> io::Result<PathBuf> {
     if segments.iter().any(|segment| *segment == ".." || *segment == ".") {
         return Err(reason(format!("path.traversal: {relative}")));
     }
-    Ok(segments.iter().fold(root.to_path_buf(), |resolved, segment| resolved.join(segment)))
+    Ok(segments
+        .iter()
+        .fold(root.to_path_buf(), |resolved, segment| resolved.join(segment)))
 }
 
 /// Fails unless the path exists, is a plain file or folder, and is reached without a link.
@@ -59,7 +63,9 @@ pub(crate) fn is_link_free(path: &Path) -> io::Result<bool> {
 
 /// Inspects `root` and every existing entry between it and `path`.
 pub(crate) fn inspect_ancestors(root: &Path, path: &Path) -> io::Result<()> {
-    let below = path.strip_prefix(root).map_err(|_| reason(format!("path.outsideProject: {}", path.display())))?;
+    let below = path
+        .strip_prefix(root)
+        .map_err(|_| reason(format!("path.outsideProject: {}", path.display())))?;
     inspect(root)?;
     let mut current = root.to_path_buf();
     for segment in below.components() {

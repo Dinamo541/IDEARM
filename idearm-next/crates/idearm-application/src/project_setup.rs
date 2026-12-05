@@ -84,7 +84,10 @@ impl<'a> ProjectSetup<'a> {
 
     /// Every target profile with what a project for it may choose.
     pub fn options(&self) -> Vec<TargetOptions> {
-        target_profiles::all().into_iter().map(|profile| self.target_options(profile)).collect()
+        target_profiles::all()
+            .into_iter()
+            .map(|profile| self.target_options(profile))
+            .collect()
     }
 
     fn target_options(&self, profile: TargetProfile) -> TargetOptions {
@@ -96,14 +99,18 @@ impl<'a> ProjectSetup<'a> {
             .filter(builds)
             .map(|provider| ToolchainOption {
                 id: provider.id().to_string(),
-                installed: provider.resolve(&draft(provider.id(), &provider.dialect(), &profile), self.tools).is_ok(),
+                installed: provider
+                    .resolve(&draft(provider.id(), &provider.dialect(), &profile), self.tools)
+                    .is_ok(),
                 debuggers: self.debuggers(provider, &profile),
             })
             .collect();
         // A stable sort: among equals the order of the providers stays.
         toolchains.sort_by_key(|toolchain| !toolchain.installed);
         let usual = default_toolchain(&profile);
-        let usual_fits = toolchains.iter().any(|toolchain| toolchain.id == usual && toolchain.installed);
+        let usual_fits = toolchains
+            .iter()
+            .any(|toolchain| toolchain.id == usual && toolchain.installed);
         let default_toolchain = match toolchains.first() {
             Some(first) if first.installed && !usual_fits => first.id.clone(),
             _ => usual.to_string(),
@@ -112,7 +119,9 @@ impl<'a> ProjectSetup<'a> {
         let mut run_environments = vec![run_configuration(&profile).environment];
         if profile.is_dos() {
             // "Any DOSBox" first, then the dialects a project may ask for by name.
-            let here = dosbox::PREFERENCE.iter().filter(|dialect| self.tools.find(dialect).is_some());
+            let here = dosbox::PREFERENCE
+                .iter()
+                .filter(|dialect| self.tools.find(dialect).is_some());
             run_environments.extend(here.map(|dialect| dialect.to_string()));
         }
         TargetOptions {
@@ -130,9 +139,17 @@ impl<'a> ProjectSetup<'a> {
     fn debuggers(&self, provider: &dyn ToolchainProvider, profile: &TargetProfile) -> Vec<DebuggerOption> {
         if !profile.is_dos() {
             let installed = self.tools.find(DebugConfiguration::GDB).is_some();
-            return vec![DebuggerOption { id: DebugConfiguration::GDB, name: None, installed }];
+            return vec![DebuggerOption {
+                id: DebugConfiguration::GDB,
+                name: None,
+                installed,
+            }];
         }
-        let mut debuggers = vec![DebuggerOption { id: DebugConfiguration::EMULATOR, name: None, installed: true }];
+        let mut debuggers = vec![DebuggerOption {
+            id: DebugConfiguration::EMULATOR,
+            name: None,
+            installed: true,
+        }];
         if let Some(external) = provider.external_debugger() {
             debuggers.push(DebuggerOption {
                 id: DebugConfiguration::EXTERNAL,
@@ -153,8 +170,10 @@ impl<'a> ProjectSetup<'a> {
         let root = absolute_normalized(folder);
         if !paths::is_directory(&root) {
             let shown = root.to_string_lossy();
-            return Err(CodedError::new("project.folder.invalid", format!("The folder does not exist: {shown}"))
-                .with_arguments([shown]));
+            return Err(
+                CodedError::new("project.folder.invalid", format!("The folder does not exist: {shown}"))
+                    .with_arguments([shown]),
+            );
         }
         let found = discover_sources(&root).map_err(|failure| scan_failed(&root, &failure))?;
         // What the source itself says counts first; the name of a procedure is only a guess.
@@ -162,13 +181,17 @@ impl<'a> ProjectSetup<'a> {
             [only] => Some(only),
             _ => None,
         };
-        let main = only(names_its_start).or_else(|| only(declares_start)).or(match &found[..] {
-            [only] => Some(only),
-            _ => None,
-        });
+        let main = only(names_its_start)
+            .or_else(|| only(declares_start))
+            .or(match &found[..] {
+                [only] => Some(only),
+                _ => None,
+            });
         let proposal = main.and_then(|main| {
             let classified = SourceClassifier::new(self.tools, self.toolchains.clone()).classify(main);
-            classified.best().map(|best| (best.target_profile.clone(), best.toolchain.clone()))
+            classified
+                .best()
+                .map(|best| (best.target_profile.clone(), best.toolchain.clone()))
         });
         let relative = |file: &std::path::PathBuf| paths::relative_slashed(&root, file);
         Ok(FolderSurvey {
@@ -185,7 +208,11 @@ impl<'a> ProjectSetup<'a> {
 /// The CPUs a program for the target may be written for: a 16-bit program up to the 80386, whose
 /// instructions the DOS assemblers accept in 16-bit code; any other only for the CPU of its target.
 fn cpus(profile: &TargetProfile) -> Vec<String> {
-    let known: &[&str] = if profile.code_mode == 16 { &["8086", "80186", "80286", "80386"] } else { &[] };
+    let known: &[&str] = if profile.code_mode == 16 {
+        &["8086", "80186", "80286", "80386"]
+    } else {
+        &[]
+    };
     let from = known.iter().position(|cpu| *cpu == profile.cpu_baseline);
     match from {
         Some(from) => known[from..].iter().map(|cpu| cpu.to_string()).collect(),
@@ -202,12 +229,16 @@ mod tests {
 
     fn found(ids: &'static [&'static str]) -> FakeRegistry {
         FakeRegistry::with(move |id| {
-            ids.contains(&id).then(|| ToolInstallation::registered(id, "1.0", format!("{id}.exe"), HostKind::Win64))
+            ids.contains(&id)
+                .then(|| ToolInstallation::registered(id, "1.0", format!("{id}.exe"), HostKind::Win64))
         })
     }
 
     fn of<'a>(options: &'a [TargetOptions], profile: &str) -> &'a TargetOptions {
-        options.iter().find(|target| target.profile.id == profile).expect("every profile is listed")
+        options
+            .iter()
+            .find(|target| target.profile.id == profile)
+            .expect("every profile is listed")
     }
 
     #[test]
@@ -217,12 +248,23 @@ mod tests {
         let options = ProjectSetup::new(&registry, vec![&tasm, &masm, &nasm]).options();
 
         let profiles: Vec<&str> = options.iter().map(|target| target.profile.id.as_str()).collect();
-        assert_eq!(profiles, ["dos-exe-16", "win-pe64-console", "win-pe32-console", "linux-elf64"]);
+        assert_eq!(
+            profiles,
+            ["dos-exe-16", "win-pe64-console", "win-pe32-console", "linux-elf64"]
+        );
         let listed = |profile: &str| -> Vec<(String, bool)> {
             let toolchains = of(&options, profile).toolchains.iter();
-            toolchains.map(|toolchain| (toolchain.id.clone(), toolchain.installed)).collect()
+            toolchains
+                .map(|toolchain| (toolchain.id.clone(), toolchain.installed))
+                .collect()
         };
-        assert_eq!(listed("dos-exe-16"), [("microsoft-masm".to_string(), true), ("borland-tasm".to_string(), false)]);
+        assert_eq!(
+            listed("dos-exe-16"),
+            [
+                ("microsoft-masm".to_string(), true),
+                ("borland-tasm".to_string(), false)
+            ]
+        );
         assert_eq!(listed("win-pe64-console"), [("nasm".to_string(), true)]);
         // The fake NASM has no linker for Linux, as on Windows.
         assert_eq!(listed("linux-elf64"), [("nasm".to_string(), false)]);
@@ -233,7 +275,12 @@ mod tests {
         let registry = FakeRegistry::empty();
         let default_for_dos = |tasm: bool, masm: bool| {
             let (tasm, masm) = (Offered::tasm(tasm), Offered::masm(masm));
-            of(&ProjectSetup::new(&registry, vec![&tasm, &masm]).options(), "dos-exe-16").default_toolchain.clone()
+            of(
+                &ProjectSetup::new(&registry, vec![&tasm, &masm]).options(),
+                "dos-exe-16",
+            )
+            .default_toolchain
+            .clone()
         };
         assert_eq!(default_for_dos(true, true), "borland-tasm");
         assert_eq!(default_for_dos(false, false), "borland-tasm");
@@ -244,14 +291,21 @@ mod tests {
     fn the_debuggers_follow_the_target_the_toolchain_and_the_tools_of_this_machine() {
         let (tasm, masm, nasm) = (FakeToolchain::borland(), Offered::masm(true), Offered::nasm(true));
         let ids = |toolchain: &ToolchainOption| -> Vec<(&str, Option<&str>, bool)> {
-            toolchain.debuggers.iter().map(|debugger| (debugger.id, debugger.name, debugger.installed)).collect()
+            toolchain
+                .debuggers
+                .iter()
+                .map(|debugger| (debugger.id, debugger.name, debugger.installed))
+                .collect()
         };
 
         let registry = found(&["td", "gdb"]);
         let options = ProjectSetup::new(&registry, vec![&tasm, &masm, &nasm]).options();
         let dos = of(&options, "dos-exe-16");
         assert_eq!(dos.default_debugger, "emu8086");
-        assert_eq!(ids(&dos.toolchains[0]), [("emu8086", None, true), ("external", Some("Turbo Debugger"), true)]);
+        assert_eq!(
+            ids(&dos.toolchains[0]),
+            [("emu8086", None, true), ("external", Some("Turbo Debugger"), true)]
+        );
         // A toolchain without a DOS debugger only has the emulator.
         assert_eq!(ids(&dos.toolchains[1]), [("emu8086", None, true)]);
         let native = of(&options, "win-pe64-console");
@@ -260,8 +314,14 @@ mod tests {
 
         let registry = FakeRegistry::empty();
         let options = ProjectSetup::new(&registry, vec![&tasm, &nasm]).options();
-        assert_eq!(ids(&of(&options, "dos-exe-16").toolchains[0])[1], ("external", Some("Turbo Debugger"), false));
-        assert_eq!(ids(of(&options, "win-pe32-console").toolchains.last().unwrap()), [("gdb", None, false)]);
+        assert_eq!(
+            ids(&of(&options, "dos-exe-16").toolchains[0])[1],
+            ("external", Some("Turbo Debugger"), false)
+        );
+        assert_eq!(
+            ids(of(&options, "win-pe32-console").toolchains.last().unwrap()),
+            [("gdb", None, false)]
+        );
     }
 
     #[test]
@@ -282,7 +342,9 @@ mod tests {
 
     fn survey(folder: &TempDir) -> FolderSurvey {
         let (tasm, nasm, registry) = (Offered::tasm(true), Offered::nasm(true), FakeRegistry::empty());
-        ProjectSetup::new(&registry, vec![&tasm, &nasm]).survey(folder.path()).unwrap()
+        ProjectSetup::new(&registry, vec![&tasm, &nasm])
+            .survey(folder.path())
+            .unwrap()
     }
 
     const PROGRAM: &str = ".model small\n.code\nmain proc\n    ret\nmain endp\nend main\n";
@@ -309,7 +371,10 @@ mod tests {
     #[test]
     fn the_only_source_is_the_main_file_and_says_how_it_is_built() {
         let folder = TempDir::new("survey-one");
-        folder.write("lib/Rutinas.ASM", "section .text\nglobal main\nmain:\n    mov rax, 60\n    syscall\n");
+        folder.write(
+            "lib/Rutinas.ASM",
+            "section .text\nglobal main\nmain:\n    mov rax, 60\n    syscall\n",
+        );
         folder.write(".gitignore", "*.bak\n");
         folder.write("idearm.toml", "schema = 1\n");
         folder.write("tools/tasm/DEMO.ASM", "; a sample shipped with the assembler\n");
@@ -333,15 +398,24 @@ mod tests {
 
         assert_eq!(survey.sources, ["alpha.asm", "juego.asm"]);
         assert_eq!(survey.main_file.as_deref(), Some("juego.asm"));
-        assert_eq!(survey.proposal, Some(("dos-exe-16".to_string(), "borland-tasm".to_string())));
+        assert_eq!(
+            survey.proposal,
+            Some(("dos-exe-16".to_string(), "borland-tasm".to_string()))
+        );
         assert_eq!(fs_names(&folder), before, "the survey writes nothing");
     }
 
     #[test]
     fn the_source_that_names_its_start_wins_over_one_with_a_usual_procedure_name() {
         let folder = TempDir::new("survey-end-label");
-        folder.write("ayuda.asm", ".model small\n.code\nstart proc\n    ret\nstart endp\nend\n");
-        folder.write("juego.asm", ".model small\n.code\nbegin:\n    mov ax, 4C00h\n    int 21h\nend begin\n");
+        folder.write(
+            "ayuda.asm",
+            ".model small\n.code\nstart proc\n    ret\nstart endp\nend\n",
+        );
+        folder.write(
+            "juego.asm",
+            ".model small\n.code\nbegin:\n    mov ax, 4C00h\n    int 21h\nend begin\n",
+        );
         assert_eq!(survey(&folder).main_file.as_deref(), Some("juego.asm"));
 
         for start in ["_start", "main"] {
@@ -370,12 +444,17 @@ mod tests {
     fn a_folder_that_does_not_exist_is_refused() {
         let folder = TempDir::new("survey-missing");
         let (tasm, registry) = (Offered::tasm(true), FakeRegistry::empty());
-        let failure = ProjectSetup::new(&registry, vec![&tasm]).survey(&folder.file("nowhere")).unwrap_err();
+        let failure = ProjectSetup::new(&registry, vec![&tasm])
+            .survey(&folder.file("nowhere"))
+            .unwrap_err();
         assert_eq!(failure.code, "project.folder.invalid");
     }
 
     fn fs_names(folder: &TempDir) -> Vec<String> {
         let files = paths::walk_files(folder.path(), usize::MAX).unwrap();
-        files.iter().filter_map(|file| paths::relative_slashed(folder.path(), file)).collect()
+        files
+            .iter()
+            .filter_map(|file| paths::relative_slashed(folder.path(), file))
+            .collect()
     }
 }

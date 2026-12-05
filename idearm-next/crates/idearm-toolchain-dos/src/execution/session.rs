@@ -84,7 +84,10 @@ impl DosBoxSession {
     pub(super) fn stop(&self) {
         if !self.stopped.swap(true, Ordering::SeqCst) {
             self.process.lock().unwrap().stop();
-            self.exit.lock().unwrap().get_or_insert_with(|| ExitInfo::stopped(self.started.elapsed()));
+            self.exit
+                .lock()
+                .unwrap()
+                .get_or_insert_with(|| ExitInfo::stopped(self.started.elapsed()));
         }
     }
 
@@ -101,6 +104,8 @@ impl DosBoxSession {
         if !is_regular_file(&sentinel) {
             return None;
         }
-        std::fs::read(&sentinel).ok().map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
+        std::fs::read(&sentinel)
+            .ok()
+            .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
     }
 }

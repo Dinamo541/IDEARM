@@ -73,23 +73,36 @@ impl<'a> ImplicitProjects<'a> {
         classifier: SourceClassifier<'a>,
         mirrors: impl Into<PathBuf>,
     ) -> Self {
-        Self { choices, projects, mirror, classifier, mirrors: mirrors.into() }
+        Self {
+            choices,
+            projects,
+            mirror,
+            classifier,
+            mirrors: mirrors.into(),
+        }
     }
 
     /// The project the source belongs to: the nearest folder above it that holds a project description.
     pub fn enclosing_project(&self, source: &Path) -> Option<PathBuf> {
         let source = absolute_normalized(source);
-        source.ancestors().skip(1).find(|folder| self.projects.exists(folder)).map(Path::to_path_buf)
+        source
+            .ancestors()
+            .skip(1)
+            .find(|folder| self.projects.exists(folder))
+            .map(Path::to_path_buf)
     }
 
     /// Classifies the source and applies the answer remembered for it. Nothing is written.
     pub fn describe(&self, source: &Path) -> Result<ImplicitProject, CodedError> {
         let source = absolute_normalized(source);
         let shown = source.to_string_lossy();
-        let folder = source.parent().filter(|_| paths::is_regular_file(&source)).ok_or_else(|| {
-            CodedError::new("run.file.missing", format!("The source does not exist: {shown}"))
-                .with_arguments([shown.as_ref()])
-        })?;
+        let folder = source
+            .parent()
+            .filter(|_| paths::is_regular_file(&source))
+            .ok_or_else(|| {
+                CodedError::new("run.file.missing", format!("The source does not exist: {shown}"))
+                    .with_arguments([shown.as_ref()])
+            })?;
         let entry = paths::relative_slashed(folder, &source).unwrap_or_default();
         let classification = self.classifier.classify(&source);
         let remembered = || {
@@ -108,12 +121,23 @@ impl<'a> ImplicitProjects<'a> {
                 (answer, answered)
             }
         };
-        Ok(ImplicitProject { folder: folder.to_path_buf(), entry, classification, chosen, remembered })
+        Ok(ImplicitProject {
+            folder: folder.to_path_buf(),
+            entry,
+            classification,
+            chosen,
+            remembered,
+        })
     }
 
     /// Remembers how this source is built, and returns it as it now stands. An answer already kept for
     /// it is replaced. When what is stored cannot be read, nothing is saved over it and the error says so.
-    pub fn remember(&self, source: &Path, toolchain: &str, target_profile: &str) -> Result<ImplicitProject, CodedError> {
+    pub fn remember(
+        &self,
+        source: &Path,
+        toolchain: &str,
+        target_profile: &str,
+    ) -> Result<ImplicitProject, CodedError> {
         let described = self.describe(source)?;
         offered(&described, toolchain, target_profile)?;
         let earlier = self.choices.load().map_err(|failure| {
@@ -123,12 +147,24 @@ impl<'a> ImplicitProjects<'a> {
             )
             .with_arguments([failure.to_string()])
         })?;
-        let mut choices = vec![ImplicitChoice::new(&described.folder, &described.entry, toolchain, target_profile)];
-        choices.extend(earlier.into_iter().filter(|choice| !answers(choice, &described.folder, &described.entry)));
+        let mut choices = vec![ImplicitChoice::new(
+            &described.folder,
+            &described.entry,
+            toolchain,
+            target_profile,
+        )];
+        choices.extend(
+            earlier
+                .into_iter()
+                .filter(|choice| !answers(choice, &described.folder, &described.entry)),
+        );
         choices.truncate(REMEMBERED_ANSWERS);
         self.choices.save(&choices).map_err(|failure| {
-            CodedError::new("run.choice.save-failed", format!("The choice could not be remembered: {failure}"))
-                .with_arguments([failure.to_string()])
+            CodedError::new(
+                "run.choice.save-failed",
+                format!("The choice could not be remembered: {failure}"),
+            )
+            .with_arguments([failure.to_string()])
         })?;
         self.describe(source)
     }
@@ -146,10 +182,14 @@ impl<'a> ImplicitProjects<'a> {
             let (code, message) = if described.needs_choice() {
                 ("run.implicit.undecided", "Choose how to build")
             } else {
-                ("run.implicit.unsupported", "No toolchain of this machine builds the kind of program in")
+                (
+                    "run.implicit.unsupported",
+                    "No toolchain of this machine builds the kind of program in",
+                )
             };
-            return Err(CodedError::new(code, format!("{message} {}.", described.entry))
-                .with_arguments([&described.entry]));
+            return Err(
+                CodedError::new(code, format!("{message} {}.", described.entry)).with_arguments([&described.entry])
+            );
         };
         let classification = &described.classification;
         if let Some(outside) = classification.outside_includes.first() {
@@ -171,24 +211,38 @@ impl<'a> ImplicitProjects<'a> {
         let project = project_for(folder, &described.entry, &classification.modules, chosen)?;
         self.mirror.synchronize(folder, &mirror, &files).map_err(|failure| {
             let shown = mirror.to_string_lossy();
-            CodedError::new("run.implicit.mirror-failed", format!("The sources could not be copied to {shown}: {failure}"))
-                .with_arguments([shown.into_owned(), failure.to_string()])
+            CodedError::new(
+                "run.implicit.mirror-failed",
+                format!("The sources could not be copied to {shown}: {failure}"),
+            )
+            .with_arguments([shown.into_owned(), failure.to_string()])
         })?;
         // Saved only when it changed: a newer description makes every build start over.
         if self.projects.load(&mirror).ok().as_ref() != Some(&project) {
             self.projects.save(&mirror, &project)?;
         }
-        Ok(PreparedProject { folder: folder.clone(), mirror, project })
+        Ok(PreparedProject {
+            folder: folder.clone(),
+            mirror,
+            project,
+        })
     }
 }
 
 /// The candidate of the source that builds it with that toolchain for that target.
-fn offered<'p>(project: &'p ImplicitProject, toolchain: &str, target_profile: &str) -> Result<&'p Candidate, CodedError> {
+fn offered<'p>(
+    project: &'p ImplicitProject,
+    toolchain: &str,
+    target_profile: &str,
+) -> Result<&'p Candidate, CodedError> {
     let fits = |candidate: &&Candidate| candidate.toolchain == toolchain && candidate.target_profile == target_profile;
     project.classification.candidates.iter().find(fits).ok_or_else(|| {
         CodedError::new(
             "run.choice.invalid",
-            format!("{toolchain} for {target_profile} is not a way to build {}.", project.entry),
+            format!(
+                "{toolchain} for {target_profile} is not a way to build {}.",
+                project.entry
+            ),
         )
         .with_arguments([toolchain, target_profile, &project.entry])
     })
@@ -221,17 +275,31 @@ fn project_for(folder: &Path, entry: &str, modules: &[String], chosen: &Candidat
         info: ProjectInfo::new(sanitized_name(folder), "0.1.0"),
         target: TargetSelection::new(&chosen.target_profile, &chosen.cpu),
         toolchain: ToolchainSelection::new(&chosen.toolchain, &chosen.toolchain_version),
-        sources: Sources { modules: modules.to_vec(), ..Sources::entry_only(entry) },
+        sources: Sources {
+            modules: modules.to_vec(),
+            ..Sources::entry_only(entry)
+        },
         resources: Resources::default(),
         build: default_build_configurations(),
         // A DOS program runs in DOSBox and pauses before it closes; a native one runs on the host.
         run: if target.is_dos() {
             RunConfiguration::default()
         } else {
-            RunConfiguration { environment: "host".into(), isolation: "native".into(), ..RunConfiguration::default() }
+            RunConfiguration {
+                environment: "host".into(),
+                isolation: "native".into(),
+                ..RunConfiguration::default()
+            }
         },
-        debug: DebugConfiguration::new(if target.is_dos() { DebugConfiguration::EMULATOR } else { DebugConfiguration::GDB }),
-        dist: DistConfiguration { launcher: false, zip: false },
+        debug: DebugConfiguration::new(if target.is_dos() {
+            DebugConfiguration::EMULATOR
+        } else {
+            DebugConfiguration::GDB
+        }),
+        dist: DistConfiguration {
+            launcher: false,
+            zip: false,
+        },
     })
 }
 
@@ -252,7 +320,11 @@ mod tests {
 
     impl ImplicitChoiceStore for MemoryChoices {
         fn load(&self) -> io::Result<Vec<ImplicitChoice>> {
-            self.0.lock().unwrap().clone().ok_or_else(|| io::Error::other("damaged"))
+            self.0
+                .lock()
+                .unwrap()
+                .clone()
+                .ok_or_else(|| io::Error::other("damaged"))
         }
 
         fn save(&self, choices: &[ImplicitChoice]) -> io::Result<()> {
@@ -298,7 +370,10 @@ mod tests {
 
     impl SourceMirror for RecordingMirror {
         fn synchronize(&self, folder: &Path, mirror: &Path, files: &[String]) -> io::Result<()> {
-            self.0.lock().unwrap().push((folder.to_path_buf(), mirror.to_path_buf(), files.to_vec()));
+            self.0
+                .lock()
+                .unwrap()
+                .push((folder.to_path_buf(), mirror.to_path_buf(), files.to_vec()));
             Ok(())
         }
     }
@@ -329,9 +404,19 @@ mod tests {
 
         /// The use case as a new session builds it.
         fn session(&self) -> ImplicitProjects<'_> {
-            let toolchains = self.toolchains.iter().map(|provider| provider as &dyn ToolchainProvider).collect();
+            let toolchains = self
+                .toolchains
+                .iter()
+                .map(|provider| provider as &dyn ToolchainProvider)
+                .collect();
             let classifier = SourceClassifier::new(&self.tools, toolchains);
-            ImplicitProjects::new(&self.choices, &self.projects, &self.mirror, classifier, self.settings.file("implicit"))
+            ImplicitProjects::new(
+                &self.choices,
+                &self.projects,
+                &self.mirror,
+                classifier,
+                self.settings.file("implicit"),
+            )
         }
 
         fn student_files(&self) -> Vec<(String, Vec<u8>)> {
@@ -339,13 +424,21 @@ mod tests {
             paths::walk_files(folder, 16)
                 .unwrap()
                 .iter()
-                .map(|file| (paths::relative_slashed(folder, file).unwrap(), std::fs::read(file).unwrap()))
+                .map(|file| {
+                    (
+                        paths::relative_slashed(folder, file).unwrap(),
+                        std::fs::read(file).unwrap(),
+                    )
+                })
                 .collect()
         }
 
         fn kept(&self) -> Vec<(String, String)> {
             let choices = self.choices.load().unwrap();
-            choices.into_iter().map(|choice| (choice.file, choice.target_profile)).collect()
+            choices
+                .into_iter()
+                .map(|choice| (choice.file, choice.target_profile))
+                .collect()
         }
     }
 
@@ -356,24 +449,49 @@ mod tests {
     #[test]
     fn a_loose_source_is_prepared_as_a_project_without_writing_into_its_folder() {
         let fixture = Fixture::new("implicit-clean");
-        fixture.student.write("screen.asm", ".MODEL small\n.CODE\nPUBLIC clear\nclear PROC\nret\nclear ENDP\nEND\n");
-        fixture.student.write("old.asm", ".MODEL small\n.CODE\nPUBLIC clear\nclear PROC\nret\nclear ENDP\nEND clear\n");
+        fixture.student.write(
+            "screen.asm",
+            ".MODEL small\n.CODE\nPUBLIC clear\nclear PROC\nret\nclear ENDP\nEND\n",
+        );
+        fixture.student.write(
+            "old.asm",
+            ".MODEL small\n.CODE\nPUBLIC clear\nclear PROC\nret\nclear ENDP\nEND clear\n",
+        );
         fixture.student.write("macros.inc", "ESCAPE EQU 27\n");
         fixture.student.write("notes.txt", "homework\n");
-        fixture.student.write("GAME.ASM", &MASM_HELLO.replace(".STACK", "INCLUDE macros.inc\nEXTRN clear:NEAR\n.STACK"));
+        fixture.student.write(
+            "GAME.ASM",
+            &MASM_HELLO.replace(".STACK", "INCLUDE macros.inc\nEXTRN clear:NEAR\n.STACK"),
+        );
         let before = fixture.student_files();
 
-        let prepared = fixture.session().prepare(&fixture.student.file("GAME.ASM"), None).unwrap();
+        let prepared = fixture
+            .session()
+            .prepare(&fixture.student.file("GAME.ASM"), None)
+            .unwrap();
 
         assert_eq!(fixture.student_files(), before, "the student's folder is only read");
-        assert!(prepared.mirror.starts_with(fixture.settings.path()), "{}", prepared.mirror.display());
+        assert!(
+            prepared.mirror.starts_with(fixture.settings.path()),
+            "{}",
+            prepared.mirror.display()
+        );
         // The program, its module and its include are mirrored; the other program and the notes are not.
         let files = ["GAME.ASM", "screen.asm", "macros.inc"].map(String::from).to_vec();
-        assert_eq!(fixture.mirror.calls(), [(fixture.student.path().to_path_buf(), prepared.mirror.clone(), files)]);
+        assert_eq!(
+            fixture.mirror.calls(),
+            [(fixture.student.path().to_path_buf(), prepared.mirror.clone(), files)]
+        );
         let project = &prepared.project;
         assert_eq!(fixture.projects.load(&prepared.mirror).unwrap(), *project);
-        assert_eq!((project.toolchain.id.as_str(), project.target.profile.as_str()), ("microsoft-masm", "dos-exe-16"));
-        assert_eq!((project.sources.entry.as_str(), project.sources.modules.as_slice()), ("GAME.ASM", &["screen.asm".to_string()][..]));
+        assert_eq!(
+            (project.toolchain.id.as_str(), project.target.profile.as_str()),
+            ("microsoft-masm", "dos-exe-16")
+        );
+        assert_eq!(
+            (project.sources.entry.as_str(), project.sources.modules.as_slice()),
+            ("GAME.ASM", &["screen.asm".to_string()][..])
+        );
         assert!(project.run.keep_open, "a DOS program pauses before DOSBox closes");
         assert_eq!(project.debug.backend, DebugConfiguration::EMULATOR);
     }
@@ -389,23 +507,56 @@ mod tests {
 
         let asked = fixture.session().describe(&first).unwrap();
         assert!(asked.needs_choice() && asked.chosen.is_none());
-        assert_eq!(fixture.session().prepare(&first, None).unwrap_err().code, "run.implicit.undecided");
-        assert!(fixture.mirror.calls().is_empty(), "nothing is mirrored while the question is open");
+        assert_eq!(
+            fixture.session().prepare(&first, None).unwrap_err().code,
+            "run.implicit.undecided"
+        );
+        assert!(
+            fixture.mirror.calls().is_empty(),
+            "nothing is mirrored while the question is open"
+        );
 
-        let answered = fixture.session().remember(&first, "microsoft-masm", "dos-exe-16").unwrap();
+        let answered = fixture
+            .session()
+            .remember(&first, "microsoft-masm", "dos-exe-16")
+            .unwrap();
         assert!(!answered.needs_choice() && answered.remembered);
 
         // A new session: the question is not asked again.
         let later = fixture.session().describe(&first).unwrap();
-        assert_eq!(later.chosen.as_ref().map(|chosen| chosen.toolchain.as_str()), Some("microsoft-masm"));
+        assert_eq!(
+            later.chosen.as_ref().map(|chosen| chosen.toolchain.as_str()),
+            Some("microsoft-masm")
+        );
         assert!(later.remembered && !later.needs_choice());
-        assert_eq!(fixture.session().prepare(&first, None).unwrap().project.toolchain.id, "microsoft-masm");
+        assert_eq!(
+            fixture.session().prepare(&first, None).unwrap().project.toolchain.id,
+            "microsoft-masm"
+        );
         // The same file name in another folder is another question.
-        assert!(fixture.session().describe(&other.file("first.asm")).unwrap().needs_choice());
+        assert!(
+            fixture
+                .session()
+                .describe(&other.file("first.asm"))
+                .unwrap()
+                .needs_choice()
+        );
 
-        assert_eq!(fixture.student_files(), before, "the answer is not kept in the student's folder");
+        assert_eq!(
+            fixture.student_files(),
+            before,
+            "the answer is not kept in the student's folder"
+        );
         let kept = fixture.choices.load().unwrap();
-        assert_eq!(kept, [ImplicitChoice::new(fixture.student.path(), "first.asm", "microsoft-masm", "dos-exe-16")]);
+        assert_eq!(
+            kept,
+            [ImplicitChoice::new(
+                fixture.student.path(),
+                "first.asm",
+                "microsoft-masm",
+                "dos-exe-16"
+            )]
+        );
     }
 
     #[test]
@@ -422,7 +573,11 @@ mod tests {
         fixture.session().remember(&a, "nasm", "win-pe64-console").unwrap();
         assert_eq!(profile(&b), None, "the answer for a.asm says nothing about b.asm");
         fixture.session().remember(&b, "nasm", "win-pe32-console").unwrap();
-        assert_eq!(profile(&a).as_deref(), Some("win-pe64-console"), "answering for b.asm does not re-target a.asm");
+        assert_eq!(
+            profile(&a).as_deref(),
+            Some("win-pe64-console"),
+            "answering for b.asm does not re-target a.asm"
+        );
         assert_eq!(profile(&b).as_deref(), Some("win-pe32-console"));
 
         // Changing the answer of a.asm replaces it and leaves the one of b.asm.
@@ -430,7 +585,13 @@ mod tests {
         assert_eq!(profile(&a).as_deref(), Some("win-pe32-console"));
         let mut kept = fixture.kept();
         kept.sort();
-        assert_eq!(kept, [("a.asm".to_string(), "win-pe32-console".to_string()), ("b.asm".to_string(), "win-pe32-console".to_string())]);
+        assert_eq!(
+            kept,
+            [
+                ("a.asm".to_string(), "win-pe32-console".to_string()),
+                ("b.asm".to_string(), "win-pe32-console".to_string())
+            ]
+        );
     }
 
     #[test]
@@ -444,13 +605,26 @@ mod tests {
         assert!(fixture.session().describe(&a).unwrap().needs_choice());
         let refused = fixture.session().remember(&a, "nasm", "win-pe64-console").unwrap_err();
         assert_eq!(refused.code, "run.choice.unreadable");
-        assert!(fixture.choices.0.lock().unwrap().is_none(), "what could not be read was not written over");
+        assert!(
+            fixture.choices.0.lock().unwrap().is_none(),
+            "what could not be read was not written over"
+        );
 
         // The answer still builds the program, for this run.
-        let prepared = fixture.session().prepare(&a, Some(("nasm", "win-pe32-console"))).unwrap();
+        let prepared = fixture
+            .session()
+            .prepare(&a, Some(("nasm", "win-pe32-console")))
+            .unwrap();
         assert_eq!(prepared.project.target.profile, "win-pe32-console");
         assert!(fixture.choices.0.lock().unwrap().is_none());
-        assert_eq!(fixture.session().prepare(&a, Some(("nasm", "dos-exe-16"))).unwrap_err().code, "run.choice.invalid");
+        assert_eq!(
+            fixture
+                .session()
+                .prepare(&a, Some(("nasm", "dos-exe-16")))
+                .unwrap_err()
+                .code,
+            "run.choice.invalid"
+        );
     }
 
     #[test]
@@ -458,14 +632,21 @@ mod tests {
         let mut fixture = Fixture::new("implicit-uninstalled");
         fixture.student.write("bare.asm", AMBIGUOUS);
         let bare = fixture.student.file("bare.asm");
-        fixture.session().remember(&bare, "microsoft-masm", "dos-exe-16").unwrap();
+        fixture
+            .session()
+            .remember(&bare, "microsoft-masm", "dos-exe-16")
+            .unwrap();
         assert!(fixture.session().describe(&bare).unwrap().remembered);
 
         fixture.toolchains[1].installed = false;
 
         let described = fixture.session().describe(&bare).unwrap();
         assert!(described.needs_choice() && !described.remembered);
-        assert_eq!(fixture.kept().len(), 1, "the answer is kept in case the tools come back");
+        assert_eq!(
+            fixture.kept().len(),
+            1,
+            "the answer is kept in case the tools come back"
+        );
     }
 
     #[test]
@@ -475,12 +656,26 @@ mod tests {
         fixture.student.write("hello.asm", MASM_HELLO);
         let (bare, hello) = (fixture.student.file("bare.asm"), fixture.student.file("hello.asm"));
 
-        assert_eq!(fixture.session().remember(&bare, "gas", "dos-exe-16").unwrap_err().code, "run.choice.invalid");
+        assert_eq!(
+            fixture.session().remember(&bare, "gas", "dos-exe-16").unwrap_err().code,
+            "run.choice.invalid"
+        );
         assert!(fixture.choices.load().unwrap().is_empty());
 
-        assert_eq!(fixture.session().remember(&hello, "borland-tasm", "dos-exe-16").unwrap_err().code, "run.choice.invalid");
+        assert_eq!(
+            fixture
+                .session()
+                .remember(&hello, "borland-tasm", "dos-exe-16")
+                .unwrap_err()
+                .code,
+            "run.choice.invalid"
+        );
         let described = fixture.session().describe(&hello).unwrap();
-        assert_eq!(described.chosen.unwrap().toolchain, "microsoft-masm", "the source itself says MASM");
+        assert_eq!(
+            described.chosen.unwrap().toolchain,
+            "microsoft-masm",
+            "the source itself says MASM"
+        );
         assert!(!described.remembered);
     }
 
@@ -493,7 +688,11 @@ mod tests {
 
         let prepared = fixture.session().prepare(&one, None).unwrap();
         fixture.session().prepare(&one, None).unwrap();
-        assert_eq!(fixture.projects.saves(&prepared.mirror), 1, "an unchanged description is not saved again");
+        assert_eq!(
+            fixture.projects.saves(&prepared.mirror),
+            1,
+            "an unchanged description is not saved again"
+        );
         assert_eq!(fixture.mirror.calls().len(), 2, "the sources are compared on every run");
 
         let other = fixture.session().prepare(&two, None).unwrap();
@@ -506,9 +705,15 @@ mod tests {
     #[test]
     fn an_include_outside_the_folder_is_reported_by_name_before_anything_is_built() {
         let fixture = Fixture::new("implicit-outside");
-        fixture.student.write("main.asm", &PLAIN_DOS_HELLO.replace(".STACK", "INCLUDE ..\\shared\\io.inc\n.STACK"));
+        fixture.student.write(
+            "main.asm",
+            &PLAIN_DOS_HELLO.replace(".STACK", "INCLUDE ..\\shared\\io.inc\n.STACK"),
+        );
 
-        let refused = fixture.session().prepare(&fixture.student.file("main.asm"), None).unwrap_err();
+        let refused = fixture
+            .session()
+            .prepare(&fixture.student.file("main.asm"), None)
+            .unwrap_err();
 
         assert_eq!(refused.code, "run.implicit.include-outside");
         assert_eq!(refused.arguments, ["..\\shared\\io.inc", "main.asm"]);
@@ -524,18 +729,35 @@ mod tests {
         fixture.projects.save(&root, &Project::hello("course")).unwrap();
         let session = fixture.session();
 
-        assert_eq!(session.enclosing_project(&fixture.student.file("course/src/main.asm")), Some(root));
+        assert_eq!(
+            session.enclosing_project(&fixture.student.file("course/src/main.asm")),
+            Some(root)
+        );
         assert_eq!(session.enclosing_project(&fixture.student.file("loose.asm")), None);
     }
 
     #[test]
     fn a_program_nothing_here_builds_and_a_missing_source_say_so() {
         let fixture = Fixture::new("implicit-unsupported");
-        fixture.student.write("boot.asm", "bits 16\nsection .text\n    times 510 db 0\n");
+        fixture
+            .student
+            .write("boot.asm", "bits 16\nsection .text\n    times 510 db 0\n");
         let session = fixture.session();
 
-        assert_eq!(session.prepare(&fixture.student.file("boot.asm"), None).unwrap_err().code, "run.implicit.unsupported");
-        assert_eq!(session.describe(&fixture.student.file("gone.asm")).unwrap_err().code, "run.file.missing");
-        assert!(fixture.mirror.calls().is_empty(), "nothing is mirrored for a program that cannot be built");
+        assert_eq!(
+            session
+                .prepare(&fixture.student.file("boot.asm"), None)
+                .unwrap_err()
+                .code,
+            "run.implicit.unsupported"
+        );
+        assert_eq!(
+            session.describe(&fixture.student.file("gone.asm")).unwrap_err().code,
+            "run.file.missing"
+        );
+        assert!(
+            fixture.mirror.calls().is_empty(),
+            "nothing is mirrored for a program that cannot be built"
+        );
     }
 }

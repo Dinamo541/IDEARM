@@ -12,7 +12,11 @@ pub(crate) fn short_name(existing: &Path) -> Option<String> {
     use windows_sys::Win32::Storage::FileSystem::GetShortPathNameW;
 
     const CAPACITY: u32 = 1024;
-    let long: Vec<u16> = absolute_normalized(existing).as_os_str().encode_wide().chain([0]).collect();
+    let long: Vec<u16> = absolute_normalized(existing)
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect();
     let mut buffer = [0u16; CAPACITY as usize];
     // SAFETY: `long` is NUL-terminated and `buffer` holds CAPACITY characters.
     let length = unsafe { GetShortPathNameW(long.as_ptr(), buffer.as_mut_ptr(), CAPACITY) };

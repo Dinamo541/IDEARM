@@ -61,7 +61,14 @@ impl<'a> BuildProject<'a> {
         if timeout.is_zero() {
             return Err(DomainError("Timeout must be positive.".into()));
         }
-        Ok(Self { projects, tools, providers, workspace, runner, timeout })
+        Ok(Self {
+            projects,
+            tools,
+            providers,
+            workspace,
+            runner,
+            timeout,
+        })
     }
 
     /// Builds one configuration. A build never fails as a call: whatever goes wrong
@@ -74,17 +81,29 @@ impl<'a> BuildProject<'a> {
         cancellation: &CancellationToken,
         events: &dyn Fn(BuildEvent),
     ) -> BuildResult {
-        events(BuildEvent::Started { project: root.to_path_buf(), configuration: configuration.to_string() });
+        events(BuildEvent::Started {
+            project: root.to_path_buf(),
+            configuration: configuration.to_string(),
+        });
         let mut diagnostics = Vec::new();
         let mut output = String::new();
         let outcome = self.build(root, configuration, cancellation, events, &mut diagnostics, &mut output);
         let (status, artifacts) = outcome.unwrap_or_else(|failure| {
-            let status = if failure.is_cancellation() { BuildStatus::Cancelled } else { BuildStatus::Failed };
+            let status = if failure.is_cancellation() {
+                BuildStatus::Cancelled
+            } else {
+                BuildStatus::Failed
+            };
             diagnostics.push(problem(&failure.code, failure.message, failure.arguments));
             (status, Vec::new())
         });
-        let result =
-            BuildResult { status, configuration: configuration.to_string(), diagnostics, artifacts, output };
+        let result = BuildResult {
+            status,
+            configuration: configuration.to_string(),
+            diagnostics,
+            artifacts,
+            output,
+        };
         events(BuildEvent::DiagnosticsPublished(result.diagnostics.clone()));
         events(BuildEvent::Finished(result.clone()));
         result
@@ -105,7 +124,11 @@ impl<'a> BuildProject<'a> {
         let project = expansion.project;
         // A file left out of the build is said in Problems, or its edits would seem to have no effect.
         diagnostics.extend(expansion.other_programs);
-        let mut matching = self.providers.iter().copied().filter(|provider| provider.id() == project.toolchain.id);
+        let mut matching = self
+            .providers
+            .iter()
+            .copied()
+            .filter(|provider| provider.id() == project.toolchain.id);
         let (Some(provider), None) = (matching.next(), matching.next()) else {
             return Err(CodedError::new(
                 "toolchain.provider.unavailable",
@@ -124,8 +147,13 @@ impl<'a> BuildProject<'a> {
             // error against a staged drive path, at the line of the INCLUDE but in a file the editor cannot open.
             return Ok((BuildStatus::Failed, Vec::new()));
         }
-        let plan =
-            build::plan_with_includes(&project, configuration, provider, &includes.dependencies, &includes.search_path)?;
+        let plan = build::plan_with_includes(
+            &project,
+            configuration,
+            provider,
+            &includes.dependencies,
+            &includes.search_path,
+        )?;
         self.workspace.invalidate(root, configuration)?;
         self.workspace.validate_sources(root, &project)?;
         let resolved = provider.resolve(&project, self.tools)?;
@@ -151,7 +179,10 @@ impl<'a> BuildProject<'a> {
     ) -> Result<(BuildStatus, Vec<PathBuf>), CodedError> {
         for (index, step) in execution.steps.iter().enumerate() {
             if plan.steps.get(index) != Some(&step.invocation) {
-                return Err(CodedError::new("build.protocol.invalid", "Runner returned an unexpected build step."));
+                return Err(CodedError::new(
+                    "build.protocol.invalid",
+                    "Runner returned an unexpected build step.",
+                ));
             }
             let parser = match step.invocation.phase {
                 BuildPhase::Link => provider.linker().diagnostics(),
@@ -159,10 +190,14 @@ impl<'a> BuildProject<'a> {
             };
             diagnostics.extend(parser.parse(&step.output, &*execution.source_paths));
         }
-        let complete = execution.steps.len() == plan.steps.len()
-            && execution.steps.iter().all(|step| step.exit_code == Some(0));
+        let complete =
+            execution.steps.len() == plan.steps.len() && execution.steps.iter().all(|step| step.exit_code == Some(0));
         let errors = diagnostics.iter().any(Diagnostic::is_error);
-        let status = match if cancellation.cancelled() { BuildStatus::Cancelled } else { execution.status } {
+        let status = match if cancellation.cancelled() {
+            BuildStatus::Cancelled
+        } else {
+            execution.status
+        } {
             BuildStatus::Succeeded if !complete || errors => BuildStatus::Failed,
             status => status,
         };
@@ -176,12 +211,19 @@ impl<'a> BuildProject<'a> {
                     &plan.outputs,
                 )?;
                 let published = absolute_normalized(root).join("build").join(&plan.configuration);
-                return Ok((status, plan.outputs.iter().map(|path| paths::resolve(&published, path)).collect()));
+                return Ok((
+                    status,
+                    plan.outputs
+                        .iter()
+                        .map(|path| paths::resolve(&published, path))
+                        .collect(),
+                ));
             }
             BuildStatus::Cancelled => Some(("task.cancelled", "Build did not complete successfully.")),
-            BuildStatus::TimedOut => {
-                Some(("build.timedOut", "The build exceeded its timeout. A tool may be waiting for input."))
-            }
+            BuildStatus::TimedOut => Some((
+                "build.timedOut",
+                "The build exceeded its timeout. A tool may be waiting for input.",
+            )),
             // The tools' own errors already say why the build failed.
             BuildStatus::Failed if errors => None,
             BuildStatus::Failed => Some(("build.failed", "Build did not complete successfully.")),
@@ -194,7 +236,11 @@ impl<'a> BuildProject<'a> {
 }
 
 fn problem(code: &str, detail: String, arguments: Vec<String>) -> Diagnostic {
-    let severity = if code == idearm_domain::error::TASK_CANCELLED { Severity::Info } else { Severity::Error };
+    let severity = if code == idearm_domain::error::TASK_CANCELLED {
+        Severity::Info
+    } else {
+        Severity::Error
+    };
     Diagnostic::new(severity, code, detail, None, "idearm", "").with_arguments(arguments)
 }
 
@@ -203,7 +249,9 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
-    use crate::testing::{FakeRegistry, FakeRepository, FakeRunner, FakeToolchain, FakeWorkspace, TempDir, sample_project};
+    use crate::testing::{
+        FakeRegistry, FakeRepository, FakeRunner, FakeToolchain, FakeWorkspace, TempDir, sample_project,
+    };
     use idearm_domain::build::ToolResult;
     use idearm_domain::diagnostic::Location;
     use idearm_domain::model::BuildConfiguration;
@@ -217,9 +265,16 @@ mod tests {
         events: &dyn Fn(BuildEvent),
     ) -> BuildResult {
         let (tools, workspace) = (FakeRegistry::empty(), FakeWorkspace::default());
-        BuildProject::new(repository, &tools, vec![provider], &workspace, runner, Duration::from_secs(10))
-            .unwrap()
-            .execute(root, "release", cancellation, events)
+        BuildProject::new(
+            repository,
+            &tools,
+            vec![provider],
+            &workspace,
+            runner,
+            Duration::from_secs(10),
+        )
+        .unwrap()
+        .execute(root, "release", cancellation, events)
     }
 
     fn release_project() -> FakeRepository {
@@ -231,7 +286,14 @@ mod tests {
     /// Builds the sample project in a folder that does not exist, where only the runner decides the outcome.
     fn build_in_fake_root(runner: &FakeRunner) -> BuildResult {
         let (repository, provider) = (release_project(), FakeToolchain::borland());
-        build_with(&repository, &provider, runner, Path::new("fake-root"), &CancellationToken::new(), &|_| {})
+        build_with(
+            &repository,
+            &provider,
+            runner,
+            Path::new("fake-root"),
+            &CancellationToken::new(),
+            &|_| {},
+        )
     }
 
     #[test]
@@ -249,8 +311,16 @@ mod tests {
         assert!(result.succeeded());
         assert_eq!(result.configuration, "release");
         assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
-        let published = absolute_normalized(Path::new("fake-root")).join("build").join("release");
-        assert_eq!(result.artifacts, [published.join("obj").join("main.obj"), published.join("bin").join("main.exe")]);
+        let published = absolute_normalized(Path::new("fake-root"))
+            .join("build")
+            .join("release");
+        assert_eq!(
+            result.artifacts,
+            [
+                published.join("obj").join("main.obj"),
+                published.join("bin").join("main.exe")
+            ]
+        );
 
         let events = events.into_inner();
         assert!(matches!(&events[0], BuildEvent::Started { configuration, .. } if configuration == "release"));
@@ -272,16 +342,35 @@ mod tests {
             )]
         });
         let runner = FakeRunner::new(|plan| {
-            let step = ToolResult { invocation: plan.steps[0].clone(), exit_code: Some(1), output: "Error at line 10".into() };
-            Ok(ToolRunResult::new(BuildStatus::Failed, vec![step], Some("temp-out".into()), "Build Failed"))
+            let step = ToolResult {
+                invocation: plan.steps[0].clone(),
+                exit_code: Some(1),
+                output: "Error at line 10".into(),
+            };
+            Ok(ToolRunResult::new(
+                BuildStatus::Failed,
+                vec![step],
+                Some("temp-out".into()),
+                "Build Failed",
+            ))
         });
 
-        let result =
-            build_with(&release_project(), &provider, &runner, Path::new("fake-root"), &CancellationToken::new(), &|_| {});
+        let result = build_with(
+            &release_project(),
+            &provider,
+            &runner,
+            Path::new("fake-root"),
+            &CancellationToken::new(),
+            &|_| {},
+        );
 
         assert!(!result.succeeded());
         assert_eq!(result.status, BuildStatus::Failed);
-        assert_eq!(result.diagnostics.len(), 1, "the tool's error is enough to explain the failure");
+        assert_eq!(
+            result.diagnostics.len(),
+            1,
+            "the tool's error is enough to explain the failure"
+        );
         assert_eq!(result.diagnostics[0].severity, Severity::Error);
         assert_eq!(result.diagnostics[0].location.as_ref().unwrap().line, Some(10));
         assert_eq!(result.diagnostics[0].raw_line, "Error at line 10");
@@ -299,8 +388,14 @@ mod tests {
         repository.update(|project| project.sources.modules = vec!["src/*.asm".into()]);
         let runner = FakeRunner::succeeding_every_step();
 
-        let result =
-            build_with(&repository, &FakeToolchain::borland(), &runner, root.path(), &CancellationToken::new(), &|_| {});
+        let result = build_with(
+            &repository,
+            &FakeToolchain::borland(),
+            &runner,
+            root.path(),
+            &CancellationToken::new(),
+            &|_| {},
+        );
 
         assert_eq!(result.status, BuildStatus::Succeeded);
         assert_eq!(runner.assembled(), ["src/main.asm", "src/video.asm"]);
@@ -315,8 +410,14 @@ mod tests {
         cancellation.cancel();
         let runner = FakeRunner::new(|_| Ok(ToolRunResult::new(BuildStatus::Cancelled, vec![], None, "Cancelled")));
 
-        let result =
-            build_with(&release_project(), &FakeToolchain::borland(), &runner, Path::new("fake-root"), &cancellation, &|_| {});
+        let result = build_with(
+            &release_project(),
+            &FakeToolchain::borland(),
+            &runner,
+            Path::new("fake-root"),
+            &cancellation,
+            &|_| {},
+        );
 
         assert_eq!(result.status, BuildStatus::Cancelled);
         assert_eq!(result.diagnostics[0].code, "task.cancelled");
@@ -330,8 +431,14 @@ mod tests {
         root.write("src/main.asm", "    INCLUDE manzana.inc\n");
         let runner = FakeRunner::succeeding_every_step();
 
-        let result =
-            build_with(&release_project(), &FakeToolchain::borland(), &runner, root.path(), &CancellationToken::new(), &|_| {});
+        let result = build_with(
+            &release_project(),
+            &FakeToolchain::borland(),
+            &runner,
+            root.path(),
+            &CancellationToken::new(),
+            &|_| {},
+        );
 
         assert_eq!(result.status, BuildStatus::Failed);
         assert_eq!(result.diagnostics[0].code, "build.include.missing");
@@ -341,7 +448,11 @@ mod tests {
     #[test]
     fn a_runner_that_reports_steps_the_plan_does_not_have_fails_the_build() {
         let runner = FakeRunner::new(|plan| {
-            let step = ToolResult { invocation: plan.steps[1].clone(), exit_code: Some(0), output: String::new() };
+            let step = ToolResult {
+                invocation: plan.steps[1].clone(),
+                exit_code: Some(0),
+                output: String::new(),
+            };
             Ok(ToolRunResult::new(BuildStatus::Succeeded, vec![step], None, ""))
         });
 

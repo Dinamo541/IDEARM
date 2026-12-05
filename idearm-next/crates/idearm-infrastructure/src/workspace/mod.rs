@@ -7,9 +7,9 @@ mod document_files;
 mod dos_dist_packager;
 mod project_files;
 mod recycle_bin;
-mod source_mirror;
 pub(crate) mod safe_paths;
 pub(crate) mod short_paths;
+mod source_mirror;
 pub mod staging_location;
 mod watcher;
 

@@ -22,7 +22,11 @@ pub use outline::{OutlineItem, OutlineKind, outline};
 /// Where the symbol under the cursor is defined.
 pub fn definition(symbol_name: &str, index: &ProjectSymbolIndex) -> Option<Location> {
     let definition = index.find_definition(symbol_name)?;
-    Some(Location::new(&definition.file_path, Some(definition.line), Some(definition.column)))
+    Some(Location::new(
+        &definition.file_path,
+        Some(definition.line),
+        Some(definition.column),
+    ))
 }
 
 /// Every place the project mentions a symbol.

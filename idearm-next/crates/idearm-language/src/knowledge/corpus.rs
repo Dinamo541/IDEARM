@@ -20,7 +20,10 @@ struct Store<T> {
 
 impl<T> Default for Store<T> {
     fn default() -> Self {
-        Self { items: Vec::new(), by_id: HashMap::new() }
+        Self {
+            items: Vec::new(),
+            by_id: HashMap::new(),
+        }
     }
 }
 
@@ -206,7 +209,9 @@ impl Corpus {
         }
         let upper = mnemonic.trim().to_uppercase();
         let at = self.first_by_mnemonic.get(&upper).or_else(|| {
-            self.alias_to_mnemonic.get(&upper).and_then(|target| self.first_by_mnemonic.get(target))
+            self.alias_to_mnemonic
+                .get(&upper)
+                .and_then(|target| self.first_by_mnemonic.get(target))
         })?;
         Some(&self.instructions.items[*at])
     }
@@ -214,10 +219,18 @@ impl Corpus {
     /// Every entry that shares a mnemonic (MOVSD is both a string and an SSE2 instruction), resolving aliases.
     pub fn find_all_by_mnemonic(&self, mnemonic: &str) -> Vec<&InstructionEntry> {
         let upper = mnemonic.trim().to_uppercase();
-        let indexes = self.all_by_mnemonic.get(&upper).filter(|list| !list.is_empty()).or_else(|| {
-            self.alias_to_mnemonic.get(&upper).and_then(|target| self.all_by_mnemonic.get(target))
-        });
-        indexes.map(|list| list.iter().map(|&at| &self.instructions.items[at]).collect()).unwrap_or_default()
+        let indexes = self
+            .all_by_mnemonic
+            .get(&upper)
+            .filter(|list| !list.is_empty())
+            .or_else(|| {
+                self.alias_to_mnemonic
+                    .get(&upper)
+                    .and_then(|target| self.all_by_mnemonic.get(target))
+            });
+        indexes
+            .map(|list| list.iter().map(|&at| &self.instructions.items[at]).collect())
+            .unwrap_or_default()
     }
 
     pub fn is_known_instruction(&self, mnemonic: &str) -> bool {
@@ -245,7 +258,10 @@ impl Corpus {
 
     /// The instructions of a category, or all of them for `None`.
     pub fn by_category(&self, category: Option<InstructionCategory>) -> Vec<&InstructionEntry> {
-        self.instructions().iter().filter(|entry| category.is_none_or(|c| entry.category == c)).collect()
+        self.instructions()
+            .iter()
+            .filter(|entry| category.is_none_or(|c| entry.category == c))
+            .collect()
     }
 
     /// The instructions a CPU can run. A blank or unrecognised CPU name returns all of them.
@@ -275,13 +291,13 @@ impl Corpus {
         target_cpu: Option<&str>,
         search: Option<&str>,
     ) -> Vec<&InstructionEntry> {
-        let target = target_cpu.filter(|cpu| !cpu.trim().is_empty()).map(CpuGeneration::parse);
+        let target = target_cpu
+            .filter(|cpu| !cpu.trim().is_empty())
+            .map(CpuGeneration::parse);
         self.instructions()
             .iter()
             .filter(|entry| category.is_none_or(|c| entry.category == c))
-            .filter(|entry| {
-                target.is_none_or(|t| t == CpuGeneration::Unknown || entry.min_cpu_gen.is_supported_on(t))
-            })
+            .filter(|entry| target.is_none_or(|t| t == CpuGeneration::Unknown || entry.min_cpu_gen.is_supported_on(t)))
             .filter(|entry| search.is_none_or(|query| entry.matches(query)))
             .collect()
     }
@@ -300,7 +316,9 @@ impl Corpus {
             .iter()
             .filter_map(|candidate| {
                 let candidate_chars: Vec<char> = candidate.chars().collect();
-                edit_distance(&word, &candidate_chars).filter(|d| *d <= threshold).map(|d| (d, candidate))
+                edit_distance(&word, &candidate_chars)
+                    .filter(|d| *d <= threshold)
+                    .map(|d| (d, candidate))
             })
             .collect();
         // The candidates are already alphabetical and the sort is stable, so ties stay alphabetical.
@@ -335,7 +353,9 @@ impl Corpus {
     /// The result is empty only when the register is unknown. A register with no wider container and no views,
     /// such as a segment register, is a family of one.
     pub fn register_family(&self, name_or_id: &str) -> Vec<RegisterView> {
-        self.find_register(name_or_id).map(|register| self.register_family_of(register)).unwrap_or_default()
+        self.find_register(name_or_id)
+            .map(|register| self.register_family_of(register))
+            .unwrap_or_default()
     }
 
     /// The width family of this register; see [`Corpus::register_family`].
@@ -384,7 +404,9 @@ impl Corpus {
         if trimmed.is_empty() {
             return None;
         }
-        self.syntax_items.get(trimmed).or_else(|| self.find_syntax_items_by_token(trimmed).into_iter().next())
+        self.syntax_items
+            .get(trimmed)
+            .or_else(|| self.find_syntax_items_by_token(trimmed).into_iter().next())
     }
 
     /// Every item with this token: the same directive is often documented once per dialect.
@@ -434,7 +456,9 @@ impl Corpus {
 
     /// Finds a vector by its hexadecimal name, such as `"21h"`. Ignores case.
     pub fn find_vector_by_hex(&self, vector: &str) -> Option<&VectorIndexEntry> {
-        self.vectors_by_hex.get(&vector.trim().to_uppercase()).map(|&at| &self.vector_index[at])
+        self.vectors_by_hex
+            .get(&vector.trim().to_uppercase())
+            .map(|&at| &self.vector_index[at])
     }
 
     // --- Concepts, paths, examples and sources ---

@@ -59,7 +59,10 @@ pub struct ProjectSymbolIndex {
 
 impl ProjectSymbolIndex {
     pub fn new(lexer: AssemblyLexer) -> Self {
-        Self { files: BTreeMap::new(), lexer }
+        Self {
+            files: BTreeMap::new(),
+            lexer,
+        }
     }
 
     /// Replaces what is known about a file with the symbols of its current text. A blank text removes the file.
@@ -87,7 +90,13 @@ impl ProjectSymbolIndex {
 
         for p in &ast.procedures {
             let distance = if p.is_far { "FAR" } else { "NEAR" };
-            define(&p.name, SymbolKind::Procedure, p.line, p.column, format!("{} PROC {distance}", p.name));
+            define(
+                &p.name,
+                SymbolKind::Procedure,
+                p.line,
+                p.column,
+                format!("{} PROC {distance}", p.name),
+            );
         }
         for l in &ast.labels {
             define(&l.name, SymbolKind::Label, l.line, l.column, format!("{}:", l.name));
@@ -97,14 +106,32 @@ impl ProjectSymbolIndex {
             define(&d.name, SymbolKind::Variable, d.line, d.column, signature);
         }
         for c in &ast.constants {
-            define(&c.name, SymbolKind::Constant, c.line, c.column, format!("{} EQU {}", c.name, c.value));
+            define(
+                &c.name,
+                SymbolKind::Constant,
+                c.line,
+                c.column,
+                format!("{} EQU {}", c.name, c.value),
+            );
         }
         for s in &ast.segments {
-            define(&s.name, SymbolKind::Segment, s.line, s.column, format!("{} SEGMENT", s.name));
+            define(
+                &s.name,
+                SymbolKind::Segment,
+                s.line,
+                s.column,
+                format!("{} SEGMENT", s.name),
+            );
         }
         for statement in &ast.statements {
             if let Statement::Macro(m) = statement {
-                define(&m.name, SymbolKind::Macro, m.line, m.column, format!("{} MACRO", m.name));
+                define(
+                    &m.name,
+                    SymbolKind::Macro,
+                    m.line,
+                    m.column,
+                    format!("{} MACRO", m.name),
+                );
             }
         }
 
@@ -119,7 +146,14 @@ impl ProjectSymbolIndex {
             })
             .collect();
 
-        self.files.insert(path.clone(), FileSymbols { file_path: path, definitions, references });
+        self.files.insert(
+            path.clone(),
+            FileSymbols {
+                file_path: path,
+                definitions,
+                references,
+            },
+        );
     }
 
     pub fn remove_file(&mut self, file_path: &str) {
@@ -136,7 +170,8 @@ impl ProjectSymbolIndex {
         if target.is_empty() {
             return None;
         }
-        self.definitions().find(|definition| same_name(&definition.name, target))
+        self.definitions()
+            .find(|definition| same_name(&definition.name, target))
     }
 
     /// Every reference to a symbol across the indexed files.
@@ -155,19 +190,28 @@ impl ProjectSymbolIndex {
     /// Every definition whose name starts with the prefix, for completion.
     pub fn find_definitions_starting_with(&self, prefix: &str) -> Vec<&SymbolDefinition> {
         let prefix = prefix.to_lowercase();
-        self.definitions().filter(|definition| definition.name.to_lowercase().starts_with(&prefix)).collect()
+        self.definitions()
+            .filter(|definition| definition.name.to_lowercase().starts_with(&prefix))
+            .collect()
     }
 
     /// The symbols a file defines; empty when the file is not indexed.
     pub fn definitions_for_file(&self, file_path: &str) -> &[SymbolDefinition] {
-        self.files.get(&normalize_path(file_path)).map_or(&[], |file| &file.definitions)
+        self.files
+            .get(&normalize_path(file_path))
+            .map_or(&[], |file| &file.definitions)
     }
 
     /// The procedure or label the code of a line belongs to: the nearest one declared on that line or above
     /// it in the file. A program without PROC is told apart by its labels.
     pub fn code_symbol_at(&self, file_path: &str, line: u32) -> Option<&SymbolDefinition> {
-        let code = |definition: &&SymbolDefinition| matches!(definition.kind, SymbolKind::Procedure | SymbolKind::Label);
-        self.definitions_for_file(file_path).iter().filter(code).filter(|definition| definition.line <= line).max_by_key(|definition| definition.line)
+        let code =
+            |definition: &&SymbolDefinition| matches!(definition.kind, SymbolKind::Procedure | SymbolKind::Label);
+        self.definitions_for_file(file_path)
+            .iter()
+            .filter(code)
+            .filter(|definition| definition.line <= line)
+            .max_by_key(|definition| definition.line)
     }
 
     pub fn file_count(&self) -> usize {

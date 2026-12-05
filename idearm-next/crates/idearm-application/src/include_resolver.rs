@@ -80,7 +80,11 @@ pub(crate) fn resolve(project: &Project, project_root: &Path, dos_names: bool) -
                 // project: there is nothing to stage, and the assembler finds it or reports it itself.
                 continue;
             }
-            let at = Location::new(including_file.to_string_lossy(), Some(include.line), Some(include.column));
+            let at = Location::new(
+                including_file.to_string_lossy(),
+                Some(include.line),
+                Some(include.column),
+            );
             let Some(resolved) = locate(&root, &search_path, &include.path) else {
                 problems.push(missing(&root, &include, at, &search_path));
                 continue;
@@ -117,7 +121,11 @@ pub(crate) fn resolve(project: &Project, project_root: &Path, dos_names: bool) -
             .with_arguments(vec![MAX_FILES.to_string()]),
         );
     }
-    Resolution { dependencies: dependencies.into_iter().collect(), search_path, problems }
+    Resolution {
+        dependencies: dependencies.into_iter().collect(),
+        search_path,
+        problems,
+    }
 }
 
 /// A path from the root of a drive: `\MASM\DOS.INC`, `/usr/include/x.inc` or `C:\X.INC`.
@@ -129,7 +137,10 @@ fn is_absolute(included: &str) -> bool {
 /// The folder of every source, then the declared include folders; a repeat keeps its first spelling.
 fn search_path(sources: &[String], declared: &[String]) -> Vec<String> {
     let mut folders: Vec<String> = Vec::new();
-    let candidates = sources.iter().map(|source| folder_of(source)).chain(declared.iter().map(|folder| normalize(folder)));
+    let candidates = sources
+        .iter()
+        .map(|source| folder_of(source))
+        .chain(declared.iter().map(|folder| normalize(folder)));
     for folder in candidates {
         if !folders.iter().any(|known| fold(known) == fold(&folder)) {
             folders.push(folder);
@@ -141,7 +152,9 @@ fn search_path(sources: &[String], declared: &[String]) -> Vec<String> {
 /// The INCLUDE directives of a source; none when it cannot be read, which the
 /// workspace check and the assembler report.
 fn includes_of(parser: &AssemblyParser, file: &Path) -> Vec<IncludeNode> {
-    paths::read_source(file).map(|source| parser.parse(&source).includes).unwrap_or_default()
+    paths::read_source(file)
+        .map(|source| parser.parse(&source).includes)
+        .unwrap_or_default()
 }
 
 /// The first folder on the search path that holds the included name, as a project-relative path.
@@ -151,7 +164,11 @@ fn locate(root: &Path, search_path: &[String], included: &str) -> Option<String>
         return None;
     }
     search_path.iter().find_map(|folder| {
-        let candidate = if folder == "." { name.clone() } else { format!("{folder}/{name}") };
+        let candidate = if folder == "." {
+            name.clone()
+        } else {
+            format!("{folder}/{name}")
+        };
         let file = absolute_normalized(&paths::resolve(root, &candidate));
         (file.starts_with(root) && paths::is_regular_file(&file)).then(|| as_stored(root, &file).unwrap_or(candidate))
     })
@@ -194,7 +211,10 @@ fn find_elsewhere(root: &Path, included: &str, search_path: &[String]) -> Option
     paths::walk_files(root, source_set::MAX_DEPTH)
         .ok()?
         .iter()
-        .filter(|file| file.file_name().is_some_and(|name| fold(&name.to_string_lossy()) == wanted))
+        .filter(|file| {
+            file.file_name()
+                .is_some_and(|name| fold(&name.to_string_lossy()) == wanted)
+        })
         .filter_map(|file| paths::relative_slashed(root, file))
         .map(|relative| folder_of(&relative))
         .find(|folder| {
@@ -228,7 +248,10 @@ mod tests {
 
     impl Fixture {
         fn new(entry: &str) -> Self {
-            Self { root: TempDir::new("includes"), sources: Sources::entry_only(entry) }
+            Self {
+                root: TempDir::new("includes"),
+                sources: Sources::entry_only(entry),
+            }
         }
 
         fn write(&self, relative: &str, lines: &[&str]) -> &Self {
@@ -247,13 +270,20 @@ mod tests {
         }
 
         fn resolve(&self, dos_names: bool) -> Resolution {
-            let project = Project { sources: self.sources.clone(), ..Project::hello("HELLO") };
+            let project = Project {
+                sources: self.sources.clone(),
+                ..Project::hello("HELLO")
+            };
             resolve(&project, self.root.path(), dos_names)
         }
     }
 
     fn codes(resolution: &Resolution) -> Vec<&str> {
-        resolution.problems.iter().map(|problem| problem.code.as_str()).collect()
+        resolution
+            .problems
+            .iter()
+            .map(|problem| problem.code.as_str())
+            .collect()
     }
 
     #[test]
@@ -396,7 +426,10 @@ mod tests {
         let outer = TempDir::new("includes-outer");
         outer.write("secrets.inc", "PASSWORD DB 1");
         outer.write("project/src/main.asm", "    INCLUDE ../../secrets.inc\n");
-        let project = Project { sources: Sources::entry_only("src/main.asm"), ..Project::hello("HELLO") };
+        let project = Project {
+            sources: Sources::entry_only("src/main.asm"),
+            ..Project::hello("HELLO")
+        };
         let resolution = resolve(&project, &outer.file("project"), true);
         assert!(resolution.has_errors());
         assert!(resolution.dependencies.is_empty());
@@ -406,7 +439,13 @@ mod tests {
     #[test]
     fn an_absolute_include_is_left_to_the_assembler() {
         let project = Fixture::new("src/main.asm");
-        project.write("src/main.asm", &["    INCLUDE \\MASM\\INCLUDE\\DOS.INC", "    INCLUDE C:\\TASM\\MACROS.INC"]);
+        project.write(
+            "src/main.asm",
+            &[
+                "    INCLUDE \\MASM\\INCLUDE\\DOS.INC",
+                "    INCLUDE C:\\TASM\\MACROS.INC",
+            ],
+        );
         let resolution = project.resolve(true);
         assert!(!resolution.has_errors(), "{:?}", resolution.problems);
         assert!(resolution.dependencies.is_empty());
@@ -426,7 +465,14 @@ mod tests {
     #[test]
     fn reads_the_name_an_include_line_writes() {
         let parser = AssemblyParser::default();
-        let found = |line: &str| parser.parse(line).includes.into_iter().map(|include| include.path).collect::<Vec<_>>();
+        let found = |line: &str| {
+            parser
+                .parse(line)
+                .includes
+                .into_iter()
+                .map(|include| include.path)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(found("include macros.inc ; helpers"), ["macros.inc"]);
         assert_eq!(found("  INCLUDE \"my macros.inc\""), ["my macros.inc"]);
         assert_eq!(found("Include 'lib\\io.inc' extra"), ["lib\\io.inc"]);

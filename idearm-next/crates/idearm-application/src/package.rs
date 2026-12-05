@@ -29,7 +29,13 @@ impl<'a> PackageProject<'a> {
         toolchains: Vec<&'a dyn ToolchainProvider>,
         builder: &'a BuildProject<'a>,
     ) -> Self {
-        Self { projects, workspace, packagers, toolchains, builder }
+        Self {
+            projects,
+            workspace,
+            packagers,
+            toolchains,
+            builder,
+        }
     }
 
     pub fn execute(&self, project_root: &Path, cancellation: &CancellationToken) -> Result<DistResult, CodedError> {
@@ -37,23 +43,37 @@ impl<'a> PackageProject<'a> {
         let _lock = self.workspace.lock(&root)?;
         cancellation.check()?;
         let project = source_set::expand(&self.projects.load(&root)?, &root)?;
-        let build =
-            match fresh_build::ensure(&root, &project, "release", &self.toolchains, self.builder, cancellation, &|_| {})? {
-                Outcome::Ready(build) => build,
-                Outcome::Failed(failed) => {
-                    let count = failed.diagnostics.len();
-                    return Err(CodedError::new(
-                        "dist.build.failed",
-                        format!("Release build failed with {count} diagnostic(s)."),
-                    )
-                    .with_arguments([count.to_string()]));
-                }
-            };
+        let build = match fresh_build::ensure(
+            &root,
+            &project,
+            "release",
+            &self.toolchains,
+            self.builder,
+            cancellation,
+            &|_| {},
+        )? {
+            Outcome::Ready(build) => build,
+            Outcome::Failed(failed) => {
+                let count = failed.diagnostics.len();
+                return Err(CodedError::new(
+                    "dist.build.failed",
+                    format!("Release build failed with {count} diagnostic(s)."),
+                )
+                .with_arguments([count.to_string()]));
+            }
+        };
         let target = &build.plan.target;
-        let packager = self.packagers.iter().find(|packager| packager.supports(target)).ok_or_else(|| {
-            CodedError::new("dist.packager.unavailable", format!("No packager found for profile: {}", target.id))
+        let packager = self
+            .packagers
+            .iter()
+            .find(|packager| packager.supports(target))
+            .ok_or_else(|| {
+                CodedError::new(
+                    "dist.packager.unavailable",
+                    format!("No packager found for profile: {}", target.id),
+                )
                 .with_arguments([&target.id])
-        })?;
+            })?;
 
         let mut resources = Vec::new();
         for relative in &project.resources.files {
@@ -74,7 +94,13 @@ impl<'a> PackageProject<'a> {
             }
             resources.push(resource);
         }
-        packager.package(&project, &build.executable, &root.join("dist"), &resources, &project.dist)
+        packager.package(
+            &project,
+            &build.executable,
+            &root.join("dist"),
+            &resources,
+            &project.dist,
+        )
     }
 }
 
@@ -128,8 +154,15 @@ mod tests {
         publish_build(root.path(), &project, &toolchain, "release");
         let (repository, tools) = (FakeRepository::holding(project), FakeRegistry::echoing());
         let (workspace, runner) = (FakeWorkspace::default(), FakeRunner::succeeding_every_step());
-        let builder =
-            BuildProject::new(&repository, &tools, vec![&toolchain], &workspace, &runner, Duration::from_secs(5)).unwrap();
+        let builder = BuildProject::new(
+            &repository,
+            &tools,
+            vec![&toolchain],
+            &workspace,
+            &runner,
+            Duration::from_secs(5),
+        )
+        .unwrap();
         let result = PackageProject::new(&repository, &workspace, vec![packager], vec![&toolchain], &builder)
             .execute(root.path(), &CancellationToken::new());
         assert_eq!(runner.runs(), 0, "an up-to-date release build is packaged as it is");
@@ -138,7 +171,10 @@ mod tests {
 
     #[test]
     fn packages_successfully_with_fake_packager() {
-        let packager = FakePackager { supports: true, packaged: AtomicBool::new(false) };
+        let packager = FakePackager {
+            supports: true,
+            packaged: AtomicBool::new(false),
+        };
         let (root, result) = package("package-ok", &packager);
         let result = result.unwrap();
         assert!(packager.packaged.load(Ordering::SeqCst));
@@ -149,7 +185,10 @@ mod tests {
 
     #[test]
     fn fails_when_no_matching_packager_available() {
-        let packager = FakePackager { supports: false, packaged: AtomicBool::new(false) };
+        let packager = FakePackager {
+            supports: false,
+            packaged: AtomicBool::new(false),
+        };
         let (_root, result) = package("package-none", &packager);
         assert_eq!(result.unwrap_err().code, "dist.packager.unavailable");
         assert!(!packager.packaged.load(Ordering::SeqCst));

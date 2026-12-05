@@ -39,15 +39,30 @@ pub struct DebugResult {
 
 impl DebugResult {
     pub fn failed(diagnostics: Vec<Diagnostic>, output: impl Into<String>) -> Self {
-        Self { state: SessionState::Failed, exit_info: None, diagnostics, output: output.into() }
+        Self {
+            state: SessionState::Failed,
+            exit_info: None,
+            diagnostics,
+            output: output.into(),
+        }
     }
 
     pub fn completed(exit_info: ExitInfo, output: impl Into<String>) -> Self {
-        Self { state: SessionState::Exited, exit_info: Some(exit_info), diagnostics: Vec::new(), output: output.into() }
+        Self {
+            state: SessionState::Exited,
+            exit_info: Some(exit_info),
+            diagnostics: Vec::new(),
+            output: output.into(),
+        }
     }
 
     pub fn stopped(exit_info: ExitInfo, output: impl Into<String>) -> Self {
-        Self { state: SessionState::Stopped, exit_info: Some(exit_info), diagnostics: Vec::new(), output: output.into() }
+        Self {
+            state: SessionState::Stopped,
+            exit_info: Some(exit_info),
+            diagnostics: Vec::new(),
+            output: output.into(),
+        }
     }
 }
 
@@ -106,7 +121,11 @@ impl<'a> DebugProject<'a> {
         cancellation: &CancellationToken,
         events: &DebugEventSink,
     ) -> DebugResult {
-        let configuration = if configuration.trim().is_empty() { "debug" } else { configuration };
+        let configuration = if configuration.trim().is_empty() {
+            "debug"
+        } else {
+            configuration
+        };
         let root = absolute_normalized(project_root);
         match self.debug(&root, configuration, cancellation, events) {
             Ok(result) => result,
@@ -158,8 +177,12 @@ impl<'a> DebugProject<'a> {
             return Ok(DebugResult::failed(settings, output));
         }
         let backend = self.backend(&project, &profile)?;
-        let breakpoints =
-            self.breakpoint_store.load_breakpoints(root)?.into_iter().filter(|breakpoint| breakpoint.enabled).collect();
+        let breakpoints = self
+            .breakpoint_store
+            .load_breakpoints(root)?
+            .into_iter()
+            .filter(|breakpoint| breakpoint.enabled)
+            .collect();
         let spec = DebugLaunchSpec {
             executable: build.executable.clone(),
             project_root: root.to_path_buf(),
@@ -174,8 +197,10 @@ impl<'a> DebugProject<'a> {
         };
 
         let coordinator = Arc::new(LifecycleCoordinator::new(Arc::clone(events)));
-        coordinator
-            .emit(DebugEvent::Started { project_root: root.to_path_buf(), debugger: backend.debugger_tool.tool_id });
+        coordinator.emit(DebugEvent::Started {
+            project_root: root.to_path_buf(),
+            debugger: backend.debugger_tool.tool_id,
+        });
         let session_events: DebugEventSink = {
             let coordinator = Arc::clone(&coordinator);
             Arc::new(move |event| coordinator.emit(event))
@@ -221,7 +246,11 @@ impl<'a> DebugProject<'a> {
             (problem("debug.close.failed", text, &message), message)
         });
         let duration = info.as_ref().map_or(Duration::ZERO, |info| info.duration);
-        let stopped_info = || info.clone().filter(|info| info.was_stopped).unwrap_or_else(|| ExitInfo::stopped(duration));
+        let stopped_info = || {
+            info.clone()
+                .filter(|info| info.was_stopped)
+                .unwrap_or_else(|| ExitInfo::stopped(duration))
+        };
 
         if cancelled_while_running {
             if let Some((diagnostic, _)) = close_problem {
@@ -233,7 +262,11 @@ impl<'a> DebugProject<'a> {
         }
         if let Some(failure) = exit_failure {
             let message = message_of(&failure);
-            let diagnostic = problem("debug.session.failed", format!("Debug session failed: {message}"), &message);
+            let diagnostic = problem(
+                "debug.session.failed",
+                format!("Debug session failed: {message}"),
+                &message,
+            );
             let exit = ExitInfo::error(1, Duration::ZERO, format!("Debug session failed: {message}"));
             coordinator.emit(DebugEvent::Problem(diagnostic.clone()));
             coordinator.ensure_terminal(false, &exit);
@@ -260,7 +293,12 @@ impl<'a> DebugProject<'a> {
     /// emulator or, when the project asks for it, by the toolchain's own debugger
     /// in a DOSBox window.
     fn backend(&self, project: &Project, profile: &TargetProfile) -> Result<Backend<'a>, CodedError> {
-        let environment = |id: &str| self.environments.iter().copied().find(|env| env.id().eq_ignore_ascii_case(id));
+        let environment = |id: &str| {
+            self.environments
+                .iter()
+                .copied()
+                .find(|env| env.id().eq_ignore_ascii_case(id))
+        };
         let unavailable = |what: &str| {
             CodedError::new("debug.environment.unavailable", what.to_string()).with_arguments([&profile.id])
         };
@@ -277,7 +315,10 @@ impl<'a> DebugProject<'a> {
 
         if !profile.is_dos() {
             let gdb_environment = environment("gdb").filter(|env| env.supports(profile)).ok_or_else(|| {
-                unavailable(&format!("No GDB debug execution environment supports the {} target.", profile.id))
+                unavailable(&format!(
+                    "No GDB debug execution environment supports the {} target.",
+                    profile.id
+                ))
             })?;
             let gdb = self.tools.find("gdb").ok_or_else(|| {
                 CodedError::new(
@@ -334,28 +375,46 @@ impl<'a> DebugProject<'a> {
                 )
                 .with_arguments([&project.toolchain.id])
             })?;
-        let debugger_tool = debugger.tool_ids.iter().find_map(|tool_id| self.tools.find(tool_id)).ok_or_else(|| {
-            CodedError::new(
-                "debug.tool.missing",
-                format!(
-                    "{} ({}) was not found in registered tool paths. Register it, or choose the built-in 8086 \
+        let debugger_tool = debugger
+            .tool_ids
+            .iter()
+            .find_map(|tool_id| self.tools.find(tool_id))
+            .ok_or_else(|| {
+                CodedError::new(
+                    "debug.tool.missing",
+                    format!(
+                        "{} ({}) was not found in registered tool paths. Register it, or choose the built-in 8086 \
                      emulator in Project Properties, which needs no extra tool.",
-                    debugger.name, debugger.executable
-                ),
-            )
-            .with_arguments([debugger.name, debugger.executable, debugger.assembler])
-        })?;
-        Ok(Backend { environment: dosbox_environment, environment_tool, debugger_tool, debugger_kind: debugger.kind })
+                        debugger.name, debugger.executable
+                    ),
+                )
+                .with_arguments([debugger.name, debugger.executable, debugger.assembler])
+            })?;
+        Ok(Backend {
+            environment: dosbox_environment,
+            environment_tool,
+            debugger_tool,
+            debugger_kind: debugger.kind,
+        })
     }
 }
 
 fn failed_session(exit: ExitInfo, diagnostics: Vec<Diagnostic>, output: String) -> DebugResult {
-    DebugResult { state: SessionState::Failed, exit_info: Some(exit), diagnostics, output }
+    DebugResult {
+        state: SessionState::Failed,
+        exit_info: Some(exit),
+        diagnostics,
+        output,
+    }
 }
 
 /// What a failure says, or its code when it says nothing.
 fn message_of(failure: &CodedError) -> String {
-    if failure.message.trim().is_empty() { failure.code.clone() } else { failure.message.clone() }
+    if failure.message.trim().is_empty() {
+        failure.code.clone()
+    } else {
+        failure.message.clone()
+    }
 }
 
 fn failure_diagnostic(failure: CodedError) -> Diagnostic {
@@ -397,7 +456,11 @@ struct Delivery {
 
 impl LifecycleCoordinator {
     fn new(downstream: DebugEventSink) -> Self {
-        Self { downstream, state: Mutex::default(), idle: Condvar::new() }
+        Self {
+            downstream,
+            state: Mutex::default(),
+            idle: Condvar::new(),
+        }
     }
 
     fn emit(&self, event: DebugEvent) {
@@ -418,7 +481,11 @@ impl LifecycleCoordinator {
             return;
         }
         state.terminal_emitted = true;
-        state.pending.push_back(if was_stopped { DebugEvent::Stopped } else { DebugEvent::Exited(info.clone()) });
+        state.pending.push_back(if was_stopped {
+            DebugEvent::Stopped
+        } else {
+            DebugEvent::Exited(info.clone())
+        });
         self.deliver(state);
     }
 
@@ -656,11 +723,16 @@ mod tests {
                 root,
                 repository: FakeRepository::holding(project),
                 tools: FakeRegistry::with(|id| match id {
-                    "td" | "turbo-debugger" => Some(ToolInstallation::registered("td", "3.1", "TD.EXE", HostKind::DosReal)),
-                    "gdb" => Some(ToolInstallation::registered("gdb", "15.0", "gdb.exe", HostKind::Win64)),
-                    id if id.contains("dosbox") => {
-                        Some(ToolInstallation::registered("dosbox", "0.74", "dosbox.exe", HostKind::Win32Console))
+                    "td" | "turbo-debugger" => {
+                        Some(ToolInstallation::registered("td", "3.1", "TD.EXE", HostKind::DosReal))
                     }
+                    "gdb" => Some(ToolInstallation::registered("gdb", "15.0", "gdb.exe", HostKind::Win64)),
+                    id if id.contains("dosbox") => Some(ToolInstallation::registered(
+                        "dosbox",
+                        "0.74",
+                        "dosbox.exe",
+                        HostKind::Win32Console,
+                    )),
                     _ => None,
                 }),
                 runner: FakeRunner::succeeding_every_step(),
@@ -705,7 +777,11 @@ mod tests {
                 Duration::from_secs(5),
             )
             .unwrap();
-            let environments = self.environments.iter().map(|env| env as &dyn DebugEnvironmentProvider).collect();
+            let environments = self
+                .environments
+                .iter()
+                .map(|env| env as &dyn DebugEnvironmentProvider)
+                .collect();
             DebugProject::new(
                 &self.repository,
                 &self.tools,
@@ -748,11 +824,17 @@ mod tests {
     }
 
     fn exits(events: &[DebugEvent]) -> usize {
-        events.iter().filter(|event| matches!(event, DebugEvent::Exited(_))).count()
+        events
+            .iter()
+            .filter(|event| matches!(event, DebugEvent::Exited(_)))
+            .count()
     }
 
     fn stops(events: &[DebugEvent]) -> usize {
-        events.iter().filter(|event| matches!(event, DebugEvent::Stopped)).count()
+        events
+            .iter()
+            .filter(|event| matches!(event, DebugEvent::Stopped))
+            .count()
     }
 
     fn problems(events: &[DebugEvent]) -> Vec<&str> {
@@ -792,7 +874,13 @@ mod tests {
         assert_eq!(spec.debugger_kind, "td");
         assert_eq!(spec.environment_installation.tool_id, "dosbox");
         assert_eq!(spec.executable, fixture.root.file("build/debug/bin/main.exe"));
-        assert_eq!(spec.listings, [("src/main.asm".to_string(), fixture.root.file("build/debug/lst/main.lst"))]);
+        assert_eq!(
+            spec.listings,
+            [(
+                "src/main.asm".to_string(),
+                fixture.root.file("build/debug/lst/main.lst")
+            )]
+        );
         assert_eq!(spec.breakpoints.len(), 1, "only enabled breakpoints reach the debugger");
         assert_eq!(fixture.runner.runs(), 0, "an up-to-date program is debugged as it is");
     }
@@ -800,7 +888,9 @@ mod tests {
     #[test]
     fn debugs_the_configuration_it_is_asked_for() {
         let mut project = sample_project();
-        project.build.insert("release".into(), idearm_domain::model::BuildConfiguration::release());
+        project
+            .build
+            .insert("release".into(), idearm_domain::model::BuildConfiguration::release());
         let environment = FakeEnvironment::dosbox(ScriptedSession::exited());
         let fixture = Fixture::new("debug-release", project.clone(), environment);
         publish_build(fixture.root.path(), &project, &FakeToolchain::borland(), "release");
@@ -866,12 +956,26 @@ mod tests {
         assert_eq!(result.state, SessionState::Exited);
         assert_eq!(result.exit_info.unwrap().exit_code, 0);
         let events = recorder.events();
-        assert_eq!(exits(&events), 1, "single terminal-event contract violated: duplicate exit events");
+        assert_eq!(
+            exits(&events),
+            1,
+            "single terminal-event contract violated: duplicate exit events"
+        );
         assert_eq!(stops(&events), 0, "a normal exit must not report Stopped");
         assert!(matches!(events[0], DebugEvent::Started { .. }));
         // A backend may emit its initial pause and output during launch, before it returns the session.
-        assert_eq!(events.iter().filter(|event| matches!(event, DebugEvent::SessionAttached(_))).count(), 1);
-        assert!(events.iter().any(|event| matches!(event, DebugEvent::Output(text) if text.contains("Hello, Alex!"))));
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| matches!(event, DebugEvent::SessionAttached(_)))
+                .count(),
+            1
+        );
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, DebugEvent::Output(text) if text.contains("Hello, Alex!")))
+        );
         assert!(matches!(events.last(), Some(DebugEvent::Exited(_))));
     }
 
@@ -880,7 +984,11 @@ mod tests {
         let fixture = Fixture::external("debug-silent", ScriptedSession::exited());
         let (result, events) = fixture.debug_recording();
         assert_eq!(result.state, SessionState::Exited);
-        assert_eq!(exit_codes(&events), [0], "a silent backend gets exactly one synthesized Exited event");
+        assert_eq!(
+            exit_codes(&events),
+            [0],
+            "a silent backend gets exactly one synthesized Exited event"
+        );
         assert_eq!(stops(&events), 0);
     }
 
@@ -898,14 +1006,23 @@ mod tests {
         assert_eq!(result.state, SessionState::Exited);
 
         // A delayed backend thread still reports after the session ended and `execute` returned.
-        fixture.session().report(DebugEvent::Output("Delayed stdout from background\n".into()));
+        fixture
+            .session()
+            .report(DebugEvent::Output("Delayed stdout from background\n".into()));
         fixture.session().report(DebugEvent::Exited(exit));
         fixture.session().report(DebugEvent::Stopped);
 
         let events = recorder.events();
         assert_eq!(exits(&events), 1, "a late backend event must not duplicate Exited");
-        assert_eq!(stops(&events), 0, "a late backend event must not introduce a spurious Stopped");
-        assert!(matches!(events.last(), Some(DebugEvent::Exited(_))), "nothing follows the terminal event");
+        assert_eq!(
+            stops(&events),
+            0,
+            "a late backend event must not introduce a spurious Stopped"
+        );
+        assert!(
+            matches!(events.last(), Some(DebugEvent::Exited(_))),
+            "nothing follows the terminal event"
+        );
     }
 
     /// Cancels the debug session as soon as it is attached.
@@ -927,7 +1044,10 @@ mod tests {
     fn a_backend_that_reports_its_stop_delivers_a_single_stopped_event_and_no_exited() {
         let fixture = Fixture::emulated("debug-emitting-stop", ScriptedSession::running(OnStop::EndAndReport));
         let (result, events) = debug_cancelling_on_attach(&fixture);
-        assert!(fixture.session().stops.load(Ordering::SeqCst) > 0, "the session must have been stopped");
+        assert!(
+            fixture.session().stops.load(Ordering::SeqCst) > 0,
+            "the session must have been stopped"
+        );
         assert_eq!(result.state, SessionState::Stopped);
         assert!(result.exit_info.unwrap().was_stopped);
         assert_eq!(stops(&events), 1, "a stopped session reports exactly one Stopped event");
@@ -941,7 +1061,11 @@ mod tests {
         assert!(fixture.session().stops.load(Ordering::SeqCst) > 0);
         assert_eq!(result.state, SessionState::Stopped);
         assert!(result.exit_info.unwrap().was_stopped);
-        assert_eq!(stops(&events), 1, "a silent backend that was stopped gets exactly one synthesized Stopped");
+        assert_eq!(
+            stops(&events),
+            1,
+            "a silent backend that was stopped gets exactly one synthesized Stopped"
+        );
         assert_eq!(exits(&events), 0);
     }
 
@@ -973,7 +1097,10 @@ mod tests {
         assert!(fixture.environment().last_launch().is_none());
         assert_eq!(result.state, SessionState::Stopped);
         assert!(result.exit_info.unwrap().was_stopped);
-        assert!(recorder.events().is_empty(), "no events are emitted if cancelled before starting");
+        assert!(
+            recorder.events().is_empty(),
+            "no events are emitted if cancelled before starting"
+        );
     }
 
     #[test]
@@ -987,7 +1114,12 @@ mod tests {
                 exit_code: Some(1),
                 output: "Syntax error at line 10".into(),
             };
-            Ok(ToolRunResult::new(BuildStatus::Failed, vec![step], Some("temp-out".into()), "Build Failed"))
+            Ok(ToolRunResult::new(
+                BuildStatus::Failed,
+                vec![step],
+                Some("temp-out".into()),
+                "Build Failed",
+            ))
         });
 
         let (result, events) = fixture.debug_recording();
@@ -1008,14 +1140,22 @@ mod tests {
 
         let (result, events) = fixture.debug_recording();
 
-        assert_eq!(result.state, SessionState::Failed, "a broken backend is a failure, not a stop");
+        assert_eq!(
+            result.state,
+            SessionState::Failed,
+            "a broken backend is a failure, not a stop"
+        );
         let exit = result.exit_info.unwrap();
         assert_eq!((exit.exit_code, exit.was_stopped), (1, false));
         assert!(result.diagnostics.iter().any(|diagnostic| {
             diagnostic.code == "debug.session.failed" && diagnostic.message.contains("DosBox crashed unexpectedly")
         }));
         assert_eq!(problems(&events), ["debug.session.failed"]);
-        assert_eq!(exit_codes(&events), [1], "the terminal event is Exited with the error code");
+        assert_eq!(
+            exit_codes(&events),
+            [1],
+            "the terminal event is Exited with the error code"
+        );
         assert_eq!(stops(&events), 0);
     }
 
@@ -1030,7 +1170,11 @@ mod tests {
 
         let result = fixture.debug(&cancellation, &recorder.sink());
 
-        assert_eq!(result.state, SessionState::Exited, "a late cancellation must not turn an ended session into a stop");
+        assert_eq!(
+            result.state,
+            SessionState::Exited,
+            "a late cancellation must not turn an ended session into a stop"
+        );
         let exit = result.exit_info.unwrap();
         assert_eq!((exit.exit_code, exit.was_stopped), (0, false));
         assert_eq!(exit_codes(&recorder.events()), [0]);
@@ -1050,7 +1194,11 @@ mod tests {
             diagnostic.code == "debug.close.failed" && diagnostic.message.contains("Teardown resource lock failed")
         }));
         assert_eq!(problems(&events), ["debug.close.failed"]);
-        assert_eq!(exit_codes(&events), [1], "the terminal event is Exited, agreeing with the failed state");
+        assert_eq!(
+            exit_codes(&events),
+            [1],
+            "the terminal event is Exited, agreeing with the failed state"
+        );
         assert_eq!(stops(&events), 0);
     }
 
@@ -1069,7 +1217,11 @@ mod tests {
         assert_eq!(problems(&events), ["debug.tool.missing"]);
         assert_eq!(exit_codes(&events), [1]);
         assert_eq!(stops(&events), 0);
-        assert!(!events.iter().any(|event| matches!(event, DebugEvent::SessionAttached(_))));
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, DebugEvent::SessionAttached(_)))
+        );
     }
 
     #[test]
@@ -1083,8 +1235,11 @@ mod tests {
 
     #[test]
     fn a_dos_project_without_dosbox_is_debugged_by_the_emulator() {
-        let fixture =
-            Fixture::new("debug-emu-fallback", sample_project(), FakeEnvironment::new("emu8086", ScriptedSession::exited()));
+        let fixture = Fixture::new(
+            "debug-emu-fallback",
+            sample_project(),
+            FakeEnvironment::new("emu8086", ScriptedSession::exited()),
+        );
         let (result, _) = fixture.debug_recording();
         assert_eq!(result.state, SessionState::Exited);
         let spec = fixture.environment().last_launch().unwrap();
@@ -1096,7 +1251,8 @@ mod tests {
     fn a_missing_external_debugger_is_explained_with_the_way_out() {
         let mut fixture = Fixture::external("debug-no-td", ScriptedSession::exited());
         fixture.tools = FakeRegistry::with(|id| {
-            id.contains("dosbox").then(|| ToolInstallation::registered("dosbox", "0.74", "dosbox.exe", HostKind::Win64))
+            id.contains("dosbox")
+                .then(|| ToolInstallation::registered("dosbox", "0.74", "dosbox.exe", HostKind::Win64))
         });
 
         let (result, events) = fixture.debug_recording();
@@ -1121,7 +1277,9 @@ mod tests {
     #[test]
     fn unsafe_program_arguments_never_reach_the_debugger() {
         let fixture = Fixture::external("debug-unsafe-args", ScriptedSession::exited());
-        fixture.repository.update(|project| project.run.args = vec!["x\r\nmount d c:".into()]);
+        fixture
+            .repository
+            .update(|project| project.run.args = vec!["x\r\nmount d c:".into()]);
         let (result, _) = fixture.debug_recording();
         assert_eq!(result.state, SessionState::Failed);
         assert_eq!(result.diagnostics[0].code, "run.argument.unsafe");

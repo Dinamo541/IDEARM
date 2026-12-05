@@ -37,7 +37,11 @@ pub fn parse_operand(text: &str, line: u32, base_column: u32) -> ParsedOperand {
         .tokenize(text.trim())
         .into_iter()
         .filter(|t| !matches!(t.kind, TokenType::Eol | TokenType::Eof))
-        .map(|t| Token { line, column: base_column + t.column - 1, ..t })
+        .map(|t| Token {
+            line,
+            column: base_column + t.column - 1,
+            ..t
+        })
         .collect();
     if tokens.is_empty() {
         return unknown(text, base_column + crate::text::utf16_len(text));
@@ -80,7 +84,14 @@ pub fn parse_single_operand(tokens: &[Token<'_>]) -> ParsedOperand {
         }
     }
 
-    let unknown = |raw_text: String| ParsedOperand::Unknown(UnknownOperand { raw_text, line, start_column, end_column });
+    let unknown = |raw_text: String| {
+        ParsedOperand::Unknown(UnknownOperand {
+            raw_text,
+            line,
+            start_column,
+            end_column,
+        })
+    };
     let remaining = &tokens[at..];
     if remaining.is_empty() {
         return unknown(raw_text);
@@ -167,9 +178,12 @@ pub fn parse_single_operand(tokens: &[Token<'_>]) -> ParsedOperand {
     }
 
     // An expression of numbers and symbols without brackets: 2+3, var + 4.
-    let is_expression = remaining
-        .iter()
-        .all(|t| matches!(t.kind, TokenType::Number | TokenType::Identifier | TokenType::Plus | TokenType::Minus));
+    let is_expression = remaining.iter().all(|t| {
+        matches!(
+            t.kind,
+            TokenType::Number | TokenType::Identifier | TokenType::Plus | TokenType::Minus
+        )
+    });
     if is_expression {
         let symbol_name = if remaining[0].text.eq_ignore_ascii_case("OFFSET") && remaining.len() > 1 {
             remaining[1].text
@@ -266,8 +280,11 @@ fn memory_expression(
             }
         } else if term.is_numeric() {
             let value = term.numeric_value();
-            expression.displacement_value =
-                Some(expression.displacement_value.map_or(value, |sum| sum.wrapping_add(value)));
+            expression.displacement_value = Some(
+                expression
+                    .displacement_value
+                    .map_or(value, |sum| sum.wrapping_add(value)),
+            );
             let displacement = term.to_component(ComponentRole::Displacement);
             expression.components.push(displacement.clone());
             expression.displacement = Some(displacement);
@@ -330,7 +347,8 @@ impl Term<'_, '_> {
     }
 
     fn is_numeric(&self) -> bool {
-        self.single().is_some_and(|t| t.is(TokenType::Number) || parse_numeric_literal(t.text).is_some())
+        self.single()
+            .is_some_and(|t| t.is(TokenType::Number) || parse_numeric_literal(t.text).is_some())
     }
 
     fn is_identifier(&self) -> bool {
@@ -344,7 +362,9 @@ impl Term<'_, '_> {
 
     fn raw_text(&self) -> String {
         let sign = if self.negative { "-" } else { "" };
-        std::iter::once(sign).chain(self.tokens.iter().map(|t| t.text)).collect()
+        std::iter::once(sign)
+            .chain(self.tokens.iter().map(|t| t.text))
+            .collect()
     }
 
     fn to_component(&self, role: ComponentRole) -> OperandComponent {
@@ -370,11 +390,15 @@ impl Term<'_, '_> {
     }
 
     fn scale_value(&self) -> i32 {
-        self.numbers().find_map(|t| parse_numeric_literal(t.text)).map_or(1, |n| n as i32)
+        self.numbers()
+            .find_map(|t| parse_numeric_literal(t.text))
+            .map_or(1, |n| n as i32)
     }
 
     fn scale_component(&self) -> Option<OperandComponent> {
-        self.numbers().next().map(|t| component(t, t.text, ComponentRole::Scale))
+        self.numbers()
+            .next()
+            .map(|t| component(t, t.text, ComponentRole::Scale))
     }
 }
 
@@ -385,14 +409,20 @@ fn terms<'t, 'a>(inner: &'t [Token<'a>]) -> Vec<Term<'t, 'a>> {
     for (at, token) in inner.iter().enumerate() {
         if matches!(token.kind, TokenType::Plus | TokenType::Minus) {
             if at > start {
-                terms.push(Term { tokens: &inner[start..at], negative });
+                terms.push(Term {
+                    tokens: &inner[start..at],
+                    negative,
+                });
             }
             negative = token.is(TokenType::Minus);
             start = at + 1;
         }
     }
     if start < inner.len() {
-        terms.push(Term { tokens: &inner[start..], negative });
+        terms.push(Term {
+            tokens: &inner[start..],
+            negative,
+        });
     }
     terms
 }
@@ -419,13 +449,22 @@ fn match_size_prefix(tokens: &[Token<'_>], start: usize) -> Option<Prefix> {
             end_column: second.end_column(),
             role: ComponentRole::SizePrefix,
         };
-        return Some(Prefix { text, component, consumed: 2 });
+        return Some(Prefix {
+            text,
+            component,
+            consumed: 2,
+        });
     }
-    const KEYWORDS: &[&str] =
-        &["BYTE", "WORD", "DWORD", "QWORD", "TWORD", "OWORD", "YWORD", "ZWORD", "NEAR", "FAR", "SHORT"];
+    const KEYWORDS: &[&str] = &[
+        "BYTE", "WORD", "DWORD", "QWORD", "TWORD", "OWORD", "YWORD", "ZWORD", "NEAR", "FAR", "SHORT",
+    ];
     is_any_ignore_case(first.text, KEYWORDS).then(|| {
         let text = first.normalized();
-        Prefix { component: component(first, &text, ComponentRole::SizePrefix), text, consumed: 1 }
+        Prefix {
+            component: component(first, &text, ComponentRole::SizePrefix),
+            text,
+            consumed: 1,
+        }
     })
 }
 
@@ -444,7 +483,11 @@ fn match_segment_override(tokens: &[Token<'_>], start: usize) -> Option<Prefix> 
         end_column: colon.end_column(),
         role: ComponentRole::SegmentOverride,
     };
-    Some(Prefix { text: segment, component, consumed: 2 })
+    Some(Prefix {
+        text: segment,
+        component,
+        consumed: 2,
+    })
 }
 
 /// The operand as text, with one space between tokens except around brackets, colons and arithmetic signs.
@@ -454,8 +497,13 @@ fn raw_text(tokens: &[Token<'_>]) -> String {
     for (at, token) in tokens.iter().enumerate() {
         if at > 0 {
             let previous = tokens[at - 1].kind;
-            let glued = matches!(previous, T::LBracket | T::LParen | T::Colon | T::Plus | T::Minus | T::Star)
-                || matches!(token.kind, T::RBracket | T::RParen | T::Colon | T::Plus | T::Minus | T::Star);
+            let glued = matches!(
+                previous,
+                T::LBracket | T::LParen | T::Colon | T::Plus | T::Minus | T::Star
+            ) || matches!(
+                token.kind,
+                T::RBracket | T::RParen | T::Colon | T::Plus | T::Minus | T::Star
+            );
             if !glued {
                 text.push(' ');
             }

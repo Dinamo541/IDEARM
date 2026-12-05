@@ -232,9 +232,10 @@ impl MemoryExpression {
 
     /// The segment the CPU uses when none is written: SS when the base is a stack or frame pointer, DS otherwise.
     pub fn default_segment(&self) -> &'static str {
-        let stack_based = self.base.as_ref().is_some_and(|base| {
-            crate::text::is_any_ignore_case(&base.text, &["BP", "EBP", "RBP", "SP", "ESP", "RSP"])
-        });
+        let stack_based = self
+            .base
+            .as_ref()
+            .is_some_and(|base| crate::text::is_any_ignore_case(&base.text, &["BP", "EBP", "RBP", "SP", "ESP", "RSP"]));
         if stack_based { "SS" } else { "DS" }
     }
 
@@ -290,7 +291,10 @@ impl MemoryExpression {
             );
         }
         let registers = self.components.iter().filter(|c| {
-            matches!(c.role, ComponentRole::BaseRegister | ComponentRole::IndexRegister | ComponentRole::Register)
+            matches!(
+                c.role,
+                ComponentRole::BaseRegister | ComponentRole::IndexRegister | ComponentRole::Register
+            )
         });
         for component in registers {
             let reg = component.text.to_uppercase();
@@ -303,13 +307,20 @@ impl MemoryExpression {
             }
             if !matches!(reg.as_str(), "BX" | "BP" | "SI" | "DI") {
                 return say(
-                    format!("{reg} cannot be used as base or index register in 16-bit addressing (only BX, BP, SI, DI)"),
-                    format!("{reg} no puede ser registro base ni índice con dirección de 16 bits (sólo BX, BP, SI, DI)"),
+                    format!(
+                        "{reg} cannot be used as base or index register in 16-bit addressing (only BX, BP, SI, DI)"
+                    ),
+                    format!(
+                        "{reg} no puede ser registro base ni índice con dirección de 16 bits (sólo BX, BP, SI, DI)"
+                    ),
                 );
             }
         }
         let count = |names: [&str; 2]| {
-            self.components.iter().filter(|c| names.iter().any(|n| c.text.eq_ignore_ascii_case(n))).count()
+            self.components
+                .iter()
+                .filter(|c| names.iter().any(|n| c.text.eq_ignore_ascii_case(n)))
+                .count()
         };
         if count(["BX", "BP"]) > 1 {
             return say(
@@ -336,8 +347,8 @@ impl MemoryExpression {
 pub(crate) fn general_register_bits(name: &str) -> u32 {
     with_upper(name, |upper| match upper {
         "AL" | "AH" | "BL" | "BH" | "CL" | "CH" | "DL" | "DH" | "SIL" | "DIL" | "BPL" | "SPL" => 8,
-        "AX" | "BX" | "CX" | "DX" | "SI" | "DI" | "BP" | "SP" | "IP" | "FLAGS" | "CS" | "DS" | "SS" | "ES"
-        | "FS" | "GS" => 16,
+        "AX" | "BX" | "CX" | "DX" | "SI" | "DI" | "BP" | "SP" | "IP" | "FLAGS" | "CS" | "DS" | "SS" | "ES" | "FS"
+        | "GS" => 16,
         "EAX" | "EBX" | "ECX" | "EDX" | "ESI" | "EDI" | "EBP" | "ESP" | "EIP" | "EFLAGS" => 32,
         "RAX" | "RBX" | "RCX" | "RDX" | "RSI" | "RDI" | "RBP" | "RSP" | "RIP" | "RFLAGS" => 64,
         _ => numbered_register_bits(upper).unwrap_or(0),
@@ -400,7 +411,9 @@ pub struct MemoryOperand {
 impl MemoryOperand {
     /// The written segment override, or the default segment of the expression.
     pub fn effective_segment(&self) -> &str {
-        self.segment_override.as_deref().unwrap_or_else(|| self.expression.default_segment())
+        self.segment_override
+            .as_deref()
+            .unwrap_or_else(|| self.expression.default_segment())
     }
 }
 

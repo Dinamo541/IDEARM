@@ -46,7 +46,12 @@ impl Terminals {
         emit: Emit,
     ) -> Result<TerminalId, CommandError> {
         let id = self.last.fetch_add(1, Ordering::Relaxed) + 1;
-        let send = Arc::new(move |event| emit(TerminalMessage { terminal: TerminalId(id), event }));
+        let send = Arc::new(move |event| {
+            emit(TerminalMessage {
+                terminal: TerminalId(id),
+                event,
+            })
+        });
         // What the shell writes before `Started` was sent waits here; `None` once it was.
         let early = Arc::new(Mutex::new(Some(Vec::new())));
         let output = {
@@ -56,15 +61,23 @@ impl Terminals {
                 None => send(TerminalEvent::Output { text }),
             }
         };
-        let session = runner.start_session(folder, size, Box::new(output)).map_err(wire::error)?;
+        let session = runner
+            .start_session(folder, size, Box::new(output))
+            .map_err(wire::error)?;
         {
             let mut early = locked(&early);
-            send(TerminalEvent::Started { shell: runner.shell_name(), working_directory: wire::path(folder) });
+            send(TerminalEvent::Started {
+                shell: runner.shell_name(),
+                working_directory: wire::path(folder),
+            });
             for text in early.take().unwrap_or_default() {
                 send(TerminalEvent::Output { text });
             }
         }
-        let terminal = Arc::new(Terminal { session: Mutex::new(session), closed: AtomicBool::new(false) });
+        let terminal = Arc::new(Terminal {
+            session: Mutex::new(session),
+            closed: AtomicBool::new(false),
+        });
         locked(&self.sessions).insert(id, Arc::clone(&terminal));
 
         let sessions = Arc::clone(&self.sessions);
@@ -81,17 +94,22 @@ impl Terminals {
             };
             locked(&sessions).remove(&id);
             let closed = terminal.closed.load(Ordering::SeqCst);
-            send(TerminalEvent::Exited { exit_code: exit_code.filter(|_| !closed) });
+            send(TerminalEvent::Exited {
+                exit_code: exit_code.filter(|_| !closed),
+            });
         });
         Ok(TerminalId(id))
     }
 
     fn running(&self, terminal: TerminalId) -> Result<Arc<Terminal>, CommandError> {
-        locked(&self.sessions).get(&terminal.0).cloned().ok_or_else(|| CommandError {
-            code: "terminal.closed".into(),
-            message: format!("Terminal {} is closed.", terminal.0),
-            arguments: vec![terminal.0.to_string()],
-        })
+        locked(&self.sessions)
+            .get(&terminal.0)
+            .cloned()
+            .ok_or_else(|| CommandError {
+                code: "terminal.closed".into(),
+                message: format!("Terminal {} is closed.", terminal.0),
+                arguments: vec![terminal.0.to_string()],
+            })
     }
 
     /// Types the text into the terminal exactly as given: keystrokes, control characters and the answers of
@@ -129,7 +147,12 @@ impl Backend {
     ) -> Result<TerminalId, CommandError> {
         let home = || env::home_dir().unwrap_or_else(|| PathBuf::from("."));
         let folder = working_directory.map_or_else(home, PathBuf::from);
-        self.terminals.start(&self.services.terminals, &folder, TerminalSize::new(columns, rows), emit)
+        self.terminals.start(
+            &self.services.terminals,
+            &folder,
+            TerminalSize::new(columns, rows),
+            emit,
+        )
     }
 
     pub fn terminal_write(&self, terminal: TerminalId, text: &str) -> Result<(), CommandError> {
@@ -174,7 +197,11 @@ mod tests {
 
     impl ScriptedShell {
         fn new() -> Self {
-            Self { script: Arc::default(), banner: None, fails: false }
+            Self {
+                script: Arc::default(),
+                banner: None,
+                fails: false,
+            }
         }
     }
 
@@ -238,7 +265,12 @@ mod tests {
         }
 
         fn events(&self) -> Vec<TerminalEvent> {
-            self.0.lock().unwrap().iter().map(|message| message.event.clone()).collect()
+            self.0
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|message| message.event.clone())
+                .collect()
         }
 
         /// Waits until an event the test expects arrived.
@@ -263,7 +295,10 @@ mod tests {
 
     #[test]
     fn a_terminal_starts_with_its_size_and_takes_keystrokes_and_resizes_as_they_come() {
-        let shell = ScriptedShell { banner: Some("ready> "), ..ScriptedShell::new() };
+        let shell = ScriptedShell {
+            banner: Some("ready> "),
+            ..ScriptedShell::new()
+        };
         let (window, terminals) = (Window::default(), Terminals::default());
 
         let id = terminals.start(&shell, Path::new("work"), SIZE, window.emit()).unwrap();
@@ -274,10 +309,19 @@ mod tests {
 
         // Nothing is added or taken away: the shell sees the keys as they were pressed.
         assert_eq!(*shell.script.typed.lock().unwrap(), ["di", "r\r", "\u{1b}[A\u{3}"]);
-        assert_eq!(*shell.script.sizes.lock().unwrap(), [SIZE, TerminalSize { columns: 120, rows: 30 }]);
+        assert_eq!(
+            *shell.script.sizes.lock().unwrap(),
+            [SIZE, TerminalSize { columns: 120, rows: 30 }]
+        );
         // The window drops the output of a terminal it has not seen start, so the start comes first.
-        let started = TerminalEvent::Started { shell: "scripted".into(), working_directory: "work".into() };
-        assert_eq!(window.events(), [started, TerminalEvent::Output { text: "ready> ".into() }]);
+        let started = TerminalEvent::Started {
+            shell: "scripted".into(),
+            working_directory: "work".into(),
+        };
+        assert_eq!(
+            window.events(),
+            [started, TerminalEvent::Output { text: "ready> ".into() }]
+        );
         assert!(window.0.lock().unwrap().iter().all(|message| message.terminal == id));
     }
 
@@ -309,10 +353,15 @@ mod tests {
 
     #[test]
     fn a_shell_that_cannot_start_is_reported_and_leaves_no_running_terminal() {
-        let shell = ScriptedShell { fails: true, ..ScriptedShell::new() };
+        let shell = ScriptedShell {
+            fails: true,
+            ..ScriptedShell::new()
+        };
         let (window, terminals) = (Window::default(), Terminals::default());
 
-        let failure = terminals.start(&shell, Path::new("work"), SIZE, window.emit()).unwrap_err();
+        let failure = terminals
+            .start(&shell, Path::new("work"), SIZE, window.emit())
+            .unwrap_err();
 
         assert_eq!(failure.code, "terminal.launch.failed");
         assert_eq!(window.events(), []);
@@ -332,7 +381,9 @@ mod tests {
     #[test]
     fn the_shell_of_this_machine_runs_a_typed_command() {
         let (window, terminals) = (Window::default(), Terminals::default());
-        let id = terminals.start(&HostTerminalRunner::new(), &env::temp_dir(), SIZE, window.emit()).unwrap();
+        let id = terminals
+            .start(&HostTerminalRunner::new(), &env::temp_dir(), SIZE, window.emit())
+            .unwrap();
 
         // The shell has to compute the answer, so the echo of the typed keys is not mistaken for it.
         terminals.write(id, "echo ('idearm-' + 'terminal-check')\r").unwrap();
@@ -354,7 +405,11 @@ mod tests {
                 terminals.write(id, "\u{1b}[1;1R").unwrap();
                 asked = true;
             }
-            assert!(Instant::now() < deadline, "no answer from the shell: {:?}", window.events());
+            assert!(
+                Instant::now() < deadline,
+                "no answer from the shell: {:?}",
+                window.events()
+            );
             thread::sleep(Duration::from_millis(20));
         }
         assert!(matches!(window.events()[0], TerminalEvent::Started { .. }));

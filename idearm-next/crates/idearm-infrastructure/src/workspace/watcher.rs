@@ -48,19 +48,19 @@ impl ProjectTreeWatcher {
         // Git's object store changes on every commit and fetch and holds nothing a person browses;
         // everything else, hidden folders included, is shown by the explorer and therefore watched.
         let ignored = root.join(".git").join("objects");
-        thread::Builder::new().name("idearm-project-watcher".into()).spawn(move || {
-            notify_changes(&events, &ignored, &stop, on_change.as_ref());
-        })?;
-        Ok(Self { closed, _watcher: watcher })
+        thread::Builder::new()
+            .name("idearm-project-watcher".into())
+            .spawn(move || {
+                notify_changes(&events, &ignored, &stop, on_change.as_ref());
+            })?;
+        Ok(Self {
+            closed,
+            _watcher: watcher,
+        })
     }
 }
 
-fn notify_changes(
-    events: &Receiver<notify::Result<Event>>,
-    ignored: &Path,
-    closed: &AtomicBool,
-    on_change: &dyn Fn(),
-) {
+fn notify_changes(events: &Receiver<notify::Result<Event>>, ignored: &Path, closed: &AtomicBool, on_change: &dyn Fn()) {
     // The loop ends when the watcher, which owns the sending side, is dropped.
     while let Ok(first) = events.recv() {
         let mut changed = is_change(&first, ignored);

@@ -41,7 +41,10 @@ impl Breakpoint {
     }
 
     pub fn with_enabled(&self, enabled: bool) -> Self {
-        Self { enabled, ..self.clone() }
+        Self {
+            enabled,
+            ..self.clone()
+        }
     }
 }
 
@@ -103,37 +106,79 @@ impl Default for RegisterState {
 }
 
 impl RegisterState {
-    pub fn ah(&self) -> u8 { (self.ax >> 8) as u8 }
-    pub fn al(&self) -> u8 { self.ax as u8 }
-    pub fn bh(&self) -> u8 { (self.bx >> 8) as u8 }
-    pub fn bl(&self) -> u8 { self.bx as u8 }
-    pub fn ch(&self) -> u8 { (self.cx >> 8) as u8 }
-    pub fn cl(&self) -> u8 { self.cx as u8 }
-    pub fn dh(&self) -> u8 { (self.dx >> 8) as u8 }
-    pub fn dl(&self) -> u8 { self.dx as u8 }
+    pub fn ah(&self) -> u8 {
+        (self.ax >> 8) as u8
+    }
+    pub fn al(&self) -> u8 {
+        self.ax as u8
+    }
+    pub fn bh(&self) -> u8 {
+        (self.bx >> 8) as u8
+    }
+    pub fn bl(&self) -> u8 {
+        self.bx as u8
+    }
+    pub fn ch(&self) -> u8 {
+        (self.cx >> 8) as u8
+    }
+    pub fn cl(&self) -> u8 {
+        self.cx as u8
+    }
+    pub fn dh(&self) -> u8 {
+        (self.dx >> 8) as u8
+    }
+    pub fn dl(&self) -> u8 {
+        self.dx as u8
+    }
 
     /// Carry (bit 0).
-    pub fn cf(&self) -> bool { self.flags & 0x0001 != 0 }
+    pub fn cf(&self) -> bool {
+        self.flags & 0x0001 != 0
+    }
     /// Parity (bit 2).
-    pub fn pf(&self) -> bool { self.flags & 0x0004 != 0 }
+    pub fn pf(&self) -> bool {
+        self.flags & 0x0004 != 0
+    }
     /// Auxiliary carry (bit 4).
-    pub fn af(&self) -> bool { self.flags & 0x0010 != 0 }
+    pub fn af(&self) -> bool {
+        self.flags & 0x0010 != 0
+    }
     /// Zero (bit 6).
-    pub fn zf(&self) -> bool { self.flags & 0x0040 != 0 }
+    pub fn zf(&self) -> bool {
+        self.flags & 0x0040 != 0
+    }
     /// Sign (bit 7).
-    pub fn sf(&self) -> bool { self.flags & 0x0080 != 0 }
+    pub fn sf(&self) -> bool {
+        self.flags & 0x0080 != 0
+    }
     /// Trap (bit 8).
-    pub fn tf(&self) -> bool { self.flags & 0x0100 != 0 }
+    pub fn tf(&self) -> bool {
+        self.flags & 0x0100 != 0
+    }
     /// Interrupt enable (bit 9).
-    pub fn if_flag(&self) -> bool { self.flags & 0x0200 != 0 }
+    pub fn if_flag(&self) -> bool {
+        self.flags & 0x0200 != 0
+    }
     /// Direction (bit 10).
-    pub fn df(&self) -> bool { self.flags & 0x0400 != 0 }
+    pub fn df(&self) -> bool {
+        self.flags & 0x0400 != 0
+    }
     /// Overflow (bit 11).
-    pub fn of(&self) -> bool { self.flags & 0x0800 != 0 }
+    pub fn of(&self) -> bool {
+        self.flags & 0x0800 != 0
+    }
 
     /// What a real-mode DOS program typically starts with: IF set and the stack at the top of its segment.
     pub fn initial_dos_state() -> Self {
-        Self { sp: 0xFFFE, ip: 0x0100, cs: 0x0710, ds: 0x0710, es: 0x0710, ss: 0x0710, ..Self::default() }
+        Self {
+            sp: 0xFFFE,
+            ip: 0x0100,
+            cs: 0x0710,
+            ds: 0x0710,
+            es: 0x0710,
+            ss: 0x0710,
+            ..Self::default()
+        }
     }
 
     /// The registers of a 32/64-bit program as its debugger names them (`RAX`,
@@ -148,7 +193,10 @@ impl RegisterState {
             }
         }
         let low_word = |names: &[&str], fallback: u16| {
-            names.iter().find_map(|name| lookup(&extended, name)).map_or(fallback, |value| value as u16)
+            names
+                .iter()
+                .find_map(|name| lookup(&extended, name))
+                .map_or(fallback, |value| value as u16)
         };
         Self {
             ax: low_word(&["RAX", "EAX", "AX"], 0),
@@ -228,7 +276,10 @@ impl RegisterState {
 }
 
 fn lookup(extended: &[(String, u64)], name: &str) -> Option<u64> {
-    extended.iter().find(|(known, _)| known == name).map(|(_, value)| *value)
+    extended
+        .iter()
+        .find(|(known, _)| known == name)
+        .map(|(_, value)| *value)
 }
 
 /// How a debug session addresses the memory of its program.
@@ -252,11 +303,21 @@ pub struct MemoryView {
 
 impl MemoryView {
     pub fn segmented(segment: u16, offset: u16, bytes: Vec<u8>) -> Self {
-        Self { segment, offset, bytes, address: None }
+        Self {
+            segment,
+            offset,
+            bytes,
+            address: None,
+        }
     }
 
     pub fn flat(address: u64, bytes: Vec<u8>) -> Self {
-        Self { segment: 0, offset: 0, bytes, address: Some(address) }
+        Self {
+            segment: 0,
+            offset: 0,
+            bytes,
+            address: Some(address),
+        }
     }
 
     pub fn is_flat(&self) -> bool {
@@ -298,7 +359,10 @@ impl MemoryView {
 
     /// One 16-byte row as printable ASCII, with dots for everything else.
     pub fn format_ascii_row(&self, row_index: usize) -> String {
-        self.row(row_index).iter().map(|&byte| if (32..=126).contains(&byte) { byte as char } else { '.' }).collect()
+        self.row(row_index)
+            .iter()
+            .map(|&byte| if (32..=126).contains(&byte) { byte as char } else { '.' })
+            .collect()
     }
 
     /// The whole view as `address  hex  |ascii|` lines.
@@ -313,7 +377,11 @@ impl MemoryView {
                     format!("{:016X}", address.wrapping_add(row as u64 * 16))
                 }
                 Some(address) => format!("{:08X}", address + row as u64 * 16),
-                None => format!("{:04X}:{:04X}", self.segment, self.offset.wrapping_add((row * 16) as u16)),
+                None => format!(
+                    "{:04X}:{:04X}",
+                    self.segment,
+                    self.offset.wrapping_add((row * 16) as u16)
+                ),
             };
             dump.push_str(&format!("{location}  {hex:<48}  |{ascii}|\n"));
         }
@@ -351,8 +419,18 @@ impl CallFrame {
 
     /// A blank function name becomes `??`.
     pub fn new(level: u32, address: &str, function: &str, file: &str, line: u32) -> Self {
-        let function = if function.trim().is_empty() { Self::UNKNOWN_FUNCTION } else { function };
-        Self { level, address: address.into(), function: function.into(), file: file.into(), line }
+        let function = if function.trim().is_empty() {
+            Self::UNKNOWN_FUNCTION
+        } else {
+            function
+        };
+        Self {
+            level,
+            address: address.into(),
+            function: function.into(),
+            file: file.into(),
+            line,
+        }
     }
 
     /// The frame as one line, e.g. `#0 0x00401000 in main at src/main.asm:12`.
@@ -430,12 +508,17 @@ impl DebugEvent {
 impl fmt::Debug for DebugEvent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DebugEvent::Started { project_root, debugger } => {
-                f.debug_struct("Started").field("project_root", project_root).field("debugger", debugger).finish()
-            }
-            DebugEvent::Paused { file, line, registers } => {
-                f.debug_struct("Paused").field("file", file).field("line", line).field("registers", registers).finish()
-            }
+            DebugEvent::Started { project_root, debugger } => f
+                .debug_struct("Started")
+                .field("project_root", project_root)
+                .field("debugger", debugger)
+                .finish(),
+            DebugEvent::Paused { file, line, registers } => f
+                .debug_struct("Paused")
+                .field("file", file)
+                .field("line", line)
+                .field("registers", registers)
+                .finish(),
             DebugEvent::Resumed => f.write_str("Resumed"),
             DebugEvent::Output(text) => f.debug_tuple("Output").field(text).finish(),
             DebugEvent::Stopped => f.write_str("Stopped"),
@@ -495,7 +578,11 @@ mod tests {
 
     #[test]
     fn register_state_splits_bytes_and_flags() {
-        let registers = RegisterState { ax: 0x12FE, flags: 0x0041, ..RegisterState::default() };
+        let registers = RegisterState {
+            ax: 0x12FE,
+            flags: 0x0041,
+            ..RegisterState::default()
+        };
         assert_eq!((registers.ah(), registers.al()), (0x12, 0xFE));
         assert!(registers.cf() && registers.zf() && !registers.sf());
         assert!(RegisterState::default().if_flag());
@@ -519,7 +606,10 @@ mod tests {
         let breakpoint = Breakpoint::new("src/MAIN.ASM", 42, true).unwrap();
         let disabled = breakpoint.with_enabled(false);
         assert!(!disabled.enabled);
-        assert_eq!((disabled.path(), disabled.line()), (breakpoint.path(), breakpoint.line()));
+        assert_eq!(
+            (disabled.path(), disabled.line()),
+            (breakpoint.path(), breakpoint.line())
+        );
     }
 
     #[test]
@@ -543,21 +633,35 @@ mod tests {
 
     #[test]
     fn disassembly_line_pads_the_machine_code_column() {
-        let line = DisasmLine { location: "1000:0003".into(), bytes: "B4 09".into(), text: "mov ah, 09h".into(), current: true };
+        let line = DisasmLine {
+            location: "1000:0003".into(),
+            bytes: "B4 09".into(),
+            text: "mov ah, 09h".into(),
+            current: true,
+        };
         assert_eq!(line.to_display_string(), "1000:0003  B4 09          mov ah, 09h");
     }
 
     #[test]
     fn calculates_linear_20_bit_addresses() {
-        assert_eq!(MemoryView::segmented(0x0710, 0x0020, vec![0; 16]).linear_address(), 0x07120);
-        assert_eq!(MemoryView::segmented(0xF000, 0xFFF0, vec![0; 16]).linear_address(), 0xFFFF0);
+        assert_eq!(
+            MemoryView::segmented(0x0710, 0x0020, vec![0; 16]).linear_address(),
+            0x07120
+        );
+        assert_eq!(
+            MemoryView::segmented(0xF000, 0xFFF0, vec![0; 16]).linear_address(),
+            0xFFFF0
+        );
     }
 
     #[test]
     fn formats_hex_and_ascii_rows() {
         let view = MemoryView::segmented(0x1000, 0x0000, b"Hello, World!\r\n$".to_vec());
         assert_eq!(view.len(), 16);
-        assert_eq!(view.format_hex_row(0), "48 65 6C 6C 6F 2C 20 57  6F 72 6C 64 21 0D 0A 24");
+        assert_eq!(
+            view.format_hex_row(0),
+            "48 65 6C 6C 6F 2C 20 57  6F 72 6C 64 21 0D 0A 24"
+        );
         // Printable ASCII keeps its characters; 0x0D and 0x0A become dots.
         assert_eq!(view.format_ascii_row(0), "Hello, World!..$");
         assert_eq!(view.format_hex_row(1), "");
@@ -570,7 +674,10 @@ mod tests {
         assert!(view.format_hex_row(1).starts_with("41 41   "));
         let dump = view.to_hex_dump();
         assert!(dump.starts_with("1000:FFF0  41 41"), "{dump}");
-        assert!(dump.contains("\n1000:0000  41 41 "), "the offset wraps inside the segment: {dump}");
+        assert!(
+            dump.contains("\n1000:0000  41 41 "),
+            "the offset wraps inside the segment: {dump}"
+        );
         assert!(dump.ends_with("  |AA|\n"), "{dump}");
     }
 
@@ -589,7 +696,13 @@ mod tests {
 
     #[test]
     fn extracts_high_and_low_bytes() {
-        let state = RegisterState { ax: 0x1234, bx: 0x5678, cx: 0x9ABC, dx: 0xDEF0, ..RegisterState::default() };
+        let state = RegisterState {
+            ax: 0x1234,
+            bx: 0x5678,
+            cx: 0x9ABC,
+            dx: 0xDEF0,
+            ..RegisterState::default()
+        };
         assert_eq!((state.ah(), state.al()), (0x12, 0x34));
         assert_eq!((state.bh(), state.bl()), (0x56, 0x78));
         assert_eq!((state.ch(), state.cl()), (0x9A, 0xBC));
@@ -598,7 +711,10 @@ mod tests {
 
     #[test]
     fn extracts_condition_code_flags() {
-        let all = RegisterState { flags: 0x0FD5, ..RegisterState::default() };
+        let all = RegisterState {
+            flags: 0x0FD5,
+            ..RegisterState::default()
+        };
         let flags = |state: &RegisterState| {
             [
                 state.cf(),
@@ -613,7 +729,13 @@ mod tests {
             ]
         };
         assert_eq!(flags(&all), [true; 9]);
-        assert_eq!(flags(&RegisterState { flags: 0, ..RegisterState::default() }), [false; 9]);
+        assert_eq!(
+            flags(&RegisterState {
+                flags: 0,
+                ..RegisterState::default()
+            }),
+            [false; 9]
+        );
     }
 
     #[test]
@@ -625,9 +747,21 @@ mod tests {
 
     #[test]
     fn detects_changed_registers_and_flags() {
-        let before = RegisterState { ax: 0x1000, bx: 0x2000, ip: 0x100, flags: 0x0202, ..RegisterState::default() };
+        let before = RegisterState {
+            ax: 0x1000,
+            bx: 0x2000,
+            ip: 0x100,
+            flags: 0x0202,
+            ..RegisterState::default()
+        };
         // AX, IP, CF and ZF changed.
-        let after = RegisterState { ax: 0x1001, bx: 0x2000, ip: 0x102, flags: 0x0243, ..RegisterState::default() };
+        let after = RegisterState {
+            ax: 0x1001,
+            bx: 0x2000,
+            ip: 0x102,
+            flags: 0x0243,
+            ..RegisterState::default()
+        };
         assert!(after.is_changed("AX", &before));
         assert!(!after.is_changed("BX", &before));
         assert!(after.is_changed("ip", &before));
@@ -636,7 +770,10 @@ mod tests {
         assert!(!after.is_changed("OF", &before));
 
         let changed = after.changed_registers(&before);
-        assert_eq!(changed.into_iter().collect::<Vec<_>>(), ["AX", "CF", "FLAGS", "IP", "ZF"]);
+        assert_eq!(
+            changed.into_iter().collect::<Vec<_>>(),
+            ["AX", "CF", "FLAGS", "IP", "ZF"]
+        );
     }
 
     #[test]
@@ -652,7 +789,10 @@ mod tests {
         assert_eq!(before.extended_value("RCX"), None);
         assert!(after.is_changed("RAX", &before));
         assert!(!after.is_changed("RBX", &before));
-        assert_eq!(after.changed_registers(&before).into_iter().collect::<Vec<_>>(), ["RAX"]);
+        assert_eq!(
+            after.changed_registers(&before).into_iter().collect::<Vec<_>>(),
+            ["RAX"]
+        );
     }
 
     #[test]
@@ -674,18 +814,26 @@ mod tests {
     #[test]
     fn extended_registers_keep_the_order_the_debugger_reports() {
         let reported = ["RSP", "RAX", "RIP", "RBX"];
-        let state = RegisterState::from_extended(reported.iter().zip(1..).map(|(name, value)| (name.to_string(), value)));
-        assert_eq!(state.extended.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), reported);
+        let state =
+            RegisterState::from_extended(reported.iter().zip(1..).map(|(name, value)| (name.to_string(), value)));
+        assert_eq!(
+            state.extended.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(),
+            reported
+        );
 
         // A register reported again keeps its place and takes the new value.
-        let again = RegisterState::from_extended([("RBX".to_string(), 1), ("RAX".to_string(), 2), ("RBX".to_string(), 3)]);
+        let again =
+            RegisterState::from_extended([("RBX".to_string(), 1), ("RAX".to_string(), 2), ("RBX".to_string(), 3)]);
         assert_eq!(again.extended, [("RBX".to_string(), 3), ("RAX".to_string(), 2)]);
     }
 
     #[test]
     fn a_sorted_map_is_still_accepted() {
         let map = std::collections::BTreeMap::from([("RBX".to_string(), 2), ("RAX".to_string(), 1)]);
-        assert_eq!(RegisterState::from_extended(map).extended, [("RAX".to_string(), 1), ("RBX".to_string(), 2)]);
+        assert_eq!(
+            RegisterState::from_extended(map).extended,
+            [("RAX".to_string(), 1), ("RBX".to_string(), 2)]
+        );
     }
 
     #[test]

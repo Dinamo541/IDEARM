@@ -26,7 +26,11 @@ pub(crate) fn move_to_trash(entry: &Path) -> io::Result<()> {
     use crate::failure::reason;
 
     // pFrom is a list of NUL-terminated paths ending in an extra NUL.
-    let from: Vec<u16> = absolute_normalized(entry).as_os_str().encode_wide().chain([0, 0]).collect();
+    let from: Vec<u16> = absolute_normalized(entry)
+        .as_os_str()
+        .encode_wide()
+        .chain([0, 0])
+        .collect();
     // SAFETY: an all-zero SHFILEOPSTRUCTW is a valid "nothing set" value.
     let mut operation: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
     operation.wFunc = FO_DELETE as _;
@@ -38,7 +42,9 @@ pub(crate) fn move_to_trash(entry: &Path) -> io::Result<()> {
     let aborted = operation.fAnyOperationsAborted != 0;
     if result != 0 || aborted {
         let cancelled = if aborted { " (cancelled)" } else { "" };
-        return Err(reason(format!("explorer.trash.failed: SHFileOperationW returned {result}{cancelled}")));
+        return Err(reason(format!(
+            "explorer.trash.failed: SHFileOperationW returned {result}{cancelled}"
+        )));
     }
     if std::fs::symlink_metadata(entry).is_ok() {
         return Err(reason("explorer.trash.failed: the entry is still there"));

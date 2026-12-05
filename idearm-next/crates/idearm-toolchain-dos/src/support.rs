@@ -82,7 +82,10 @@ pub(crate) fn is_directory(path: &Path) -> bool {
 /// Copies a file to a place that must still be free.
 pub(crate) fn copy_new(source: &Path, target: &Path) -> io::Result<()> {
     if fs::symlink_metadata(target).is_ok() {
-        return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} already exists", target.display())));
+        return Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            format!("{} already exists", target.display()),
+        ));
     }
     fs::copy(source, target).map(|_| ())
 }
@@ -110,7 +113,9 @@ pub(crate) fn walk_files(directory: &Path) -> io::Result<Vec<PathBuf>> {
 pub(crate) fn unique_directory(parent: &Path, prefix: &str) -> io::Result<PathBuf> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     loop {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.subsec_nanos());
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.subsec_nanos());
         let count = COUNTER.fetch_add(1, Ordering::Relaxed);
         let directory = parent.join(format!("{prefix}{:x}{nanos:08x}{count:x}", std::process::id()));
         match fs::create_dir(&directory) {
@@ -145,7 +150,10 @@ mod tests {
         fs::write(&first, "a").unwrap();
         let second = folder.path().join("b.txt");
         copy_new(&first, &second).unwrap();
-        assert_eq!(copy_new(&first, &second).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(
+            copy_new(&first, &second).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
     }
 
     #[test]

@@ -26,7 +26,11 @@ pub fn is_dosbox(id: &str) -> bool {
 /// dialect (a hand-edited value, "host") is ignored.
 pub fn candidates(project_choice: &str) -> Vec<&'static str> {
     let choice = project_choice.trim().to_lowercase();
-    let mut order: Vec<&'static str> = PREFERENCE.iter().copied().filter(|dialect| *dialect == choice).collect();
+    let mut order: Vec<&'static str> = PREFERENCE
+        .iter()
+        .copied()
+        .filter(|dialect| *dialect == choice)
+        .collect();
     order.extend(PREFERENCE.iter().copied().filter(|dialect| *dialect != choice));
     order
 }
@@ -65,7 +69,10 @@ mod tests {
     #[test]
     fn a_project_choice_comes_first_and_the_others_remain_as_fallback() {
         assert_eq!(candidates("DOSBox-X"), ["dosbox-x", "dosbox-0.74", "dosbox-staging"]);
-        assert_eq!(candidates("dosbox-staging"), ["dosbox-staging", "dosbox-0.74", "dosbox-x"]);
+        assert_eq!(
+            candidates("dosbox-staging"),
+            ["dosbox-staging", "dosbox-0.74", "dosbox-x"]
+        );
     }
 
     #[test]

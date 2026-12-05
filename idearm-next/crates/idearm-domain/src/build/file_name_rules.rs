@@ -16,8 +16,11 @@ pub fn is_dos_name(segment: &str) -> bool {
 /// 32/64-bit tools accept any name.
 pub fn validate_relative_path(path: &str, dos_names: bool) -> Result<(), CodedError> {
     let relative_required = || {
-        CodedError::new("path.relative.required", format!("Use a relative slash-separated path: {path}"))
-            .with_arguments([path])
+        CodedError::new(
+            "path.relative.required",
+            format!("Use a relative slash-separated path: {path}"),
+        )
+        .with_arguments([path])
     };
     if path.trim().is_empty() || path.starts_with('/') || path.contains('\\') || path.contains(':') {
         return Err(relative_required());
@@ -109,7 +112,8 @@ fn is_device(stem: &str) -> bool {
     let stem = stem.to_uppercase();
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CLOCK$")
         || ["COM", "LPT"].iter().any(|port| {
-            stem.strip_prefix(port).is_some_and(|number| matches!(number.as_bytes(), [b'1'..=b'9']))
+            stem.strip_prefix(port)
+                .is_some_and(|number| matches!(number.as_bytes(), [b'1'..=b'9']))
         })
 }
 
@@ -137,7 +141,12 @@ mod tests {
 
     #[test]
     fn rejects_non_83_names() {
-        for path in ["verylongname.asm", "src/longextension.asmm", "src/space name.asm", "src/café.asm"] {
+        for path in [
+            "verylongname.asm",
+            "src/longextension.asmm",
+            "src/space name.asm",
+            "src/café.asm",
+        ] {
             assert!(rejected(path), "{path}");
         }
     }
@@ -145,7 +154,11 @@ mod tests {
     #[test]
     fn rejects_dos_device_names() {
         for path in ["con.asm", "src/nul.txt", "prn", "com1.asm"] {
-            assert_eq!(validate_relative_path(path, true).unwrap_err().code, "path.dos.reserved", "{path}");
+            assert_eq!(
+                validate_relative_path(path, true).unwrap_err().code,
+                "path.dos.reserved",
+                "{path}"
+            );
         }
     }
 

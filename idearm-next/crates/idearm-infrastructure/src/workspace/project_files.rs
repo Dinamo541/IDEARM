@@ -39,8 +39,11 @@ fn already_exists(path: &Path) -> CodedError {
 }
 
 fn gone(path: &Path) -> CodedError {
-    CodedError::new("explorer.entry.missing", format!("No longer exists: {}", path.display()))
-        .with_arguments([name(path)])
+    CodedError::new(
+        "explorer.entry.missing",
+        format!("No longer exists: {}", path.display()),
+    )
+    .with_arguments([name(path)])
 }
 
 fn failure(code: &str, path: &Path, cause: impl std::fmt::Display) -> CodedError {
@@ -59,7 +62,12 @@ fn create_parents(entry: &Path) -> io::Result<()> {
                 return Err(reason(format!("path.link.disallowed: {}", current.display())));
             }
             Ok(metadata) if metadata.is_dir() => break,
-            Ok(_) => return Err(reason(format!("A file is in the way of the folder {}", current.display()))),
+            Ok(_) => {
+                return Err(reason(format!(
+                    "A file is in the way of the folder {}",
+                    current.display()
+                )));
+            }
             Err(_) => {}
         }
     }
@@ -69,8 +77,14 @@ fn create_parents(entry: &Path) -> io::Result<()> {
 /// A name no entry beside `source` has, for the middle step of a case-only rename.
 fn temporary_sibling(source: &Path) -> PathBuf {
     static NEXT: AtomicU32 = AtomicU32::new(0);
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_nanos());
-    let unique = format!(".idearm-rename-{}-{nanos}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::SeqCst));
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let unique = format!(
+        ".idearm-rename-{}-{nanos}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    );
     source.with_file_name(unique)
 }
 
@@ -94,7 +108,9 @@ impl ProjectFiles for LocalProjectFiles {
         };
         let mut entries = Vec::new();
         for child in children {
-            let path = child.map_err(|cause| failure("explorer.list.failed", directory, cause))?.path();
+            let path = child
+                .map_err(|cause| failure("explorer.list.failed", directory, cause))?
+                .path();
             // A link to a folder is shown as a folder, as VS Code does; operations still never follow it.
             let directory = path.is_dir();
             entries.push(Entry { path, directory });
@@ -180,7 +196,10 @@ impl ProjectFiles for LocalProjectFiles {
             return Ok(Deletion::DeletedPermanently);
         }
         if !self.trash_available() {
-            return Err(CodedError::new("explorer.trash.unavailable", "No recycle bin on this system."));
+            return Err(CodedError::new(
+                "explorer.trash.unavailable",
+                "No recycle bin on this system.",
+            ));
         }
         recycle_bin::move_to_trash(target).map_err(|cause| failure("explorer.trash.failed", target, cause))?;
         Ok(Deletion::MovedToTrash)
@@ -204,7 +223,10 @@ mod tests {
     use crate::testing::TempDir;
 
     fn names(folder: &Path) -> BTreeSet<String> {
-        fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect()
+        fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect()
     }
 
     fn set(names: &[&str]) -> BTreeSet<String> {
@@ -242,7 +264,10 @@ mod tests {
         let existing = project.write("main.asm", "keep me");
 
         assert_eq!(files.create_file(&existing).unwrap_err().code, "explorer.name.exists");
-        assert_eq!(files.create_directory(&existing).unwrap_err().code, "explorer.name.exists");
+        assert_eq!(
+            files.create_directory(&existing).unwrap_err().code,
+            "explorer.name.exists"
+        );
         assert_eq!(fs::read_to_string(existing).unwrap(), "keep me");
     }
 
@@ -251,7 +276,9 @@ mod tests {
         let project = TempDir::new();
         project.write("notes", "a file");
 
-        let failure = LocalProjectFiles::new().create_file(&project.file("notes/inner.asm")).unwrap_err();
+        let failure = LocalProjectFiles::new()
+            .create_file(&project.file("notes/inner.asm"))
+            .unwrap_err();
         assert_eq!(failure.code, "explorer.create.failed");
     }
 
@@ -266,8 +293,14 @@ mod tests {
 
         assert_eq!(names(project.path()), set(&["new.asm", "taken.asm"]));
         assert_eq!(fs::read_to_string(&renamed).unwrap(), "code");
-        assert_eq!(files.rename(&renamed, &project.file("taken.asm")).unwrap_err().code, "explorer.name.exists");
-        assert_eq!(files.rename(&source, &project.file("other.asm")).unwrap_err().code, "explorer.entry.missing");
+        assert_eq!(
+            files.rename(&renamed, &project.file("taken.asm")).unwrap_err().code,
+            "explorer.name.exists"
+        );
+        assert_eq!(
+            files.rename(&source, &project.file("other.asm")).unwrap_err().code,
+            "explorer.entry.missing"
+        );
     }
 
     #[test]
@@ -275,7 +308,9 @@ mod tests {
         let project = TempDir::new();
         let source = project.write("MAIN.ASM", "code");
 
-        LocalProjectFiles::new().rename(&source, &project.file("MAIN.asm")).unwrap();
+        LocalProjectFiles::new()
+            .rename(&source, &project.file("MAIN.asm"))
+            .unwrap();
 
         // Compared as stored: on Windows both spellings name the same file.
         assert_eq!(names(project.path()), set(&["MAIN.asm"]));
@@ -287,9 +322,15 @@ mod tests {
         let files = LocalProjectFiles::new();
         project.write("assets/sprites/hero.spr", "x");
 
-        assert_eq!(files.delete(&project.file("assets"), true).unwrap(), Deletion::DeletedPermanently);
+        assert_eq!(
+            files.delete(&project.file("assets"), true).unwrap(),
+            Deletion::DeletedPermanently
+        );
         assert!(!project.file("assets").exists());
-        assert_eq!(files.delete(&project.file("assets"), true).unwrap_err().code, "explorer.entry.missing");
+        assert_eq!(
+            files.delete(&project.file("assets"), true).unwrap_err().code,
+            "explorer.entry.missing"
+        );
     }
 
     #[test]
@@ -300,7 +341,10 @@ mod tests {
 
         project.write("src/lib/new.asm", "x");
 
-        assert!(changes.recv_timeout(Duration::from_secs(10)).is_ok(), "A nested change must be reported");
+        assert!(
+            changes.recv_timeout(Duration::from_secs(10)).is_ok(),
+            "A nested change must be reported"
+        );
     }
 
     #[test]
@@ -315,7 +359,10 @@ mod tests {
 
         let (_watch, changes) = watch(&files, project.path());
         project.write(".idearm/workspace.json", "{}");
-        assert!(changes.recv_timeout(Duration::from_secs(10)).is_ok(), "Changes in a hidden folder are shown too");
+        assert!(
+            changes.recv_timeout(Duration::from_secs(10)).is_ok(),
+            "Changes in a hidden folder are shown too"
+        );
     }
 
     #[test]
@@ -341,7 +388,10 @@ mod tests {
             files.delete(&project.file("build/debug"), true).unwrap();
             project.write("build/debug/bin/main.exe", format!("MZ{round}"));
         }
-        assert_eq!(fs::read_to_string(project.file("build/debug/bin/main.exe")).unwrap(), "MZ4");
+        assert_eq!(
+            fs::read_to_string(project.file("build/debug/bin/main.exe")).unwrap(),
+            "MZ4"
+        );
     }
 
     #[test]
@@ -358,7 +408,10 @@ mod tests {
         let project = TempDir::new();
         let file = project.write("idearm-recycle-bin-check.txt", "safe to delete");
 
-        assert_eq!(LocalProjectFiles::new().delete(&file, false).unwrap(), Deletion::MovedToTrash);
+        assert_eq!(
+            LocalProjectFiles::new().delete(&file, false).unwrap(),
+            Deletion::MovedToTrash
+        );
         assert!(!file.exists());
     }
 }

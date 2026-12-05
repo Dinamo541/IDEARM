@@ -24,8 +24,8 @@ use idearm_infrastructure::process::{
 };
 use idearm_infrastructure::tools::DefaultToolRegistry;
 use idearm_infrastructure::workspace::{
-    DosDistPackager, FileBuildWorkspace, FileSourceMirror, LocalDocumentFiles, LocalProjectFiles,
-    NativeDistPackager, staging_location,
+    DosDistPackager, FileBuildWorkspace, FileSourceMirror, LocalDocumentFiles, LocalProjectFiles, NativeDistPackager,
+    staging_location,
 };
 use idearm_toolchain_dos::HybridToolRunner;
 use idearm_toolchain_dos::borland::BorlandToolchainProvider;
@@ -167,7 +167,10 @@ impl Composition {
         RunProject::new(
             &self.projects,
             &self.tools,
-            self.execution_environments.iter().map(|provider| provider.as_ref()).collect(),
+            self.execution_environments
+                .iter()
+                .map(|provider| provider.as_ref())
+                .collect(),
             self.toolchains(),
             &self.workspace,
             builder,
@@ -192,7 +195,10 @@ impl Composition {
         DebugProject::new(
             &self.projects,
             &self.tools,
-            self.debug_environments.iter().map(|provider| provider.as_ref()).collect(),
+            self.debug_environments
+                .iter()
+                .map(|provider| provider.as_ref())
+                .collect(),
             self.toolchains(),
             &self.workspace,
             builder,
@@ -214,7 +220,11 @@ pub fn build_timeout(configured: Option<&str>) -> Duration {
 /// Where the settings of this user live: `%APPDATA%\IDEARM` on Windows and `~/.idearm` elsewhere, as in
 /// the Java product, unless the environment names another folder.
 fn user_data_directory() -> PathBuf {
-    let named = |variable: &str| env::var_os(variable).filter(|value| !value.is_empty()).map(PathBuf::from);
+    let named = |variable: &str| {
+        env::var_os(variable)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    };
     named(USER_DATA_VARIABLE)
         .or_else(|| named("APPDATA").map(|folder| folder.join("IDEARM")))
         .unwrap_or_else(|| env::home_dir().unwrap_or_else(|| PathBuf::from(".")).join(".idearm"))

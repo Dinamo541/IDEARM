@@ -29,12 +29,20 @@ impl Charset {
     /// The encodings the editor offers when the user reopens a file with another one.
     pub const COMMON: [Charset; 4] = [Charset::Utf8, Charset::Windows1252, Charset::Cp437, Charset::Cp850];
 
-    const ALL: [Charset; 6] =
-        [Charset::Utf8, Charset::Utf16Le, Charset::Utf16Be, Charset::Windows1252, Charset::Cp437, Charset::Cp850];
+    const ALL: [Charset; 6] = [
+        Charset::Utf8,
+        Charset::Utf16Le,
+        Charset::Utf16Be,
+        Charset::Windows1252,
+        Charset::Cp437,
+        Charset::Cp850,
+    ];
 
     /// The encoding with this user-facing name, whatever its letter case.
     pub fn named(name: &str) -> Option<Charset> {
-        Self::ALL.into_iter().find(|charset| charset.display_name().eq_ignore_ascii_case(name.trim()))
+        Self::ALL
+            .into_iter()
+            .find(|charset| charset.display_name().eq_ignore_ascii_case(name.trim()))
     }
 
     /// User-facing name, e.g. "CP437" rather than "IBM437".
@@ -161,14 +169,22 @@ pub struct TextFormat {
 impl Default for TextFormat {
     /// New files: UTF-8 without a byte order mark, one `\n` per line.
     fn default() -> Self {
-        Self { charset: Charset::Utf8, bom: false, line_separator: LineSeparator::Lf }
+        Self {
+            charset: Charset::Utf8,
+            bom: false,
+            line_separator: LineSeparator::Lf,
+        }
     }
 }
 
 impl TextFormat {
     /// The same format in another charset; only Unicode encodings keep a byte order mark.
     pub fn with_charset(self, charset: Charset) -> Self {
-        Self { charset, bom: self.bom && charset.is_unicode(), ..self }
+        Self {
+            charset,
+            bom: self.bom && charset.is_unicode(),
+            ..self
+        }
     }
 }
 
@@ -188,7 +204,12 @@ pub struct UnmappableCharacter {
 
 impl fmt::Display for UnmappableCharacter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} cannot be written in {}", self.character, self.charset.display_name())
+        write!(
+            f,
+            "{:?} cannot be written in {}",
+            self.character,
+            self.charset.display_name()
+        )
     }
 }
 
@@ -218,7 +239,11 @@ fn decoded(bytes: &[u8], charset: Charset, bom: bool) -> DecodedText {
     let body = if bom { &bytes[charset.bom().len()..] } else { bytes };
     let raw = decode_body(body, charset);
     DecodedText {
-        format: TextFormat { charset, bom, line_separator: LineSeparator::of(&raw) },
+        format: TextFormat {
+            charset,
+            bom,
+            line_separator: LineSeparator::of(&raw),
+        },
         text: normalize_line_endings(&raw),
     }
 }
@@ -234,11 +259,22 @@ fn decode_body(bytes: &[u8], charset: Charset) -> String {
                 // A lone trailing byte is half a unit: an unpaired surrogate decodes to U+FFFD.
                 _ => 0xDC00,
             });
-            char::decode_utf16(units).map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
+            char::decode_utf16(units)
+                .map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER))
+                .collect()
         }
         Charset::Windows1252 | Charset::Cp437 | Charset::Cp850 => {
             let high: Vec<char> = charset.high_half().unwrap_or_default().chars().collect();
-            bytes.iter().map(|&byte| if byte < 0x80 { byte as char } else { high[usize::from(byte) - 0x80] }).collect()
+            bytes
+                .iter()
+                .map(|&byte| {
+                    if byte < 0x80 {
+                        byte as char
+                    } else {
+                        high[usize::from(byte) - 0x80]
+                    }
+                })
+                .collect()
         }
     }
 }
@@ -285,7 +321,10 @@ mod tests {
     }
 
     fn ansi(text: &str) -> Vec<u8> {
-        let format = TextFormat { charset: Charset::Windows1252, ..TextFormat::default() };
+        let format = TextFormat {
+            charset: Charset::Windows1252,
+            ..TextFormat::default()
+        };
         encode(text, &format).unwrap()
     }
 
@@ -331,7 +370,11 @@ mod tests {
     #[test]
     fn utf16_with_a_byte_order_mark_round_trips() {
         for charset in [Charset::Utf16Le, Charset::Utf16Be] {
-            let format = TextFormat { charset, bom: true, line_separator: LineSeparator::CrLf };
+            let format = TextFormat {
+                charset,
+                bom: true,
+                line_separator: LineSeparator::CrLf,
+            };
             let bytes = encode("; año\nret\n", &format).unwrap();
             let decoded = decode(&bytes);
             assert_eq!(decoded.format, format);
@@ -348,14 +391,21 @@ mod tests {
 
     #[test]
     fn a_character_the_charset_cannot_hold_is_reported_instead_of_lost() {
-        let ansi = TextFormat { charset: Charset::FALLBACK, bom: false, line_separator: LineSeparator::CrLf };
+        let ansi = TextFormat {
+            charset: Charset::FALLBACK,
+            bom: false,
+            line_separator: LineSeparator::CrLf,
+        };
         let failure = encode("π = 3.14", &ansi).unwrap_err();
         assert_eq!(failure.character, 'π');
     }
 
     #[test]
     fn edited_text_keeps_the_file_line_separator() {
-        let crlf = TextFormat { line_separator: LineSeparator::CrLf, ..TextFormat::default() };
+        let crlf = TextFormat {
+            line_separator: LineSeparator::CrLf,
+            ..TextFormat::default()
+        };
         assert_eq!(encode("a\nb\n", &crlf).unwrap(), b"a\r\nb\r\n");
     }
 
@@ -412,7 +462,10 @@ mod tests {
 
     #[test]
     fn the_box_drawing_and_accent_bytes_of_the_dos_code_pages_are_where_dos_puts_them() {
-        assert_eq!(decode_as(&[0xC9, 0xCD, 0xBB, 0xBA, 0xC8, 0xBC], Charset::Cp437).text, "╔═╗║╚╝");
+        assert_eq!(
+            decode_as(&[0xC9, 0xCD, 0xBB, 0xBA, 0xC8, 0xBC], Charset::Cp437).text,
+            "╔═╗║╚╝"
+        );
         assert_eq!(decode_as(&[0x80, 0x9B, 0xE1, 0xFD, 0xFE], Charset::Cp437).text, "Ç¢ß²■");
         assert_eq!(decode_as(&[0xB5, 0xC6, 0xD5, 0xE0, 0xF3], Charset::Cp850).text, "ÁãıÓ¾");
     }
@@ -453,8 +506,11 @@ mod tests {
 
     #[test]
     fn the_single_byte_tables_are_the_ones_java_uses() {
-        let references =
-            [(Charset::Windows1252, JDK_WINDOWS_1252), (Charset::Cp437, JDK_IBM437), (Charset::Cp850, JDK_IBM850)];
+        let references = [
+            (Charset::Windows1252, JDK_WINDOWS_1252),
+            (Charset::Cp437, JDK_IBM437),
+            (Charset::Cp850, JDK_IBM850),
+        ];
         for (charset, reference) in references {
             let expected: String = reference
                 .split_whitespace()
@@ -478,7 +534,10 @@ mod tests {
 
     #[test]
     fn changing_to_a_non_unicode_charset_drops_the_byte_order_mark() {
-        let marked = TextFormat { bom: true, ..TextFormat::default() };
+        let marked = TextFormat {
+            bom: true,
+            ..TextFormat::default()
+        };
         assert!(!marked.with_charset(Charset::Cp437).bom);
         assert!(marked.with_charset(Charset::Utf16Le).bom);
     }

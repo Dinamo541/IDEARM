@@ -1,8 +1,17 @@
 use idearm_emu8086::{Cpu8086, CpuRegisters, DosInterruptHandler, RealModeMemory};
 
 fn setup() -> (Cpu8086, DosInterruptHandler) {
-    let registers = CpuRegisters { cs: 0x1000, ip: 0x0000, ds: 0x2000, es: 0x2000, ..CpuRegisters::new() };
-    (Cpu8086::new(registers, RealModeMemory::new()), DosInterruptHandler::new())
+    let registers = CpuRegisters {
+        cs: 0x1000,
+        ip: 0x0000,
+        ds: 0x2000,
+        es: 0x2000,
+        ..CpuRegisters::new()
+    };
+    (
+        Cpu8086::new(registers, RealModeMemory::new()),
+        DosInterruptHandler::new(),
+    )
 }
 
 /// The problems reported so far, as `code:arguments`.

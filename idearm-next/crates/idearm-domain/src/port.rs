@@ -21,8 +21,8 @@ use crate::diagnostic::Diagnostic;
 use crate::dist::DistResult;
 use crate::execution::{EnvCapability, ExecutionSession, ExitInfo, IsolationLevel, LaunchSpec, SessionState};
 use crate::model::{
-    DistConfiguration, HostKind, ImplicitChoice, Project, RecentItem, ResolvedToolchain, SourceDialect,
-    TargetProfile, TargetSupport, ToolInstallation,
+    DistConfiguration, HostKind, ImplicitChoice, Project, RecentItem, ResolvedToolchain, SourceDialect, TargetProfile,
+    TargetSupport, ToolInstallation,
 };
 
 pub trait AssemblerAdapter: Send + Sync {
@@ -78,7 +78,10 @@ pub trait ToolRegistry: Send + Sync {
     /// and remembers them on this machine, so a copy of TASM or MASM in any folder
     /// can be used. Returns what was registered.
     fn register_folder(&self, _folder: &Path) -> Result<Vec<ToolInstallation>, CodedError> {
-        Err(CodedError::new("tools.register.unsupported", "This tool registry cannot register folders."))
+        Err(CodedError::new(
+            "tools.register.unsupported",
+            "This tool registry cannot register folders.",
+        ))
     }
 
     /// Clears cached detection results and rescans for available tools.
@@ -247,8 +250,7 @@ pub trait DebugEnvironmentProvider: Send + Sync {
     fn supports(&self, profile: &TargetProfile) -> bool;
 
     /// Starts a session. A backend that only launches an external debugger never calls `events`.
-    fn launch_debug(&self, spec: DebugLaunchSpec, events: DebugEventSink)
-    -> Result<Arc<dyn DebugSession>, CodedError>;
+    fn launch_debug(&self, spec: DebugLaunchSpec, events: DebugEventSink) -> Result<Arc<dyn DebugSession>, CodedError>;
 }
 
 /// An active debugging session (external in DOSBox or emulated).
@@ -427,7 +429,10 @@ pub struct TerminalSize {
 impl TerminalSize {
     pub fn new(columns: u16, rows: u16) -> Self {
         // A terminal without cells cannot be drawn; a panel that is still hidden may report one.
-        Self { columns: columns.max(1), rows: rows.max(1) }
+        Self {
+            columns: columns.max(1),
+            rows: rows.max(1),
+        }
     }
 }
 

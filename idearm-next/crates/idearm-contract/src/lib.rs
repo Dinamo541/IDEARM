@@ -546,7 +546,13 @@ pub struct RunReason {
 #[ts(export)]
 pub enum RunTarget {
     /// The file is inside a project, which is built and run as it describes itself.
-    Project { root: String, name: String, toolchain: String, target_profile: String, entry: String },
+    Project {
+        root: String,
+        name: String,
+        toolchain: String,
+        target_profile: String,
+        entry: String,
+    },
     /// The file is the program: IDEARM works out the rest and writes nothing into its folder.
     Implicit {
         /// Absolute path of the folder that holds the file.
@@ -952,7 +958,12 @@ mod tests {
             severity: Severity::Error,
             code: "A2008".into(),
             message: "syntax error".into(),
-            location: Some(Location { path: "src/main.asm".into(), line: Some(3), column: None, length: None }),
+            location: Some(Location {
+                path: "src/main.asm".into(),
+                line: Some(3),
+                column: None,
+                length: None,
+            }),
             tool: "masm".into(),
             raw_line: "main.asm(3): error A2008: syntax error".into(),
             arguments: vec![],
@@ -965,8 +976,12 @@ mod tests {
 
     #[test]
     fn an_unsaved_document_has_a_name_and_no_path() {
-        let document =
-            DocumentRef { project_root: None, path: None, name: "untitled-1.asm".into(), text: String::new() };
+        let document = DocumentRef {
+            project_root: None,
+            path: None,
+            name: "untitled-1.asm".into(),
+            text: String::new(),
+        };
         let json = serde_json::to_value(&document).unwrap();
         assert!(json["path"].is_null());
         assert_eq!(json["name"], "untitled-1.asm");
@@ -986,9 +1001,15 @@ mod tests {
 
     #[test]
     fn extended_registers_keep_their_order_on_the_wire() {
-        let register = |name: &str| ExtendedRegister { name: name.into(), value: "0".into() };
+        let register = |name: &str| ExtendedRegister {
+            name: name.into(),
+            value: "0".into(),
+        };
         let extended = vec![register("RIP"), register("RAX"), register("EFLAGS")];
-        let state = RegisterState { extended, ..Default::default() };
+        let state = RegisterState {
+            extended,
+            ..Default::default()
+        };
         let json = serde_json::to_string(&state).unwrap();
         let at = |name: &str| json.find(name).unwrap();
         assert!(at("RIP") < at("RAX") && at("RAX") < at("EFLAGS"), "{json}");
@@ -997,17 +1018,27 @@ mod tests {
 
     #[test]
     fn a_session_that_never_started_reports_why() {
-        let failed = events::RunEvent::Failed { diagnostics: Vec::new(), message: "No DOSBox was found.".into() };
+        let failed = events::RunEvent::Failed {
+            diagnostics: Vec::new(),
+            message: "No DOSBox was found.".into(),
+        };
         let json = serde_json::to_value(&failed).unwrap();
         assert_eq!(json["type"], "failed");
         assert_eq!(json["message"], "No DOSBox was found.");
-        let failed = events::DebugEvent::Failed { diagnostics: Vec::new(), message: String::new() };
+        let failed = events::DebugEvent::Failed {
+            diagnostics: Vec::new(),
+            message: String::new(),
+        };
         assert_eq!(serde_json::to_value(&failed).unwrap()["type"], "failed");
     }
 
     #[test]
     fn memory_address_is_tagged_by_kind() {
-        let json = serde_json::to_value(MemoryAddress::Segmented { segment: 0x1234, offset: 0x10 }).unwrap();
+        let json = serde_json::to_value(MemoryAddress::Segmented {
+            segment: 0x1234,
+            offset: 0x10,
+        })
+        .unwrap();
         assert_eq!(json["kind"], "segmented");
         assert_eq!(json["segment"], 0x1234);
     }

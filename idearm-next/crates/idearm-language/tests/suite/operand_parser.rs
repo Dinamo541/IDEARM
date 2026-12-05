@@ -48,7 +48,10 @@ fn parses_segment_override_and_index() {
     assert!(expr.base.is_none());
     assert_eq!(register_name(&expr.index), "DI");
     assert_eq!(expr.effective_address_formula(), "DI");
-    assert_eq!(expr.physical_address_formula(mem.segment_override.as_deref()), "ES * 16 + (DI)");
+    assert_eq!(
+        expr.physical_address_formula(mem.segment_override.as_deref()),
+        "ES * 16 + (DI)"
+    );
     assert!(expr.is_valid_16_bit());
 }
 

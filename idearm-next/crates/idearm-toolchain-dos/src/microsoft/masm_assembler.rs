@@ -32,14 +32,24 @@ impl MasmAssemblerAdapter {
 impl AssemblerAdapter for MasmAssemblerAdapter {
     fn assemble(&self, request: &AssembleRequest) -> ToolInvocation {
         let native = |logical: &str| logical.replace('/', "\\");
-        let output = |logical: &str| if self.inside_dos { path('C', logical) } else { native(logical) };
+        let output = |logical: &str| {
+            if self.inside_dos {
+                path('C', logical)
+            } else {
+                native(logical)
+            }
+        };
         let mut outputs = vec![request.object_file.clone()];
         let mut arguments: Vec<String> = ["/c", "/nologo", "/W2"].map(String::from).to_vec();
         if request.debug_info {
             arguments.push("/Zi".into());
         }
         for include in &request.include_dirs {
-            let folder = if self.inside_dos { directory('S', include) } else { native(include) };
+            let folder = if self.inside_dos {
+                directory('S', include)
+            } else {
+                native(include)
+            };
             arguments.push(format!("/I{folder}"));
         }
         arguments.push(format!("/Fo{}", output(&request.object_file)));
@@ -47,7 +57,11 @@ impl AssemblerAdapter for MasmAssemblerAdapter {
             arguments.push(format!("/Fl{}", output(listing)));
             outputs.push(listing.clone());
         }
-        arguments.push(if self.inside_dos { path('S', &request.source) } else { native(&request.source) });
+        arguments.push(if self.inside_dos {
+            path('S', &request.source)
+        } else {
+            native(&request.source)
+        });
         ToolInvocation {
             tool_id: "ml".into(),
             phase: BuildPhase::Assemble,
@@ -64,7 +78,11 @@ impl AssemblerAdapter for MasmAssemblerAdapter {
     }
 
     fn host(&self) -> HostKind {
-        if self.inside_dos { HostKind::DosDpmi } else { HostKind::Win32Console }
+        if self.inside_dos {
+            HostKind::DosDpmi
+        } else {
+            HostKind::Win32Console
+        }
     }
 }
 
@@ -74,7 +92,13 @@ mod tests {
     use crate::testing::identity;
     use idearm_domain::model::target_profiles;
 
-    fn request(source: &str, object: &str, listing: Option<&str>, debug_info: bool, includes: &[&str]) -> AssembleRequest {
+    fn request(
+        source: &str,
+        object: &str,
+        listing: Option<&str>,
+        debug_info: bool,
+        includes: &[&str],
+    ) -> AssembleRequest {
         AssembleRequest {
             source: source.into(),
             object_file: object.into(),
@@ -98,7 +122,10 @@ mod tests {
         assert_eq!(invocation.host_kind, HostKind::Win32Console);
         assert_eq!(invocation.outputs, ["OBJ/MAIN.OBJ"]);
         assert_eq!(invocation.response_file_name, None);
-        assert_eq!(invocation.arguments, ["/c", "/nologo", "/W2", "/FoOBJ\\MAIN.OBJ", "src\\MAIN.ASM"]);
+        assert_eq!(
+            invocation.arguments,
+            ["/c", "/nologo", "/W2", "/FoOBJ\\MAIN.OBJ", "src\\MAIN.ASM"]
+        );
     }
 
     #[test]
@@ -120,7 +147,13 @@ mod tests {
     #[test]
     fn searches_every_include_folder_natively() {
         let arguments = MasmAssemblerAdapter::native()
-            .assemble(&request("src/MAIN.ASM", "OBJ/MAIN.OBJ", None, false, &["src", ".", "inc/mac"]))
+            .assemble(&request(
+                "src/MAIN.ASM",
+                "OBJ/MAIN.OBJ",
+                None,
+                false,
+                &["src", ".", "inc/mac"],
+            ))
             .arguments;
         // Folders are spelled like the object and the source are, so the hybrid runner rewrites them the same way.
         for argument in ["/Isrc", "/I.", "/Iinc\\mac"] {

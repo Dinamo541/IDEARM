@@ -120,8 +120,15 @@ pub(crate) fn parse(line: &str) -> Option<MiRecord> {
     if let Some(kind) = stream {
         let text = raw[1..].trim();
         let quoted = text.len() >= 2 && text.starts_with('"') && text.ends_with('"');
-        let message = if quoted { Cursor::new(text).read_c_string() } else { text.to_string() };
-        return Some(MiRecord { stream_message: message, ..MiRecord::new(kind, None, "stream", raw) });
+        let message = if quoted {
+            Cursor::new(text).read_c_string()
+        } else {
+            text.to_string()
+        };
+        return Some(MiRecord {
+            stream_message: message,
+            ..MiRecord::new(kind, None, "stream", raw)
+        });
     }
 
     let mut cursor = Cursor::new(raw);
@@ -136,7 +143,10 @@ pub(crate) fn parse(line: &str) -> Option<MiRecord> {
     cursor.next();
     let class = cursor.read_word();
     let results = cursor.read_results(None);
-    Some(MiRecord { results, ..MiRecord::new(kind, token, &class, raw) })
+    Some(MiRecord {
+        results,
+        ..MiRecord::new(kind, token, &class, raw)
+    })
 }
 
 struct Cursor {
@@ -146,7 +156,10 @@ struct Cursor {
 
 impl Cursor {
     fn new(text: &str) -> Self {
-        Self { characters: text.chars().collect(), position: 0 }
+        Self {
+            characters: text.chars().collect(),
+            position: 0,
+        }
     }
 
     fn peek(&self) -> Option<char> {
@@ -333,7 +346,10 @@ mod tests {
     fn parses_a_console_stream() {
         let record = record("~\"Breakpoint 1 at 0x401000: file main.asm, line 14.\\n\"");
         assert_eq!(record.kind, MiKind::ConsoleStream);
-        assert_eq!(record.stream_message, "Breakpoint 1 at 0x401000: file main.asm, line 14.\n");
+        assert_eq!(
+            record.stream_message,
+            "Breakpoint 1 at 0x401000: file main.asm, line 14.\n"
+        );
     }
 
     #[test]
@@ -356,7 +372,12 @@ mod tests {
         let record = record("^done,register-names=[\"rax\",\"rbx\",\"rcx\",\"rdx\"]");
         assert!(record.is_done());
 
-        let names: Vec<&str> = record.list("register-names").unwrap().iter().filter_map(MiValue::as_str).collect();
+        let names: Vec<&str> = record
+            .list("register-names")
+            .unwrap()
+            .iter()
+            .filter_map(MiValue::as_str)
+            .collect();
         assert_eq!(names, ["rax", "rbx", "rcx", "rdx"]);
     }
 
@@ -371,8 +392,14 @@ mod tests {
 
         let values = record.list("register-values").unwrap();
         assert_eq!(values.len(), 2);
-        assert_eq!((values[0].field("number"), values[0].field("value")), (Some("0"), Some("0x0000000000401000")));
-        assert_eq!((values[1].field("number"), values[1].field("value")), (Some("1"), Some("0x10")));
+        assert_eq!(
+            (values[0].field("number"), values[0].field("value")),
+            (Some("0"), Some("0x0000000000401000"))
+        );
+        assert_eq!(
+            (values[1].field("number"), values[1].field("value")),
+            (Some("1"), Some("0x10"))
+        );
     }
 
     #[test]
@@ -411,7 +438,12 @@ mod tests {
             .list("stack")
             .unwrap()
             .iter()
-            .map(|entry| entry.as_tuple().and_then(|entry| entry.get("frame")).and_then(|frame| frame.field("level")))
+            .map(|entry| {
+                entry
+                    .as_tuple()
+                    .and_then(|entry| entry.get("frame"))
+                    .and_then(|frame| frame.field("level"))
+            })
             .collect();
         assert_eq!(levels, [Some("0"), Some("1")]);
     }
@@ -419,7 +451,10 @@ mod tests {
     #[test]
     fn a_line_that_is_not_mi_is_unknown_and_octal_escapes_are_decoded() {
         let plain = record("Hello from the program");
-        assert_eq!((plain.kind, plain.token, plain.raw.as_str()), (MiKind::Unknown, None, "Hello from the program"));
+        assert_eq!(
+            (plain.kind, plain.token, plain.raw.as_str()),
+            (MiKind::Unknown, None, "Hello from the program")
+        );
         assert_eq!(record("~\"a\\101\\tb\"").stream_message, "aA\tb");
     }
 }

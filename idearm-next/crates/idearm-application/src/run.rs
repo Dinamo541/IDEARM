@@ -46,9 +46,11 @@ pub enum RunEvent {
 impl fmt::Debug for RunEvent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RunEvent::Started { project, environment } => {
-                f.debug_struct("Started").field("project", project).field("environment", environment).finish()
-            }
+            RunEvent::Started { project, environment } => f
+                .debug_struct("Started")
+                .field("project", project)
+                .field("environment", environment)
+                .finish(),
             RunEvent::Output(text) => f.debug_tuple("Output").field(text).finish(),
             RunEvent::Built(result) => f.debug_tuple("Built").field(result).finish(),
             RunEvent::SessionAttached(_) => f.write_str("SessionAttached"),
@@ -73,11 +75,21 @@ pub struct RunResult {
 
 impl RunResult {
     pub fn failed(diagnostics: Vec<Diagnostic>, output: impl Into<String>) -> Self {
-        Self { state: SessionState::Failed, exit_info: None, diagnostics, output: output.into() }
+        Self {
+            state: SessionState::Failed,
+            exit_info: None,
+            diagnostics,
+            output: output.into(),
+        }
     }
 
     pub fn stopped(exit_info: ExitInfo, output: impl Into<String>) -> Self {
-        Self { state: SessionState::Stopped, exit_info: Some(exit_info), diagnostics: Vec::new(), output: output.into() }
+        Self {
+            state: SessionState::Stopped,
+            exit_info: Some(exit_info),
+            diagnostics: Vec::new(),
+            output: output.into(),
+        }
     }
 }
 
@@ -104,7 +116,15 @@ impl<'a> RunProject<'a> {
         builder: &'a BuildProject<'a>,
         staging_root: impl Into<PathBuf>,
     ) -> Self {
-        Self { projects, tools, environments, toolchains, workspace, builder, staging_root: staging_root.into() }
+        Self {
+            projects,
+            tools,
+            environments,
+            toolchains,
+            workspace,
+            builder,
+            staging_root: staging_root.into(),
+        }
     }
 
     /// Runs the project. A blank `configuration` means `debug`.
@@ -120,7 +140,11 @@ impl<'a> RunProject<'a> {
         cancellation: &CancellationToken,
         events: &RunEventSink,
     ) -> RunResult {
-        let configuration = if configuration.trim().is_empty() { "debug" } else { configuration };
+        let configuration = if configuration.trim().is_empty() {
+            "debug"
+        } else {
+            configuration
+        };
         let root = absolute_normalized(project_root);
         match self.run(&root, configuration, keep_open_override, cancellation, events) {
             Ok(result) => result,
@@ -129,9 +153,15 @@ impl<'a> RunProject<'a> {
             }
             Err(failure) => {
                 let message = failure.message.clone();
-                let diagnostic =
-                    Diagnostic::new(Severity::Error, failure.code, failure.message, None, "runner", message.clone())
-                        .with_arguments(failure.arguments);
+                let diagnostic = Diagnostic::new(
+                    Severity::Error,
+                    failure.code,
+                    failure.message,
+                    None,
+                    "runner",
+                    message.clone(),
+                )
+                .with_arguments(failure.arguments);
                 RunResult::failed(vec![diagnostic], message)
             }
         }
@@ -171,11 +201,19 @@ impl<'a> RunProject<'a> {
         // The environment must be able to run this target: a DOS program needs DOSBox, a Windows program
         // runs natively. The configured one is preferred when it can; otherwise any that can is used.
         let environment_id = project.run.environment.as_str();
-        let capable: Vec<_> = self.environments.iter().copied().filter(|env| env.supports(target)).collect();
+        let capable: Vec<_> = self
+            .environments
+            .iter()
+            .copied()
+            .filter(|env| env.supports(target))
+            .collect();
         let Some(first_capable) = capable.first().copied() else {
             return Err(CodedError::new(
                 "environment.unavailable",
-                format!("No execution environment can run {} programs on this machine.", target.id),
+                format!(
+                    "No execution environment can run {} programs on this machine.",
+                    target.id
+                ),
             )
             .with_arguments([&target.id]));
         };
@@ -230,12 +268,19 @@ impl<'a> RunProject<'a> {
             args: project.run.args.clone(),
             keep_open: keep_open_override.unwrap_or(project.run.keep_open),
             cycles: project.run.cycles.clone(),
-            memsize: if project.run.memsize == 0 { LaunchSpec::DEFAULT_MEMSIZE } else { project.run.memsize },
+            memsize: if project.run.memsize == 0 {
+                LaunchSpec::DEFAULT_MEMSIZE
+            } else {
+                project.run.memsize
+            },
             staging_directory: self.staging_root.clone(),
             environment_installation: tool.clone(),
         };
 
-        events(RunEvent::Started { project: root.to_path_buf(), environment: tool.tool_id });
+        events(RunEvent::Started {
+            project: root.to_path_buf(),
+            environment: tool.tool_id,
+        });
         let session = environment.launch(spec)?;
         if session.interactive() {
             events(RunEvent::SessionAttached(Arc::clone(&session)));
@@ -256,7 +301,12 @@ impl<'a> RunProject<'a> {
         let state = session.state();
         session.close();
         let output = exit_info.message.clone();
-        Ok(RunResult { state, exit_info: Some(exit_info), diagnostics: notes, output })
+        Ok(RunResult {
+            state,
+            exit_info: Some(exit_info),
+            diagnostics: notes,
+            output,
+        })
     }
 }
 
@@ -307,7 +357,9 @@ fn long_name_notes(project: &Project, target: &TargetProfile, tool: &ToolInstall
         .files
         .iter()
         .filter(|resource| {
-            resource.split(['/', '\\']).any(|segment| !segment.is_empty() && !file_name_rules::is_dos_name(segment))
+            resource
+                .split(['/', '\\'])
+                .any(|segment| !segment.is_empty() && !file_name_rules::is_dos_name(segment))
         })
         .map(|resource| {
             Diagnostic::new(
@@ -351,7 +403,10 @@ mod tests {
 
     impl FakeSession {
         fn exited(duration_ms: u64) -> Self {
-            Self { exit: Mutex::new(Some(ExitInfo::success(Duration::from_millis(duration_ms)))), ..Self::default() }
+            Self {
+                exit: Mutex::new(Some(ExitInfo::success(Duration::from_millis(duration_ms)))),
+                ..Self::default()
+            }
         }
     }
 
@@ -403,7 +458,11 @@ mod tests {
 
     impl FakeEnvironment {
         fn with(session: FakeSession) -> Self {
-            Self { session: Arc::new(session), launched: Mutex::new(Vec::new()), on_launch: Box::new(|| {}) }
+            Self {
+                session: Arc::new(session),
+                launched: Mutex::new(Vec::new()),
+                on_launch: Box::new(|| {}),
+            }
         }
 
         fn exiting_at_once() -> Self {
@@ -457,7 +516,12 @@ mod tests {
                 repository: FakeRepository::holding(project),
                 tools: FakeRegistry::echoing(),
                 runner: FakeRunner::new(|_| {
-                    Ok(ToolRunResult::new(BuildStatus::Succeeded, vec![], Some("temp-out".into()), "Build OK"))
+                    Ok(ToolRunResult::new(
+                        BuildStatus::Succeeded,
+                        vec![],
+                        Some("temp-out".into()),
+                        "Build OK",
+                    ))
                 }),
                 environment,
             }
@@ -509,7 +573,11 @@ mod tests {
 
     #[test]
     fn runs_successfully_with_fake_environment() {
-        let fixture = Fixture::new("run-ok", sample_project(), FakeEnvironment::with(FakeSession::exited(100)));
+        let fixture = Fixture::new(
+            "run-ok",
+            sample_project(),
+            FakeEnvironment::with(FakeSession::exited(100)),
+        );
 
         let result = fixture.run_plainly();
 
@@ -521,15 +589,24 @@ mod tests {
         assert_eq!(launch.staging_directory, fixture.root.file("staging"));
 
         fixture.run(Some(false), &CancellationToken::new(), &silent());
-        assert!(!fixture.environment.last_launch().unwrap().keep_open, "an explicit override can turn pause off");
+        assert!(
+            !fixture.environment.last_launch().unwrap().keep_open,
+            "an explicit override can turn pause off"
+        );
         fixture.run(Some(true), &CancellationToken::new(), &silent());
-        assert!(fixture.environment.last_launch().unwrap().keep_open, "Run with pause overrides the project");
+        assert!(
+            fixture.environment.last_launch().unwrap().keep_open,
+            "Run with pause overrides the project"
+        );
     }
 
     /// A program whose console is the IDE (native, outside Windows) shows its text there and reads the keyboard.
     #[test]
     fn an_interactive_program_is_attached_and_its_output_forwarded() {
-        let session = FakeSession { interactive: true, ..FakeSession::default() };
+        let session = FakeSession {
+            interactive: true,
+            ..FakeSession::default()
+        };
         let fixture = Fixture::new("run-interactive", sample_project(), FakeEnvironment::with(session));
         let events = Arc::new(Mutex::new(Vec::new()));
         let recorded = Arc::clone(&events);
@@ -544,7 +621,11 @@ mod tests {
 
         assert_eq!(*fixture.environment.session.typed.lock().unwrap(), "Ana\n");
         let events = events.lock().unwrap();
-        assert!(events.iter().any(|event| matches!(event, RunEvent::ProgramOutput(text) if text == "Name? ")));
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, RunEvent::ProgramOutput(text) if text == "Name? "))
+        );
         assert!(matches!(events.last(), Some(RunEvent::Exited(_))));
     }
 
@@ -553,16 +634,27 @@ mod tests {
         let mut fixture = Fixture::new("run-stale", sample_project(), FakeEnvironment::exiting_at_once());
         mark_edited(&fixture.root.file("src/main.asm"));
         fixture.runner = FakeRunner::new(|_| {
-            Ok(ToolRunResult::new(BuildStatus::Succeeded, vec![], Some("temp-out".into()), "Assembling main.asm"))
+            Ok(ToolRunResult::new(
+                BuildStatus::Succeeded,
+                vec![],
+                Some("temp-out".into()),
+                "Assembling main.asm",
+            ))
         });
         let (events, sink) = collecting();
 
         fixture.run(None, &CancellationToken::new(), &sink);
 
-        assert_eq!(fixture.runner.runs(), 1, "an edited source must be rebuilt before it runs");
+        assert_eq!(
+            fixture.runner.runs(),
+            1,
+            "an edited source must be rebuilt before it runs"
+        );
         let events = events.lock().unwrap();
         assert!(
-            events.iter().any(|event| matches!(event, RunEvent::Output(text) if text == "Assembling main.asm")),
+            events
+                .iter()
+                .any(|event| matches!(event, RunEvent::Output(text) if text == "Assembling main.asm")),
             "the build log reaches the run output: {events:?}"
         );
     }
@@ -574,19 +666,39 @@ mod tests {
         let mut fixture = Fixture::new("run-build-failed", sample_project(), FakeEnvironment::exiting_at_once());
         mark_edited(&fixture.root.file("src/main.asm"));
         fixture.runner = FakeRunner::new(|_| {
-            Ok(ToolRunResult::new(BuildStatus::Failed, vec![], None, "**Error** main.asm(3) Undefined symbol: MESAGE"))
+            Ok(ToolRunResult::new(
+                BuildStatus::Failed,
+                vec![],
+                None,
+                "**Error** main.asm(3) Undefined symbol: MESAGE",
+            ))
         });
         let (events, sink) = collecting();
 
         let result = fixture.run(None, &CancellationToken::new(), &sink);
 
         assert_eq!(fixture.runner.runs(), 1);
-        assert!(fixture.root.file("build/debug/bin/main.exe").is_file(), "the older program is still there");
-        assert!(fixture.environment.last_launch().is_none(), "nothing may be launched after a failed build");
+        assert!(
+            fixture.root.file("build/debug/bin/main.exe").is_file(),
+            "the older program is still there"
+        );
+        assert!(
+            fixture.environment.last_launch().is_none(),
+            "nothing may be launched after a failed build"
+        );
         assert_eq!((result.state, result.exit_info), (SessionState::Failed, None));
-        assert!(result.diagnostics.iter().any(Diagnostic::is_error), "{:?}", result.diagnostics);
+        assert!(
+            result.diagnostics.iter().any(Diagnostic::is_error),
+            "{:?}",
+            result.diagnostics
+        );
         let events = events.lock().unwrap();
-        assert!(!events.iter().any(|event| matches!(event, RunEvent::Started { .. } | RunEvent::Exited(_))), "{events:?}");
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, RunEvent::Started { .. } | RunEvent::Exited(_))),
+            "{events:?}"
+        );
     }
 
     #[test]
@@ -597,42 +709,89 @@ mod tests {
 
         assert_eq!(fixture.runner.runs(), 0, "an up-to-date program must not be rebuilt");
         assert_eq!(result.state, SessionState::Exited);
-        assert_eq!(fixture.environment.last_launch().unwrap().executable, fixture.root.file("build/debug/bin/main.exe"));
+        assert_eq!(
+            fixture.environment.last_launch().unwrap().executable,
+            fixture.root.file("build/debug/bin/main.exe")
+        );
     }
 
     #[test]
     fn honours_a_specific_dialect_preference_when_installed() {
         // The registry echoes back whichever id is asked for, so the resolved tool id shows what was picked.
-        let fixture =
-            Fixture::new("run-pref", project_with_environment("dosbox-0.74"), FakeEnvironment::exiting_at_once());
+        let fixture = Fixture::new(
+            "run-pref",
+            project_with_environment("dosbox-0.74"),
+            FakeEnvironment::exiting_at_once(),
+        );
         fixture.run_plainly();
-        assert_eq!(fixture.environment.last_launch().unwrap().environment_installation.tool_id, "dosbox-0.74");
+        assert_eq!(
+            fixture
+                .environment
+                .last_launch()
+                .unwrap()
+                .environment_installation
+                .tool_id,
+            "dosbox-0.74"
+        );
     }
 
     #[test]
     fn falls_back_to_auto_when_the_preferred_dialect_is_not_installed() {
         // Only the generic "dosbox" auto-pick is registered (here backed by a dosbox-x install); 0.74 is absent.
-        let mut fixture =
-            Fixture::new("run-fallback", project_with_environment("dosbox-0.74"), FakeEnvironment::exiting_at_once());
+        let mut fixture = Fixture::new(
+            "run-fallback",
+            project_with_environment("dosbox-0.74"),
+            FakeEnvironment::exiting_at_once(),
+        );
         fixture.tools = FakeRegistry::with(|id| {
             id.eq_ignore_ascii_case("dosbox")
                 .then(|| ToolInstallation::registered("dosbox-x", "1.0", "dosbox-x.exe", HostKind::Win64))
         });
         fixture.run_plainly();
-        assert_eq!(fixture.environment.last_launch().unwrap().environment_installation.tool_id, "dosbox-x");
+        assert_eq!(
+            fixture
+                .environment
+                .last_launch()
+                .unwrap()
+                .environment_installation
+                .tool_id,
+            "dosbox-x"
+        );
     }
 
     #[test]
     fn a_corrupted_environment_value_never_borrows_an_unrelated_tools_executable() {
         // A hand-edited or stale environment such as "tasm" must not resolve the TASM assembler as the emulator.
-        let mut fixture = Fixture::new("run-corrupt", project_with_environment("tasm"), FakeEnvironment::exiting_at_once());
+        let mut fixture = Fixture::new(
+            "run-corrupt",
+            project_with_environment("tasm"),
+            FakeEnvironment::exiting_at_once(),
+        );
         fixture.tools = FakeRegistry::with(|id| match id.to_lowercase().as_str() {
-            "tasm" => Some(ToolInstallation::registered("tasm", "4.1", "tasm.exe", HostKind::DosReal)),
-            "dosbox" => Some(ToolInstallation::registered("dosbox", "0.74", "dosbox.exe", HostKind::Win64)),
+            "tasm" => Some(ToolInstallation::registered(
+                "tasm",
+                "4.1",
+                "tasm.exe",
+                HostKind::DosReal,
+            )),
+            "dosbox" => Some(ToolInstallation::registered(
+                "dosbox",
+                "0.74",
+                "dosbox.exe",
+                HostKind::Win64,
+            )),
             _ => None,
         });
         fixture.run_plainly();
-        assert_eq!(fixture.environment.last_launch().unwrap().environment_installation.tool_id, "dosbox");
+        assert_eq!(
+            fixture
+                .environment
+                .last_launch()
+                .unwrap()
+                .environment_installation
+                .tool_id,
+            "dosbox"
+        );
     }
 
     #[test]
@@ -643,7 +802,10 @@ mod tests {
 
         let result = fixture.run_plainly();
 
-        assert!(fixture.environment.last_launch().is_none(), "nothing may be written or launched with such a value");
+        assert!(
+            fixture.environment.last_launch().is_none(),
+            "nothing may be written or launched with such a value"
+        );
         assert_eq!(result.state, SessionState::Failed);
         assert_eq!(result.diagnostics[0].code, "run.cycles.invalid");
     }
@@ -651,11 +813,18 @@ mod tests {
     #[test]
     fn a_long_resource_name_suggests_dosbox_x_with_other_dialects() {
         let mut project = project_with_environment("dosbox");
-        project.resources = Resources { files: vec!["assets/inv_bottom.spr".into()] };
+        project.resources = Resources {
+            files: vec!["assets/inv_bottom.spr".into()],
+        };
         let mut fixture = Fixture::new("run-lfn", project, FakeEnvironment::exiting_at_once());
         fixture.root.write("assets/inv_bottom.spr", "sprite");
         fixture.tools = FakeRegistry::with(|_| {
-            Some(ToolInstallation::registered("dosbox-0.74", "0.74-3", "dosbox.exe", HostKind::Win32Console))
+            Some(ToolInstallation::registered(
+                "dosbox-0.74",
+                "0.74-3",
+                "dosbox.exe",
+                HostKind::Win32Console,
+            ))
         });
 
         let result = fixture.run_plainly();
@@ -672,11 +841,15 @@ mod tests {
     #[test]
     fn a_resource_outside_the_project_or_missing_fails_the_run() {
         let mut project = sample_project();
-        project.resources = Resources { files: vec!["../outside.dat".into()] };
+        project.resources = Resources {
+            files: vec!["../outside.dat".into()],
+        };
         let fixture = Fixture::new("run-traversal", project, FakeEnvironment::exiting_at_once());
         assert_eq!(fixture.run_plainly().diagnostics[0].code, "run.resource.traversal");
 
-        fixture.repository.update(|project| project.resources.files = vec!["missing.dat".into()]);
+        fixture
+            .repository
+            .update(|project| project.resources.files = vec!["missing.dat".into()]);
         let result = fixture.run_plainly();
         assert_eq!(result.state, SessionState::Failed);
         assert_eq!(result.diagnostics[0].code, "run.resource.missing");

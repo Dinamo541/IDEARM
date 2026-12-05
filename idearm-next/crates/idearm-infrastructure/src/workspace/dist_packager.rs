@@ -44,8 +44,11 @@ impl DistPackager for NativeDistPackager {
         package(project, release_executable, dist_directory, resources, config).map_err(|failure| {
             failure.coded_or(|cause| {
                 let reason = cause.to_string();
-                CodedError::new("dist.package-failed", format!("Failed packaging project distribution: {reason}"))
-                    .with_arguments([reason])
+                CodedError::new(
+                    "dist.package-failed",
+                    format!("Failed packaging project distribution: {reason}"),
+                )
+                .with_arguments([reason])
             })
         })
     }
@@ -62,7 +65,9 @@ fn package(
     fs::write(dist_directory.join(GENERATED_MARKER), GENERATED_MARKER_CONTENT)?;
 
     // 1. The release program, with the extension spelled as the IDE writes it.
-    let name = release_executable.file_name().ok_or_else(|| reason("The release executable has no name."))?;
+    let name = release_executable
+        .file_name()
+        .ok_or_else(|| reason("The release executable has no name."))?;
     let main_executable = dist_directory.join(with_lower_case_extension(&name.to_string_lossy()));
     fs::copy(release_executable, &main_executable)?;
     let mut packaged_files = vec![main_executable.clone()];
@@ -106,7 +111,11 @@ pub(super) fn copy_resources(
             .into());
         };
         let target = destination.join(relative);
-        let files = if is_dir(&absolute) { regular_files(&absolute)? } else { vec![absolute.clone()] };
+        let files = if is_dir(&absolute) {
+            regular_files(&absolute)?
+        } else {
+            vec![absolute.clone()]
+        };
         for file in files {
             let copy = match file.strip_prefix(&absolute) {
                 Ok(below) if !below.as_os_str().is_empty() => target.join(below),
@@ -143,12 +152,18 @@ pub(super) fn reset_generated_directory(directory: &Path) -> Result<(), Failure>
     }
     for entry in fs::read_dir(directory)? {
         let path = entry?.path();
-        let removed = if is_dir(&path) { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+        let removed = if is_dir(&path) {
+            fs::remove_dir_all(&path)
+        } else {
+            fs::remove_file(&path)
+        };
         if removed.is_err() {
             let path = path.display().to_string();
-            return Err(CodedError::new("workspace.delete.failed", format!("Cannot clean {path}"))
-                .with_arguments([path])
-                .into());
+            return Err(
+                CodedError::new("workspace.delete.failed", format!("Cannot clean {path}"))
+                    .with_arguments([path])
+                    .into(),
+            );
         }
     }
     Ok(())
@@ -162,8 +177,13 @@ pub(super) fn create_zip(source_directory: &Path, zip_file: &Path) -> io::Result
         .collect();
     let mut archive = ZipWriter::new(File::create(zip_file)?);
     for file in files {
-        let below = file.strip_prefix(source_directory).map_err(|_| reason("workspace.path.outsideBoundary"))?;
-        let segments: Vec<_> = below.components().map(|part| part.as_os_str().to_string_lossy()).collect();
+        let below = file
+            .strip_prefix(source_directory)
+            .map_err(|_| reason("workspace.path.outsideBoundary"))?;
+        let segments: Vec<_> = below
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy())
+            .collect();
         archive.start_file(segments.join("/"), SimpleFileOptions::default())?;
         io::copy(&mut File::open(&file)?, &mut archive)?;
     }
@@ -197,7 +217,10 @@ mod tests {
     use super::*;
     use crate::testing::TempDir;
 
-    const NO_ZIP: DistConfiguration = DistConfiguration { launcher: false, zip: false };
+    const NO_ZIP: DistConfiguration = DistConfiguration {
+        launcher: false,
+        zip: false,
+    };
 
     #[test]
     fn supports_windows_pe_and_linux_elf() {
@@ -223,7 +246,10 @@ mod tests {
         assert_eq!(result.main_executable, dist.join("program.exe"));
         assert_eq!(fs::read_dir(&dist).unwrap().count(), 3);
         assert!(dist.join("config.json").is_file());
-        assert_eq!(fs::read_to_string(dist.join(".idearm-generated")).unwrap(), GENERATED_MARKER_CONTENT);
+        assert_eq!(
+            fs::read_to_string(dist.join(".idearm-generated")).unwrap(),
+            GENERATED_MARKER_CONTENT
+        );
         assert_eq!(result.packaged_files.len(), 2);
         assert_eq!(result.launcher_script, None);
     }
@@ -243,7 +269,10 @@ mod tests {
                 &release,
                 &dist,
                 &[temp.file("proj/data"), temp.file("proj/font.bin")],
-                &DistConfiguration { launcher: false, zip: true },
+                &DistConfiguration {
+                    launcher: false,
+                    zip: true,
+                },
             )
             .unwrap();
 
@@ -267,10 +296,14 @@ mod tests {
         let release = temp.write("main.exe", "MZ");
         let dist = temp.file("dist");
         let packager = NativeDistPackager::new();
-        packager.package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP).unwrap();
+        packager
+            .package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP)
+            .unwrap();
         temp.write("dist/stale/old.txt", "old");
 
-        packager.package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP).unwrap();
+        packager
+            .package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP)
+            .unwrap();
         assert!(!dist.join("stale").exists());
     }
 
@@ -281,7 +314,9 @@ mod tests {
         let dist = temp.file("proj/dist");
         fs::create_dir_all(&dist).unwrap();
 
-        NativeDistPackager::new().package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP).unwrap();
+        NativeDistPackager::new()
+            .package(&Project::hello("demo"), &release, &dist, &[], &NO_ZIP)
+            .unwrap();
 
         assert!(dist.join("main.exe").is_file());
         assert!(dist.join(GENERATED_MARKER).is_file());
@@ -295,13 +330,20 @@ mod tests {
         let packager = NativeDistPackager::new();
 
         let failure = packager
-            .package(&Project::hello("demo"), &release, &temp.file("proj/dist"), &[outside], &NO_ZIP)
+            .package(
+                &Project::hello("demo"),
+                &release,
+                &temp.file("proj/dist"),
+                &[outside],
+                &NO_ZIP,
+            )
             .unwrap_err();
         assert_eq!(failure.code, "dist.resource.traversal");
 
         temp.write("proj/mine/notes.txt", "mine");
-        let failure =
-            packager.package(&Project::hello("demo"), &release, &temp.file("proj/mine"), &[], &NO_ZIP).unwrap_err();
+        let failure = packager
+            .package(&Project::hello("demo"), &release, &temp.file("proj/mine"), &[], &NO_ZIP)
+            .unwrap_err();
         assert_eq!(failure.code, "workspace.dist.foreign");
         assert!(temp.file("proj/mine/notes.txt").is_file());
     }

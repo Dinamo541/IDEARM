@@ -21,7 +21,12 @@ fn direct_register_addressing() {
 
 #[test]
 fn bx_si_addressing() {
-    let regs = CpuRegisters { ds: 0x2000, bx: 0x0100, si: 0x0020, ..CpuRegisters::new() };
+    let regs = CpuRegisters {
+        ds: 0x2000,
+        bx: 0x0100,
+        si: 0x0020,
+        ..CpuRegisters::new()
+    };
     let memory = RealModeMemory::new();
 
     // Mod = 00b, Reg = 000b, RM = 000b ([BX+SI]) -> 00h
@@ -57,7 +62,14 @@ fn bp_di_with_disp8_defaults_to_the_stack_segment() {
 
 #[test]
 fn segment_override_prefix_takes_precedence() {
-    let regs = CpuRegisters { es: 0x7000, ss: 0x4000, cs: 0x1000, ip: 0x0005, bp: 0x0200, ..CpuRegisters::new() };
+    let regs = CpuRegisters {
+        es: 0x7000,
+        ss: 0x4000,
+        cs: 0x1000,
+        ip: 0x0005,
+        bp: 0x0200,
+        ..CpuRegisters::new()
+    };
     let mut memory = RealModeMemory::new();
     memory.write8(0x1000, 0x0005, 0x00);
 

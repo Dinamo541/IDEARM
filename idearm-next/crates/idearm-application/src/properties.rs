@@ -91,7 +91,11 @@ impl<'a> EditProjectProperties<'a> {
 
         let profile = properties.target_profile.trim();
         let Ok(target) = target_profiles::require(profile) else {
-            return Err(fail("properties.profile.unknown", format!("Unknown target profile: {profile}"), &[profile]));
+            return Err(fail(
+                "properties.profile.unknown",
+                format!("Unknown target profile: {profile}"),
+                &[profile],
+            ));
         };
         let toolchain = properties.toolchain.trim();
         if profile != current.target.profile || toolchain != current.toolchain.id {
@@ -111,7 +115,11 @@ impl<'a> EditProjectProperties<'a> {
         }
         project.target.profile = profile.to_string();
         let cpu = properties.cpu.trim();
-        project.target.cpu = if cpu.is_empty() { target.cpu_baseline.clone() } else { cpu.to_string() };
+        project.target.cpu = if cpu.is_empty() {
+            target.cpu_baseline.clone()
+        } else {
+            cpu.to_string()
+        };
 
         // A path of the project, as the description spells it; DOS tools only open 8.3 names.
         let checked = |field: &str, path: &str, exists: fn(&Path) -> bool| -> Result<String, CodedError> {
@@ -139,8 +147,11 @@ impl<'a> EditProjectProperties<'a> {
             let mut include: Vec<String> = Vec::new();
             for folder in properties.include.iter().filter(|folder| !folder.trim().is_empty()) {
                 // A folder the description already named is kept as it is, even when it is gone.
-                let folder =
-                    if known(folder) { folder.clone() } else { checked("include", folder, paths::is_directory)? };
+                let folder = if known(folder) {
+                    folder.clone()
+                } else {
+                    checked("include", folder, paths::is_directory)?
+                };
                 if !include.iter().any(|listed| fold(listed) == fold(&folder)) {
                     include.push(folder);
                 }
@@ -151,7 +162,12 @@ impl<'a> EditProjectProperties<'a> {
         let environment = properties.run_environment.trim();
         if !environment.is_empty() && environment != current.run.environment {
             project.run.environment = environment.to_string();
-            project.run.isolation = if dosbox::is_dosbox(environment) { "required" } else { "native" }.into();
+            project.run.isolation = if dosbox::is_dosbox(environment) {
+                "required"
+            } else {
+                "native"
+            }
+            .into();
         }
         let debugger = properties.debugger.trim();
         if !debugger.is_empty() {
@@ -174,8 +190,14 @@ mod tests {
         folder.write("src/other.asm", "; another\n");
         folder.create_dir("inc");
         folder.create_dir("macros_largos");
-        let sources = Sources { modules: vec!["src/*.asm".into()], ..Sources::entry_only("src/main.asm") };
-        Project { sources, ..Project::hello("demo") }
+        let sources = Sources {
+            modules: vec!["src/*.asm".into()],
+            ..Sources::entry_only("src/main.asm")
+        };
+        Project {
+            sources,
+            ..Project::hello("demo")
+        }
     }
 
     fn save(
@@ -194,7 +216,10 @@ mod tests {
         let mut properties = ProjectProperties::of(&project_on_disk(&folder));
         change(&mut properties);
         let failure = save(&folder, &repository, &properties).unwrap_err();
-        assert!(repository.saved_roots().is_empty(), "nothing is written when a check fails");
+        assert!(
+            repository.saved_roots().is_empty(),
+            "nothing is written when a check fails"
+        );
         failure
     }
 
@@ -220,7 +245,10 @@ mod tests {
         let folder = TempDir::new("properties-same");
         let project = project_on_disk(&folder);
         let repository = FakeRepository::holding(project.clone());
-        assert_eq!(save(&folder, &repository, &ProjectProperties::of(&project)).unwrap(), project);
+        assert_eq!(
+            save(&folder, &repository, &ProjectProperties::of(&project)).unwrap(),
+            project
+        );
     }
 
     #[test]
@@ -240,14 +268,29 @@ mod tests {
 
         let saved = save(&folder, &repository, &properties).unwrap();
 
-        assert_eq!((saved.target.profile.as_str(), saved.target.cpu.as_str()), ("dos-exe-16", "80286"));
-        assert_eq!((saved.toolchain.id.as_str(), saved.toolchain.version.as_str()), ("microsoft-masm", ">=6.11"));
-        assert_eq!((saved.run.environment.as_str(), saved.run.isolation.as_str()), ("dosbox-x", "required"));
+        assert_eq!(
+            (saved.target.profile.as_str(), saved.target.cpu.as_str()),
+            ("dos-exe-16", "80286")
+        );
+        assert_eq!(
+            (saved.toolchain.id.as_str(), saved.toolchain.version.as_str()),
+            ("microsoft-masm", ">=6.11")
+        );
+        assert_eq!(
+            (saved.run.environment.as_str(), saved.run.isolation.as_str()),
+            ("dosbox-x", "required")
+        );
         assert_eq!(saved.debug.backend, "external");
         // The pattern already covers the file that was the entry.
-        assert_eq!((saved.sources.entry.as_str(), saved.sources.modules), ("src/other.asm", vec!["src/*.asm".into()]));
+        assert_eq!(
+            (saved.sources.entry.as_str(), saved.sources.modules),
+            ("src/other.asm", vec!["src/*.asm".into()])
+        );
         assert_eq!(saved.sources.include, ["inc"]);
-        assert_eq!((saved.info, saved.build, saved.dist), (project.info, project.build, project.dist));
+        assert_eq!(
+            (saved.info, saved.build, saved.dist),
+            (project.info, project.build, project.dist)
+        );
         assert_eq!(repository.saved_roots(), [folder.path()]);
     }
 
@@ -269,9 +312,18 @@ mod tests {
 
         let saved = save(&folder, &repository, &properties).unwrap();
 
-        assert_eq!((saved.target.profile.as_str(), saved.target.cpu.as_str()), ("win-pe64-console", "x86-64"));
-        assert_eq!((saved.toolchain.id.as_str(), saved.toolchain.version.as_str()), ("nasm", ">=2.14"));
-        assert_eq!((saved.run.environment.as_str(), saved.run.isolation.as_str()), ("host", "native"));
+        assert_eq!(
+            (saved.target.profile.as_str(), saved.target.cpu.as_str()),
+            ("win-pe64-console", "x86-64")
+        );
+        assert_eq!(
+            (saved.toolchain.id.as_str(), saved.toolchain.version.as_str()),
+            ("nasm", ">=2.14")
+        );
+        assert_eq!(
+            (saved.run.environment.as_str(), saved.run.isolation.as_str()),
+            ("host", "native")
+        );
         assert_eq!(saved.sources.entry, "src/programa_largo.asm");
         assert_eq!(saved.sources.include, ["macros_largos"]);
     }
@@ -294,7 +346,10 @@ mod tests {
         assert_eq!(failure.arguments, ["borland-tasm", "win-pe32-console"]);
 
         let failure = refused(|properties| properties.toolchain = "gas".into());
-        assert_eq!((failure.code.as_str(), failure.arguments), ("properties.toolchain.unknown", vec!["gas".into()]));
+        assert_eq!(
+            (failure.code.as_str(), failure.arguments),
+            ("properties.toolchain.unknown", vec!["gas".into()])
+        );
     }
 
     #[test]
@@ -303,19 +358,34 @@ mod tests {
         assert_eq!(failure.code, "properties.entry.missing");
         assert_eq!(failure.arguments, ["src/gone.asm"]);
         // A folder is not a main file, and a path that leaves the project is not one of its files.
-        assert_eq!(refused(|properties| properties.entry = "src".into()).code, "properties.entry.missing");
-        assert_eq!(refused(|properties| properties.entry = "../main.asm".into()).code, "properties.entry.invalid");
-        assert_eq!(refused(|properties| properties.entry = String::new()).code, "properties.entry.invalid");
+        assert_eq!(
+            refused(|properties| properties.entry = "src".into()).code,
+            "properties.entry.missing"
+        );
+        assert_eq!(
+            refused(|properties| properties.entry = "../main.asm".into()).code,
+            "properties.entry.invalid"
+        );
+        assert_eq!(
+            refused(|properties| properties.entry = String::new()).code,
+            "properties.entry.invalid"
+        );
     }
 
     #[test]
     fn an_include_folder_that_does_not_exist_is_refused() {
         let failure = refused(|properties| properties.include = vec!["inc".into(), "gone".into()]);
-        assert_eq!((failure.code.as_str(), failure.arguments), ("properties.include.missing", vec!["gone".into()]));
+        assert_eq!(
+            (failure.code.as_str(), failure.arguments),
+            ("properties.include.missing", vec!["gone".into()])
+        );
         // A file is not a folder.
         let failure = refused(|properties| properties.include = vec!["src/main.asm".into()]);
         assert_eq!(failure.code, "properties.include.missing");
-        assert_eq!(refused(|properties| properties.include = vec!["C:/inc".into()]).code, "properties.include.invalid");
+        assert_eq!(
+            refused(|properties| properties.include = vec!["C:/inc".into()]).code,
+            "properties.include.invalid"
+        );
     }
 
     #[test]
@@ -333,15 +403,24 @@ mod tests {
         project.sources.entry = "src/gone.asm".into();
         project.sources.include = vec!["gone".into()];
         let repository = FakeRepository::holding(project.clone());
-        let properties = ProjectProperties { debugger: "external".into(), ..ProjectProperties::of(&project) };
+        let properties = ProjectProperties {
+            debugger: "external".into(),
+            ..ProjectProperties::of(&project)
+        };
 
         let saved = save(&folder, &repository, &properties).unwrap();
 
         assert_eq!(saved.debug.backend, "external");
         assert_eq!(saved.sources, project.sources);
         // Another folder is added beside the one that is gone.
-        let more = ProjectProperties { include: vec!["gone".into(), "inc".into()], ..ProjectProperties::of(&project) };
-        assert_eq!(save(&folder, &repository, &more).unwrap().sources.include, ["gone", "inc"]);
+        let more = ProjectProperties {
+            include: vec!["gone".into(), "inc".into()],
+            ..ProjectProperties::of(&project)
+        };
+        assert_eq!(
+            save(&folder, &repository, &more).unwrap().sources.include,
+            ["gone", "inc"]
+        );
     }
 
     #[test]
@@ -351,9 +430,15 @@ mod tests {
         let repository = FakeRepository::empty();
         let tasm = Offered::tasm(true);
         let edit = EditProjectProperties::new(&repository, vec![&tasm]);
-        let properties = ProjectProperties { cpu: "80186".into(), ..ProjectProperties::of(&last_read) };
+        let properties = ProjectProperties {
+            cpu: "80186".into(),
+            ..ProjectProperties::of(&last_read)
+        };
 
-        assert_eq!(edit.save(folder.path(), &properties, None).unwrap_err().code, "project.not-found");
+        assert_eq!(
+            edit.save(folder.path(), &properties, None).unwrap_err().code,
+            "project.not-found"
+        );
         assert!(repository.saved_roots().is_empty());
 
         let saved = edit.save(folder.path(), &properties, Some(&last_read)).unwrap();

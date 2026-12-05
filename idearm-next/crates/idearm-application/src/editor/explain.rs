@@ -68,7 +68,14 @@ impl ExplanationNode {
         };
         HoverInfo {
             secondary: self.children.first().map(|child| Box::new(child.to_hover_info())),
-            ..HoverInfo::new(&self.title, format!("[{}]", self.role), description, None, None, HoverKind::Instruction)
+            ..HoverInfo::new(
+                &self.title,
+                format!("[{}]", self.role),
+                description,
+                None,
+                None,
+                HoverKind::Instruction,
+            )
         }
     }
 }
@@ -92,7 +99,14 @@ pub fn explain_selection(
     language: Language,
     context: Option<&CompatibilityContext>,
 ) -> Option<ExplanationNode> {
-    explain(&ExplainRequest { text: selection, line: 1, column: 1, language, context, symbol_index: None })
+    explain(&ExplainRequest {
+        text: selection,
+        line: 1,
+        column: 1,
+        language,
+        context,
+        symbol_index: None,
+    })
 }
 
 /// Explains a piece of source, or returns `None` when it is not something there is an explanation for.
@@ -173,7 +187,14 @@ fn colon_notation(text: &str, language: Language) -> Option<ExplanationNode> {
             "Describes the logical address of a memory buffer or structure. This is documentation NOTATION, not assemblable code. Both registers must be loaded separately (e.g. MOV AX, @DATA / MOV DS, AX and LEA DX, BUFFER). The colon represents segment:offset separation, not concatenation.",
             "Describe la dirección lógica de una zona o estructura de memoria. Esto NO es código ensamblable ni existe una instrucción con esta sintaxis. Los dos registros deben cargarse por separado (por ejemplo, MOV AX, @DATA / MOV DS, AX y LEA DX, BUFFER). Los dos puntos aquí representan la convención segmento:desplazamiento de la documentación, no concatenación.",
         );
-        let node = ExplanationNode::new(text.to_uppercase(), "LOGICAL_ADDRESS_NOTATION", summary, details, 1, end);
+        let node = ExplanationNode::new(
+            text.to_uppercase(),
+            "LOGICAL_ADDRESS_NOTATION",
+            summary,
+            details,
+            1,
+            end,
+        );
         return Some(node.notation());
     }
 
@@ -192,8 +213,10 @@ fn colon_notation(text: &str, language: Language) -> Option<ExplanationNode> {
 
     if let Some(segment) = segment_override(text) {
         let segment = segment.to_uppercase();
-        let summary =
-            language.pick("Segment override · Assemblable syntax", "Sobreescritura de segmento · Sintaxis ensamblable");
+        let summary = language.pick(
+            "Segment override · Assemblable syntax",
+            "Sobreescritura de segmento · Sintaxis ensamblable",
+        );
         let details = match language {
             Language::English => format!(
                 "Explicitly instructs the processor to access memory using segment {segment} instead of the default segment. This is valid assemblable syntax generating a 1-byte machine code prefix."
@@ -207,8 +230,10 @@ fn colon_notation(text: &str, language: Language) -> Option<ExplanationNode> {
     }
 
     if let Some(label) = label_definition(text) {
-        let summary =
-            language.pick("Label definition · Assemblable syntax", "Definición de etiqueta · Sintaxis ensamblable");
+        let summary = language.pick(
+            "Label definition · Assemblable syntax",
+            "Definición de etiqueta · Sintaxis ensamblable",
+        );
         let details = match language {
             Language::English => format!(
                 "Assigns the symbolic label '{label}' to the address of the following instruction. Valid assemblable syntax in MASM, TASM, and NASM."
@@ -226,7 +251,9 @@ fn colon_notation(text: &str, language: Language) -> Option<ExplanationNode> {
 
 /// The segment register of a memory operand with an override written on one line, such as `ES:[DI]`.
 fn segment_override(text: &str) -> Option<&str> {
-    let segment = text.get(..2).filter(|segment| is_any(segment, &["CS", "DS", "SS", "ES", "FS", "GS"]))?;
+    let segment = text
+        .get(..2)
+        .filter(|segment| is_any(segment, &["CS", "DS", "SS", "ES", "FS", "GS"]))?;
     let address = text[2..].strip_prefix(':')?.trim_start();
     let inside = address.strip_prefix('[')?.strip_suffix(']')?;
     let one_line = !inside.contains(['\n', '\r', '\u{0085}', '\u{2028}', '\u{2029}']);
@@ -244,9 +271,9 @@ fn label_definition(text: &str) -> Option<&str> {
 fn interrupt_call(text: &str, language: Language) -> Option<ExplanationNode> {
     let tokens = AssemblyLexer::default().tokenize(text);
     let has_int = tokens.iter().any(|token| token.text.eq_ignore_ascii_case("INT"));
-    let has_21h = tokens
-        .iter()
-        .any(|token| token.text.eq_ignore_ascii_case("21h") || token.text.eq_ignore_ascii_case("0x21") || token.text == "33");
+    let has_21h = tokens.iter().any(|token| {
+        token.text.eq_ignore_ascii_case("21h") || token.text.eq_ignore_ascii_case("0x21") || token.text == "33"
+    });
     if !(has_int && has_21h) {
         return None;
     }
@@ -275,7 +302,10 @@ fn instruction_explanation(instruction: &InstructionNode, raw: &str, language: L
     };
 
     let mut children = Vec::new();
-    let kind = language.pick("Instruction · data transfer · 8086+ · ", "Instrucción · transferencia · 8086+ · ");
+    let kind = language.pick(
+        "Instruction · data transfer · 8086+ · ",
+        "Instrucción · transferencia · 8086+ · ",
+    );
     children.push(ExplanationNode::new(
         mnemonic.to_lowercase(),
         "INSTRUCTION",
@@ -325,8 +355,15 @@ fn instruction_explanation(instruction: &InstructionNode, raw: &str, language: L
     let statement = language.pick("Instruction statement · ", "Sentencia de instrucción · ");
     ExplanationNode {
         children,
-        ..ExplanationNode::new(raw, "STATEMENT", format!("{statement}{mnemonic} ({summary})"), "", 1, 1 + utf16_len(raw))
-            .assemblable()
+        ..ExplanationNode::new(
+            raw,
+            "STATEMENT",
+            format!("{statement}{mnemonic} ({summary})"),
+            "",
+            1,
+            1 + utf16_len(raw),
+        )
+        .assemblable()
     }
 }
 
@@ -344,9 +381,9 @@ fn operand_explanation(operand: &ParsedOperand, language: Language, is_destinati
                 (false, false) => format!("operand · {bits}-bit register · source · read"),
             };
             let details = match (spanish, is_destination) {
-                (true, true) => format!(
-                    "Registro {name} ({bits} bits). Destino de la operación: se escribe el resultado completo."
-                ),
+                (true, true) => {
+                    format!("Registro {name} ({bits} bits). Destino de la operación: se escribe el resultado completo.")
+                }
                 (true, false) => {
                     format!("Registro {name} ({bits} bits). Origen de la operación: se lee su valor sin modificarlo.")
                 }
@@ -370,7 +407,8 @@ fn operand_explanation(operand: &ParsedOperand, language: Language, is_destinati
                 (false, true) => "operand · memory · written · 16-bit size",
                 (false, false) => "operand · memory · read · 16-bit size",
             };
-            let part = |title: &str, role, note: &str, start, end| ExplanationNode::new(title, role, note, note, start, end);
+            let part =
+                |title: &str, role, note: &str, start, end| ExplanationNode::new(title, role, note, note, start, end);
 
             let mut children = vec![ExplanationNode::new(
                 "[ ]",
@@ -392,7 +430,13 @@ fn operand_explanation(operand: &ParsedOperand, language: Language, is_destinati
                 } else {
                     language.pick("base register", "registro base")
                 };
-                children.push(part(&base.text.to_lowercase(), "BASE_REGISTER", note, base.start_column, base.end_column));
+                children.push(part(
+                    &base.text.to_lowercase(),
+                    "BASE_REGISTER",
+                    note,
+                    base.start_column,
+                    base.end_column,
+                ));
             }
             if let Some(index) = &expression.index {
                 let note = if is_any(&index.text, &["SI", "DI"]) {
@@ -403,11 +447,23 @@ fn operand_explanation(operand: &ParsedOperand, language: Language, is_destinati
                 } else {
                     language.pick("index register", "registro índice")
                 };
-                children.push(part(&index.text.to_lowercase(), "INDEX_REGISTER", note, index.start_column, index.end_column));
+                children.push(part(
+                    &index.text.to_lowercase(),
+                    "INDEX_REGISTER",
+                    note,
+                    index.start_column,
+                    index.end_column,
+                ));
             }
-            if let Some(displacement) = expression.displacement.as_ref().filter(|_| expression.has_displacement()) {
-                let note = language
-                    .pick("displacement offset, assembled into the instruction", "desplazamiento, sumado al ensamblar");
+            if let Some(displacement) = expression
+                .displacement
+                .as_ref()
+                .filter(|_| expression.has_displacement())
+            {
+                let note = language.pick(
+                    "displacement offset, assembled into the instruction",
+                    "desplazamiento, sumado al ensamblar",
+                );
                 children.push(part(
                     displacement.text.trim(),
                     "DISPLACEMENT",
@@ -437,13 +493,19 @@ fn operand_explanation(operand: &ParsedOperand, language: Language, is_destinati
 
             ExplanationNode {
                 children,
-                ..ExplanationNode::new(&memory.raw_text, "MEMORY_OPERAND", summary, summary, span.0, span.1).assemblable()
+                ..ExplanationNode::new(&memory.raw_text, "MEMORY_OPERAND", summary, summary, span.0, span.1)
+                    .assemblable()
             }
         }
         ParsedOperand::Immediate(immediate) => {
-            let value = immediate.numeric_value.map(|value| format!(" ({value})")).unwrap_or_default();
-            let summary =
-                format!("{}{value}", language.pick("operand · immediate constant", "operando · constante inmediata"));
+            let value = immediate
+                .numeric_value
+                .map(|value| format!(" ({value})"))
+                .unwrap_or_default();
+            let summary = format!(
+                "{}{value}",
+                language.pick("operand · immediate constant", "operando · constante inmediata")
+            );
             ExplanationNode::new(
                 &immediate.raw_text,
                 "IMMEDIATE_OPERAND",
@@ -484,11 +546,15 @@ mod tests {
     use super::*;
 
     fn spanish(selection: &str) -> ExplanationNode {
-        explain_selection(selection, Language::Spanish, None).unwrap_or_else(|| panic!("no explanation for {selection}"))
+        explain_selection(selection, Language::Spanish, None)
+            .unwrap_or_else(|| panic!("no explanation for {selection}"))
     }
 
     fn child<'a>(nodes: &'a [ExplanationNode], role: &str) -> &'a ExplanationNode {
-        nodes.iter().find(|node| node.role == role).unwrap_or_else(|| panic!("no {role} among {nodes:?}"))
+        nodes
+            .iter()
+            .find(|node| node.role == role)
+            .unwrap_or_else(|| panic!("no {role} among {nodes:?}"))
     }
 
     #[test]

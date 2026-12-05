@@ -57,8 +57,20 @@ fn parses_data_and_constants() {
     assert_eq!(ast.constants[0].value, "100");
 
     assert_eq!(ast.data_definitions.len(), 2);
-    assert_eq!((ast.data_definitions[0].name.as_str(), ast.data_definitions[0].directive.as_str()), ("msg", "DB"));
-    assert_eq!((ast.data_definitions[1].name.as_str(), ast.data_definitions[1].directive.as_str()), ("nums", "DW"));
+    assert_eq!(
+        (
+            ast.data_definitions[0].name.as_str(),
+            ast.data_definitions[0].directive.as_str()
+        ),
+        ("msg", "DB")
+    );
+    assert_eq!(
+        (
+            ast.data_definitions[1].name.as_str(),
+            ast.data_definitions[1].directive.as_str()
+        ),
+        ("nums", "DW")
+    );
 }
 
 #[test]
@@ -117,5 +129,9 @@ main endp
 end main
 ";
     let ast = parser().parse(code);
-    assert!(!ast.statements.iter().any(|statement| matches!(statement, Statement::Unknown(_))));
+    assert!(
+        !ast.statements
+            .iter()
+            .any(|statement| matches!(statement, Statement::Unknown(_)))
+    );
 }

@@ -89,8 +89,14 @@ mod tests {
         let files = LocalDocumentFiles::new();
         let root = files.resolve(temp.path()).unwrap();
 
-        assert_eq!(files.resolve(&temp.file("src/new.asm")).unwrap(), root.join("src").join("new.asm"));
-        assert_eq!(files.resolve(&temp.file("not/yet/new.asm")).unwrap(), root.join("not").join("yet").join("new.asm"));
+        assert_eq!(
+            files.resolve(&temp.file("src/new.asm")).unwrap(),
+            root.join("src").join("new.asm")
+        );
+        assert_eq!(
+            files.resolve(&temp.file("not/yet/new.asm")).unwrap(),
+            root.join("not").join("yet").join("new.asm")
+        );
     }
 
     /// Windows finds a file under any letter case; the resolved path is the one spelling the disk has.
@@ -107,7 +113,13 @@ mod tests {
 
         assert_eq!(resolved, files.resolve(&whispered).unwrap());
         assert!(resolved.ends_with("Src/Main.asm"), "{}", resolved.display());
-        assert!(resolved.starts_with(files.resolve(&PathBuf::from(temp.path().to_string_lossy().to_lowercase())).unwrap()));
+        assert!(
+            resolved.starts_with(
+                files
+                    .resolve(&PathBuf::from(temp.path().to_string_lossy().to_lowercase()))
+                    .unwrap()
+            )
+        );
     }
 
     /// A folder that is a link to `target`: a junction on Windows, which needs no privilege, a symbolic

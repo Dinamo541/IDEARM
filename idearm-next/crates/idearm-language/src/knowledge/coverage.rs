@@ -65,9 +65,14 @@ pub fn determine_treatment_level(entry: &InstructionEntry) -> TreatmentLevel {
     }
     // The corpus marks an outline entry in the prose of both languages.
     let prose = format!("{} {}", entry.description_es, entry.description_en).to_lowercase();
-    let marked_outline = ["no cubierta en profundidad", "not covered in depth", "esbozo", "outline"]
-        .iter()
-        .any(|mark| prose.contains(mark));
+    let marked_outline = [
+        "no cubierta en profundidad",
+        "not covered in depth",
+        "esbozo",
+        "outline",
+    ]
+    .iter()
+    .any(|mark| prose.contains(mark));
     if marked_outline || (family_is("F-18") && entry.mnemonic.starts_with('V')) {
         return TreatmentLevel::Outline;
     }
@@ -160,8 +165,17 @@ pub fn generate_markdown(corpus: &Corpus) -> String {
     line!("| **Cataloged mnemonics** | **{total}** | 100.0% |");
     let row = |label: &str, count: usize| format!("| {label} | {count} | {}% |", percent(count, total));
     line!("{}", row("Complete level (core x86 / x87 FPU)", summary.complete_count));
-    line!("{}", row("Minimal level (system, MMX, undocumented opcodes)", summary.minimal_count));
-    line!("{}", row("Outline level (AVX, vector SSE, CPUID bit)", summary.outline_count));
+    line!(
+        "{}",
+        row(
+            "Minimal level (system, MMX, undocumented opcodes)",
+            summary.minimal_count
+        )
+    );
+    line!(
+        "{}",
+        row("Outline level (AVX, vector SSE, CPUID bit)", summary.outline_count)
+    );
     line!("{}", row("Classified / specific dialect", summary.excluded_count));
     line!("| **Families covered (F-01 to F-18)** | **18 / 18** | **100.0%** |\n");
 
@@ -202,9 +216,7 @@ pub fn generate_markdown(corpus: &Corpus) -> String {
     );
 
     line!("## 4. Editorial criteria and authoritative sources\n");
-    line!(
-        "1. **Intel SDM revision 093:** canonical source for opcode encoding, effects on FLAGS and CPU exceptions."
-    );
+    line!("1. **Intel SDM revision 093:** canonical source for opcode encoding, effects on FLAGS and CPU exceptions.");
     line!(
         "2. **Irvine (5th edition, Spanish translation):** core teaching reference for x86 Assembly in academic settings."
     );
@@ -220,7 +232,12 @@ pub fn generate_markdown(corpus: &Corpus) -> String {
 
     line!("## 5. Full inventory of mnemonics by family (no omissions)\n");
     for family in summary.family_stats.values() {
-        line!("### {}: {} ({} instructions)\n", family.family_id, family.name, family.total);
+        line!(
+            "### {}: {} ({} instructions)\n",
+            family.family_id,
+            family.name,
+            family.total
+        );
         line!("| Mnemonic | Pedagogical level | Treatment | Summary |");
         line!("|---|:---:|:---:|---|");
         let mut sorted = family.instructions.clone();
@@ -241,6 +258,10 @@ pub fn generate_markdown(corpus: &Corpus) -> String {
 
 /// A share as a percentage with one decimal, rounded half up, whatever the language of the machine.
 fn percent(count: usize, total: usize) -> String {
-    let tenths = if total > 0 { (count * 2000 + total) / (total * 2) } else { 0 };
+    let tenths = if total > 0 {
+        (count * 2000 + total) / (total * 2)
+    } else {
+        0
+    };
     format!("{}.{}", tenths / 10, tenths % 10)
 }

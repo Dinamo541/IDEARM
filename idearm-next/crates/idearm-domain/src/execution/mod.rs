@@ -48,15 +48,30 @@ pub struct ExitInfo {
 
 impl ExitInfo {
     pub fn success(duration: Duration) -> Self {
-        Self { exit_code: 0, duration, was_stopped: false, message: "Program terminated successfully.".into() }
+        Self {
+            exit_code: 0,
+            duration,
+            was_stopped: false,
+            message: "Program terminated successfully.".into(),
+        }
     }
 
     pub fn stopped(duration: Duration) -> Self {
-        Self { exit_code: -1, duration, was_stopped: true, message: "Execution stopped by user.".into() }
+        Self {
+            exit_code: -1,
+            duration,
+            was_stopped: true,
+            message: "Execution stopped by user.".into(),
+        }
     }
 
     pub fn error(exit_code: i32, duration: Duration, message: impl Into<String>) -> Self {
-        Self { exit_code, duration, was_stopped: false, message: message.into() }
+        Self {
+            exit_code,
+            duration,
+            was_stopped: false,
+            message: message.into(),
+        }
     }
 }
 

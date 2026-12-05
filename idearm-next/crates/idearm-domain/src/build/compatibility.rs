@@ -19,8 +19,9 @@ const CPU_MODES: &[(&str, &[u32])] = &[
 pub fn resolve(selection: &TargetSelection, provider: &dyn ToolchainProvider) -> Result<TargetProfile, CodedError> {
     let base = target_profiles::require(&selection.profile)?;
     let cpu = selection.cpu.to_lowercase();
-    let runs_code_mode =
-        CPU_MODES.iter().any(|(name, modes)| *name == cpu && modes.contains(&base.code_mode));
+    let runs_code_mode = CPU_MODES
+        .iter()
+        .any(|(name, modes)| *name == cpu && modes.contains(&base.code_mode));
     if !runs_code_mode {
         return Err(CodedError::new(
             "target.cpu.incompatible",
@@ -35,7 +36,10 @@ pub fn resolve(selection: &TargetSelection, provider: &dyn ToolchainProvider) ->
         )
         .with_arguments([provider.id(), base.id.as_str()]));
     }
-    Ok(TargetProfile { cpu_baseline: selection.cpu.clone(), ..base })
+    Ok(TargetProfile {
+        cpu_baseline: selection.cpu.clone(),
+        ..base
+    })
 }
 
 #[cfg(test)]

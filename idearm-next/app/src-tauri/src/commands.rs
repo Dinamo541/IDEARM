@@ -11,9 +11,8 @@ use idearm_contract::{
     Diagnostic, DisasmLine, DocumentRef, EntryKind, FileContent, FileEntry, FolderSetup, FolderSurvey, HoverInfo,
     KnowledgeCatalog, KnowledgeEntry, KnowledgeFilter, KnowledgeSearchResult, LoadedProjectProperties, Location,
     MemoryAddress, MemoryAddressing, MemoryView, NameCheck, OutlineItem, PackagedProject, ProjectChoices,
-    ProjectOptions,
-    ProjectProperties, ProjectSummary, RecentItem, RecentKind, ReferenceWork, RegisterState, RenamedEntry,
-    RunChoice, RunTarget, SessionState, StackFrame, TaskId, TerminalId, TextPosition, ToolStatus,
+    ProjectOptions, ProjectProperties, ProjectSummary, RecentItem, RecentKind, ReferenceWork, RegisterState,
+    RenamedEntry, RunChoice, RunTarget, SessionState, StackFrame, TaskId, TerminalId, TextPosition, ToolStatus,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -33,7 +32,10 @@ fn task_events<E: Serialize + Clone>(app: AppHandle, channel: &'static str) -> i
 
 #[tauri::command]
 pub fn app_info() -> AppInfo {
-    AppInfo { name: "IDEARM".into(), version: env!("CARGO_PKG_VERSION").into() }
+    AppInfo {
+        name: "IDEARM".into(),
+        version: env!("CARGO_PKG_VERSION").into(),
+    }
 }
 
 // ---------------------------------------------------------------- project and files
@@ -214,12 +216,7 @@ pub fn build_project(app: AppHandle, backend: Shared<'_>, project_root: String, 
 }
 
 #[tauri::command]
-pub fn run_project(
-    app: AppHandle,
-    backend: Shared<'_>,
-    project_root: String,
-    configuration: String,
-) -> Answer<TaskId> {
+pub fn run_project(app: AppHandle, backend: Shared<'_>, project_root: String, configuration: String) -> Answer<TaskId> {
     backend.run_project(project_root, configuration, task_events(app, events::RUN_EVENT))
 }
 
@@ -268,7 +265,12 @@ pub fn build_file(
     configuration: String,
     choice: Option<RunChoice>,
 ) -> Answer<TaskId> {
-    backend.build_file(&path, configuration, choice.as_ref(), task_events(app, events::BUILD_EVENT))
+    backend.build_file(
+        &path,
+        configuration,
+        choice.as_ref(),
+        task_events(app, events::BUILD_EVENT),
+    )
 }
 
 #[tauri::command(async)]
@@ -279,7 +281,12 @@ pub fn run_file(
     configuration: String,
     choice: Option<RunChoice>,
 ) -> Answer<TaskId> {
-    backend.run_file(&path, configuration, choice.as_ref(), task_events(app, events::RUN_EVENT))
+    backend.run_file(
+        &path,
+        configuration,
+        choice.as_ref(),
+        task_events(app, events::RUN_EVENT),
+    )
 }
 
 #[tauri::command(async)]
@@ -290,18 +297,18 @@ pub fn debug_file(
     configuration: String,
     choice: Option<RunChoice>,
 ) -> Answer<TaskId> {
-    backend.debug_file(&path, configuration, choice.as_ref(), task_events(app, events::DEBUG_EVENT))
+    backend.debug_file(
+        &path,
+        configuration,
+        choice.as_ref(),
+        task_events(app, events::DEBUG_EVENT),
+    )
 }
 
 // ---------------------------------------------------------------- debugging
 
 #[tauri::command]
-pub fn debug_start(
-    app: AppHandle,
-    backend: Shared<'_>,
-    project_root: String,
-    configuration: String,
-) -> Answer<TaskId> {
+pub fn debug_start(app: AppHandle, backend: Shared<'_>, project_root: String, configuration: String) -> Answer<TaskId> {
     backend.debug_start(project_root, configuration, task_events(app, events::DEBUG_EVENT))
 }
 
@@ -430,7 +437,12 @@ pub fn knowledge_entry(
 }
 
 #[tauri::command(async)]
-pub fn browse_knowledge(backend: Shared<'_>, kind: String, filter: KnowledgeFilter, locale: String) -> KnowledgeCatalog {
+pub fn browse_knowledge(
+    backend: Shared<'_>,
+    kind: String,
+    filter: KnowledgeFilter,
+    locale: String,
+) -> KnowledgeCatalog {
     backend.browse_knowledge(&kind, &filter, &locale)
 }
 
@@ -452,7 +464,11 @@ pub fn add_recent_item(backend: Shared<'_>, kind: RecentKind, path: String) -> A
 }
 
 #[tauri::command]
-pub fn remember_opened_file(backend: Shared<'_>, project_root: Option<String>, path: String) -> Answer<Vec<RecentItem>> {
+pub fn remember_opened_file(
+    backend: Shared<'_>,
+    project_root: Option<String>,
+    path: String,
+) -> Answer<Vec<RecentItem>> {
     backend.remember_opened_file(project_root.as_deref(), &path)
 }
 

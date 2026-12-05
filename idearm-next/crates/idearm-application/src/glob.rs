@@ -73,7 +73,11 @@ fn same(a: char, b: char) -> bool {
 }
 
 fn fold(c: char) -> char {
-    if IGNORE_CASE { c.to_lowercase().next().unwrap_or(c) } else { c }
+    if IGNORE_CASE {
+        c.to_lowercase().next().unwrap_or(c)
+    } else {
+        c
+    }
 }
 
 #[cfg(test)]

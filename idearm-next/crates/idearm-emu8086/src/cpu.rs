@@ -696,7 +696,11 @@ impl Cpu8086 {
     }
 
     fn reg(&self, index: u8, wide: bool) -> u16 {
-        if wide { self.registers.reg16(index) } else { self.registers.reg8(index).into() }
+        if wide {
+            self.registers.reg16(index)
+        } else {
+            self.registers.reg8(index).into()
+        }
     }
 
     fn set_reg(&mut self, index: u8, wide: bool, value: u16) {
@@ -1078,8 +1082,7 @@ impl Cpu8086 {
                 }
                 // DX:AX is one signed 32-bit number; the quotient is checked in 64 bits because
                 // 8000:0000h / -1 does not fit in 32.
-                let dividend =
-                    i64::from(((u32::from(self.registers.dx) << 16) | u32::from(self.registers.ax)) as i32);
+                let dividend = i64::from(((u32::from(self.registers.dx) << 16) | u32::from(self.registers.ax)) as i32);
                 let divisor = i64::from(source as i16);
                 let quotient = dividend / divisor;
                 let remainder = dividend % divisor;
@@ -1187,7 +1190,10 @@ impl Cpu8086 {
                     let (a, b) = if wide {
                         (self.memory.read16(source_segment, si), self.memory.read16(es, di))
                     } else {
-                        (self.memory.read8(source_segment, si).into(), self.memory.read8(es, di).into())
+                        (
+                            self.memory.read8(source_segment, si).into(),
+                            self.memory.read8(es, di).into(),
+                        )
                     };
                     self.sub(a.into(), b.into(), width);
                     self.registers.si = si.wrapping_add(advance);

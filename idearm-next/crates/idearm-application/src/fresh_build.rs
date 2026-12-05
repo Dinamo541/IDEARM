@@ -55,14 +55,26 @@ pub(crate) fn ensure(
     cancellation: &CancellationToken,
     events: &dyn Fn(BuildEvent),
 ) -> Result<Outcome, CodedError> {
-    let provider = toolchains.iter().copied().find(|provider| provider.id() == project.toolchain.id).ok_or_else(|| {
-        CodedError::new("toolchain.provider.unavailable", format!("No toolchain provider for {}", project.toolchain.id))
+    let provider = toolchains
+        .iter()
+        .copied()
+        .find(|provider| provider.id() == project.toolchain.id)
+        .ok_or_else(|| {
+            CodedError::new(
+                "toolchain.provider.unavailable",
+                format!("No toolchain provider for {}", project.toolchain.id),
+            )
             .with_arguments([&project.toolchain.id])
-    })?;
+        })?;
     let dos_names = build::plan(project, configuration, provider)?.target.is_dos();
     let includes = include_resolver::resolve(project, root, dos_names);
-    let plan =
-        build::plan_with_includes(project, configuration, provider, &includes.dependencies, &includes.search_path)?;
+    let plan = build::plan_with_includes(
+        project,
+        configuration,
+        provider,
+        &includes.dependencies,
+        &includes.search_path,
+    )?;
     let build_directory = root.join("build").join(configuration);
     // An include that cannot be found is not a reason to reuse the old program: the build reports it properly.
     if includes.has_errors() || !up_to_date(root, project, &plan, &build_directory) {
@@ -74,10 +86,16 @@ pub(crate) fn ensure(
     let executable = paths::resolve(&build_directory, &plan.executable);
     if !paths::is_regular_file(&executable) {
         let shown = executable.to_string_lossy();
-        return Err(CodedError::new("build.executable.missing", format!("The build did not produce {shown}"))
-            .with_arguments([shown]));
+        return Err(
+            CodedError::new("build.executable.missing", format!("The build did not produce {shown}"))
+                .with_arguments([shown]),
+        );
     }
-    Ok(Outcome::Ready(Box::new(ReadyBuild { plan, build_directory, executable })))
+    Ok(Outcome::Ready(Box::new(ReadyBuild {
+        plan,
+        build_directory,
+        executable,
+    })))
 }
 
 pub(crate) fn up_to_date(root: &Path, project: &Project, plan: &BuildPlan, build_directory: &Path) -> bool {
@@ -113,9 +131,19 @@ fn modified(file: &Path) -> io::Result<SystemTime> {
 
 fn inputs(root: &Path, project: &Project, plan: &BuildPlan) -> io::Result<Vec<PathBuf>> {
     let mut inputs = vec![root.join("idearm.toml"), paths::resolve(root, &project.sources.entry)];
-    inputs.extend(project.sources.modules.iter().map(|module| paths::resolve(root, module)));
+    inputs.extend(
+        project
+            .sources
+            .modules
+            .iter()
+            .map(|module| paths::resolve(root, module)),
+    );
     // Editing an included file changes the program just as much as editing the source that includes it.
-    inputs.extend(plan.dependencies.iter().map(|dependency| paths::resolve(root, dependency)));
+    inputs.extend(
+        plan.dependencies
+            .iter()
+            .map(|dependency| paths::resolve(root, dependency)),
+    );
     for include in &project.sources.include {
         let folder = paths::resolve(root, include);
         if paths::is_directory(&folder) {
@@ -136,13 +164,24 @@ mod tests {
     fn stale(root: &TempDir, relative: &str, as_old_as: &str) -> PathBuf {
         root.write(relative, "manzana DB 1\n");
         let age = fs::metadata(root.file(as_old_as)).unwrap().modified().unwrap();
-        fs::File::options().write(true).open(root.file(relative)).unwrap().set_modified(age).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(root.file(relative))
+            .unwrap()
+            .set_modified(age)
+            .unwrap();
         root.file(relative)
     }
 
     fn plan_including(project: &Project, provider: &FakeToolchain) -> BuildPlan {
-        build::plan_with_includes(project, "debug", provider, &["src/manzana.inc".to_string()], &["src".to_string()])
-            .unwrap()
+        build::plan_with_includes(
+            project,
+            "debug",
+            provider,
+            &["src/manzana.inc".to_string()],
+            &["src".to_string()],
+        )
+        .unwrap()
     }
 
     /// Reusing a program that is older than a file it includes meant that, after editing macros.inc, Run showed the
@@ -155,7 +194,10 @@ mod tests {
         let plan = plan_including(&project, &provider);
         let build_directory = root.file("build/debug");
 
-        assert!(up_to_date(root.path(), &project, &plan, &build_directory), "nothing changed since the build");
+        assert!(
+            up_to_date(root.path(), &project, &plan, &build_directory),
+            "nothing changed since the build"
+        );
 
         mark_edited(&included);
         assert!(
@@ -166,7 +208,11 @@ mod tests {
 
     #[test]
     fn an_included_file_that_disappeared_forces_a_rebuild_so_the_build_can_report_it() {
-        let (root, project, provider) = (TempDir::new("fresh-missing"), sample_project(), FakeToolchain::borland());
+        let (root, project, provider) = (
+            TempDir::new("fresh-missing"),
+            sample_project(),
+            FakeToolchain::borland(),
+        );
         publish_build(root.path(), &project, &provider, "debug");
         let included = stale(&root, "src/manzana.inc", "src/main.asm");
         let plan = plan_including(&project, &provider);
@@ -177,7 +223,11 @@ mod tests {
 
     #[test]
     fn a_missing_artifact_is_never_up_to_date() {
-        let (root, project, provider) = (TempDir::new("fresh-artifact"), sample_project(), FakeToolchain::borland());
+        let (root, project, provider) = (
+            TempDir::new("fresh-artifact"),
+            sample_project(),
+            FakeToolchain::borland(),
+        );
         let plan = publish_build(root.path(), &project, &provider, "debug");
         assert!(up_to_date(root.path(), &project, &plan, &root.file("build/debug")));
 

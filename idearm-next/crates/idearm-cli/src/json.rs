@@ -52,7 +52,10 @@ mod tests {
             .number("exitCode", -1)
             .raw("files", &array([quoted("C:\\a \"b\".exe"), quoted("line\nbreak")]))
             .finish();
-        assert_eq!(json, r#"{"status":"FAILED","exitCode":-1,"files":["C:\\a \"b\".exe","line\nbreak"]}"#);
+        assert_eq!(
+            json,
+            r#"{"status":"FAILED","exitCode":-1,"files":["C:\\a \"b\".exe","line\nbreak"]}"#
+        );
         assert!(serde_json::from_str::<serde_json::Value>(&json).is_ok());
     }
 

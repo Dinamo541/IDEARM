@@ -41,7 +41,9 @@ impl DosBoxExecutionEnvironmentProvider {
         fs::create_dir_all(&drive_c)?;
         let executable_name = dos_name(&spec.executable);
         copy_new(&spec.executable, &drive_c.join(&executable_name))?;
-        copy_resources(project_root, &drive_c, &spec.resources, |path| path.to_string_lossy().into_owned())?;
+        copy_resources(project_root, &drive_c, &spec.resources, |path| {
+            path.to_string_lossy().into_owned()
+        })?;
 
         let dialect = DosBoxDialect::for_id(&spec.environment_installation.tool_id)?;
         fs::write(drive_c.join(RUN_BATCH), batch(&executable_name, spec))?;
@@ -65,7 +67,11 @@ impl ExecutionEnvironmentProvider for DosBoxExecutionEnvironmentProvider {
     }
 
     fn capabilities(&self) -> HashSet<EnvCapability> {
-        HashSet::from([EnvCapability::Window, EnvCapability::ExternalDebugger, EnvCapability::Shell])
+        HashSet::from([
+            EnvCapability::Window,
+            EnvCapability::ExternalDebugger,
+            EnvCapability::Shell,
+        ])
     }
 
     fn supports(&self, profile: &TargetProfile) -> bool {
@@ -83,7 +89,10 @@ impl ExecutionEnvironmentProvider for DosBoxExecutionEnvironmentProvider {
             )
             .with_arguments([shown]));
         }
-        require_mountable(&staging_root, "Choose a staging root with ASCII characters and no spaces")?;
+        require_mountable(
+            &staging_root,
+            "Choose a staging root with ASCII characters and no spaces",
+        )?;
         let failed =
             |failure: Failure| failure.into_coded("execution.launch.failed", "Failed to launch the DOSBox session");
         let session = fs::create_dir_all(&staging_root)
@@ -115,8 +124,16 @@ fn configuration(drive_c: &Path, spec: &LaunchSpec, dialect: DosBoxDialect) -> S
         format!("cycles={}", spec.cycles),
     ];
     lines.extend(
-        ["[serial]", "serial1=disabled", "serial2=disabled", "serial3=disabled", "serial4=disabled", "[ipx]", "ipx=false"]
-            .map(String::from),
+        [
+            "[serial]",
+            "serial1=disabled",
+            "serial2=disabled",
+            "serial3=disabled",
+            "serial4=disabled",
+            "[ipx]",
+            "ipx=false",
+        ]
+        .map(String::from),
     );
     if dialect == DosBoxDialect::DosBoxX {
         // Long file names let a program open resources such as inv_bottom.spr (Phase 0, S4).
@@ -191,7 +208,14 @@ impl DosBoxExecutionSession {
     fn exit_code(&self, process_exit_code: i32) -> i32 {
         self.0
             .exit_sentinel()
-            .and_then(|content| content.strip_prefix("RC=").unwrap_or(&content).trim().parse::<i32>().ok())
+            .and_then(|content| {
+                content
+                    .strip_prefix("RC=")
+                    .unwrap_or(&content)
+                    .trim()
+                    .parse::<i32>()
+                    .ok()
+            })
             .filter(|code| (0..=255).contains(code))
             .unwrap_or(process_exit_code)
     }
@@ -205,7 +229,11 @@ impl ExecutionSession for DosBoxExecutionSession {
     fn wait_exit(&self, timeout: Duration) -> Option<ExitInfo> {
         self.0.wait_exit(timeout, &|process_exit_code, duration| {
             let exit_code = self.exit_code(process_exit_code);
-            ExitInfo::error(exit_code, duration, format!("Program terminated with exit code {exit_code}"))
+            ExitInfo::error(
+                exit_code,
+                duration,
+                format!("Program terminated with exit code {exit_code}"),
+            )
         })
     }
 
@@ -274,7 +302,9 @@ mod tests {
 
     /// The lines of one configuration section, up to the next one.
     fn section<'a>(configuration: &'a str, header: &str) -> &'a str {
-        let start = configuration.find(header).unwrap_or_else(|| panic!("Missing section {header}"));
+        let start = configuration
+            .find(header)
+            .unwrap_or_else(|| panic!("Missing section {header}"));
         match configuration[start + header.len()..].find("\n[") {
             Some(next) => &configuration[start..start + header.len() + next],
             None => &configuration[start..],
@@ -367,8 +397,15 @@ mod tests {
         assert!(!exit.was_stopped);
         assert_eq!(session.state(), SessionState::Exited);
         session.close();
-        assert_eq!(session.state(), SessionState::Exited, "A program that already finished keeps its status");
-        assert!(!launcher.working_directory().exists(), "Closing a session removes its staging copy");
+        assert_eq!(
+            session.state(),
+            SessionState::Exited,
+            "A program that already finished keeps its status"
+        );
+        assert!(
+            !launcher.working_directory().exists(),
+            "Closing a session removes its staging copy"
+        );
     }
 
     #[test]
@@ -390,7 +427,12 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let provider = DosBoxExecutionEnvironmentProvider::new(Arc::new(CapturingLauncher::default()));
         let project_root = temp.path().join("project");
-        let spec = spec(temp.path().join("MAIN.EXE"), project_root.clone(), project_root.join("staging"), false);
+        let spec = spec(
+            temp.path().join("MAIN.EXE"),
+            project_root.clone(),
+            project_root.join("staging"),
+            false,
+        );
 
         // A program that can reach the project could delete the sources it was built from.
         let failure = provider.launch(spec).err().unwrap();
@@ -407,7 +449,12 @@ mod tests {
         fs::write(project_root.join("data").join("maps").join("level1.map"), "map").unwrap();
         fs::write(project_root.join("inv_bottom.spr"), "sprite").unwrap();
         let launcher = Arc::new(CapturingLauncher::default());
-        let mut spec = spec(project_root.join("MAIN.EXE"), project_root.clone(), temp.path().join("staging"), false);
+        let mut spec = spec(
+            project_root.join("MAIN.EXE"),
+            project_root.clone(),
+            temp.path().join("staging"),
+            false,
+        );
         spec.resources = vec![project_root.join("data"), project_root.join("inv_bottom.spr")];
         spec.args = vec!["/fast".into(), "level1".into()];
 
@@ -418,7 +465,11 @@ mod tests {
         let drive_c = session.staging_directory();
         assert!(drive_c.join("data").join("maps").join("level1.map").is_file());
         assert!(drive_c.join("inv_bottom.spr").is_file());
-        assert!(fs::read_to_string(drive_c.join("run.bat")).unwrap().contains("MAIN.EXE /fast level1\r\n"));
+        assert!(
+            fs::read_to_string(drive_c.join("run.bat"))
+                .unwrap()
+                .contains("MAIN.EXE /fast level1\r\n")
+        );
         session.close();
     }
 

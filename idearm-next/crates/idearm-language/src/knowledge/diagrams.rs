@@ -7,7 +7,10 @@
 /// 8-bit AH/AL. Any member of a family selects it; a name of no family shows the accumulator.
 pub fn render_register_hierarchy(register_name: &str) -> String {
     let register = register_name.trim().to_uppercase();
-    let x = ['B', 'C', 'D'].into_iter().find(|letter| register.contains(*letter)).unwrap_or('A');
+    let x = ['B', 'C', 'D']
+        .into_iter()
+        .find(|letter| register.contains(*letter))
+        .unwrap_or('A');
     format!(
         "
 +-------------------------------------------------------------------------------+

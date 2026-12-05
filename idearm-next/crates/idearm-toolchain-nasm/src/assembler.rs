@@ -26,7 +26,11 @@ impl AssemblerAdapter for NasmAssemblerAdapter {
             arguments.extend(["-g", "-F", if format.starts_with("win") { "cv8" } else { "dwarf" }].map(String::from));
         }
         for include in &request.include_dirs {
-            arguments.push(if include.ends_with('/') { format!("-I{include}") } else { format!("-I{include}/") });
+            arguments.push(if include.ends_with('/') {
+                format!("-I{include}")
+            } else {
+                format!("-I{include}/")
+            });
         }
         if let Some(listing) = &request.listing_file {
             arguments.extend(["-l".to_string(), listing.clone()]);
@@ -91,9 +95,13 @@ mod tests {
     }
 
     fn release_format(target: TargetProfile) -> String {
-        let arguments =
-            NasmAssemblerAdapter.assemble(&request("src/main.asm", "obj/main.obj", None, false, &[], target)).arguments;
-        assert!(!arguments.contains(&"-g".to_string()), "A release build carries no debug information");
+        let arguments = NasmAssemblerAdapter
+            .assemble(&request("src/main.asm", "obj/main.obj", None, false, &[], target))
+            .arguments;
+        assert!(
+            !arguments.contains(&"-g".to_string()),
+            "A release build carries no debug information"
+        );
         let flag = arguments.iter().position(|argument| argument == "-f").unwrap();
         arguments[flag + 1].clone()
     }
@@ -110,7 +118,19 @@ mod tests {
             target_profiles::win_pe64_console(),
         );
         let arguments = NasmAssemblerAdapter.assemble(&request).arguments;
-        assert_eq!(arguments, ["-f", "win64", "-I./", "-Isrc/", "-Iinc/mac/", "-o", "obj/main.obj", "main.asm"]);
+        assert_eq!(
+            arguments,
+            [
+                "-f",
+                "win64",
+                "-I./",
+                "-Isrc/",
+                "-Iinc/mac/",
+                "-o",
+                "obj/main.obj",
+                "main.asm"
+            ]
+        );
     }
 
     #[test]
@@ -126,7 +146,14 @@ mod tests {
         let invocation = NasmAssemblerAdapter.assemble(&request);
         assert_eq!(invocation.tool_id, "nasm");
         assert_eq!(invocation.phase, BuildPhase::Assemble);
-        assert_eq!(invocation.host_kind, if cfg!(windows) { HostKind::Win64 } else { HostKind::LinuxElf });
+        assert_eq!(
+            invocation.host_kind,
+            if cfg!(windows) {
+                HostKind::Win64
+            } else {
+                HostKind::LinuxElf
+            }
+        );
         // A debug build for Windows is assembled as ELF/DWARF, the only debug format GDB reads.
         assert_eq!(
             invocation.arguments,
@@ -149,7 +176,14 @@ mod tests {
 
     #[test]
     fn generates_nasm_elf64_assemble_invocation() {
-        let request = request("src/main.asm", "obj/main.o", None, true, &[], target_profiles::linux_elf64());
+        let request = request(
+            "src/main.asm",
+            "obj/main.o",
+            None,
+            true,
+            &[],
+            target_profiles::linux_elf64(),
+        );
         let arguments = NasmAssemblerAdapter.assemble(&request).arguments;
         assert_eq!(arguments[..5], ["-f", "elf64", "-g", "-F", "dwarf"]);
     }
@@ -164,7 +198,14 @@ mod tests {
 
     #[test]
     fn a_32_bit_debug_build_is_assembled_as_elf32() {
-        let request = request("src/main.asm", "obj/main.obj", None, true, &[], target_profiles::win_pe32_console());
+        let request = request(
+            "src/main.asm",
+            "obj/main.obj",
+            None,
+            true,
+            &[],
+            target_profiles::win_pe32_console(),
+        );
         assert_eq!(NasmAssemblerAdapter.assemble(&request).arguments[..2], ["-f", "elf32"]);
     }
 }

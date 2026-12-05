@@ -47,7 +47,14 @@ fn screens(window: &WebviewWindow) -> Vec<(i32, i32, u32, u32)> {
     let monitors = window.available_monitors().unwrap_or_default();
     monitors
         .iter()
-        .map(|monitor| (monitor.position().x, monitor.position().y, monitor.size().width, monitor.size().height))
+        .map(|monitor| {
+            (
+                monitor.position().x,
+                monitor.position().y,
+                monitor.size().width,
+                monitor.size().height,
+            )
+        })
         .collect()
 }
 
@@ -57,6 +64,12 @@ fn current(window: &WebviewWindow, before: Option<WindowPlacement>) -> Option<Wi
     let own = !maximized && !window.is_minimized().ok()? && !window.is_fullscreen().ok()?;
     let position = window.outer_position().ok()?;
     let size = window.inner_size().ok()?;
-    let now = WindowPlacement { x: position.x, y: position.y, width: size.width, height: size.height, maximized };
+    let now = WindowPlacement {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+        maximized,
+    };
     WindowPlacement::following(before, now, own, &screens(window))
 }

@@ -36,7 +36,11 @@ impl DosBoxToolRunner {
         // An unmountable root must not stop the IDE from starting: native projects never use it, and a DOS
         // build reports the problem when it runs.
         staging::sweep_stale_sessions(&staging_root, STALE_SESSION_AGE);
-        Self { processes, staging_root, sessions: Mutex::new(HashMap::new()) }
+        Self {
+            processes,
+            staging_root,
+            sessions: Mutex::new(HashMap::new()),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -106,7 +110,8 @@ impl ToolRunner for DosBoxToolRunner {
                 ..ToolRunResult::new(BuildStatus::Cancelled, Vec::new(), None, "Build cancelled.")
             });
         }
-        let failed = |failure: Failure| failure.into_coded("build.staging-failed", "Cannot stage or read the DOS build");
+        let failed =
+            |failure: Failure| failure.into_coded("build.staging-failed", "Cannot stage or read the DOS build");
         let session = staging::create_session(&self.staging_root, "S", &root).map_err(failed)?;
         match self.run_in(&session, plan, &root, &staged, toolchain, cancellation, timeout) {
             Ok(result) => {
@@ -123,8 +128,12 @@ impl ToolRunner for DosBoxToolRunner {
     }
 
     fn release(&self, result: &ToolRunResult) {
-        let Some(output_directory) = &result.output_directory else { return };
-        let Some(session) = self.sessions.lock().unwrap().remove(output_directory) else { return };
+        let Some(output_directory) = &result.output_directory else {
+            return;
+        };
+        let Some(session) = self.sessions.lock().unwrap().remove(output_directory) else {
+            return;
+        };
         // What cannot be removed now is swept as a stale session later.
         let _ = staging::delete_session(&self.staging_root, &session);
     }

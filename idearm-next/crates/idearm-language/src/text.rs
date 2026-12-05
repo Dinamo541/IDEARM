@@ -37,7 +37,11 @@ pub(crate) fn with_upper<R>(word: &str, f: impl FnOnce(&str) -> R) -> R {
 
 /// The length of `text` in UTF-16 code units, the unit columns are counted in.
 pub(crate) fn utf16_len(text: &str) -> u32 {
-    if text.is_ascii() { text.len() as u32 } else { text.encode_utf16().count() as u32 }
+    if text.is_ascii() {
+        text.len() as u32
+    } else {
+        text.encode_utf16().count() as u32
+    }
 }
 
 /// Splits a source text the way the Java reference does with `split("\\R", -1)`: every Unicode line break ends a

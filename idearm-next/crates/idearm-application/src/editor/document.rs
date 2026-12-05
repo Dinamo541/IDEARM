@@ -39,7 +39,9 @@ pub fn word_at(text: &str, line: u32, column: u32) -> Option<(&str, &str)> {
     let start = source[..at].rfind(|character| !in_word(character)).map_or(0, |index| {
         index + source[index..].chars().next().map_or(1, char::len_utf8)
     });
-    let end = source[at..].find(|character| !in_word(character)).map_or(source.len(), |index| at + index);
+    let end = source[at..]
+        .find(|character| !in_word(character))
+        .map_or(source.len(), |index| at + index);
     (start < end).then(|| (&source[start..end], &source[start..at]))
 }
 
@@ -113,7 +115,14 @@ impl DocumentQuery<'_> {
             .project
             .and_then(|project| target_profiles::require(&project.target.profile).ok())
             .is_none_or(|profile| profile.is_dos());
-        linter.execute(self.text, self.path, Some(self.cpu()), Some(self.index), dos_target, charset)
+        linter.execute(
+            self.text,
+            self.path,
+            Some(self.cpu()),
+            Some(self.index),
+            dos_target,
+            charset,
+        )
     }
 
     /// What can be written at the position, given what was typed of the word before it.
@@ -182,7 +191,13 @@ end main
     }
 
     fn query<'a>(index: &'a ProjectSymbolIndex, project: Option<&'a Project>, language: Language) -> DocumentQuery<'a> {
-        DocumentQuery { text: PROGRAM, path: "src/main.asm", project, index, language }
+        DocumentQuery {
+            text: PROGRAM,
+            path: "src/main.asm",
+            project,
+            index,
+            language,
+        }
     }
 
     #[test]
@@ -248,14 +263,25 @@ end main
     fn completion_uses_the_typed_prefix_the_symbols_and_the_language() {
         let index = index_of("src/main.asm", "counter dw 0\n    mov ax, cou\n");
         let text = "counter dw 0\n    mov ax, cou\n    mo";
-        let complete = |language| DocumentQuery { text, path: "src/main.asm", project: None, index: &index, language };
+        let complete = |language| DocumentQuery {
+            text,
+            path: "src/main.asm",
+            project: None,
+            index: &index,
+            language,
+        };
 
         let symbols = complete(Language::English).complete(2, 16);
         assert!(symbols.iter().any(|item| item.label == "counter"), "{symbols:?}");
 
         let detail = |language| {
             let items = complete(language).complete(3, 7);
-            items.into_iter().find(|item| item.label.eq_ignore_ascii_case("MOV")).unwrap().detail.unwrap()
+            items
+                .into_iter()
+                .find(|item| item.label.eq_ignore_ascii_case("MOV"))
+                .unwrap()
+                .detail
+                .unwrap()
         };
         assert_ne!(detail(Language::English), detail(Language::Spanish));
     }
@@ -265,10 +291,22 @@ end main
         let index = ProjectSymbolIndex::default();
         let offers_rax = |project: Option<&Project>| {
             let language = Language::English;
-            let query = DocumentQuery { text: "ra", path: "main.asm", project, index: &index, language };
-            query.complete(1, 3).iter().any(|item| item.label.eq_ignore_ascii_case("RAX"))
+            let query = DocumentQuery {
+                text: "ra",
+                path: "main.asm",
+                project,
+                index: &index,
+                language,
+            };
+            query
+                .complete(1, 3)
+                .iter()
+                .any(|item| item.label.eq_ignore_ascii_case("RAX"))
         };
-        let win64 = Project { target: TargetSelection::new("win-pe64-console", "x86-64"), ..Project::hello("NATIVE") };
+        let win64 = Project {
+            target: TargetSelection::new("win-pe64-console", "x86-64"),
+            ..Project::hello("NATIVE")
+        };
 
         assert!(offers_rax(Some(&win64)));
         assert!(!offers_rax(Some(&Project::hello("DOS"))));
@@ -284,7 +322,12 @@ end main
         let definition = query.definition(7, 12).unwrap();
         assert_eq!((definition.path.as_str(), definition.line), ("src/work.asm", Some(1)));
         let references = query.references(3, 1);
-        assert!(references.iter().any(|found| found.path == "src/work.asm" && found.line == Some(2)), "{references:?}");
+        assert!(
+            references
+                .iter()
+                .any(|found| found.path == "src/work.asm" && found.line == Some(2)),
+            "{references:?}"
+        );
         assert_eq!(query.definition(6, 6), None);
     }
 
@@ -293,11 +336,20 @@ end main
         let text = ".model small\n.code\nmain proc\n  mov ax, @data\nmain endp\nend main\n";
         let index = index_of("main.asm", text);
         let codes = |project: Option<&Project>| {
-            let query = DocumentQuery { text, path: "main.asm", project, index: &index, language: Language::English };
+            let query = DocumentQuery {
+                text,
+                path: "main.asm",
+                project,
+                index: &index,
+                language: Language::English,
+            };
             let found = query.lint(&LintSource::default(), Charset::Utf8);
             found.into_iter().map(|diagnostic| diagnostic.code).collect::<Vec<_>>()
         };
-        let win64 = Project { target: TargetSelection::new("win-pe64-console", "x86-64"), ..Project::hello("NATIVE") };
+        let win64 = Project {
+            target: TargetSelection::new("win-pe64-console", "x86-64"),
+            ..Project::hello("NATIVE")
+        };
 
         assert!(codes(None).contains(&"lint.missing-exit".to_string()));
         assert!(codes(Some(&Project::hello("DOS"))).contains(&"lint.missing-exit".to_string()));
@@ -341,7 +393,10 @@ end main
         }
 
         fn read(&self, file: &Path) -> Result<Vec<u8>, CodedError> {
-            self.files.get(file).cloned().ok_or_else(|| CodedError::new("file.read.failed", "missing"))
+            self.files
+                .get(file)
+                .cloned()
+                .ok_or_else(|| CodedError::new("file.read.failed", "missing"))
         }
 
         fn write(&self, _file: &Path, _bytes: &[u8]) -> Result<(), CodedError> {
@@ -411,8 +466,14 @@ end main
 
         let index = index_project(&tree, &tree, root);
 
-        assert_eq!(index.find_definition("main").map(|found| found.file_path.as_str()), Some("src/main.asm"));
-        assert_eq!(index.find_definition("show").map(|found| found.file_path.as_str()), Some("src/lib/macros.INC"));
+        assert_eq!(
+            index.find_definition("main").map(|found| found.file_path.as_str()),
+            Some("src/main.asm")
+        );
+        assert_eq!(
+            index.find_definition("show").map(|found| found.file_path.as_str()),
+            Some("src/lib/macros.INC")
+        );
         assert!(index.find_definition("helper").is_none() && index.find_definition("stale").is_none());
         assert_eq!(index.file_count(), 2);
     }

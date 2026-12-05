@@ -95,7 +95,11 @@ fn arithmetic_and_flags_at_defined_stops() {
     cpu.registers.ax = 0xFFFE;
     cpu.registers.bx = 2;
     execute(&mut cpu, &[0xF7, 0xFB]); // IDIV BX
-    assert_eq!(cpu.state(), State::Running, "IDIV of a negative dividend does not fault");
+    assert_eq!(
+        cpu.state(),
+        State::Running,
+        "IDIV of a negative dividend does not fault"
+    );
     assert_eq!(cpu.registers.ax, 0xFFFF);
     assert_eq!(cpu.registers.dx, 0x0000);
 }
@@ -254,7 +258,10 @@ fn nested_calls_and_step_into_over_out() {
     assert_eq!(frames[0].level, 0);
     assert_eq!(frames[0].address, "1000:0012");
     assert_eq!(frames[0].line, 20);
-    assert_eq!(frames[1].address, "1000:0003", "the frame of the first procedure returns to main");
+    assert_eq!(
+        frames[1].address, "1000:0003",
+        "the frame of the first procedure returns to main"
+    );
     assert_eq!(frames.len(), 2);
 
     session.step_into(); // MOV AX, 42h
@@ -317,7 +324,11 @@ fn step_over_recursive_routine_does_not_stop_prematurely() {
             0xC3, // 0011: RET
         ],
     );
-    let (mut session, _) = debugger(cpu, main_asm(&[(1, 0x0000), (2, 0x0003), (3, 0x0006), (5, 0x0009)]), &[]);
+    let (mut session, _) = debugger(
+        cpu,
+        main_asm(&[(1, 0x0000), (2, 0x0003), (3, 0x0006), (5, 0x0009)]),
+        &[],
+    );
 
     session.step_into(); // MOV CX, 3
     assert_eq!(line(&session), 2);
@@ -327,7 +338,11 @@ fn step_over_recursive_routine_does_not_stop_prematurely() {
     assert_eq!(session.step_over(), StopReason::Paused);
 
     assert_eq!(line(&session), 3);
-    assert_eq!(session.registers().ip, 0x0006, "back in main, not paused inside the recursion");
+    assert_eq!(
+        session.registers().ip,
+        0x0006,
+        "back in main, not paused inside the recursion"
+    );
     assert_eq!(session.cpu().call_depth(), 0);
     assert_eq!(session.registers().cx, 0);
 }
@@ -492,7 +507,11 @@ fn pause_and_stop_infinite_loop_under_bounded_timeout() {
     let (session, reason) = running.join().unwrap();
 
     assert_eq!(reason, StopReason::Paused);
-    assert!(asked.elapsed() < Duration::from_secs(1), "pause took {:?}", asked.elapsed());
+    assert!(
+        asked.elapsed() < Duration::from_secs(1),
+        "pause took {:?}",
+        asked.elapsed()
+    );
     assert!(matches!(line(&session), 1 | 2));
     assert!(!session.is_finished(), "paused, not ended");
     assert!(session.instructions_executed() > 100, "the loop was running");
@@ -506,7 +525,11 @@ fn pause_and_stop_infinite_loop_under_bounded_timeout() {
 
     assert_eq!(reason, StopReason::Stopped);
     assert!(session.is_finished());
-    assert!(asked.elapsed() < Duration::from_secs(1), "stop took {:?}", asked.elapsed());
+    assert!(
+        asked.elapsed() < Duration::from_secs(1),
+        "stop took {:?}",
+        asked.elapsed()
+    );
 }
 
 // --- 6. Restart ---
@@ -550,13 +573,19 @@ fn buffered_input_with_backspace_and_limit_protection() {
     let mut cpu = machine();
     // Buffer at DS:0100h of size 6 / MOV AH, 0Ah / MOV DX, 0100h / INT 21h / MOV AX, 4C00h / INT 21h
     cpu.memory.write8(0x2000, 0x0100, 6);
-    write_code(&mut cpu, &[0xB4, 0x0A, 0xBA, 0x00, 0x01, 0xCD, 0x21, 0xB8, 0x00, 0x4C, 0xCD, 0x21]);
+    write_code(
+        &mut cpu,
+        &[0xB4, 0x0A, 0xBA, 0x00, 0x01, 0xCD, 0x21, 0xB8, 0x00, 0x4C, 0xCD, 0x21],
+    );
     let (mut session, _) = debugger(cpu, SourceMap::new(), &[]);
 
     assert_eq!(session.resume(), StopReason::WaitingForInput);
     // Backspace erases the 'x'.
     session.send_input("Tex\x08st\r");
-    assert!(matches!(session.continue_after_input(), StopReason::Exited { exit_code: 0, .. }));
+    assert!(matches!(
+        session.continue_after_input(),
+        StopReason::Exited { exit_code: 0, .. }
+    ));
 
     let memory = &session.cpu().memory;
     assert_eq!(memory.read8(0x2000, 0x0101), 4);
@@ -586,7 +615,11 @@ fn buffered_input_excess_characters_discarded_without_leaking_enter() {
     let memory = &session.cpu().memory;
     assert_eq!(memory.read8(0x2000, 0x0101), 3, "capped at three characters");
     assert_eq!(memory.read_block(0x2000, 0x0102, 3), b"ABC");
-    assert_eq!(session.cpu().registers.al(), b'Z', "the second read got its own key, not a leftover Enter");
+    assert_eq!(
+        session.cpu().registers.al(),
+        b'Z',
+        "the second read got its own key, not a leftover Enter"
+    );
 }
 
 #[test]
@@ -597,10 +630,16 @@ fn buffered_input_zero_and_one_max_len_contracts() {
     cpu.memory.write8(0x2000, 0x0101, 0x33);
     cpu.memory.write8(0x2000, 0x0102, 0x44);
     // MOV AH, 0Ah / MOV DX, 0100h / INT 21h / MOV AX, 1111h / HLT
-    write_code(&mut cpu, &[0xB4, 0x0A, 0xBA, 0x00, 0x01, 0xCD, 0x21, 0xB8, 0x11, 0x11, 0xF4]);
+    write_code(
+        &mut cpu,
+        &[0xB4, 0x0A, 0xBA, 0x00, 0x01, 0xCD, 0x21, 0xB8, 0x11, 0x11, 0xF4],
+    );
     let (mut session, _) = debugger(cpu, SourceMap::new(), &[]);
 
-    assert!(matches!(session.resume(), StopReason::Exited { .. }), "it must not wait for the keyboard");
+    assert!(
+        matches!(session.resume(), StopReason::Exited { .. }),
+        "it must not wait for the keyboard"
+    );
     assert_eq!(session.registers().ax, 0x1111);
     assert_eq!(session.cpu().memory.read_block(0x2000, 0x0100, 3), [0x00, 0x33, 0x44]);
 
@@ -611,7 +650,10 @@ fn buffered_input_zero_and_one_max_len_contracts() {
     cpu.memory.write8(0x2000, 0x0202, 0x99);
     cpu.memory.write8(0x2000, 0x0203, 0x55);
     // MOV AH, 0Ah / MOV DX, 0200h / INT 21h / MOV AX, 2222h / HLT
-    write_code(&mut cpu, &[0xB4, 0x0A, 0xBA, 0x00, 0x02, 0xCD, 0x21, 0xB8, 0x22, 0x22, 0xF4]);
+    write_code(
+        &mut cpu,
+        &[0xB4, 0x0A, 0xBA, 0x00, 0x02, 0xCD, 0x21, 0xB8, 0x22, 0x22, 0xF4],
+    );
     let (mut session, _) = debugger(cpu, SourceMap::new(), &[]);
 
     assert_eq!(session.resume(), StopReason::WaitingForInput);
@@ -619,7 +661,10 @@ fn buffered_input_zero_and_one_max_len_contracts() {
     assert!(matches!(session.continue_after_input(), StopReason::Exited { .. }));
 
     assert_eq!(session.registers().ax, 0x2222);
-    assert_eq!(session.cpu().memory.read_block(0x2000, 0x0200, 4), [0x01, 0x00, b'\r', 0x55]);
+    assert_eq!(
+        session.cpu().memory.read_block(0x2000, 0x0200, 4),
+        [0x01, 0x00, b'\r', 0x55]
+    );
 }
 
 // --- 8. Fault diagnostics ---
@@ -638,7 +683,10 @@ fn invalid_opcode_modrm_surfaces_problem_diagnostic() {
     assert_eq!(problems[0].code, "emu.invalid-opcode");
     assert_eq!(problems[0].severity, Severity::Error);
     assert_eq!(problems[0].arguments, ["FF:7"]);
-    assert_eq!(problems[0].location.as_ref().and_then(|location| location.line), Some(12));
+    assert_eq!(
+        problems[0].location.as_ref().and_then(|location| location.line),
+        Some(12)
+    );
     assert_eq!(session.registers().ip, 0x0000, "IP points at the invalid instruction");
 
     assert!(matches!(session.resume(), StopReason::Exited { exit_code: 255, .. }));

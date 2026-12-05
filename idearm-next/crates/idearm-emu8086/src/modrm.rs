@@ -30,7 +30,15 @@ pub fn decode(
     let rm = modrm & 7;
 
     if mode == 3 {
-        return DecodedModRm { mode, reg, rm, is_register: true, segment: 0, offset: 0, bytes_consumed: 0 };
+        return DecodedModRm {
+            mode,
+            reg,
+            rm,
+            is_register: true,
+            segment: 0,
+            offset: 0,
+            bytes_consumed: 0,
+        };
     }
 
     let mut default_segment = registers.ds;
@@ -66,15 +74,31 @@ pub fn decode(
     }
 
     let segment = segment_override.map_or(default_segment, |index| registers.seg(index));
-    DecodedModRm { mode, reg, rm, is_register: false, segment, offset, bytes_consumed }
+    DecodedModRm {
+        mode,
+        reg,
+        rm,
+        is_register: false,
+        segment,
+        offset,
+        bytes_consumed,
+    }
 }
 
 pub fn read_rm8(registers: &CpuRegisters, memory: &RealModeMemory, ea: &DecodedModRm) -> u8 {
-    if ea.is_register { registers.reg8(ea.rm) } else { memory.read8(ea.segment, ea.offset) }
+    if ea.is_register {
+        registers.reg8(ea.rm)
+    } else {
+        memory.read8(ea.segment, ea.offset)
+    }
 }
 
 pub fn read_rm16(registers: &CpuRegisters, memory: &RealModeMemory, ea: &DecodedModRm) -> u16 {
-    if ea.is_register { registers.reg16(ea.rm) } else { memory.read16(ea.segment, ea.offset) }
+    if ea.is_register {
+        registers.reg16(ea.rm)
+    } else {
+        memory.read16(ea.segment, ea.offset)
+    }
 }
 
 pub fn write_rm8(registers: &mut CpuRegisters, memory: &mut RealModeMemory, ea: &DecodedModRm, value: u8) {

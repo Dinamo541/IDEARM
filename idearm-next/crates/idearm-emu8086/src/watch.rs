@@ -63,7 +63,10 @@ struct Sum {
 
 /// Terms joined by `+` and `-`, in 16-bit arithmetic.
 fn sum(text: &str, registers: &CpuRegisters) -> Option<Sum> {
-    let mut total = Sum { value: 0, uses_bp: false };
+    let mut total = Sum {
+        value: 0,
+        uses_bp: false,
+    };
     let mut negative = false;
     let mut term = String::new();
     let mut expects_term = true;
@@ -77,7 +80,11 @@ fn sum(text: &str, registers: &CpuRegisters) -> Option<Sum> {
             }
             None => number(name)?,
         };
-        total.value = if negative { total.value.wrapping_sub(value) } else { total.value.wrapping_add(value) };
+        total.value = if negative {
+            total.value.wrapping_sub(value)
+        } else {
+            total.value.wrapping_add(value)
+        };
         term.clear();
         Some(())
     };
@@ -158,5 +165,7 @@ fn number(text: &str) -> Option<u16> {
     } else {
         (text.strip_suffix('d').unwrap_or(text), 10)
     };
-    u32::from_str_radix(digits, radix).ok().and_then(|value| u16::try_from(value).ok())
+    u32::from_str_radix(digits, radix)
+        .ok()
+        .and_then(|value| u16::try_from(value).ok())
 }

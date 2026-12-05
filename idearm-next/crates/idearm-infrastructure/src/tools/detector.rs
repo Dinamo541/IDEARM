@@ -45,7 +45,10 @@ pub struct DetectedTools(Vec<(String, Vec<ToolInstallation>)>);
 
 impl DetectedTools {
     pub fn get(&self, role: &str) -> Option<&[ToolInstallation]> {
-        self.0.iter().find(|(known, _)| known == role).map(|(_, tools)| tools.as_slice())
+        self.0
+            .iter()
+            .find(|(known, _)| known == role)
+            .map(|(_, tools)| tools.as_slice())
     }
 
     /// The preferred installation for a role.
@@ -114,11 +117,20 @@ fn detect_into(directory: &Path, results: &mut DetectedTools) {
         }
     };
     add(&["tasm"], dos_tool_named(directory, "tasm", "TASM.EXE", "4.1", &[]));
-    add(&["tlink"], dos_tool_named(directory, "tlink", "TLINK.EXE", "7.1", &["RTM.EXE", "DPMI16BI.OVL"]));
-    add(&["td", "turbo-debugger"], dos_tool_named(directory, "td", "TD.EXE", "3.1", &["TDHELP.TDH", "TDMEM.EXE"]));
+    add(
+        &["tlink"],
+        dos_tool_named(directory, "tlink", "TLINK.EXE", "7.1", &["RTM.EXE", "DPMI16BI.OVL"]),
+    );
+    add(
+        &["td", "turbo-debugger"],
+        dos_tool_named(directory, "td", "TD.EXE", "3.1", &["TDHELP.TDH", "TDMEM.EXE"]),
+    );
     add(&["ml"], detect_masm(directory));
     add(&["link"], detect_link(directory));
-    add(&["cv", "codeview"], dos_tool_named(directory, "cv", "CV.EXE", "4.10", &["CVPACK.EXE"]));
+    add(
+        &["cv", "codeview"],
+        dos_tool_named(directory, "cv", "CV.EXE", "4.10", &["CVPACK.EXE"]),
+    );
     if let Some(emulator) = detect_dosbox(directory) {
         // Each dialect keeps its own role, so a project can name one; all of them also fill "any DOSBox".
         let id = emulator.tool_id.clone();
@@ -149,9 +161,13 @@ fn dos_tool_named(
 /// MASM 6.x only: the `ML.EXE` Visual Studio ships cannot build 16-bit DOS programs.
 fn detect_masm(directory: &Path) -> Option<ToolInstallation> {
     let tool = dos_tool_named(directory, "ml", "ML.EXE", "6.11", &[])?;
-    let major = VERSION_NUMBER
-        .find(&tool.version)
-        .and_then(|number| number.as_str().split('.').next().and_then(|major| major.parse::<u32>().ok()));
+    let major = VERSION_NUMBER.find(&tool.version).and_then(|number| {
+        number
+            .as_str()
+            .split('.')
+            .next()
+            .and_then(|major| major.parse::<u32>().ok())
+    });
     (tool.host_kind != HostKind::Win64 && major.is_none_or(|major| major <= 6)).then_some(tool)
 }
 
@@ -173,8 +189,11 @@ fn detect_dosbox(directory: &Path) -> Option<ToolInstallation> {
     }
     let bare = find_dosbox(directory, dosbox::AUTO)?;
     let identity = binary_scanner::identify_dosbox(&bare).ok().flatten();
-    let by_folder =
-        if directory.to_string_lossy().to_lowercase().contains("staging") { dosbox::STAGING } else { dosbox::CLASSIC };
+    let by_folder = if directory.to_string_lossy().to_lowercase().contains("staging") {
+        dosbox::STAGING
+    } else {
+        dosbox::CLASSIC
+    };
     let (id, version) = match identity {
         Some(identity) => (identity.dialect, identity.version),
         None => (by_folder, UNKNOWN_VERSION.to_string()),
@@ -239,7 +258,11 @@ fn detect_host_tool(directory: &Path, id: &str, version_flag: &str) -> Option<To
 fn ask_version(executable: &Path, version_flag: &str) -> Option<String> {
     let (mut output, writer) = std::io::pipe().ok()?;
     let mut command = Command::new(executable);
-    command.arg(version_flag).stdin(Stdio::null()).stdout(writer.try_clone().ok()?).stderr(writer);
+    command
+        .arg(version_flag)
+        .stdin(Stdio::null())
+        .stdout(writer.try_clone().ok()?)
+        .stderr(writer);
     if let Some(folder) = executable.parent() {
         command.current_dir(folder);
     }
@@ -277,7 +300,10 @@ fn parse_version(first_line: &str) -> Option<String> {
     if let Some(after_word) = VERSION_AFTER_WORD.captures(first_line) {
         return Some(after_word[1].to_string());
     }
-    VERSION_NUMBER.find_iter(first_line).last().map(|number| number.as_str().to_string())
+    VERSION_NUMBER
+        .find_iter(first_line)
+        .last()
+        .map(|number| number.as_str().to_string())
 }
 
 /// A file in a folder by name; DOS tool names are matched without regard to case.
@@ -286,14 +312,25 @@ fn find_executable(directory: &Path, file_name: &str) -> Option<PathBuf> {
     if direct.is_file() {
         return Some(direct);
     }
-    fs::read_dir(directory).ok()?.flatten().map(|entry| entry.path()).find(|path| {
-        path.file_name().is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case(file_name)) && path.is_file()
-    })
+    fs::read_dir(directory)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.file_name()
+                .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case(file_name))
+                && path.is_file()
+        })
 }
 
 fn candidate_folders() -> Vec<PathBuf> {
     let mut folders: Vec<PathBuf> = Vec::new();
-    let variable = |name: &str| env::var(name).ok().map(|value| value.trim().to_string()).filter(|v| !v.is_empty());
+    let variable = |name: &str| {
+        env::var(name)
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
 
     // Folders the user or the IDE set aside for tools come first.
     if let Some(tool_path) = env::var_os("IDEARM_TOOL_PATH") {
@@ -302,7 +339,10 @@ fn candidate_folders() -> Vec<PathBuf> {
         }
     }
     if let Some(local) = variable("LOCALAPPDATA") {
-        folders.extend(folders_under(&Path::new(&local).join("IDEARM").join("tools"), TOOLS_ROOT_DEPTH));
+        folders.extend(folders_under(
+            &Path::new(&local).join("IDEARM").join("tools"),
+            TOOLS_ROOT_DEPTH,
+        ));
     }
 
     if cfg!(windows) {
@@ -327,7 +367,10 @@ fn candidate_folders() -> Vec<PathBuf> {
         // The counterpart of %LOCALAPPDATA%\IDEARM\tools, then where Linux packages and macOS bundles put DOSBox.
         let data = match variable("XDG_DATA_HOME") {
             Some(data) => PathBuf::from(data),
-            None => env::home_dir().unwrap_or_else(|| PathBuf::from(".")).join(".local").join("share"),
+            None => env::home_dir()
+                .unwrap_or_else(|| PathBuf::from("."))
+                .join(".local")
+                .join("share"),
         };
         folders.extend(folders_under(&data.join("idearm").join("tools"), TOOLS_ROOT_DEPTH));
         folders.extend(
@@ -431,10 +474,16 @@ mod tests {
 
     #[test]
     fn reads_the_version_from_the_first_line_tools_print() {
-        assert_eq!(parse_version("NASM version 3.01 compiled on Dec  3 2025").as_deref(), Some("3.01"));
+        assert_eq!(
+            parse_version("NASM version 3.01 compiled on Dec  3 2025").as_deref(),
+            Some("3.01")
+        );
         assert_eq!(parse_version("GNU ld (GNU Binutils) 2.46").as_deref(), Some("2.46"));
         assert_eq!(parse_version("GNU gdb (GDB) 17.2").as_deref(), Some("17.2"));
-        assert_eq!(parse_version("gcc.exe (Rev5, Built by MSYS2 project) 16.1.0").as_deref(), Some("16.1.0"));
+        assert_eq!(
+            parse_version("gcc.exe (Rev5, Built by MSYS2 project) 16.1.0").as_deref(),
+            Some("16.1.0")
+        );
         assert_eq!(parse_version("usage: tool [options]"), None);
     }
 
@@ -443,7 +492,10 @@ mod tests {
         let temp = TempDir::new();
         let exe = temp.write("TASM/BIN/TASM.EXE", "MZ Turbo Assembler Version 3.2 ");
 
-        assert!(detect_in_directory(temp.path()).is_empty(), "Only the folder itself is searched");
+        assert!(
+            detect_in_directory(temp.path()).is_empty(),
+            "Only the folder itself is searched"
+        );
         let detected = detect_under(temp.path());
         let tasm = detected.first("tasm").unwrap();
         assert_eq!(tasm.version, "3.2");
@@ -470,7 +522,11 @@ mod tests {
         let detected = detect_in_directory(&temp.file("DOSBox-0.74-3"));
 
         assert_eq!(detected.first("dosbox-0.74").unwrap().tool_id, "dosbox-0.74");
-        assert_eq!(detected.get("dosbox-0.74"), detected.get("dosbox"), "It also fills the generic auto-pick alias");
+        assert_eq!(
+            detected.get("dosbox-0.74"),
+            detected.get("dosbox"),
+            "It also fills the generic auto-pick alias"
+        );
     }
 
     #[test]
@@ -481,7 +537,10 @@ mod tests {
 
         let detected = detect_in_directory(&temp.file("DOSBox Staging"));
 
-        assert!(!detected.contains("dosbox-0.74"), "It must not be mistaken for the classic 0.74");
+        assert!(
+            !detected.contains("dosbox-0.74"),
+            "It must not be mistaken for the classic 0.74"
+        );
         assert_eq!(detected.first("dosbox-staging").unwrap().tool_id, "dosbox-staging");
     }
 
@@ -512,7 +571,10 @@ mod tests {
         let temp = TempDir::new();
         temp.write("LINK.EXE", pe(I386, ""));
 
-        assert!(!detect_in_directory(temp.path()).contains("link"), "Visual Studio's LINK.EXE is not the DOS linker");
+        assert!(
+            !detect_in_directory(temp.path()).contains("link"),
+            "Visual Studio's LINK.EXE is not the DOS linker"
+        );
     }
 
     #[test]
@@ -522,7 +584,10 @@ mod tests {
         assert!(!detect_in_directory(temp.path()).contains("ml"));
 
         temp.write("ML.EXE", pe(I386, "Macro Assembler Version 14.34.31937"));
-        assert!(!detect_in_directory(temp.path()).contains("ml"), "a 32-bit ML newer than 6.x is not MASM 6.11 either");
+        assert!(
+            !detect_in_directory(temp.path()).contains("ml"),
+            "a 32-bit ML newer than 6.x is not MASM 6.11 either"
+        );
     }
 
     #[test]

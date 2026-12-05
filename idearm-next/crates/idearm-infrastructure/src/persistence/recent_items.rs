@@ -19,7 +19,9 @@ pub struct FileRecentItemsStore {
 
 impl FileRecentItemsStore {
     pub fn new(file: impl AsRef<Path>) -> Self {
-        Self { file: absolute_normalized(file.as_ref()) }
+        Self {
+            file: absolute_normalized(file.as_ref()),
+        }
     }
 }
 
@@ -55,11 +57,17 @@ impl RecentItemsStore for FileRecentItemsStore {
             return Err(invalid("Recent history exceeds 1 MiB."));
         }
         let root: Value = serde_json::from_str(&fs::read_to_string(&self.file)?)?;
-        let items = match (root.get("version").and_then(Value::as_i64), root.get("items").and_then(Value::as_array)) {
+        let items = match (
+            root.get("version").and_then(Value::as_i64),
+            root.get("items").and_then(Value::as_array),
+        ) {
             (Some(1), Some(items)) => items,
             _ => return Err(invalid("Unsupported or damaged recent history.")),
         };
-        items.iter().map(|node| entry(node).ok_or_else(|| invalid("Invalid recent history entry."))).collect()
+        items
+            .iter()
+            .map(|node| entry(node).ok_or_else(|| invalid("Invalid recent history entry.")))
+            .collect()
     }
 
     fn save(&self, items: &[RecentItem]) -> io::Result<()> {
@@ -68,10 +76,16 @@ impl RecentItemsStore for FileRecentItemsStore {
             .map(|item| json!({ "kind": kind_name(item.kind()), "path": item.path().to_string_lossy() }))
             .collect();
         let root = json!({ "version": 1, "items": entries });
-        let folder = self.file.parent().ok_or_else(|| invalid("The recent history needs a folder."))?;
+        let folder = self
+            .file
+            .parent()
+            .ok_or_else(|| invalid("The recent history needs a folder."))?;
         fs::create_dir_all(folder)?;
         // Written beside the file and moved over it; the temporary file is removed if anything fails.
-        let mut temporary = tempfile::Builder::new().prefix("recent-").suffix(".tmp").tempfile_in(folder)?;
+        let mut temporary = tempfile::Builder::new()
+            .prefix("recent-")
+            .suffix(".tmp")
+            .tempfile_in(folder)?;
         temporary.write_all(serde_json::to_string_pretty(&root)?.as_bytes())?;
         temporary.persist(&self.file).map_err(|failure| failure.error)?;
         Ok(())

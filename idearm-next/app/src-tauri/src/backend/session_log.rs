@@ -31,7 +31,9 @@ impl Backend {
 }
 
 pub(super) fn build_ending(root: &str, event: &BuildEvent) -> Option<String> {
-    let BuildEvent::Finished { result } = event else { return None };
+    let BuildEvent::Finished { result } = event else {
+        return None;
+    };
     let errors: Vec<&Diagnostic> = result.diagnostics.iter().filter(|problem| is_error(problem)).collect();
     let how = match result.status {
         BuildStatus::Succeeded => "succeeded".to_string(),
@@ -58,7 +60,9 @@ pub(super) fn debug_ending(root: &str, event: &DebugEvent) -> Option<String> {
     match event {
         DebugEvent::Stopped => Some(format!("debug of {root}: stopped by the user")),
         DebugEvent::Exited { exit_info } => Some(format!("debug of {root}: {}", exit(exit_info))),
-        DebugEvent::Failed { diagnostics, message } => Some(format!("debug of {root}: {}", failure(message, diagnostics))),
+        DebugEvent::Failed { diagnostics, message } => {
+            Some(format!("debug of {root}: {}", failure(message, diagnostics)))
+        }
         _ => None,
     }
 }
@@ -77,12 +81,20 @@ fn exit(exit: &ExitInfo) -> String {
     } else {
         format!("the program ended with exit code {}", exit.exit_code)
     };
-    let note = if exit.message.trim().is_empty() { String::new() } else { format!(" ({})", exit.message.trim()) };
+    let note = if exit.message.trim().is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", exit.message.trim())
+    };
     format!("{how} after {} ms{note}", exit.duration_ms)
 }
 
 fn failure(message: &str, diagnostics: &[Diagnostic]) -> String {
-    let why = if message.trim().is_empty() { "no reason was given" } else { message.trim() };
+    let why = if message.trim().is_empty() {
+        "no reason was given"
+    } else {
+        message.trim()
+    };
     match diagnostics.iter().find(|diagnostic| is_error(diagnostic)) {
         Some(first) => format!("ended unexpectedly: {why}; first problem: {}", problem(first)),
         None => format!("ended unexpectedly: {why}"),

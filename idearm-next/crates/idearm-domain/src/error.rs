@@ -21,7 +21,11 @@ pub struct CodedError {
 
 impl CodedError {
     pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self { code: code.into(), message: message.into(), arguments: Vec::new() }
+        Self {
+            code: code.into(),
+            message: message.into(),
+            arguments: Vec::new(),
+        }
     }
 
     /// The values the message mentions, in the order the translated text uses them.

@@ -433,7 +433,12 @@ pub struct BackendAvailability {
 
 impl BackendAvailability {
     pub fn new(backend: impl Into<String>, status: Availability) -> Self {
-        Self { backend: backend.into(), status, caveat: None, reason: None }
+        Self {
+            backend: backend.into(),
+            status,
+            caveat: None,
+            reason: None,
+        }
     }
 }
 
@@ -670,7 +675,11 @@ impl InstructionEntry {
             || hit(&self.description_es)
             || hit(&self.example)
             || self.syntax_variants.iter().any(|v| hit(v))
-            || self.forms.iter().flat_map(|form| &form.syntax).any(|syntax| hit(&syntax.text))
+            || self
+                .forms
+                .iter()
+                .flat_map(|form| &form.syntax)
+                .any(|syntax| hit(&syntax.text))
     }
 }
 
@@ -803,7 +812,10 @@ impl SyntaxItem {
     /// Whether the dialect has this item. An unspecific dialect has everything.
     pub fn supports_dialect(&self, dialect: Dialect) -> bool {
         dialect.is_unspecific()
-            || self.dialects.iter().any(|d| d.dialect == dialect || d.dialect == Dialect::Common)
+            || self
+                .dialects
+                .iter()
+                .any(|d| d.dialect == dialect || d.dialect == Dialect::Common)
     }
 }
 

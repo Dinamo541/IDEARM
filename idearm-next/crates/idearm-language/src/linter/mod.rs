@@ -43,7 +43,12 @@ pub struct LintContext<'a> {
 
 impl<'a> LintContext<'a> {
     pub fn new(file_path: &'a str) -> Self {
-        Self { file_path, target_cpu: None, index: None, encoding: None }
+        Self {
+            file_path,
+            target_cpu: None,
+            index: None,
+            encoding: None,
+        }
     }
 
     pub fn with_target_cpu(mut self, target_cpu: &'a str) -> Self {
@@ -98,7 +103,10 @@ impl AssemblyLinter {
     }
 
     pub fn with_rules(rules: Vec<Box<dyn LintRule>>, dialect: Dialect) -> Self {
-        Self { rules, parser: AssemblyParser::new(AssemblyLexer::new(dialect)) }
+        Self {
+            rules,
+            parser: AssemblyParser::new(AssemblyLexer::new(dialect)),
+        }
     }
 
     /// Parses and checks a source text. A blank text has no diagnostics.
@@ -111,7 +119,10 @@ impl AssemblyLinter {
 
     /// Checks an already parsed file. A file whose encoding the caller did not state is taken as UTF-8.
     pub fn lint_ast(&self, ast: &SourceFileNode, context: &LintContext<'_>) -> Vec<Diagnostic> {
-        let context = LintContext { encoding: context.encoding.or(Some(SourceEncoding::Utf8)), ..*context };
+        let context = LintContext {
+            encoding: context.encoding.or(Some(SourceEncoding::Utf8)),
+            ..*context
+        };
         self.rules.iter().flat_map(|rule| rule.check(ast, &context)).collect()
     }
 }

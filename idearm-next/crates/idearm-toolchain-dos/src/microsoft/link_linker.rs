@@ -18,7 +18,10 @@ pub struct MasmLinkerAdapter;
 impl LinkerAdapter for MasmLinkerAdapter {
     fn link(&self, request: &LinkRequest) -> ToolInvocation {
         let mut outputs = vec![request.executable.clone()];
-        let switches = format!("/NOLOGO /ONERROR:NOEXE /BATCH{}", if request.debug_info { " /CO" } else { "" });
+        let switches = format!(
+            "/NOLOGO /ONERROR:NOEXE /BATCH{}",
+            if request.debug_info { " /CO" } else { "" }
+        );
         let objects: Vec<String> = request.object_files.iter().map(|object| path('C', object)).collect();
         let mut files = format!("{},{}", objects.join("+"), path('C', &request.executable));
         if let Some(map) = &request.map_file {
@@ -98,7 +101,9 @@ mod tests {
 
     #[test]
     fn provides_masm_linker_diagnostic_parser() {
-        let diagnostics = MasmLinkerAdapter.diagnostics().parse("LINK : warning L4021: no stack segment", &identity);
+        let diagnostics = MasmLinkerAdapter
+            .diagnostics()
+            .parse("LINK : warning L4021: no stack segment", &identity);
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].tool, "link");
     }
