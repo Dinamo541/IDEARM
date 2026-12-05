@@ -27,6 +27,10 @@
   "bundle": {
     "active": true,
     "targets": ["msi", "appimage", "deb"],
+    "resources": {
+      "../../THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt",
+      "../../../LICENSE": "LICENSE"
+    },
     "category": "DeveloperTool",
     "shortDescription": "IDE for learning, building and debugging x86 Assembly",
     "windows": {

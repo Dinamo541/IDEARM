@@ -22,6 +22,11 @@ Run from `idearm-next/` unless noted.
 - Build the executable without an installer: `pnpm tauri build --debug --no-bundle` (in `app/`)
 - Build the Windows installer: `pnpm tauri build --bundles msi` (in `app/`); the MSI lands in
   `target/release/bundle/msi/`. The AppImage and the `.deb` are built by `.github/workflows/rust.yml` only.
+- Refresh the third-party notices after a dependency changes: `node scripts/third-party-notices.cjs` (at the
+  repository root, after `pnpm install`). It writes `idearm-next/THIRD-PARTY-NOTICES.txt` from Cargo's metadata
+  and `node_modules`: the crates and npm packages inside the app, the font, and their license files.
+  `--check` exits 1 when the file is out of date. The three packages carry the file and `LICENSE` as
+  resources (`bundle.resources` in `tauri.conf.json`).
 
 The checks the roadmap runs before a phase is closed are `cargo test --workspace -q` from `idearm-next/`,
 and `pnpm build` and `pnpm test` from `idearm-next/app/`
