@@ -80,9 +80,10 @@ jobs:
 
       # TASM, MASM, DOSBox, NASM and GDB are not installed: the tests that need them are marked #[ignore] and
       # run locally with --include-ignored. Proprietary tools are never downloaded (ADR-004).
+      # --no-fail-fast: a failing test program does not hide the ones after it.
       - name: Test the Rust workspace
         working-directory: idearm-next
-        run: cargo test --workspace -q
+        run: cargo test --workspace -q --no-fail-fast
 
   package:
     name: Package (${{ matrix.os }})
