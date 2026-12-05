@@ -16,7 +16,7 @@ import { Splitter } from "./Splitter";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
 import { Tooltips } from "./Tooltips";
-import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, centerKeepsKey, escapeIsFree, fitLayout, keepsNativeMenu } from "./chrome";
+import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, centerKeepsKey, dragSideBar, escapeIsFree, fitLayout, keepsNativeMenu } from "./chrome";
 import { useViewportSize, useWindowFocused, windowCovered } from "./windowState";
 
 /** Routes every key press through the command registry before the editor or the WebView sees it. */
@@ -73,7 +73,8 @@ export function Workbench() {
   const paletteOpen = useWorkbench((state) => state.paletteOpen);
   const focused = useWindowFocused();
   // What the panes get in this window: less than they ask for, or nothing, so the editor keeps its room.
-  const fitted = fitLayout(layout, useViewportSize());
+  const viewport = useViewportSize();
+  const fitted = fitLayout(layout, viewport);
 
   useKeyBindings();
   useOwnContextMenus();
@@ -108,7 +109,7 @@ export function Workbench() {
           </div>
         )}
         {fitted.sideBarWidth !== null ? (
-          <Splitter orientation="vertical" size={fitted.sideBarWidth} min={SIDE_BAR_MIN} max={520} direction={1} onResize={(sideBarWidth) => setLayout({ sideBarWidth })} />
+          <Splitter orientation="vertical" size={fitted.sideBarWidth} min={SIDE_BAR_MIN} max={520} direction={1} onResize={(width) => setLayout(dragSideBar(layout, viewport.width, width))} />
         ) : (
           layout.activityBarVisible && <div className="gap" />
         )}

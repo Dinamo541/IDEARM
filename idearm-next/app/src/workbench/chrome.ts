@@ -159,6 +159,18 @@ export function fitLayout(layout: Pick<Layout, "activityBarVisible" | "statusBar
 }
 
 /**
+ * The widths to keep when the edge of the side bar is dragged to `wanted`. The debug side bar comes first
+ * when the two are fitted, so in a window that cannot hold both it gives the room back here, down to its
+ * minimum: otherwise the edge of a squeezed side bar could not be dragged wider.
+ */
+export function dragSideBar(layout: Pick<Layout, "activityBarVisible" | "debugBarVisible" | "debugBarWidth">, viewportWidth: number, wanted: number): Pick<Layout, "sideBarWidth" | "debugBarWidth"> {
+  if (!layout.debugBarVisible) return { sideBarWidth: wanted, debugBarWidth: layout.debugBarWidth };
+  const room = viewportWidth - FRAME_WIDTH - (layout.activityBarVisible ? ACTIVITY_BAR : 0) - EDITOR_MIN_WIDTH - SASH - CARD;
+  const side = Math.max(SIDE_BAR_MIN, Math.min(wanted, room - DEBUG_BAR_MIN));
+  return { sideBarWidth: side, debugBarWidth: Math.max(DEBUG_BAR_MIN, Math.min(layout.debugBarWidth, room - side)) };
+}
+
+/**
  * Folding or unfolding the Outline section. Folding it while "Show Outline" is what brought the side bar up
  * returns the view to the Explorer, so the next "Show Outline" is a change again and unfolds it.
  */
