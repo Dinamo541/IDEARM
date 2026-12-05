@@ -6,6 +6,7 @@
 
 mod backend;
 mod commands;
+mod startup;
 mod window_chrome;
 mod window_placement;
 
@@ -17,6 +18,7 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    startup::begin();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -25,6 +27,8 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 window_chrome::install(&window);
                 window_placement::install(&window);
+                // Last: the window is placed and sized while it is still hidden.
+                startup::install(&window);
             }
             Ok(())
         })
@@ -101,6 +105,9 @@ pub fn run() {
             commands::terminal_resize,
             commands::terminal_close,
             commands::set_maximize_button_bounds,
+            commands::set_window_background,
+            commands::startup_painted,
+            commands::startup_ready,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

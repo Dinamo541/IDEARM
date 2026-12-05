@@ -14,6 +14,7 @@ import { activeDocument, useWorkbench, type DebugTab, type SideView } from "../s
 import { runCommand, withShortcut } from "../commands/workbenchCommands";
 import { activityTarget, toggleOutlineSection } from "./chrome";
 import { SideSection } from "./SideSection";
+import { ExplorerSkeleton } from "./Skeleton";
 import { Tabs } from "./Tabs";
 
 /** The outline is a section of the Explorer, as in VS Code, so the two share one place in the bar. */
@@ -64,6 +65,8 @@ export function SideBar() {
   const outline = useWorkbench((state) => state.outline);
   const active = useWorkbench(activeDocument);
   const explorerRevision = useWorkbench((state) => state.explorerRevision);
+  // Until the last session is back, the folder it had open is on its way.
+  const starting = useWorkbench((state) => state.starting);
   const [outlineOpen, setOutlineOpen] = useState(false);
 
   const root = (project ?? folder)?.root;
@@ -84,7 +87,8 @@ export function SideBar() {
     <aside className="side-bar">
       <div className="side-title">{t(view === "academic" ? "activity.academic" : "activity.explorer")}</div>
       <div className="side-body">
-        {view !== "academic" && (
+        {view !== "academic" && starting && !root && <ExplorerSkeleton />}
+        {view !== "academic" && !(starting && !root) && (
           <>
             <ExplorerPanel
               folder={project ?? folder}

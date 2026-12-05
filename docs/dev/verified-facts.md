@@ -126,3 +126,18 @@ Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
   `loadmap.asm` takes p95 11 ms (incubator `CodeArea`: 33 ms). Re-highlighting the whole file per keystroke is too slow.
 - javafx-maven-plugin 0.0.8 does not put `jfx-incubator-*` artifacts on the module path, and `javafx:run` does not
   compile (use `compile javafx:run`).
+
+**Start of the Rust app (measured 2026-12-05 on the owner's PC, five starts each)**
+- Times are counted from the first line of the program to the call that shows the window ("shown") and to
+  two frames after the last session is back ("ready"); they are the `startup` lines of `logs/session.log`.
+  The time Windows takes to create the process, and the moment the frame reaches the screen, are not in them.
+- Release build, nothing to restore: shown after 487 to 979 ms (median 604), ready after 987 to 1462 ms
+  (median 1081). Release build restoring `examples/hello` with `src/main.asm`, maximized: shown after 440 to
+  637 ms (median 561), ready after 1132 to 1261 ms (median 1231).
+- Debug build against a running Vite server, as `pnpm tauri dev` leaves it once compiled: shown after 456 to
+  531 ms (median about 500), ready after 1142 to 1723 ms (median about 1200).
+- On the page's own clock the skeleton is in the page 50 to 150 ms after the page begins to load: most of
+  the time before the window shows is WebView2 starting, not the page.
+- A window created with `visible: false` and maximized while hidden is not shown by `maximize()`; `show()` then
+  shows it maximized (tao on Windows 11, Tauri 2.12). Before `show()` the process has one visible top-level
+  window, tao's own 6 x 6 "Tao Thread Event Target", which draws nothing.

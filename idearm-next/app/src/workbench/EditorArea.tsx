@@ -9,6 +9,7 @@ import { breakpointLines } from "../state/session";
 import { activeDocument, useWorkbench } from "../state/store";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { EditorTabs } from "./EditorTabs";
+import { EditorSkeleton } from "./Skeleton";
 import { Welcome } from "./Welcome";
 
 /** Document tabs, the breadcrumbs of the active document and the editor, or the welcome page with nothing open. */
@@ -25,6 +26,7 @@ export function EditorArea() {
   const debugLocation = useWorkbench((state) => state.debugLocation);
   const outline = useWorkbench((state) => state.outline);
   const cursorLine = useWorkbench((state) => state.cursor.line);
+  const starting = useWorkbench((state) => state.starting);
 
   const activePath = active?.path;
   // The markers of the editor speak the language of the UI.
@@ -60,7 +62,8 @@ export function EditorArea() {
             <RunToolbar />
           </div>
         </div>
-        <Welcome />
+        {/* While the last session comes back, the files it had open are on their way: no welcome page yet. */}
+        {starting ? <EditorSkeleton /> : <Welcome />}
       </main>
     );
   }

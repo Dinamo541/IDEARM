@@ -387,21 +387,11 @@ export async function saveSession() {
 export function restoreSession(): Promise<void> {
   return (restoring ??= (async () => {
     const session = await api.loadSession().catch(() => null);
-    if (session?.folder) await reopenFolder(session.folder);
-    for (const saved of session?.documents ?? []) {
-      // A document of a project that did not open again has no project to belong to.
-      if (saved.projectRoot !== null && saved.projectRoot !== get().project?.root) continue;
-      try {
-        const file = await api.readFile(saved.projectRoot, saved.path);
-        setCaret(documentKey(saved), saved.caret);
-        set((state) => openDocument(state, { ...saved, text: file.text, encoding: file.encoding, lineEnding: file.lineEnding }));
-      } catch {
-        // The file is gone.
-      }
-    }
-    const shown = session?.active == null ? undefined : session.documents[session.active];
-    const activeKey = shown && documentKey(shown);
-    if (activeKey && get().documents.some((document) => document.key === activeKey)) set({ activeKey });
+    await restoreShown(session).finally(() => {
+      set({ starting: false });
+      // Two frames later the workbench has drawn what came back: the start is over.
+      onceDrawn(() => void api.startupReady(performance.now()).catch(() => undefined));
+    });
     savedSession = JSON.stringify(session);
     sessionRestored = true;
     useWorkbench.subscribe(() => {
@@ -410,6 +400,28 @@ export function restoreSession(): Promise<void> {
     // What came back may be less than what was saved.
     await saveSession();
   })());
+}
+
+const onceDrawn = (then: () => void) =>
+  typeof requestAnimationFrame === "function" ? requestAnimationFrame(() => requestAnimationFrame(then)) : then();
+
+/** Opens again the folder and the documents of a saved session, as far as they still exist. */
+async function restoreShown(session: Awaited<ReturnType<typeof api.loadSession>> | null): Promise<void> {
+  if (session?.folder) await reopenFolder(session.folder);
+  for (const saved of session?.documents ?? []) {
+    // A document of a project that did not open again has no project to belong to.
+    if (saved.projectRoot !== null && saved.projectRoot !== get().project?.root) continue;
+    try {
+      const file = await api.readFile(saved.projectRoot, saved.path);
+      setCaret(documentKey(saved), saved.caret);
+      set((state) => openDocument(state, { ...saved, text: file.text, encoding: file.encoding, lineEnding: file.lineEnding }));
+    } catch {
+      // The file is gone.
+    }
+  }
+  const shown = session?.active == null ? undefined : session.documents[session.active];
+  const activeKey = shown && documentKey(shown);
+  if (activeKey && get().documents.some((document) => document.key === activeKey)) set({ activeKey });
 }
 
 async function reopenFolder(root: string) {

@@ -549,3 +549,23 @@ pub fn terminal_close(backend: Shared<'_>, terminal: TerminalId) {
 pub fn set_maximize_button_bounds(x: i32, y: i32, width: i32, height: i32) {
     crate::window_chrome::place_maximize_button(x, y, width, height);
 }
+
+/// The colour behind the page in the theme in use, as `#rrggbb`.
+#[tauri::command]
+pub fn set_window_background(window: tauri::WebviewWindow, backend: Shared<'_>, color: String) {
+    crate::startup::set_background(&window, &backend, &color);
+}
+
+// ---------------------------------------------------------------- start
+
+/// The page has laid out its first content, `page_ms` after it began to load: the window is shown.
+#[tauri::command]
+pub fn startup_painted(window: tauri::WebviewWindow, page_ms: f64) {
+    crate::startup::painted(&window, page_ms);
+}
+
+/// The workbench has its last session back.
+#[tauri::command]
+pub fn startup_ready(backend: Shared<'_>, page_ms: f64) {
+    crate::startup::ready(&backend, page_ms);
+}

@@ -332,6 +332,25 @@ impl Backend {
         self.services.window_placement.load().ok().flatten()
     }
 
+    /// The colour the page had behind it when the app was last used; `None` the first time.
+    pub fn window_background(&self) -> Option<[u8; 3]> {
+        self.services.window_background.load()
+    }
+
+    /// Remembers the colour behind the page, written as `#rrggbb`, and returns it. Anything else is `None`.
+    pub fn save_window_background(&self, color: &str) -> Option<[u8; 3]> {
+        let color = idearm_infrastructure::persistence::parse_color(color)?;
+        if self.window_background() != Some(color) {
+            let _ = self.services.window_background.save(color);
+        }
+        Some(color)
+    }
+
+    /// Adds a line about the app itself to the session log, such as how long it took to start.
+    pub fn log(&self, line: &str) {
+        let _ = self.services.session_log.append(line);
+    }
+
     /// Remembers where the window is. Nothing can be done about a failure while the window closes.
     pub fn save_window_placement(&self, placement: &model::WindowPlacement) {
         let _ = self.services.window_placement.save(placement);

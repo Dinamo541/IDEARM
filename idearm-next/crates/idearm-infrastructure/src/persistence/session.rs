@@ -165,6 +165,45 @@ impl FileWindowPlacementStore {
     }
 }
 
+/// The colour behind the page of the theme in use, so the next start can paint the window with it before
+/// the page has loaded.
+#[derive(Debug)]
+pub struct FileWindowBackgroundStore {
+    file: PathBuf,
+}
+
+impl FileWindowBackgroundStore {
+    pub fn new(file: impl AsRef<Path>) -> Self {
+        Self {
+            file: absolute_normalized(file.as_ref()),
+        }
+    }
+
+    /// The colour last saved as red, green and blue; `None` when none was or what is there is not one.
+    pub fn load(&self) -> Option<[u8; 3]> {
+        let root = read(&self.file).ok().flatten()?;
+        parse_color(&text(&root, "background")?)
+    }
+
+    pub fn save(&self, color: [u8; 3]) -> io::Result<()> {
+        let [red, green, blue] = color;
+        write(
+            &self.file,
+            json!({ "background": format!("#{red:02x}{green:02x}{blue:02x}") }),
+        )
+    }
+}
+
+/// A colour written as `#rrggbb`, the way the themes of the page write theirs.
+pub fn parse_color(text: &str) -> Option<[u8; 3]> {
+    let digits = text.trim().strip_prefix('#')?;
+    if digits.len() != 6 || !digits.is_ascii() {
+        return None;
+    }
+    let part = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+    Some([part(0)?, part(2)?, part(4)?])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,6 +246,25 @@ mod tests {
         let beyond =
             FileSessionStore::new(temp.write("beyond.json", r#"{"version": 1, "documents": [], "active": 3}"#));
         assert_eq!(beyond.load().unwrap(), WorkSession::default());
+    }
+
+    #[test]
+    fn the_window_background_round_trips_and_anything_else_is_no_colour() {
+        let temp = TempDir::new();
+        let store = FileWindowBackgroundStore::new(temp.file("window-background.json"));
+        assert_eq!(store.load(), None);
+        store.save([0x1f, 0x1f, 0x1f]).unwrap();
+        assert_eq!(store.load(), Some([0x1f, 0x1f, 0x1f]));
+        assert_eq!(parse_color(" #F8f8F8 "), Some([0xf8, 0xf8, 0xf8]));
+        for wrong in ["", "#fff", "1f1f1f", "#1f1f1g", "rgb(1, 2, 3)", "#1f1f1f00", "#ééé"] {
+            assert_eq!(parse_color(wrong), None, "{wrong}");
+        }
+        fs::write(
+            temp.file("window-background.json"),
+            r#"{"version": 1, "background": "red"}"#,
+        )
+        .unwrap();
+        assert_eq!(store.load(), None);
     }
 
     #[test]

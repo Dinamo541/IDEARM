@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { SessionState } from "../contract/generated/SessionState";
 
-const backend = vi.hoisted(() => ({ saved: [] as unknown[] }));
+const backend = vi.hoisted(() => ({ saved: [] as unknown[], ready: 0 }));
 const last: SessionState = {
   folder: "/hello",
   documents: [
@@ -30,6 +30,10 @@ vi.mock("../contract/api", () => {
   return {
     api: {
       loadSession: () => Promise.resolve(last),
+      startupReady: () => {
+        backend.ready += 1;
+        return Promise.resolve();
+      },
       saveSession: (session: unknown) => {
         backend.saved.push(session);
         return Promise.resolve();
@@ -65,7 +69,11 @@ describe("the last session", () => {
   });
 
   it("comes back with its project, the tabs that still exist, their carets and the tab that was showing", async () => {
+    // As at a start of the app: placeholders show until the session is back, and then the shell is told once.
+    useWorkbench.setState({ starting: true });
     await Promise.all([restoreSession(), restoreSession()]);
+    expect(useWorkbench.getState().starting).toBe(false);
+    expect(backend.ready).toBe(1);
 
     const state = useWorkbench.getState();
     expect(state.project?.root).toBe("/hello");

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import { createKeyDispatcher, runFromKeyboard, strokeOf } from "../commands/registry";
 import { commands } from "../commands/workbenchCommands";
+import { api } from "../contract/api";
 import * as actions from "../state/actions";
 import { useWorkbench } from "../state/store";
 import { terminalKeepsKey } from "../terminal/keys";
@@ -85,6 +86,11 @@ export function Workbench() {
     document.documentElement.dataset.theme = theme;
     document.documentElement.lang = locale;
   }, [theme, locale]);
+  useEffect(() => {
+    // The window itself takes the colour behind the page, so neither a resize nor the next start shows another.
+    const shell = getComputedStyle(document.documentElement).getPropertyValue("--shell").trim();
+    if (shell) void api.setWindowBackground(shell).catch(() => undefined);
+  }, [theme]);
 
   return (
     <div className={`workbench${focused ? "" : " unfocused"}`}>

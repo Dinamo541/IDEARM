@@ -84,6 +84,10 @@ const tauriApi = {
    */
   setMaximizeButtonBounds: (x: number, y: number, width: number, height: number) =>
     invoke<void>("set_maximize_button_bounds", { x, y, width, height }),
+  /** The colour behind the page in the theme in use, as `#rrggbb`: the window takes it, now and at the next start. */
+  setWindowBackground: (color: string) => invoke<void>("set_window_background", { color }),
+  /** The workbench has its session back, `pageMs` after the page began to load: the shell logs how long the start took. */
+  startupReady: (pageMs: number) => invoke<void>("startup_ready", { pageMs }),
 
   // Project and files
   /** Rejects with `project.toml.invalid` for a description that cannot be read: what is wrong, the file, the line. */

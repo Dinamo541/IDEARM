@@ -161,3 +161,12 @@ pub const TERMINAL_CLOSE: &str = "terminal_close";
 // Window: what the frameless window needs from the system (ADR-020).
 /// Tells where the page draws its maximize button, so Windows 11 can offer its Snap Layouts there.
 pub const SET_MAXIMIZE_BUTTON_BOUNDS: &str = "set_maximize_button_bounds";
+/// The colour behind the page in the theme in use, as `#rrggbb`: the window takes it, now and at the next start.
+pub const SET_WINDOW_BACKGROUND: &str = "set_window_background";
+
+// Start: the window is created hidden and shown once the page has something to show.
+/// The first content of the page is laid out: the shell shows the window. Sent by `startup-shown.js`,
+/// before the app's script has loaded. `pageMs` is the page's own clock.
+pub const STARTUP_PAINTED: &str = "startup_painted";
+/// The workbench has its last session back: the shell writes to the session log how long the start took.
+pub const STARTUP_READY: &str = "startup_ready";

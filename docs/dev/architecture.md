@@ -81,6 +81,17 @@ which compiles that folder on its own. Built into the library they would link Ta
 such a test program does not start without the manifest of the application. One of those tests fails when a
 command of the contract is not registered.
 
+### The start of the app
+
+The window is created hidden, with the colour of the theme last used (`startup.rs`; the colour is kept in
+`window-background.json` of the settings folder, because the theme itself lives in the page's storage). It is
+placed, sized and maximized while hidden. `index.html` carries a skeleton of the workbench and loads
+`tokens.css`, `skeleton.css` and `public/startup-theme.js` before the app's bundle, so the first paint needs no
+script of the app; `public/startup-shown.js` then calls `startup_painted` and the shell shows the window. React
+replaces the skeleton when the workbench is drawn, and the Explorer and the editor keep placeholders until
+the last session is back (`starting` in the store). Then the page calls `startup_ready` and the shell writes
+both times to the session log. A page that never calls is shown anyway after four seconds.
+
 ## When a crate is done
 
 A crate is done when the Java tests of the module it replaces are ported and pass under `cargo test`. Every UI

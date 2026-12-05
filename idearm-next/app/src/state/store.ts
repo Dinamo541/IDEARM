@@ -138,6 +138,8 @@ export interface WorkbenchState extends DocumentsState, SessionState {
   theme: ThemeName;
   locale: Locale;
   layout: Layout;
+  /** True from the start of the app until its last session is back: the Explorer and the editor show placeholders. */
+  starting: boolean;
   appInfo: AppInfo | null;
   /** The open project, or null; with one open, `folder` is null. */
   project: ProjectSummary | null;
@@ -179,6 +181,7 @@ export const useWorkbench = create<WorkbenchState>()(
       theme: "dark",
       locale: "en",
       layout: defaultLayout,
+      starting: false,
       appInfo: null,
       project: null,
       folder: null,

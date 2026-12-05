@@ -17,7 +17,7 @@ use idearm_domain::port::{
 use idearm_emu8086::Emu8086DebugEnvironmentProvider;
 use idearm_infrastructure::persistence::{
     FileBreakpointStore, FileImplicitChoiceStore, FileRecentItemsStore, FileSessionLog, FileSessionStore,
-    FileWindowPlacementStore, TomlProjectRepository,
+    FileWindowBackgroundStore, FileWindowPlacementStore, TomlProjectRepository,
 };
 use idearm_infrastructure::process::{
     CompositeToolRunner, GdbDebugEnvironmentProvider, HostExecutionEnvironmentProvider, HostProcessToolRunner,
@@ -53,6 +53,8 @@ pub struct Composition {
     /// The folder, documents and carets of the last session, and where its window was.
     pub session: FileSessionStore,
     pub window_placement: FileWindowPlacementStore,
+    /// The colour of the theme in use, for the window of the next start.
+    pub window_background: FileWindowBackgroundStore,
     /// How each build, run and debug session ended: `logs/session.log` in the settings folder.
     pub session_log: FileSessionLog,
     /// How the user said to build the loose sources of a folder (ADR-019).
@@ -115,6 +117,7 @@ impl Composition {
             recent_items: FileRecentItemsStore::new(user_data.join("recent.json")),
             session: FileSessionStore::new(user_data.join("session.json")),
             window_placement: FileWindowPlacementStore::new(user_data.join("window.json")),
+            window_background: FileWindowBackgroundStore::new(user_data.join("window-background.json")),
             session_log: FileSessionLog::new(user_data.join("logs").join("session.log")),
             implicit_choices: FileImplicitChoiceStore::new(user_data.join("implicit-projects.json")),
             implicit_mirrors: user_data.join("implicit"),

@@ -11,5 +11,5 @@ pub use breakpoints::FileBreakpointStore;
 pub use implicit_choices::FileImplicitChoiceStore;
 pub use project_toml::{CURRENT_SCHEMA, TomlProjectRepository};
 pub use recent_items::FileRecentItemsStore;
-pub use session::{FileSessionStore, FileWindowPlacementStore};
+pub use session::{FileSessionStore, FileWindowBackgroundStore, FileWindowPlacementStore, parse_color};
 pub use session_log::FileSessionLog;
