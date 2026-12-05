@@ -54,9 +54,18 @@ export function isWithin(path: string, entry: string): boolean {
   return samePath(path, entry) || samePath(path.slice(0, entry.length + 1), `${entry}/`);
 }
 
-/** The document a path from the backend names: the open one with that path, or else a file of the project. */
+/**
+ * The document a path from the backend names: the open one with that path, or else a file of the project.
+ * A tool may name a file of the project in full, under either slash and any letter case (TASM does): it is
+ * the same document as the one opened by its path in the project.
+ */
 export function documentAt(documents: readonly DocumentId[], projectRoot: string | null, path: string): DocumentId {
-  return documents.find((document) => samePath(document.path, path)) ?? { projectRoot, path };
+  const inProject = (root: string | null) => (root === null ? null : relativeTo(root, path));
+  const open = documents.find((document) => {
+    const relative = inProject(document.projectRoot);
+    return samePath(document.path, path) || (relative !== null && samePath(document.path, relative));
+  });
+  return open ?? { projectRoot, path: inProject(projectRoot) ?? path };
 }
 
 /**

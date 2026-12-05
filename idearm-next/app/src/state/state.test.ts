@@ -29,6 +29,13 @@ describe("documents", () => {
     const loose = openDocument(empty, { ...file("C:\\work\\Loose.asm"), projectRoot: null });
     expect(documentAt(loose.documents, "/hello", "c:/work/loose.asm")).toMatchObject({ projectRoot: null, path: "C:\\work\\Loose.asm" });
     expect(documentAt(three.documents, "/hello", "src/util.asm")).toEqual({ projectRoot: "/hello", path: "src/util.asm" });
+    // Hand check E25: TASM names the file in full, and a second tab of the open file was opened.
+    const root = "C:\\work\\hello";
+    const project = openDocument(empty, { ...file("src/main.asm"), projectRoot: root });
+    expect(documentAt(project.documents, root, "c:/WORK/hello/SRC/main.asm")).toBe(project.documents[0]);
+    expect(documentAt(project.documents, root, "C:\\work\\hello\\src\\main.asm")).toBe(project.documents[0]);
+    expect(documentAt(empty.documents, root, "C:\\work\\hello\\src\\util.asm")).toEqual({ projectRoot: root, path: "src/util.asm" });
+    expect(documentAt(empty.documents, root, "C:\\work\\hello2\\a.asm").path).toBe("C:\\work\\hello2\\a.asm");
   });
 
   it("takes the text, the encoding and the line ending of a file reopened in another encoding", () => {
