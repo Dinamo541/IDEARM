@@ -296,10 +296,21 @@ Settled: 1, `Develop`'s commit is kept under the tag `archive/develop-vscode-202
 deleted; 2, the worktree's fix is kept under the tag `archive/java-visual-smoke-fixture`; 3, an implicit
 project keeps its choices in IDEARM's app data, keyed by the folder path (ADR-019).
 
-| # | Question | Recommendation |
+Settled by the owner on 2026-12-04:
+
+| # | Question | Decision |
 |---|---|---|
 | 4 | Name of the tag that keeps the Java product | `v2-java-final` |
-| 5 | The final product name ("IDEARM" may suggest ARM) | Decide before 3.0.0 |
-| 6 | Whether native programs link more than `kernel32` (`user32` and `msvcrt` calls fail today) | Not before 3.0.0 |
-| 7 | Whether the Java product still gets its `v2.0.0` tag. The local repository has `v2.0.0-rc.1` and no `v2.0.0` | Decide before phase 8 tags the last Java commit |
+| 5 | The final product name | It stays IDEARM in 3.0.0 |
+| 6 | Whether native programs link more than `kernel32` | Only `kernel32` in 3.0.0; `user32` and `msvcrt` come after |
+| 7 | Whether the Java product still gets its `v2.0.0` tag | Yes: `v2.0.0` is tagged in phase 8, next to `v2-java-final` |
+| 9 | A DOS `.COM` target profile | Not before 3.0.0. The Academic Center example stays `dos-exe-16` on the built-in emulator, which closes point 9 of P11 |
+| 10 | The Linux packages | AppImage and `.deb` ([ADR-028](../adr/ADR-028-packages-and-ci-for-3.0.0.md)) |
+| 11 | CI for the Rust product | GitHub Actions on Windows and Linux (ADR-028) |
+| 12 | Where the clean-machine check of phase 7 is done | By the owner, in Windows Sandbox (hand check section 10) |
+
+Still open:
+
+| # | Question | Recommendation |
+|---|---|---|
 | 8 | When a class tries the product: a class builds, runs and debugs the examples following the user guide, and every confusing step becomes a guide fix or an issue | After phase 7, with the installer |
