@@ -313,10 +313,11 @@ mod tests {
     use idearm_application::{RunEvent, RunEventSink};
     use idearm_domain::build::CancellationToken;
     use idearm_domain::execution::{LaunchSpec, SessionState, dosbox};
+    use idearm_domain::model::{HostKind, ToolInstallation};
     use idearm_domain::port::{ExecutionEnvironmentProvider, ToolRegistry};
     use idearm_infrastructure::process::JobProcessLauncher;
     use idearm_infrastructure::tools::DefaultToolRegistry;
-    use idearm_infrastructure::workspace::staging_location;
+    use idearm_infrastructure::workspace::staging_location::{self, SystemStagingLocation};
     use idearm_toolchain_dos::execution::DosBoxExecutionEnvironmentProvider;
 
     use super::*;
@@ -379,6 +380,23 @@ mod tests {
                 Duration::from_secs(120),
             )))
         }
+
+        /// A new session over the same settings on a machine whose only tools are stand-ins for NASM and
+        /// GNU ld, so what is installed does not depend on the machine the test runs on.
+        fn backend_with_nasm(&self) -> Arc<Backend> {
+            let tools = DefaultToolRegistry::empty();
+            for tool in ["nasm", "ld"] {
+                let executable = self.0.join(tool);
+                fs::write(&executable, "").unwrap();
+                tools.register(ToolInstallation::registered(tool, "1", executable, HostKind::Win64));
+            }
+            Arc::new(Backend::new(Composition::with_tools(
+                &self.0.join("settings"),
+                Duration::from_secs(120),
+                tools,
+                &SystemStagingLocation,
+            )))
+        }
     }
 
     impl Drop for Desk {
@@ -413,6 +431,12 @@ mod tests {
         // Another folder whose name only starts the same way, and a path of the emulated drive, stay.
         let sibling = r"C:\Users\ana\AppData\IDEARM\implicit\tareas-1fx\HELLO.ASM";
         assert_eq!(mirror.path(sibling), sibling);
+        for stays in [
+            "c:/users/ana/appdata/idearm/implicit/tareas-1fx/io.inc",
+            r"C:\HELLO.ASM",
+        ] {
+            assert_eq!(mirror.path(stays), stays);
+        }
         assert_eq!(
             Path::new(&mirror.path("HELLO.ASM")),
             Path::new(r"D:\Tareas").join("HELLO.ASM")
@@ -431,12 +455,6 @@ mod tests {
                 line: Some(3),
                 column: None,
                 length: None,
-        for stays in [
-            "c:/users/ana/appdata/idearm/implicit/tareas-1fx/io.inc",
-            r"C:\HELLO.ASM",
-        ] {
-            assert_eq!(mirror.path(stays), stays);
-        }
             }),
             tool: "masm".into(),
             raw_line: String::new(),
@@ -528,24 +546,26 @@ mod tests {
         let desk = Desk::new().with(&[(samples().join("nasm-ambiguous/UNSURE.ASM"), "UNSURE.ASM")]);
         let file = desk.file("UNSURE.ASM");
 
-        let RunTarget::Implicit { chosen, candidates, .. } = desk.backend().describe_run_target(&file).unwrap() else {
+        let RunTarget::Implicit { chosen, candidates, .. } =
+            desk.backend_with_nasm().describe_run_target(&file).unwrap()
+        else {
             panic!("an implicit project");
         };
         assert!(chosen.is_none() && candidates.len() > 1, "{chosen:?} {candidates:?}");
         // Nothing starts while the question is open.
         let refused = desk
-            .backend()
+            .backend_with_nasm()
             .run_file(&file, "debug".into(), None, |_| {})
             .unwrap_err();
         assert_eq!(refused.code, "run.implicit.undecided");
 
         let answer = &candidates[1];
-        desk.backend()
+        desk.backend_with_nasm()
             .remember_run_choice(&file, &answer.toolchain, &answer.target_profile)
             .unwrap();
 
         // Another session reads the answer.
-        let later = desk.backend();
+        let later = desk.backend_with_nasm();
         let RunTarget::Implicit { chosen, remembered, .. } = later.describe_run_target(&file).unwrap() else {
             panic!("an implicit project");
         };
