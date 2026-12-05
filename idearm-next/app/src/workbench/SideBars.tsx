@@ -163,7 +163,7 @@ export function DebugBar() {
       <div className="side-body">
         {tab === "registers" && <RegistersView registers={registers} changes={registerChanges} />}
         {tab === "memory" && (
-          <MemoryView memory={views.memory} segmented={views.memoryAddressing === "segmented"} canRead={paused && sessionCan(views, "memory")} onRead={(address, length) => void actions.readMemory(address, length)} />
+          <MemoryView memory={views.memory} segmented={views.memoryAddressing === "segmented"} registers={registers} canRead={paused && sessionCan(views, "memory")} onRead={(address, length) => void actions.readMemory(address, length)} />
         )}
         {tab === "stack" && <StackView frames={views.stack} />}
         {tab === "disassembly" && <DisassemblyView lines={views.disassembly} />}

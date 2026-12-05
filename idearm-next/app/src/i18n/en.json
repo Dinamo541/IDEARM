@@ -192,7 +192,7 @@
   "debugger.flags.IF": "IF — Interrupt enable: hardware interrupts are accepted.",
   "debugger.flags.DF": "DF — Direction: string instructions move backwards.",
   "debugger.external.notice": "Turbo Debugger and CodeView drive the program in their own DOSBox window, so the IDE cannot step line by line or show registers here. Debug in that window, or choose the built-in 8086 emulator in Project Properties.",
-  "debugger.memory.address": "Address (Seg:Off)",
+  "debugger.memory.address": "Address (1000:0010, SS:SP)",
   "debugger.memory.flatAddress": "Address (hex or register)",
   "debugger.memory.read": "Read",
   "debugger.memory.empty": "Enter an address and read memory while the program is paused.",

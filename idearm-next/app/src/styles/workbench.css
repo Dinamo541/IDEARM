@@ -342,9 +342,14 @@ input::placeholder {
 
 /* ---- Title bar (ADR-020): the window's own bar, so it drags the window except on its controls ---- */
 
+/*
+ * The menus and the window's buttons always keep their width. The search box takes what is left between
+ * them, up to its own width, so in a narrow window it shrinks and is never drawn over a menu.
+ */
 .title-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, min(38vw, 600px)) minmax(max-content, 1fr);
+  column-gap: 8px;
   align-items: center;
   flex: none;
   height: var(--size-title-bar);
@@ -474,9 +479,10 @@ input::placeholder {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  width: min(38vw, 600px);
+  width: 100%;
   min-width: 0;
   height: var(--size-command-center);
+  overflow: hidden;
   padding: 0 8px;
   border: 1px solid var(--command-center-border);
   border-radius: 6px;

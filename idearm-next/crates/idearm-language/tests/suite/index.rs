@@ -69,3 +69,13 @@ fn paths_are_normalized_and_a_blank_source_removes_the_file() {
     index.update_file("src/main.asm", "   \n");
     assert_eq!(index.file_count(), 0);
 }
+
+#[test]
+fn a_line_belongs_to_the_nearest_procedure_or_label_above_it() {
+    let mut index = ProjectSymbolIndex::default();
+    index.update_file("src/main.asm", "total DW 0\nstart:\n    mov ax, 1\nshow PROC\n    ret\nshow ENDP\nmsg DB 1\n    nop\n");
+    let name = |line| index.code_symbol_at("src/main.asm", line).map(|definition| definition.name.as_str());
+    // Nothing is code above the first label; a variable in between is not a place in the code.
+    assert_eq!([name(1), name(2), name(3), name(4), name(8)], [None, Some("start"), Some("start"), Some("show"), Some("show")]);
+    assert_eq!(index.code_symbol_at("src/other.asm", 3), None);
+}

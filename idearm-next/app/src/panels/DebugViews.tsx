@@ -84,17 +84,19 @@ export interface MemoryViewProps {
   memory: MemoryData | null;
   /** Whether the session addresses memory as `segment:offset` or by one flat address, as it reports. */
   segmented: boolean;
+  /** The registers of the last stop: an address may name one of them. */
+  registers?: RegisterState | null;
   canRead: boolean;
   onRead: (address: MemoryAddress, length: number) => void;
 }
 
 const BYTES_PER_ROW = 8;
 
-export function MemoryView({ memory, segmented, canRead, onRead }: MemoryViewProps) {
+export function MemoryView({ memory, segmented, registers = null, canRead, onRead }: MemoryViewProps) {
   const t = useT();
   const [input, setInput] = useState("");
   const label = t(segmented ? "debugger.memory.address" : "debugger.memory.flatAddress");
-  const address = parseMemoryAddress(input, segmented);
+  const address = parseMemoryAddress(input, segmented, registers);
   const rows = memory
     ? Array.from({ length: Math.ceil(memory.bytes.length / BYTES_PER_ROW) }, (_, row) =>
         memory.bytes.slice(row * BYTES_PER_ROW, (row + 1) * BYTES_PER_ROW),
@@ -106,7 +108,7 @@ export function MemoryView({ memory, segmented, canRead, onRead }: MemoryViewPro
         className="inline-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (address) onRead(address, MEMORY_LENGTH);
+          if (address && canRead) onRead(address, MEMORY_LENGTH);
         }}
       >
         <input className="mono" value={input} placeholder={label} aria-label={label} onChange={(event) => setInput(event.target.value)} />

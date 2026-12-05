@@ -192,7 +192,7 @@
   "debugger.flags.IF": "IF — Interrupciones habilitadas: se aceptan las interrupciones de hardware.",
   "debugger.flags.DF": "DF — Dirección: las instrucciones de cadena avanzan hacia atrás.",
   "debugger.external.notice": "Turbo Debugger y CodeView manejan el programa en su propia ventana de DOSBox, así que el IDE no puede avanzar línea a línea ni mostrar los registros aquí. Depura en esa ventana, o elige el emulador 8086 integrado en Propiedades del proyecto.",
-  "debugger.memory.address": "Dirección (Seg:Off)",
+  "debugger.memory.address": "Dirección (1000:0010, SS:SP)",
   "debugger.memory.flatAddress": "Dirección (hex o registro)",
   "debugger.memory.read": "Leer",
   "debugger.memory.empty": "Indica una dirección y lee la memoria mientras el programa está en pausa.",

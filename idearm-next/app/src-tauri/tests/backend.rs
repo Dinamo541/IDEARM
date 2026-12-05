@@ -278,6 +278,9 @@ fn a_variable_shows_its_value_in_the_hover_while_its_project_is_debugged() {
     // `message` is a DB: its first byte, the H of "Hello".
     assert_eq!(live(&backend).as_deref(), Some("48"));
     assert_eq!(backend.debug_memory_addressing(task).unwrap(), MemoryAddressing::Segmented);
+    // The emulator has no symbols: the frame is named after the procedure its line is in.
+    let frames = backend.debug_call_stack(task).unwrap();
+    assert_eq!((frames[0].function.as_str(), frames[0].file.as_str()), ("main", "src/main.asm"));
     backend.stop_task(task).unwrap();
 }
 

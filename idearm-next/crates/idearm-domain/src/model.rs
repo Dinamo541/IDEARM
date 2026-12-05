@@ -208,6 +208,19 @@ impl WindowPlacement {
             shared >= Self::REACHABLE.0 && top >= y && top + Self::REACHABLE.1 <= y + i64::from(height)
         })
     }
+
+    /// The placement to remember after the window changed, given the one remembered `before`.
+    ///
+    /// `now` is where the window is and whether it is maximized; `own` says its place and size are its own,
+    /// which they are not while it is maximized, minimized or in full screen. Then only the maximized state
+    /// is taken. A place that could not be restored is not taken either: while a window is being maximized
+    /// it already covers the screen, borders outside it, before it says it is maximized.
+    pub fn following(before: Option<Self>, now: Self, own: bool, screens: &[(i32, i32, u32, u32)]) -> Option<Self> {
+        if own && now.reachable_on(screens) {
+            return Some(now);
+        }
+        before.map(|placement| Self { maximized: if own { placement.maximized } else { now.maximized }, ..placement })
+    }
 }
 
 /// How one loose source is built when its folder has no project description: what the user answered
@@ -564,5 +577,25 @@ mod tests {
         assert!(!window(100, 1070).reachable_on(&screens));
         assert!(!window(100, 50).reachable_on(&[]));
         assert!(!WindowPlacement { width: 0, ..window(100, 50) }.reachable_on(&screens));
+    }
+
+    #[test]
+    fn a_maximized_window_keeps_the_place_it_had_before_and_says_it_was_maximized() {
+        let screens = [(0, 0, 1920, 1080)];
+        let normal = WindowPlacement { x: 100, y: 50, width: 1280, height: 800, maximized: false };
+        // Maximizing first moves the window over the whole screen, and only then reports it as maximized.
+        let covering = WindowPlacement { x: -8, y: -8, width: 1920, height: 1079, maximized: false };
+        let moved = WindowPlacement::following(Some(normal), covering, true, &screens);
+        assert_eq!(moved, Some(normal));
+        let maximized = WindowPlacement::following(moved, WindowPlacement { maximized: true, ..covering }, false, &screens);
+        assert_eq!(maximized, Some(WindowPlacement { maximized: true, ..normal }));
+
+        // Restoring it down makes its place its own again.
+        let smaller = WindowPlacement { x: 300, y: 200, width: 900, height: 600, maximized: false };
+        assert_eq!(WindowPlacement::following(maximized, smaller, true, &screens), Some(smaller));
+        // Minimized, it is neither maximized nor anywhere worth keeping.
+        let minimized = WindowPlacement { x: -32000, y: -32000, width: 160, height: 28, maximized: false };
+        assert_eq!(WindowPlacement::following(Some(smaller), minimized, false, &screens), Some(smaller));
+        assert_eq!(WindowPlacement::following(None, covering, false, &screens), None);
     }
 }

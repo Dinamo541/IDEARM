@@ -419,8 +419,18 @@ impl Backend {
     pub fn debug_call_stack(&self, task: TaskId) -> Result<Vec<CallFrame>, CommandError> {
         const DEPTH: usize = 64;
         let frames = self.tasks.debug_session(task)?.call_stack(DEPTH).into_iter().map(wire::call_frame);
-        // A frame of an implicit project names the file of the user's folder, never its mirror.
-        Ok(frames.map(|frame| CallFrame { file: self.shown_path(task, &frame.file), ..frame }).collect())
+        let project_root = self.tasks.get(task)?.project_root;
+        let frames = frames.map(|frame| CallFrame {
+            // A debugger without symbols knows the line: the procedure or label above it names the frame.
+            function: match self.code_symbol_at(&project_root, &frame.file, frame.line) {
+                Some(name) if frame.function == idearm_domain::debug::CallFrame::UNKNOWN_FUNCTION => name,
+                _ => frame.function,
+            },
+            // A frame of an implicit project names the file of the user's folder, never its mirror.
+            file: self.shown_path(task, &frame.file),
+            ..frame
+        });
+        Ok(frames.collect())
     }
 
     pub fn debug_disassemble(&self, task: TaskId, count: usize) -> Result<Vec<DisasmLine>, CommandError> {

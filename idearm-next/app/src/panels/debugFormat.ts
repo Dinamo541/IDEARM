@@ -105,14 +105,19 @@ export function flatRowAddress(address: string, offset: number): string {
 }
 
 /**
- * Parses what the user typed in the memory view. Segmented: `0B3F:0010` (hexadecimal). Flat: a hexadecimal
- * address or a register name, which the debugger resolves.
+ * Parses what the user typed in the memory view. Segmented: `0B3F:0010`, each part in hexadecimal or the
+ * name of a 16-bit register, which stands for the value it has now: `SS:0000`, `DS:SI`. No register name
+ * reads as a hexadecimal number. Flat: a hexadecimal address or a register name, which the debugger resolves.
  */
-export function parseMemoryAddress(input: string, segmented: boolean): MemoryAddress | null {
+export function parseMemoryAddress(input: string, segmented: boolean, registers: RegisterState | null = null): MemoryAddress | null {
   const text = input.trim().replace(/^0x/i, "");
   if (!segmented) return text ? { kind: "flat", address: text } : null;
-  const [segment, offset, ...rest] = text.split(":");
-  if (rest.length > 0 || !offset || !HEX.test(segment) || !HEX.test(offset)) return null;
-  const address = { segment: parseInt(segment, 16), offset: parseInt(offset, 16) };
-  return address.segment <= 0xffff && address.offset <= 0xffff ? { kind: "segmented", ...address } : null;
+  const parts = text.split(":").map((part) => {
+    const word = part.trim();
+    const register = GENERAL_REGISTERS.find((name) => name === word.toLowerCase());
+    if (register) return registers ? registers[register] : NaN;
+    return HEX.test(word) ? parseInt(word, 16) : NaN;
+  });
+  const valid = parts.length === 2 && parts.every((part) => part >= 0 && part <= 0xffff);
+  return valid ? { kind: "segmented", segment: parts[0], offset: parts[1] } : null;
 }

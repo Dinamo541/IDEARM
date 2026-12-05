@@ -1,8 +1,8 @@
 //! Puts the window back where it was when the app was last closed, and remembers where it is now.
 //!
 //! What is kept is the place and size the window has when it is neither maximized, minimized nor in full
-//! screen, plus whether it was maximized. Full screen and minimized are never restored. The rule that
-//! decides whether a saved place can still be reached is `WindowPlacement::reachable_on`, in the domain.
+//! screen, plus whether it was maximized. Full screen and minimized are never restored. The rules are in
+//! the domain: `WindowPlacement::reachable_on` and `WindowPlacement::following`.
 
 use std::sync::{Arc, Mutex};
 
@@ -14,17 +14,19 @@ use crate::backend::Backend;
 /// Applies the saved placement and follows the window from then on. Call once, when the window exists.
 pub fn install(window: &WebviewWindow) {
     let backend = Arc::clone(&window.state::<Arc<Backend>>());
-    let saved = backend.window_placement().filter(|placement| placement.reachable_on(&screens(window)));
-    if let Some(placement) = saved {
+    let saved = backend.window_placement();
+    // A place that cannot be reached is left for the one the window opens in; it is still maximized there.
+    let placed = saved.filter(|placement| placement.reachable_on(&screens(window)));
+    if let Some(placement) = placed {
         let _ = window.set_position(PhysicalPosition::new(placement.x, placement.y));
         let _ = window.set_size(PhysicalSize::new(placement.width, placement.height));
-        if placement.maximized {
-            let _ = window.maximize();
-        }
+    }
+    // The window cannot be asked where it is once it is gone, so its last normal place is followed.
+    let last = Arc::new(Mutex::new(placed.or_else(|| current(window, None))));
+    if saved.is_some_and(|placement| placement.maximized) {
+        let _ = window.maximize();
     }
 
-    // The window cannot be asked where it is once it is gone, so its last normal place is followed.
-    let last = Arc::new(Mutex::new(saved.or_else(|| current(window, None))));
     let followed = window.clone();
     window.on_window_event(move |event| match event {
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
@@ -49,15 +51,12 @@ fn screens(window: &WebviewWindow) -> Vec<(i32, i32, u32, u32)> {
         .collect()
 }
 
-/// Where the window is now. While it is maximized, minimized or in full screen its place and size are not
-/// its own, so the ones of `before` are kept and only the maximized state is taken.
+/// The placement to remember now, given the one remembered `before`: `WindowPlacement::following` decides.
 fn current(window: &WebviewWindow, before: Option<WindowPlacement>) -> Option<WindowPlacement> {
     let maximized = window.is_maximized().ok()?;
     let own = !maximized && !window.is_minimized().ok()? && !window.is_fullscreen().ok()?;
-    if !own {
-        return before.map(|placement| WindowPlacement { maximized, ..placement });
-    }
     let position = window.outer_position().ok()?;
     let size = window.inner_size().ok()?;
-    Some(WindowPlacement { x: position.x, y: position.y, width: size.width, height: size.height, maximized })
+    let now = WindowPlacement { x: position.x, y: position.y, width: size.width, height: size.height, maximized };
+    WindowPlacement::following(before, now, own, &screens(window))
 }

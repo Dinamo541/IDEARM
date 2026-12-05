@@ -43,6 +43,16 @@ impl Backend {
         LintProject::default().execute(root, &project, Some(&index))
     }
 
+    /// The procedure or label of the project that the code of a line belongs to, as its sources are on disk.
+    pub(super) fn code_symbol_at(&self, project_root: &str, file: &str, line: u32) -> Option<String> {
+        if file.is_empty() || line == 0 {
+            return None;
+        }
+        let symbols = self.symbols_of(project_root);
+        let index = locked(&symbols);
+        index.code_symbol_at(file, line).map(|definition| definition.name.clone())
+    }
+
     pub(super) fn forget_symbols(&self, project_root: &str) {
         locked(&self.symbols).remove(project_root);
     }

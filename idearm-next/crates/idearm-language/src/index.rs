@@ -163,6 +163,13 @@ impl ProjectSymbolIndex {
         self.files.get(&normalize_path(file_path)).map_or(&[], |file| &file.definitions)
     }
 
+    /// The procedure or label the code of a line belongs to: the nearest one declared on that line or above
+    /// it in the file. A program without PROC is told apart by its labels.
+    pub fn code_symbol_at(&self, file_path: &str, line: u32) -> Option<&SymbolDefinition> {
+        let code = |definition: &&SymbolDefinition| matches!(definition.kind, SymbolKind::Procedure | SymbolKind::Label);
+        self.definitions_for_file(file_path).iter().filter(code).filter(|definition| definition.line <= line).max_by_key(|definition| definition.line)
+    }
+
     pub fn file_count(&self) -> usize {
         self.files.len()
     }

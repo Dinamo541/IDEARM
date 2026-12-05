@@ -346,9 +346,12 @@ pub struct CallFrame {
 }
 
 impl CallFrame {
+    /// What a frame is called when the debugger has no name for it.
+    pub const UNKNOWN_FUNCTION: &str = "??";
+
     /// A blank function name becomes `??`.
     pub fn new(level: u32, address: &str, function: &str, file: &str, line: u32) -> Self {
-        let function = if function.trim().is_empty() { "??" } else { function };
+        let function = if function.trim().is_empty() { Self::UNKNOWN_FUNCTION } else { function };
         Self { level, address: address.into(), function: function.into(), file: file.into(), line }
     }
 

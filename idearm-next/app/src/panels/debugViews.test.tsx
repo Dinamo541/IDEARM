@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { RegisterState } from "../contract/generated/RegisterState";
 import { applyDebugEvent, initialSession, type SessionState } from "../state/session";
 import { RegistersView } from "./DebugViews";
-import { addressOfView, binary16, decimalOfHex, drivenElsewhere, firstMemoryAddress, registerChanges, sessionCan } from "./debugFormat";
+import { parseMemoryAddress, addressOfView, binary16, decimalOfHex, drivenElsewhere, firstMemoryAddress, registerChanges, sessionCan } from "./debugFormat";
 
 const zero: RegisterState = {
   ax: 0, bx: 0, cx: 0, dx: 0, si: 0, di: 0, bp: 0, sp: 0x100, ip: 0, cs: 0x1010, ds: 0x1000, es: 0x1000, ss: 0x1014,
@@ -49,6 +49,19 @@ describe("the registers view", () => {
     expect(firstMemoryAddress(wide)).toEqual({ kind: "flat", address: "RSP" });
     expect(firstMemoryAddress({ ...zero, extended: [{ name: "RAX", value: "0" }] })).toBeNull();
     expect(addressOfView({ segment: 0, offset: 0, address: "7FFE0", bytes: [] })).toEqual({ kind: "flat", address: "7FFE0" });
+  });
+});
+
+describe("an address typed in the memory view", () => {
+  it("takes hexadecimal numbers and the registers as they are now", () => {
+    const registers = { ...zero, ss: 0x1015, si: 0x20 };
+    expect(parseMemoryAddress("SS:0000", true, registers)).toEqual({ kind: "segmented", segment: 0x1015, offset: 0 });
+    expect(parseMemoryAddress(" ds : si ", true, registers)).toEqual({ kind: "segmented", segment: 0x1000, offset: 0x20 });
+    expect(parseMemoryAddress("0B3F:0010", true, registers)).toEqual({ kind: "segmented", segment: 0x0b3f, offset: 0x10 });
+    // Without a stop there is no value to give a register; half an address or too large a number is none.
+    expect(parseMemoryAddress("SS:0000", true, null)).toBeNull();
+    for (const wrong of ["", "1000", "1000:", "1000:0:0", "10000:0", "XY:0"]) expect(parseMemoryAddress(wrong, true, registers)).toBeNull();
+    expect(parseMemoryAddress("rsp", false)).toEqual({ kind: "flat", address: "rsp" });
   });
 });
 
