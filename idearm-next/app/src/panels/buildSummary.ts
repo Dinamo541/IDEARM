@@ -1,7 +1,7 @@
 // The lines that close the build log: the errors, then how the build ended, so the log answers
 // "what happened?" without the reader having to look anywhere else.
 import { translate, translateCode, type Locale, type MessageKey } from "../i18n";
-import type { BuildOutcome, ProgramSession } from "../state/session";
+import { debuggerClosed, type BuildOutcome, type ProgramSession } from "../state/session";
 
 const ENDING: Record<BuildOutcome["status"], MessageKey> = {
   succeeded: "build.log.succeeded",
@@ -34,7 +34,7 @@ export function programEnding(locale: Locale, session: ProgramSession | null): s
     case "stopped":
       return translate(locale, "console.ended.stopped");
     case "interrupted":
-      return translate(locale, "console.ended.interrupted", session.exitCode ?? 0);
+      return translate(locale, debuggerClosed(session) ? "console.ended.debuggerClosed" : "console.ended.interrupted", session.exitCode ?? 0);
     case "failed":
       return translate(locale, "console.ended.failed", session.message?.trim() || translate(locale, "console.ended.noReason"));
     default:

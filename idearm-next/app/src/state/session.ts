@@ -51,6 +51,13 @@ export const startingSession = (kind: ProgramSession["kind"]): ProgramSession =>
   message: null,
 });
 
+/**
+ * Whether what went away before the program ended was its debugger. GDB runs the program on the machine
+ * itself; every other session cut short lost its emulator.
+ */
+export const debuggerClosed = (session: ProgramSession): boolean =>
+  session.state === "interrupted" && session.kind === "debug" && session.environment === "gdb";
+
 export interface SessionState {
   task: { kind: TaskKind; id: TaskId } | null;
   /** The newest task that ended, so a task that ends before its command answers is not taken as running. */
@@ -221,13 +228,17 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
         programSession: { ...(state.programSession ?? startingSession("debug")), state: "stopped" },
         status: status("status.debug.stopped"),
       };
-    case "exited":
+    case "exited": {
+      const programSession = endedSession(state.programSession, "debug", event.exitInfo);
       return {
         ...state,
         ...ended,
-        programSession: endedSession(state.programSession, "debug", event.exitInfo),
-        status: exitStatus(event.exitInfo, "status.debug.stopped", "status.debug.finished"),
+        programSession,
+        status: debuggerClosed(programSession)
+          ? status("status.debug.debuggerClosed", event.exitInfo.exitCode)
+          : exitStatus(event.exitInfo, "status.debug.stopped", "status.debug.finished"),
       };
+    }
     case "failed":
       return {
         ...state,

@@ -215,6 +215,15 @@ describe("session events", () => {
     expect(programEnding("en", died.programSession)).toBe("[Ended unexpectedly: DOSBox closed unexpectedly.]");
     expect(programEnding("en", { ...died.programSession!, message: " " })).toBe("[Ended unexpectedly: the program or its debugger closed without saying why]");
 
+    // GDB ended from outside at a stop: its exit code is not the program's (hand check D22).
+    const debugging = applyDebugEvent(initialSession, { task: 4, event: { type: "started", projectRoot: "/hello64", debugger: "gdb" } });
+    const killed = applyDebugEvent(debugging, { task: 4, event: { type: "exited", exitInfo: { exitCode: 1, durationMs: 60039, wasStopped: false, interrupted: true, message: "" } } });
+    expect(programEnding("en", killed.programSession)).toBe(
+      "[Ended unexpectedly: the debugger closed before the program finished (the debugger's own exit code: 1).]",
+    );
+    expect(killed.status).toEqual({ key: "status.debug.debuggerClosed", args: [1] });
+    expect(killed.debugPhase).toBe("idle");
+
     const silent = { status: "failed" as const, configuration: "debug", artifacts: [], errors: [], warnings: 0 };
     expect(buildSummary("en", silent)).toEqual(["BUILD FAILED [debug] without a diagnostic: a tool closed unexpectedly or reported nothing. Its output is above."]);
   });

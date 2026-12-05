@@ -532,7 +532,24 @@ impl Inner {
             // Nobody closed the session: GDB itself ended or crashed while the program was being debugged.
             self.set_state(SessionState::Exited);
             self.paused.store(false, Ordering::SeqCst);
-            self.finish(ExitInfo::error(1, self.elapsed(), "GDB ended unexpectedly."));
+            // The exit code is GDB's own, not the program's, so it is not reported as how the program ended.
+            let code = self.own_exit_code().unwrap_or(1);
+            let message = format!("GDB ended before the program finished; GDB's own exit code was {code}");
+            self.finish(ExitInfo::interrupted(code, self.elapsed(), message));
+        }
+    }
+
+    /// The exit code of GDB once its output ended, waiting a moment for the process to be gone. `None`
+    /// for a session without a process of its own and for a GDB that is still there.
+    fn own_exit_code(&self) -> Option<i32> {
+        let deadline = Instant::now() + Duration::from_secs(1);
+        loop {
+            let status = locked(&self.process).as_mut()?.child.try_wait().ok()?;
+            match status {
+                Some(status) => return status.code(),
+                None if Instant::now() < deadline => thread::sleep(Duration::from_millis(20)),
+                None => return None,
+            }
         }
     }
 
@@ -1370,8 +1387,13 @@ mod tests {
 
         fixture.session.initialize(&spec);
 
+        // Hand check D22: this was reported as the program ending with exit code 1.
         let exit = fixture.exit();
-        assert_eq!((exit.exit_code, exit.was_stopped), (1, false));
+        assert_eq!((exit.exit_code, exit.was_stopped, exit.interrupted), (1, false, true));
+        assert_eq!(
+            exit.message,
+            "GDB ended before the program finished; GDB's own exit code was 1"
+        );
         assert_eq!(fixture.session.state(), SessionState::Exited);
         // The session is closed by now; what it reported before is still delivered, on its own thread.
         let deadline = Instant::now() + Duration::from_secs(5);
