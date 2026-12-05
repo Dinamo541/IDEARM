@@ -747,6 +747,7 @@ in the terminal and passes what you type to it.
 | `%APPDATA%\IDEARM\recent.json` | `~/.idearm/recent.json` | Recent projects and files. |
 | `%APPDATA%\IDEARM\session.json` | `~/.idearm/session.json` | The folder, the tabs and the carets of the last session, shown again at the next start. Delete it to start empty. |
 | `%APPDATA%\IDEARM\window.json` | `~/.idearm/window.json` | Where the window was and how large. Delete it to get the default place. |
+| `%APPDATA%\IDEARM\logs\session.log` | `~/.idearm/logs/session.log` | One dated line for each build, run and debug session that ended, saying how. See [troubleshooting](troubleshooting.md), section 8. Safe to delete. |
 | `%LOCALAPPDATA%\IDEARM\staging` | `~/.cache/idearm/staging` | Temporary build and run folders; old ones are removed automatically. |
 | `%LOCALAPPDATA%\IDEARM\tools` | `~/.local/share/idearm/tools` | A place for tools you unzip yourself, such as DOSBox-X; searched automatically. |
 

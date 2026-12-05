@@ -1,6 +1,6 @@
 # ADR-026: Where the compatibility context is built
 
-Date: 2026-12-04. Status: Proposed. The owner approves it. It applies to the Rust rewrite.
+Date: 2026-12-04. Status: Accepted by the owner on 2026-12-04, as proposed. It applies to the Rust rewrite.
 
 ## Context
 

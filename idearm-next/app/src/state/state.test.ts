@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RegisterState } from "../contract/generated/RegisterState";
-import { buildSummary } from "../panels/buildSummary";
+import { buildSummary, programEnding } from "../panels/buildSummary";
 import { buildProblemsShown, recentItemsShown, sessionOf, closeDocument, cycleDocument, documentAt, documentEdited, documentReopened, sameEncoding, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
 import {
   applyBuildEvent,
@@ -191,6 +191,26 @@ describe("session events", () => {
     const succeeded = { status: "succeeded" as const, configuration: "release", artifacts: ["C:/hello/build/release/bin/main.exe"], errors: [], warnings: 0 };
     expect(buildSummary("es", succeeded)).toEqual(["COMPILACIÓN CORRECTA [release]", "  -> C:/hello/build/release/bin/main.exe"]);
     expect(buildSummary("en", { ...succeeded, status: "timedOut" })).toEqual(["BUILD TIMED OUT [release]. A tool may be waiting for input."]);
+  });
+
+  it("closes the console with what ended and how, and a silent build failure says a tool closed", () => {
+    let state = applyRunEvent(initialSession, { task: 3, event: { type: "started", projectRoot: "/hello", environment: "dosbox" } });
+    state = applyRunEvent(state, { task: 3, event: { type: "programOutput", text: "Hello" } });
+    expect(programEnding("en", state.programSession)).toBeNull();
+
+    const exited = applyRunEvent(state, { task: 3, event: { type: "exited", exitInfo: { exitCode: 2, durationMs: 840, wasStopped: false, message: "" } } });
+    expect(exited.programOutput).toBe("Hello");
+    expect(programEnding("en", exited.programSession)).toBe("[Ended: the program returned exit code 2 after 840 ms.]");
+    const stopped = applyRunEvent(state, { task: 3, event: { type: "exited", exitInfo: { exitCode: 0, durationMs: 10, wasStopped: true, message: "" } } });
+    expect(programEnding("es", stopped.programSession)).toBe("[Terminó: detenido por el usuario.]");
+    // What the program printed before its session died stays above the line.
+    const died = applyRunEvent(state, { task: 3, event: { type: "failed", diagnostics: [], message: "DOSBox closed unexpectedly." } });
+    expect(died.programOutput).toBe("Hello");
+    expect(programEnding("en", died.programSession)).toBe("[Ended unexpectedly: DOSBox closed unexpectedly.]");
+    expect(programEnding("en", { ...died.programSession!, message: " " })).toBe("[Ended unexpectedly: the program or its debugger closed without saying why]");
+
+    const silent = { status: "failed" as const, configuration: "debug", artifacts: [], errors: [], warnings: 0 };
+    expect(buildSummary("en", silent)).toEqual(["BUILD FAILED [debug] without a diagnostic: a tool closed unexpectedly or reported nothing. Its output is above."]);
   });
 
   it("ends a run that never started with its problems instead of an exit code", () => {

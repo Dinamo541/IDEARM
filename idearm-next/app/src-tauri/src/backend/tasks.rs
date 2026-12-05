@@ -21,7 +21,7 @@ use idearm_domain::diagnostic::{Diagnostic, Severity};
 use idearm_domain::execution::{ExecutionSession, SessionState};
 use idearm_domain::port::{DebugEventSink, DebugSession};
 
-use super::{Backend, wire};
+use super::{Backend, session_log, wire};
 
 /// What a task that broke inside the IDE is reported with.
 const CRASHED: &str = "The task ended because of an internal error.";
@@ -201,7 +201,7 @@ impl Backend {
         configuration: String,
         emit: impl Fn(TaskEvent<events::BuildEvent>) + Send + Sync + 'static,
     ) -> TaskId {
-        let emit = Arc::new(emit);
+        let emit = Arc::new(self.logged(&project_root, session_log::build_ending, emit));
         let (report, crashed_configuration) = (Arc::clone(&emit), configuration.clone());
         self.spawn(
             &project_root.clone(),
@@ -264,7 +264,7 @@ impl Backend {
         configuration: String,
         emit: impl Fn(TaskEvent<events::RunEvent>) + Send + Sync + 'static,
     ) -> Result<TaskId, CommandError> {
-        let emit = Arc::new(emit);
+        let emit = Arc::new(self.logged(&project_root, session_log::run_ending, emit));
         let (crashed, root) = (Arc::clone(&emit), project_root.clone());
         let work = move |backend: &Arc<Backend>, task: TaskId, cancellation: &CancellationToken| {
             let builder = backend.services.build_project();
@@ -329,7 +329,7 @@ impl Backend {
         configuration: String,
         emit: impl Fn(TaskEvent<events::DebugEvent>) + Send + Sync + 'static,
     ) -> Result<TaskId, CommandError> {
-        let emit = Arc::new(emit);
+        let emit = Arc::new(self.logged(&project_root, session_log::debug_ending, emit));
         let (crashed, root) = (Arc::clone(&emit), project_root.clone());
         let work = move |backend: &Arc<Backend>, task: TaskId, cancellation: &CancellationToken| {
             let builder = backend.services.build_project();

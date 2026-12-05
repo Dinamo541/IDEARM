@@ -238,6 +238,16 @@ mod tests {
         assert_eq!(failure.code, "source.extension.unsupported");
     }
 
+    /// ADR-025: an adapter formats whatever it is given, so a plan never asks a linker to link nothing.
+    #[test]
+    fn a_project_without_an_entry_source_is_refused_and_any_other_plan_links_an_object() {
+        let failure = plan(&with_sources("", &[]), "release", &FakeToolchain::borland()).unwrap_err();
+        assert_eq!(failure.code, "path.relative.required");
+
+        let alone = plan(&with_sources("src/main.asm", &[]), "release", &FakeToolchain::borland()).unwrap();
+        assert!(alone.outputs.iter().any(|output| output == "obj/main.obj"), "{:?}", alone.outputs);
+    }
+
     #[test]
     fn rejects_unknown_configuration() {
         let failure = plan(&sample_project(), "staging", &FakeToolchain::borland()).unwrap_err();

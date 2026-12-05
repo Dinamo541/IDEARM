@@ -240,15 +240,15 @@ Done when every step of the check passes and the three ADRs are accepted.
   - ports for the staging root and for tool detection;
   - public names for `HostKind`, `BuildStatus`, `SessionState` and `Severity`, which are copied three times
     today.
-- [ ] Decisions on two open design points, each recorded in an ADR:
+- [x] Decisions on two open design points, each recorded in an ADR:
   - whether adapters may fail: `assemble` and `link` return no `Result`, so the Java adapter-level
     rejections are gone;
   - where `compatibility_context` lives: in Java it is in language, in Rust it is in application.
 
-  Written on 2026-12-04 as Proposed, each with its options and a recommendation:
-  [ADR-025](../adr/ADR-025-adapters-that-cannot-fail.md) (keep the ports infallible, refuse earlier) and
-  [ADR-026](../adr/ADR-026-where-the-compatibility-context-is-built.md) (leave it in application). The
-  box waits for the owner's yes on both.
+  Accepted by the owner on 2026-12-04:
+  [ADR-025](../adr/ADR-025-adapters-that-cannot-fail.md) (keep the ports infallible, refuse earlier; an
+  unexpected failure leaves a line in the Debug Console or the Build Log and in `logs/session.log`) and
+  [ADR-026](../adr/ADR-026-where-the-compatibility-context-is-built.md) (leave it in application).
 - [ ] Every gap the checklist finds is closed or dropped by the owner.
 
 Done when the owner approves the checklist.

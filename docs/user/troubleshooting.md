@@ -264,13 +264,22 @@ memory; **Continue** then ends the program with exit code 255.
 - `scripts/idearm.ps1 doctor` lists every tool, version and path IDEARM will use.
 - Temporary build and run folders live in `%LOCALAPPDATA%\IDEARM\staging` (on Linux `~/.cache/idearm/staging`) and
   are removed after use. If one is left behind after a crash, it is deleted automatically after a few hours.
+- **The session log** keeps how every build, run and debug session ended, also after the program, DOSBox or
+  the IDE itself closed: `%APPDATA%\IDEARM\logs\session.log` on Windows and `~/.idearm/logs/session.log` on
+  Linux (inside the folder `IDEARM_USER_DATA_DIR` names, when it is set). Each line has its date in UTC, the
+  project and what happened, in English: `run of C:\work\hello: the program ended with exit code 0 after 840
+  ms`, `debug of ...: ended unexpectedly: ...`, or `build debug of ...: failed without a diagnostic: a tool
+  closed unexpectedly or reported nothing`. The Debug Console and the Build Log end with the same
+  information and keep their text until the next run or build. The file restarts when it reaches 256 KiB;
+  the one before it is `session.1.log`.
 - If the IDE shows *IDEARM could not start.*, the dialog gives the reason below it; include it when you report
   the problem.
 - A shortcut that does nothing may belong to another program, which takes the keys before IDEARM sees them.
   The NVIDIA GeForce overlay takes `Alt+Z` on every window, so Toggle Word Wrap does not answer to it: run
   Toggle Word Wrap from the command palette (`Ctrl+Shift+P`), or change or turn off the overlay's shortcut in
   the NVIDIA app.
-- When reporting a bug, include the Build Log, the Tool Doctor list and your `idearm.toml`.
+- When reporting a bug, include the Build Log, the last lines of the session log, the Tool Doctor list and your
+  `idearm.toml`.
 
 ---
 

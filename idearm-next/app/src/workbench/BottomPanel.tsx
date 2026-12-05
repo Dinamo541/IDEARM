@@ -10,6 +10,7 @@ import { ProblemsPanel } from "../panels/ProblemsPanel";
 import { TerminalPanel } from "../panels/TerminalPanel";
 import { useRunNote } from "../run/RunToolbar";
 import * as actions from "../state/actions";
+import { programEnding } from "../panels/buildSummary";
 import { buildProblemsShown } from "../state/documents";
 import { useWorkbench, type BottomTab, type WorkbenchState } from "../state/store";
 import { Tabs } from "./Tabs";
@@ -39,6 +40,13 @@ export function visibleTabs(active: BottomTab, debugging: boolean) {
   return TABS.filter((tab) => tab.id !== "debug" || debugging || active === "debug");
 }
 
+/** What the program printed, then the line that says how it ended, on a line of its own. */
+export function consoleText(output: string, ending: string | null): string {
+  if (!ending) return output;
+  const separator = output === "" || output.endsWith("\n") ? "" : "\n";
+  return `${output}${separator}${ending}\n`;
+}
+
 export function BottomPanel() {
   const t = useT();
   const tab = useWorkbench((state) => state.layout.bottomTab);
@@ -46,6 +54,8 @@ export function BottomPanel() {
   const buildLog = useWorkbench((state) => state.buildLog);
   const buildOutcome = useWorkbench((state) => state.buildOutcome);
   const programOutput = useWorkbench((state) => state.programOutput);
+  const programSession = useWorkbench((state) => state.programSession);
+  const locale = useWorkbench((state) => state.locale);
   const task = useWorkbench((state) => state.task);
   const waitingForInput = useWorkbench((state) => state.waitingForInput);
   const breakpoints = useWorkbench((state) => state.breakpoints);
@@ -83,7 +93,7 @@ export function BottomPanel() {
         )}
         {tab === "console" && (
           <ConsolePanel
-            text={programOutput}
+            text={consoleText(programOutput, programEnding(locale, programSession))}
             note={runNote}
             icon={<SquareTerminal size={22} />}
             acceptsInput={programTask !== null}

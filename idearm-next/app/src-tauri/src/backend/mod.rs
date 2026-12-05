@@ -10,6 +10,7 @@ mod editor;
 mod knowledge;
 mod project;
 mod run_file;
+mod session_log;
 mod setup;
 mod tasks;
 mod terminal;

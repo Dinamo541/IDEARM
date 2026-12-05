@@ -141,6 +141,25 @@ mod tests {
         }
     }
 
+    /// What the Academic Center asks for. The Java product asked for `dos-com-16` on `internal-emu`, which
+    /// neither product has in its catalog, so there the example never became a project.
+    #[test]
+    fn an_example_without_choices_is_a_dos_program_debugged_by_the_built_in_emulator() {
+        use idearm_domain::model::DebugConfiguration;
+
+        let parent = TempDir::new("example-default");
+        let repository = FakeRepository::empty();
+        let plain = ExampleRequest { target_profile: None, cpu: None, toolchain_id: None, ..request(&parent, "plain", "nop") };
+
+        let project = InstantiateExampleProject::new(&repository).execute(&plain).unwrap().project;
+        assert_eq!((project.target.profile.as_str(), project.target.cpu.as_str()), ("dos-exe-16", "8086"));
+        assert_eq!(project.debug.backend, DebugConfiguration::EMULATOR);
+
+        let com = ExampleRequest { target_profile: Some("dos-com-16"), toolchain_id: Some("internal-emu"), ..plain };
+        let refused = InstantiateExampleProject::new(&repository).execute(&com).unwrap_err();
+        assert_eq!(refused.code, "target.profile.unsupported");
+    }
+
     #[test]
     fn wraps_a_fragment_into_a_dos_program_that_exits_cleanly() {
         let parent = TempDir::new("example");

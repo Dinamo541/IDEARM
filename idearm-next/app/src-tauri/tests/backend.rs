@@ -415,6 +415,11 @@ fn a_build_adds_the_warnings_of_every_source_to_its_own_problems() {
     // Without tools the build fails with its own problem; the warning follows it.
     let codes: Vec<&str> = result.diagnostics.iter().map(|diagnostic| diagnostic.code.as_str()).collect();
     assert!(codes.len() >= 2 && codes.last() == Some(&"lint.missing-exit"), "{codes:?}");
+
+    // How it ended can still be read after the window is gone: one dated line in the session log.
+    let log = fs::read_to_string(sandbox.0.join("settings/logs/session.log")).unwrap();
+    let line = log.lines().last().unwrap();
+    assert!(line.contains("build debug of ") && line.contains(": failed with 1 error(s); first: ["), "{log}");
 }
 
 #[test]
