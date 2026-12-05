@@ -38,6 +38,13 @@ describe("the registers view", () => {
     expect(decimalOfHex("not hex")).toBe("not hex");
   });
 
+  // Hand check D19: a 64-bit program listed AX, SP and IP, the low words, above its own registers.
+  it("lists the registers of a wide program instead of the 16-bit ones", () => {
+    const html = renderToStaticMarkup(<RegistersView registers={{ ...wide, ax: 0xffff, sp: 0xffe0 }} />);
+    const names = [...html.matchAll(/class="register-name">(\w+)</g)].map((found) => found[1]);
+    expect(names).toEqual(["RAX", "RSP"]);
+  });
+
   it("explains each flag where the pointer rests on it", () => {
     const html = renderToStaticMarkup(<RegistersView registers={zero} />);
     const explained = [...html.matchAll(/<span title="(\w\w) — [^"]+" class="flag/g)].map((found) => found[1]);

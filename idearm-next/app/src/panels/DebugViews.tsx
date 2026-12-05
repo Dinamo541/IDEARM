@@ -32,6 +32,9 @@ export function RegistersView({ registers, changes = NO_REGISTER_CHANGES }: Regi
   const t = useT();
   if (!registers) return <EmptyState title={t("debugger.idle")} />;
   const changed = (name: string) => (changes.registers.includes(name) ? "register-changed" : undefined);
+  // A 32 or 64-bit program shows the registers its debugger names (RAX, RSP, RIP): the 16-bit fields
+  // only hold their low words.
+  const general = registers.extended.length === 0 ? GENERAL_REGISTERS : [];
   return (
     <>
       <table className="data-table mono">
@@ -44,7 +47,7 @@ export function RegistersView({ registers, changes = NO_REGISTER_CHANGES }: Regi
           </tr>
         </thead>
         <tbody>
-          {GENERAL_REGISTERS.map((name) => (
+          {general.map((name) => (
             <tr key={name} className={changed(name)}>
               <td className="register-name">{name.toUpperCase()}</td>
               <td>{hex(registers[name], 4)}</td>
