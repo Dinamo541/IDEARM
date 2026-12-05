@@ -10,7 +10,7 @@
 //! both start at offset 0000, and only code offsets are execution addresses. The data offsets
 //! are where a variable's value is read while the program is stopped.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// A line of a source file. The file is spelled as the map was told, usually project-relative.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -41,6 +41,9 @@ pub struct SourceMap {
     by_offset: BTreeMap<u16, SourceLocation>,
     /// Data definitions and the offset of their first byte in the data segment.
     data: Vec<(SourceLocation, u16)>,
+    /// The variables the listing names, in lower case: their offset in the data segment and whether they
+    /// are defined in words instead of bytes.
+    data_names: HashMap<String, (u16, bool)>,
 }
 
 impl SourceMap {
@@ -77,6 +80,20 @@ impl SourceMap {
             .iter()
             .find(|(_, location)| location.line == line && same_file(&location.file, file))
             .map(|(&offset, _)| offset)
+    }
+
+    /// Names the data at `offset` of the data segment; `wide` for a definition in words. The first
+    /// definition of a name stays.
+    pub fn add_data_name(&mut self, name: &str, offset: u16, wide: bool) {
+        self.data_names
+            .entry(name.to_ascii_lowercase())
+            .or_insert((offset, wide));
+    }
+
+    /// The data-segment offset of the variable of that name, under any letter case, and whether it is
+    /// defined in words instead of bytes.
+    pub fn find_data_name(&self, name: &str) -> Option<(u16, bool)> {
+        self.data_names.get(&name.to_ascii_lowercase()).copied()
     }
 
     /// The data-segment offset of the variable defined on `line` of `file`, matched as
@@ -185,10 +202,28 @@ fn parse(file: &str, listing: &str, source: Option<&[String]>) -> SourceMap {
                 map.add_mapping(file, source_line, offset);
             } else {
                 map.add_data_mapping(file, source_line, offset);
+                if let Some((name, wide)) = data_definition(line.text) {
+                    map.add_data_name(name, offset, wide);
+                }
             }
         }
     }
     map
+}
+
+/// The name a line gives to the data it defines, as in `message DB 'Hello'`, and whether it defines words
+/// (`DW` and wider) instead of bytes. A line that continues a definition, or defines data without a name,
+/// has none.
+fn data_definition(text: &str) -> Option<(&str, bool)> {
+    let mut words = text.split_whitespace();
+    let name = words.next()?.trim_end_matches(':');
+    let wide = match words.next()?.to_ascii_lowercase().as_str() {
+        "db" => false,
+        "dw" | "dd" | "dq" | "df" | "dp" | "dt" => true,
+        _ => return None,
+    };
+    let named = name.starts_with(|c: char| c.is_ascii_alphabetic() || "_@?$".contains(c));
+    named.then_some((name, wide))
 }
 
 /// Whether the listing numbers its lines, as TASM does.

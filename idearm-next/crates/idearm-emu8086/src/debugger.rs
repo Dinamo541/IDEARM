@@ -375,7 +375,8 @@ impl Emu8086Debugger {
 
     /// Evaluates a watch (see [`crate::watch`]); `None` when it cannot be read here.
     pub fn evaluate_expression(&self, expression: &str) -> Option<String> {
-        watch::evaluate(expression, &self.cpu.registers, &self.cpu.memory)
+        let data = |name: &str| self.source_map.find_data_name(name);
+        watch::evaluate(expression, &self.cpu.registers, &self.cpu.memory, &data)
     }
 
     /// The value of the variable defined on a source line, read through DS as one or two

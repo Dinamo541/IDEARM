@@ -103,7 +103,36 @@ fn evaluates_watches_written_as_in_the_source() {
     // BP addresses the stack segment, as on a real 8086.
     assert_eq!(watch("byte [bp+2]").as_deref(), Some("127 (0x7F)"));
     assert_eq!(watch("100h - 1").as_deref(), Some("255 (0x00FF)"));
-    assert_eq!(watch("message"), None, "labels are not known to the emulator");
+    assert_eq!(
+        watch("message"),
+        None,
+        "a name the listing does not define is not known"
+    );
+}
+
+/// Hand check D16: `[message]` and `byte [message]` read "cannot be read here" at every stop.
+#[test]
+fn a_watch_names_the_variables_of_the_listing() {
+    let mut cpu = machine();
+    cpu.memory.write8(0x2000, 0x0000, b'H');
+    cpu.memory.write8(0x2000, 0x0001, b'e');
+    cpu.memory.write8(0x2000, 0x0015, 0x34);
+    cpu.memory.write8(0x2000, 0x0016, 0x12);
+    let mut map = SourceMap::new();
+    map.add_data_name("message", 0x0000, false);
+    map.add_data_name("total", 0x0015, true);
+    let (session, _) = debugger(cpu, map, &[]);
+
+    let watch = |expression: &str| session.evaluate_expression(expression);
+    // A variable has the size of its definition unless the watch gives one.
+    assert_eq!(watch("[message]").as_deref(), Some("72 (0x48)"));
+    assert_eq!(watch("byte [MESSAGE]").as_deref(), Some("72 (0x48)"));
+    assert_eq!(watch("word ptr [message]").as_deref(), Some("25928 (0x6548)"));
+    assert_eq!(watch("[message+1]").as_deref(), Some("101 (0x65)"));
+    assert_eq!(watch("[total]").as_deref(), Some("4660 (0x1234)"));
+    assert_eq!(watch("total").as_deref(), Some("4660 (0x1234)"));
+    assert_eq!(watch("message").as_deref(), Some("72 (0x48)"));
+    assert_eq!(watch("[nothing_here]"), None);
 }
 
 #[test]

@@ -71,6 +71,10 @@ fn data_definitions_keep_their_offset_in_the_data_segment() {
     assert_eq!(map.find_data_offset("src/main.asm", 4), Some(0x0015));
     // Case, the kind of slash and a longer path do not matter, as for code.
     assert_eq!(map.find_data_offset("C:\\work\\hello\\SRC\\MAIN.ASM", 4), Some(0x0015));
+    // A variable is also found by its name, with the size of what it is made of.
+    assert_eq!(map.find_data_name("MESSAGE"), Some((0x0000, false)));
+    assert_eq!(map.find_data_name("total"), Some((0x0015, true)));
+    assert_eq!(map.find_data_name("mov"), None);
     // An instruction is not data, and data is not an instruction.
     assert_eq!(map.find_data_offset("src/main.asm", 6), None);
     assert_eq!(map.find_offset("src/main.asm", 6), Some(0x0000));

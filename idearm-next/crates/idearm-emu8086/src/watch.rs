@@ -1,35 +1,54 @@
 //! Watch expressions, written as in the source: a register (`ax`, `AL`), a number (`100h - 1`),
 //! or a memory operand (`[BX+2]`, `byte [bp+2]`, `[DS:12h]`).
 //!
-//! The emulator has no symbol table, so a label is not an expression it can read.
+//! The emulator has no symbol table. The one kind of name it knows is a variable the listing defines
+//! with `DB`, `DW` and the like: `[message]`, `byte [message+1]`, or `message` alone, read through DS
+//! with the size of its definition unless the watch gives one. A code label is not an expression.
 
 use crate::memory::RealModeMemory;
 use crate::registers::CpuRegisters;
 
 /// Evaluates `expression` and formats the value as `decimal (0xHEX)`, two hexadecimal digits for
 /// a byte and four for a word. `None` when the expression is not one the emulator can read.
-pub fn evaluate(expression: &str, registers: &CpuRegisters, memory: &RealModeMemory) -> Option<String> {
+///
+/// `data` gives the offset of a variable in the data segment, by its name in lower case, and whether it
+/// is defined in words (`DW`) or in bytes (`DB`).
+pub fn evaluate(
+    expression: &str,
+    registers: &CpuRegisters,
+    memory: &RealModeMemory,
+    data: &dyn Fn(&str) -> Option<(u16, bool)>,
+) -> Option<String> {
     let text = expression.trim().to_ascii_lowercase();
     if let Some(value) = byte_register(&text, registers) {
         return Some(format_byte(value));
+    }
+    // A variable by its name alone is its value, as an instruction of MASM or TASM reads it.
+    if let Some((offset, wide)) = data(&text) {
+        return Some(if wide {
+            format_word(memory.read16(registers.ds, offset))
+        } else {
+            format_byte(memory.read8(registers.ds, offset))
+        });
     }
 
     // A size (`byte`, `word`, with or without `ptr`) only means something in front of a memory
     // operand, which reads a word when none is given.
     let (wide, operand) = match size_prefix(&text) {
-        Some((wide, operand)) => (wide, operand),
-        None if text.starts_with('[') => (true, text.as_str()),
-        None => return sum(&text, registers).map(|sum| format_word(sum.value)),
+        Some((wide, operand)) => (Some(wide), operand),
+        None if text.starts_with('[') => (None, text.as_str()),
+        None => return sum(&text, registers, data).map(|sum| format_word(sum.value)),
     };
     let address = operand.strip_prefix('[')?.strip_suffix(']')?;
     let (segment, address) = match address.split_once(':') {
         Some((name, rest)) => (Some(segment_register(name.trim(), registers)?), rest),
         None => (None, address),
     };
-    let sum = sum(address, registers)?;
+    let sum = sum(address, registers, data)?;
     // BP addresses the stack segment, as on a real 8086.
     let segment = segment.unwrap_or(if sum.uses_bp { registers.ss } else { registers.ds });
-    Some(if wide {
+    // Without a size the operand is a word, or what the variable it names is made of.
+    Some(if wide.unwrap_or(!sum.names_bytes) {
         format_word(memory.read16(segment, sum.value))
     } else {
         format_byte(memory.read8(segment, sum.value))
@@ -59,13 +78,16 @@ fn format_word(value: u16) -> String {
 struct Sum {
     value: u16,
     uses_bp: bool,
+    /// A term is a variable defined in bytes.
+    names_bytes: bool,
 }
 
-/// Terms joined by `+` and `-`, in 16-bit arithmetic.
-fn sum(text: &str, registers: &CpuRegisters) -> Option<Sum> {
+/// Terms joined by `+` and `-`, in 16-bit arithmetic. A variable stands for its offset.
+fn sum(text: &str, registers: &CpuRegisters, data: &dyn Fn(&str) -> Option<(u16, bool)>) -> Option<Sum> {
     let mut total = Sum {
         value: 0,
         uses_bp: false,
+        names_bytes: false,
     };
     let mut negative = false;
     let mut term = String::new();
@@ -78,7 +100,14 @@ fn sum(text: &str, registers: &CpuRegisters) -> Option<Sum> {
                 total.uses_bp |= name == "bp";
                 value
             }
-            None => number(name)?,
+            None => match number(name) {
+                Some(value) => value,
+                None => {
+                    let (offset, wide) = data(name)?;
+                    total.names_bytes |= !wide;
+                    offset
+                }
+            },
         };
         total.value = if negative {
             total.value.wrapping_sub(value)
