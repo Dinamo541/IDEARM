@@ -87,6 +87,8 @@ jobs:
   package:
     name: Package (${{ matrix.os }})
     needs: test
+    # The packages are built for main, for a pull request and on request; other pushes only test.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

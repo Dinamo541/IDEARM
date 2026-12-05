@@ -15,7 +15,7 @@ says about GitHub Actions was read from the workflow files, not tried.
 | Last commit that changed Java code | `716bccc0e8201f4ecbed9d806a433ffae71e1cfd` (2026-11-27), on the feature branch |
 | Java code on the branch against `main` | 110 files differ: work done after `v2.0.0-rc.1` that no release has |
 | Tags on `origin` | `v1.0.0`, `v2.0.0-rc.1`, `archive/develop-vscode-2026-look`, `archive/java-visual-smoke-fixture` |
-| `release.yml` | Runs on every pushed tag that starts with `v`, from the workflow file **of the tagged commit** |
+| `release.yml` | Runs from the workflow file **of the tagged commit**. Since 2026-12-04 only a tag matching `v[0-9]*` starts it; at `f19f705` it is still every tag that starts with `v` |
 
 ## 0. Before starting
 
@@ -63,10 +63,8 @@ git tag -a v2-java-final -m "Last commit with the Java product (frozen at 2.x, A
 git push origin v2-java-final
 ```
 
-- **Consequence:** the name starts with `v`, so the Release workflow starts and **fails** at "the tag
-  matches the project version" (`v2-java-final` is not `v2.0.0`). It publishes nothing. To avoid the red
-  run, the owner can instead make one commit first that narrows the trigger in `release.yml` to
-  `v[0-9]+.[0-9]+.[0-9]+*`; that commit then becomes the tagged one.
+- The tag starts no workflow: `release.yml` of the tagged commit runs only for tags matching `v[0-9]*`.
+  Check on GitHub, under Actions, that no Release run appeared.
 - Check: `git ls-tree --name-only v2-java-final | grep -c '^pom.xml$'` prints `1`.
 - Undo: `git tag -d v2-java-final`; if pushed, `git push origin :refs/tags/v2-java-final`.
 
