@@ -193,9 +193,12 @@ fn package(
     let readme = README
         .replace("{{NAME}}", &project.info.name)
         .replace("{{VERSION}}", &project.info.version);
+    // cmd.exe reads a batch file by its CRLF line ends; with bare LF it can lose its place at a label or a
+    // block. The templates are LF in this source whatever the checkout does.
+    let launcher = RUN_BAT.replace("\r\n", "\n").replace('\n', "\r\n");
     for (file, template) in [
         (dist_directory.join("dosbox.conf"), DOSBOX_CONF),
-        (launcher_script.clone(), RUN_BAT),
+        (launcher_script.clone(), launcher.as_str()),
         (dist_directory.join("readme.txt"), readme.as_str()),
     ] {
         fs::write(&file, template.replace("{{EXE_NAME}}", &executable_name))?;
@@ -299,6 +302,9 @@ mod tests {
         assert!(launcher.contains("dosbox-x.exe -fastlaunch -conf dosbox.conf"));
         assert!(launcher.contains(r#"for /d %%D in ("%LOCALAPPDATA%\IDEARM\tools\dosbox-x-*") do ("#));
         assert!(launcher.contains("16-bit DOS program (MAIN.exe)"));
+        // Hand check C20: run.bat had LF line ends.
+        assert!(launcher.starts_with("@echo off\r\n"), "{launcher:?}");
+        assert_eq!(launcher.matches('\n').count(), launcher.matches("\r\n").count());
 
         let readme = fs::read_to_string(dist.join("readme.txt")).unwrap();
         assert!(readme.contains("demo version 0.1.0"), "{readme}");
