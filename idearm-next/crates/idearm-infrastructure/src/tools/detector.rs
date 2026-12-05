@@ -136,9 +136,17 @@ fn detect_into(directory: &Path, results: &mut DetectedTools) {
         &["tlink"],
         dos_tool_named(directory, "tlink", "TLINK.EXE", "7.1", &["RTM.EXE", "DPMI16BI.OVL"]),
     );
+    // Turbo Debugger runs in protected mode, as TLINK does: without the DPMI runtime beside it, it ends
+    // at once and shows nothing (hand check D20).
     add(
         &["td", "turbo-debugger"],
-        dos_tool_named(directory, "td", "TD.EXE", "3.1", &["TDHELP.TDH", "TDMEM.EXE"]),
+        dos_tool_named(
+            directory,
+            "td",
+            "TD.EXE",
+            "3.1",
+            &["TDHELP.TDH", "TDMEM.EXE", "RTM.EXE", "DPMI16BI.OVL"],
+        ),
     );
     add(&["ml"], detect_masm(directory));
     add(&["link"], detect_link(directory));
@@ -462,6 +470,8 @@ mod tests {
         temp.write("TD.EXE", "MZfake");
         temp.write("TDHELP.TDH", "fake help");
         temp.write("TDMEM.EXE", "fake mem");
+        temp.write("RTM.EXE", "MZfake");
+        temp.write("DPMI16BI.OVL", "fake dpmi");
 
         let detected = detect_in_directory(temp.path());
         assert!(detected.contains("td") && detected.contains("turbo-debugger"));
@@ -470,6 +480,8 @@ mod tests {
         assert_eq!((td.tool_id.as_str(), td.source.as_str()), ("td", "detected"));
         assert_eq!(td.executable, temp.file("TD.EXE"));
         assert!(td.companions.contains_key("TDHELP.TDH") && td.companions.contains_key("TDMEM.EXE"));
+        // The DPMI runtime goes to the debugger's drive with it.
+        assert!(td.companions.contains_key("RTM.EXE") && td.companions.contains_key("DPMI16BI.OVL"));
     }
 
     #[test]

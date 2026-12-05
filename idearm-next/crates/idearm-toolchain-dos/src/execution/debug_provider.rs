@@ -118,11 +118,21 @@ fn copy_sources(project_root: &Path, drive_s: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
+/// The runtime a protected-mode debugger loads from its own folder. Turbo Debugger ends at once, showing
+/// nothing, without it, and a registration made before this was known does not list it (hand check D20).
+const DPMI_RUNTIME: [&str; 2] = ["RTM.EXE", "DPMI16BI.OVL"];
+
 fn copy_debugger_tools(spec: &DebugLaunchSpec, drive_t: &Path) -> Result<(), Failure> {
     let debugger = &spec.debugger_installation;
-    for file in std::iter::once(&debugger.executable).chain(debugger.companions.values()) {
-        if file.is_file() {
-            copy_new(file, &drive_t.join(dos_name(file)))?;
+    let beside = debugger.executable.parent().unwrap_or(Path::new(""));
+    let runtime: Vec<_> = DPMI_RUNTIME.iter().map(|name| beside.join(name)).collect();
+    for file in std::iter::once(&debugger.executable)
+        .chain(debugger.companions.values())
+        .chain(&runtime)
+    {
+        let target = drive_t.join(dos_name(file));
+        if file.is_file() && !target.exists() {
+            copy_new(file, &target)?;
         }
     }
     Ok(())
@@ -266,6 +276,9 @@ mod tests {
         fs::create_dir_all(&tools).unwrap();
         fs::write(tools.join("TD.EXE"), "MZtd").unwrap();
         fs::write(tools.join("TDHELP.TDH"), "help").unwrap();
+        // The DPMI runtime is beside the debugger, and the registration does not name it.
+        fs::write(tools.join("RTM.EXE"), "MZrtm").unwrap();
+        fs::write(tools.join("DPMI16BI.OVL"), "dpmi").unwrap();
         let dosbox = installation(
             "dosbox-x",
             "2026.08.31",
@@ -333,6 +346,10 @@ mod tests {
         );
         assert!(drive_t.join("TD.EXE").exists());
         assert!(drive_t.join("TDHELP.TDH").exists());
+        assert!(
+            drive_t.join("RTM.EXE").exists() && drive_t.join("DPMI16BI.OVL").exists(),
+            "Turbo Debugger does not start without its DPMI runtime"
+        );
         let batch = fs::read_to_string(drive_c.join("debug.bat")).unwrap();
         assert!(batch.contains("T:\\TD.EXE -sdS:\\;S:\\SRC C:\\MAIN.EXE"), "{batch}");
         assert!(batch.contains("echo RC=%RC%>C:\\EXITCODE.TXT"), "{batch}");
