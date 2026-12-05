@@ -183,7 +183,16 @@ export interface SessionNote {
   tone: "running" | "succeeded" | "failed";
 }
 
-/** The line the Console shows for a run: a DOS program prints in DOSBox, so the panel would be empty. */
+/**
+ * What the Console adds under the text of a run while the program is alive. Once it is gone the one line
+ * in brackets says how it ended (`programEnding`), and nothing follows it.
+ */
+export function consoleNote(locale: Locale, session: ProgramSession | null): SessionNote | null {
+  const note = sessionNote(locale, session);
+  return note?.tone === "running" ? note : null;
+}
+
+/** What a run is doing or how it ended, in a sentence: a DOS program prints in DOSBox, not in the panel. */
 export function sessionNote(locale: Locale, session: ProgramSession | null): SessionNote | null {
   if (session?.kind !== "run") return null;
   switch (session.state) {

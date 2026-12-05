@@ -8,13 +8,13 @@ import { activeDocument, useWorkbench } from "../state/store";
 import { coversWindow } from "../workbench/windowState";
 import "./run.css";
 import { changeRunChoice, debugActiveOrContinue, refreshRunTarget, runActive, useRun } from "./runActions";
-import { candidateLabel, reasonText, sessionNote, toolbarView, type ImplicitTarget, type SessionNote, type ToolbarView } from "./runState";
+import { candidateLabel, consoleNote, reasonText, toolbarView, type ImplicitTarget, type SessionNote, type ToolbarView } from "./runState";
 
-/** The line the Console shows while a program runs in a window of its own, and after it ended. */
+/** The line the Console shows while a program runs in a window of its own. */
 export function useRunNote(): SessionNote | undefined {
   const locale = useWorkbench((state) => state.locale);
   const session = useWorkbench((state) => state.programSession);
-  return sessionNote(locale, session) ?? undefined;
+  return consoleNote(locale, session) ?? undefined;
 }
 
 interface RunPickProps {

@@ -11,6 +11,7 @@ import {
   reasonText,
   resolveRunTarget,
   runButton,
+  consoleNote,
   sessionNote,
   sessionPill,
   targetLabel,
@@ -184,6 +185,25 @@ describe("the session of a program", () => {
       text: "El programa terminó con código de salida 3 después de 2.3 s.",
       tone: "failed",
     });
+  });
+
+  // Hand check C22: a second line followed the one in brackets that says how the run ended.
+  it("adds its own line to the Console only while the program is alive", () => {
+    expect(consoleNote("en", started.programSession)?.tone).toBe("running");
+    expect(consoleNote("en", exit(0).programSession)).toBeNull();
+    expect(consoleNote("en", exit(-1, true).programSession)).toBeNull();
+  });
+
+  // Hand check C23: the program had started and printed its text.
+  it("is not shown as never started when its emulator was closed early", () => {
+    const closed = applyRunEvent(started, {
+      task: 4,
+      event: { type: "exited", exitInfo: { exitCode: 0, durationMs: 900, wasStopped: false, interrupted: true, message: "" } },
+    });
+    expect(closed.programSession?.state).toBe("interrupted");
+    expect(sessionPill("en", closed.programSession!)).toBe("Closed early");
+    expect(sessionPill("es", closed.programSession!)).toBe("Cerrado antes de terminar");
+    expect(consoleNote("en", closed.programSession)).toBeNull();
   });
 
   it("says when it was stopped, and when the program never started", () => {
