@@ -256,15 +256,19 @@ mod tests {
         let folder = TempDir::new("properties-all");
         let project = project_on_disk(&folder);
         let repository = FakeRepository::holding(project.clone());
-        let properties = ProjectProperties {
+        let mut properties = ProjectProperties {
             target_profile: "dos-exe-16".into(),
             cpu: "80286".into(),
             toolchain: "microsoft-masm".into(),
             run_environment: "dosbox-x".into(),
             debugger: "external".into(),
             entry: "src\\other.asm".into(),
-            include: vec!["inc/".into(), "INC".into()],
+            include: vec!["inc/".into(), "inc\\".into()],
         };
+        // Another letter case names the same folder only where the file system says so.
+        if cfg!(windows) {
+            properties.include.push("INC".into());
+        }
 
         let saved = save(&folder, &repository, &properties).unwrap();
 
