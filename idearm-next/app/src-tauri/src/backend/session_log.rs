@@ -43,7 +43,11 @@ pub(super) fn build_ending(root: &str, event: &BuildEvent) -> Option<String> {
         BuildStatus::Failed if errors.is_empty() => {
             "failed without a diagnostic: a tool closed unexpectedly or reported nothing".to_string()
         }
-        BuildStatus::Failed => format!("failed with {} error(s); first: {}", errors.len(), problem(errors[0])),
+        BuildStatus::Failed => format!(
+            "failed with {} error(s); first: {}",
+            errors.len(),
+            problem(root, errors[0])
+        ),
     };
     Some(format!("build {} of {root}: {how}", result.configuration))
 }
@@ -51,7 +55,9 @@ pub(super) fn build_ending(root: &str, event: &BuildEvent) -> Option<String> {
 pub(super) fn run_ending(root: &str, event: &RunEvent) -> Option<String> {
     match event {
         RunEvent::Exited { exit_info } => Some(format!("run of {root}: {}", exit(exit_info))),
-        RunEvent::Failed { diagnostics, message } => Some(format!("run of {root}: {}", failure(message, diagnostics))),
+        RunEvent::Failed { diagnostics, message } => {
+            Some(format!("run of {root}: {}", failure(root, message, diagnostics)))
+        }
         _ => None,
     }
 }
@@ -61,7 +67,7 @@ pub(super) fn debug_ending(root: &str, event: &DebugEvent) -> Option<String> {
         DebugEvent::Stopped => Some(format!("debug of {root}: stopped by the user")),
         DebugEvent::Exited { exit_info } => Some(format!("debug of {root}: {}", exit(exit_info))),
         DebugEvent::Failed { diagnostics, message } => {
-            Some(format!("debug of {root}: {}", failure(message, diagnostics)))
+            Some(format!("debug of {root}: {}", failure(root, message, diagnostics)))
         }
         _ => None,
     }
@@ -71,15 +77,26 @@ fn is_error(diagnostic: &Diagnostic) -> bool {
     matches!(diagnostic.severity, Severity::Error | Severity::Fatal)
 }
 
-/// One problem as `file:line: [code] message`. A tool's own message has no code and a problem of the whole
-/// project no place: what is missing is left out, not shown empty.
-fn problem(diagnostic: &Diagnostic) -> String {
+/// A path of the project as it is written in the project, such as `src/main.asm`: the line already names
+/// the project. The tools report it under either slash and any letter case. Any other path stays.
+fn in_project(root: &str, path: &str) -> String {
+    let plain = |text: &str| text.replace('\\', "/").to_ascii_lowercase();
+    let root = root.trim_end_matches(['\\', '/']);
+    match plain(path).strip_prefix(&plain(root)) {
+        Some(rest) if rest.starts_with('/') && rest.len() > 1 => path[root.len() + 1..].replace('\\', "/"),
+        _ => path.to_string(),
+    }
+}
+
+/// One problem as `file:line: [code] message`, the file told from the project. A tool's own message has no
+/// code and a problem of the whole project no place: what is missing is left out, not shown empty.
+fn problem(root: &str, diagnostic: &Diagnostic) -> String {
     let place = diagnostic
         .location
         .as_ref()
         .map_or(String::new(), |location| match location.line {
-            Some(line) => format!("{}:{line}: ", location.path),
-            None => format!("{}: ", location.path),
+            Some(line) => format!("{}:{line}: ", in_project(root, &location.path)),
+            None => format!("{}: ", in_project(root, &location.path)),
         });
     let code = match diagnostic.code.trim() {
         "" => String::new(),
@@ -105,14 +122,14 @@ fn exit(exit: &ExitInfo) -> String {
     format!("{how} after {} ms{note}", exit.duration_ms)
 }
 
-fn failure(message: &str, diagnostics: &[Diagnostic]) -> String {
+fn failure(root: &str, message: &str, diagnostics: &[Diagnostic]) -> String {
     let why = if message.trim().is_empty() {
         "no reason was given"
     } else {
         message.trim()
     };
     match diagnostics.iter().find(|diagnostic| is_error(diagnostic)) {
-        Some(first) => format!("ended unexpectedly: {why}; first problem: {}", problem(first)),
+        Some(first) => format!("ended unexpectedly: {why}; first problem: {}", problem(root, first)),
         None => format!("ended unexpectedly: {why}"),
     }
 }
@@ -140,20 +157,42 @@ mod tests {
         }
     }
 
+    const ROOT: &str = r"C:\Users\ana\hello";
+
+    /// Hand check C23 read `first: C:\Users\...\hello\src\main.asm:18: ...`: TASM names the file in full.
+    #[test]
+    fn a_file_of_the_project_is_told_from_the_project() {
+        let at = |path: &str| problem(ROOT, &error("", Some((path, Some(18)))));
+        assert_eq!(
+            at(r"C:\Users\ana\hello\src\main.asm"),
+            "src/main.asm:18: Illegal instruction"
+        );
+        assert_eq!(
+            at("c:/users/ana/hello/SRC/main.asm"),
+            "SRC/main.asm:18: Illegal instruction"
+        );
+        // A folder whose name only starts the same way, and a path that is already relative, stay.
+        assert_eq!(
+            at(r"C:\Users\ana\hello2\main.asm"),
+            r"C:\Users\ana\hello2\main.asm:18: Illegal instruction"
+        );
+        assert_eq!(at("src/main.asm"), "src/main.asm:18: Illegal instruction");
+    }
+
     /// Hand check C22 read `first: [] Illegal instruction`: TASM's own messages have no code.
     #[test]
     fn a_problem_shows_its_place_and_its_code_and_never_an_empty_field() {
         assert_eq!(
-            problem(&error("", Some(("src/main.asm", Some(7))))),
+            problem(ROOT, &error("", Some(("src/main.asm", Some(7))))),
             "src/main.asm:7: Illegal instruction"
         );
         assert_eq!(
-            problem(&error("tasm.error", Some(("src/main.asm", None)))),
+            problem(ROOT, &error("tasm.error", Some(("src/main.asm", None)))),
             "src/main.asm: [tasm.error] Illegal instruction"
         );
-        assert_eq!(problem(&error("", None)), "Illegal instruction");
+        assert_eq!(problem(ROOT, &error("", None)), "Illegal instruction");
         assert_eq!(
-            problem(&error("build.tool.missing", None)),
+            problem(ROOT, &error("build.tool.missing", None)),
             "[build.tool.missing] Illegal instruction"
         );
     }
