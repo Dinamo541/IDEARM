@@ -44,6 +44,8 @@ let starting = 0;
 let focusWanted = false;
 const screens = new Map<number, Screen>();
 const launched = new Set<number>();
+/** The folder each shell was started in; null is the user's home. */
+const roots = new Map<number, string | null>();
 const keyOfId = new Map<TerminalId, number>();
 /** What a shell reported before the window learned its number: `terminal_start` answers after them. */
 const unclaimed = new Map<TerminalId, TerminalEvent[]>();
@@ -52,6 +54,8 @@ const unclaimed = new Map<TerminalId, TerminalEvent[]>();
 export function setScreenFactory(factory: () => Screen) {
   createScreen = factory;
 }
+
+const workspaceRoot = (state: ReturnType<typeof useWorkbench.getState>) => (state.project ?? state.folder)?.root ?? null;
 
 const tabOf = (key: number) => get().tabs.find((tab) => tab.key === key);
 
@@ -81,6 +85,7 @@ function remove(key: number) {
   screens.get(key)?.dispose();
   screens.delete(key);
   launched.delete(key);
+  roots.delete(key);
 }
 
 function apply(key: number, event: TerminalEvent) {
@@ -111,8 +116,9 @@ async function launch(key: number) {
     });
     await listening;
     const started = screen.size();
-    const workspace = useWorkbench.getState().project ?? useWorkbench.getState().folder;
-    const id = await api.terminalStart(workspace?.root ?? null, started.columns, started.rows);
+    const root = workspaceRoot(useWorkbench.getState());
+    roots.set(key, root);
+    const id = await api.terminalStart(root, started.columns, started.rows);
     if (!tabOf(key)) {
       // The tab was closed while its shell was starting.
       unclaimed.delete(id);
@@ -225,6 +231,18 @@ export function toggleTerminalPanel(focusEditor: () => void) {
   else focusWanted = true;
   setLayout({ bottomVisible: true, bottomTab: "terminal" });
 }
+
+/**
+ * Another project or folder was opened: the shells that were started in the one before are closed, as when
+ * VS Code opens another folder, and a new terminal takes their place. It starts in the new folder.
+ */
+useWorkbench.subscribe((state, before) => {
+  const root = workspaceRoot(state);
+  if (root === workspaceRoot(before)) return;
+  const elsewhere = get().tabs.filter((tab) => roots.has(tab.key) && roots.get(tab.key) !== root);
+  elsewhere.forEach((tab) => closeTerminal(tab.key));
+  if (elsewhere.length > 0 && get().tabs.length === 0) openTerminal(false);
+});
 
 /** Closes every terminal; for tests. */
 export function resetTerminals() {

@@ -129,6 +129,26 @@ describe("a terminal", () => {
     expect(start).toHaveBeenCalledExactlyOnceWith(null, 120, 30);
   });
 
+  // Hand check 2026-12-05: after opening another project the terminal was still in the folder of the first.
+  it("is replaced by one in the new folder when another project is opened", async () => {
+    const start = vi.spyOn(api, "terminalStart");
+    const close = vi.spyOn(api, "terminalClose");
+    const [first] = await shown();
+    const id = tabs()[0].id;
+
+    useWorkbench.setState({ project: { root: "/other" } as ProjectSummary });
+
+    expect(close).toHaveBeenCalledWith(id);
+    expect(tabs().map((tab) => tab.key)).not.toContain(first);
+    expect(tabs()).toHaveLength(1);
+    mountTerminal(tabs()[0].key, host);
+    await settled();
+    expect(start.mock.lastCall?.[0]).toBe("/other");
+    // The same project told anew (its description was saved) leaves the shells alone.
+    useWorkbench.setState({ project: { root: "/other" } as ProjectSummary });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it("sends each key as it is typed and draws what the shell answers", async () => {
     const write = vi.spyOn(api, "terminalWrite");
     const [key, screen] = await shown();
