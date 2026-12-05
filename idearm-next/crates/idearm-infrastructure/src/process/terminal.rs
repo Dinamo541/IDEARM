@@ -353,6 +353,9 @@ mod tests {
     } else {
         "ping 127.0.0.1\r"
     };
+    // What each answer of the endless command shows. On Unix it is a text the typed line does not have:
+    // the echo of that line arrives before the command runs, when Ctrl+C would not reach it.
+    const ANSWER: &str = if cfg!(windows) { "127.0.0.1" } else { "bytes from" };
 
     #[test]
     fn a_shell_in_a_pseudo_terminal_runs_what_is_typed_and_follows_the_size() {
@@ -381,12 +384,24 @@ mod tests {
     fn a_pseudo_terminal_echoes_keystrokes_and_colors_its_output() {
         let temp = TempDir::new();
         let (session, mut screen) = open(temp.path(), CELLS);
+        // A Unix shell only edits a line, and only drops it at Ctrl+C, once its prompt is shown: what is
+        // typed earlier stays for the next line. So the prompt is one the test knows when it sees it.
+        let prompt = |screen: &mut Screen| {
+            if cfg!(unix) {
+                screen.expect(&*session, "idearm> ");
+            }
+        };
+        if cfg!(unix) {
+            session.send_input("PS1='idearm''> '\r");
+        }
+        prompt(&mut screen);
 
         // Typed without a line end: only a terminal echoes it back, a pipe would show nothing.
         session.send_input("idearm-typed");
         screen.expect(&*session, "idearm-typed");
         // Ctrl+C drops the unfinished line.
         session.send_input("\u{3}");
+        prompt(&mut screen);
 
         let colored = if cfg!(windows) {
             "Write-Host ('co' + 'lored') -ForegroundColor Red\r"
@@ -407,9 +422,9 @@ mod tests {
         let (session, mut screen) = open(temp.path(), CELLS);
 
         session.send_input(ENDLESS);
-        screen.expect(&*session, "127.0.0.1");
+        screen.expect(&*session, ANSWER);
         // The second answer proves it keeps running.
-        screen.expect(&*session, "127.0.0.1");
+        screen.expect(&*session, ANSWER);
         session.send_input("\u{3}");
         // What is typed while the command is being interrupted is dropped with it.
         screen.settle();
