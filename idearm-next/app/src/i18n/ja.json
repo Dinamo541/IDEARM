@@ -158,6 +158,7 @@
   "panel.problems.line": "行",
   "panel.problems.code": "コード",
   "panel.problems.message": "メッセージ",
+  "panel.problems.original": "元のメッセージ (英語): {0}",
   "panel.build.title": "ビルド ログ",
   "panel.build.hint": "ビルド ログ: アセンブラーとリンカーの出力",
   "panel.build.empty": "ビルドの準備ができました",

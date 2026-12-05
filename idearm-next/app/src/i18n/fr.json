@@ -158,6 +158,7 @@
   "panel.problems.line": "Ligne",
   "panel.problems.code": "Code",
   "panel.problems.message": "Message",
+  "panel.problems.original": "Message d'origine (anglais) : {0}",
   "panel.build.title": "Journal de génération",
   "panel.build.hint": "Journal de génération : ce que l'assembleur et l'éditeur de liens ont affiché",
   "panel.build.empty": "Prêt à générer",

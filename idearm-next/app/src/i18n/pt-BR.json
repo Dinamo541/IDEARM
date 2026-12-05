@@ -158,6 +158,7 @@
   "panel.problems.line": "Linha",
   "panel.problems.code": "Código",
   "panel.problems.message": "Mensagem",
+  "panel.problems.original": "Mensagem original (inglês): {0}",
   "panel.build.title": "Log de Compilação",
   "panel.build.hint": "Log de Compilação: o que o montador e o vinculador imprimiram",
   "panel.build.empty": "Pronto para compilar",

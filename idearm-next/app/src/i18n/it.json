@@ -158,6 +158,7 @@
   "panel.problems.line": "Riga",
   "panel.problems.code": "Codice",
   "panel.problems.message": "Messaggio",
+  "panel.problems.original": "Messaggio originale (inglese): {0}",
   "panel.build.title": "Log di compilazione",
   "panel.build.hint": "Log di compilazione: ciò che hanno stampato l'assemblatore e il linker",
   "panel.build.empty": "Pronto per compilare",

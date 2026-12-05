@@ -158,7 +158,7 @@ Build errors, linker errors and educational warnings are listed together, with t
 below the ones the build reported; a new check replaces only its own group, so neither erases the other.
 Click a row to open the file at that line (IDEARM 2 needs a double click). Messages written by the tools (TASM, MASM, NASM, ld) keep the tool's own words, so you can search for
 them online; messages written by IDEARM itself follow the language you selected, and hovering over one shows the
-original English text.
+original text, labelled as English in every language: `Original message (English): ...`.
 
 ### Academic Assistance: Comprehensive Knowledge Base and Learning Center
 

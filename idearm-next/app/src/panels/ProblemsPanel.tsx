@@ -54,8 +54,8 @@ export function ProblemsPanel({ diagnostics, onOpen, onShowInAcademicCenter }: P
               <td>{location?.path}</td>
               <td>{location?.line}</td>
               <td className="mono">{diagnostic.code}</td>
-              {/* A translated message tells its original English text on hover, to search for it. */}
-              <td title={message === diagnostic.message ? undefined : diagnostic.message}>{message}</td>
+              {/* A translated message tells its original English text on hover, to search for it, and says it is English. */}
+              <td title={message === diagnostic.message ? undefined : t("panel.problems.original", diagnostic.message)}>{message}</td>
               <td>
                 {subject && (
                   <button

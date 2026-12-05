@@ -158,6 +158,7 @@
   "panel.problems.line": "Zeile",
   "panel.problems.code": "Code",
   "panel.problems.message": "Meldung",
+  "panel.problems.original": "Originalmeldung (Englisch): {0}",
   "panel.build.title": "Build-Protokoll",
   "panel.build.hint": "Build-Protokoll: was Assembler und Linker ausgegeben haben",
   "panel.build.empty": "Bereit zum Bauen",

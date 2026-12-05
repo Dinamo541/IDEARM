@@ -265,7 +265,7 @@ describe("problems panel", () => {
 
   it("tells on hover the text the backend wrote when the bundle words it another way, and says when there is no problem", () => {
     const markup = panel([problem({ code: "explorer.entry.missing", message: "Entry not found: old.asm", arguments: ["old.asm"] })]);
-    expect(markup).toContain('<td title="Entry not found: old.asm">old.asm no longer exists.</td>');
+    expect(markup).toContain('<td title="Original message (English): Entry not found: old.asm">old.asm no longer exists.</td>');
     expect(panel([problem({})])).not.toContain("<td title=");
     expect(panel([])).toContain("No problems");
   });

@@ -158,6 +158,7 @@
   "panel.problems.line": "Строка",
   "panel.problems.code": "Код",
   "panel.problems.message": "Сообщение",
+  "panel.problems.original": "Исходное сообщение (английский): {0}",
   "panel.build.title": "Журнал сборки",
   "panel.build.hint": "Журнал сборки: что вывели ассемблер и компоновщик",
   "panel.build.empty": "Все готово к сборке",

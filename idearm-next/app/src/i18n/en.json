@@ -158,6 +158,7 @@
   "panel.problems.line": "Line",
   "panel.problems.code": "Code",
   "panel.problems.message": "Message",
+  "panel.problems.original": "Original message (English): {0}",
   "panel.build.title": "Build Log",
   "panel.build.hint": "Build Log: what the assembler and the linker printed",
   "panel.build.empty": "Ready to build",
