@@ -301,6 +301,53 @@ source: add `src/util.asm` in E5 if it has none.
 | E24 | In a source press `Ctrl+F`, type a word that appears several times and press `Enter` a few times; press `Ctrl+H`, type a replacement and replace one, then all; `Ctrl+Z`. Then select a line that has spaces and a tab in it. | The find box opens at the top right of the editor, counts the matches and walks them; replace changes one and then all, and one `Ctrl+Z` undoes the replace-all. The selected spaces show as dots and the tab as an arrow, only inside the selection. | [ ] | Added 2026-12-04 for the parity rows Find and replace and Spaces drawn in the selection; neither has a test. |
 | E25 | Build a source with `xyz ax` in it. In Problems click the error row once. Choose Español in the language picker, save a source without an exit so the warning shows, and rest the pointer on the warning's message. | One click opens the file with the caret on the line of the error. The warning is in Spanish and its tooltip shows the English text. | [ ] | Added 2026-12-04 (P14: one click instead of two; the tooltip is new). The rows and the tooltip have a test; the click was not tried. |
 
+## 10. Clean machine in Windows Sandbox (M)
+
+Added 2026-12-04 for roadmap phase 7 (ADR-028). The owner does it; nobody has done these steps yet.
+Windows Sandbox is a throwaway Windows with nothing installed, and it forgets everything when its window
+closes, so do the steps in one sitting.
+
+**Prepare on your own Windows, once:**
+
+1. Turn the feature on: press `Win`, type "Turn Windows features on or off", tick **Windows Sandbox**, click
+   OK and restart when asked. It needs Windows 11 Pro and virtualization enabled in the firmware.
+2. Create the folder `C:\idearm-sandbox` and copy into it:
+   - the installer, `idearm-next\target\release\bundle\msi\IDEARM_3.0.0-alpha.0_x64_en-US.msi` (build it
+     with `pnpm tauri build --bundles msi` in `idearm-next\app`, or take it from the CI run's artifact);
+   - the repository's `examples` folder;
+   - a folder `tools` with **your own** copies of TASM (with TLINK) and of DOSBox 0.74-3, each in its own
+     folder. IDEARM never downloads them and they are not in the installer.
+3. Save this text as `C:\idearm-sandbox\idearm.wsb`:
+
+   ```xml
+   <Configuration>
+     <MappedFolders>
+       <MappedFolder>
+         <HostFolder>C:\idearm-sandbox</HostFolder>
+         <SandboxFolder>C:\idearm-sandbox</SandboxFolder>
+         <ReadOnly>true</ReadOnly>
+       </MappedFolder>
+     </MappedFolders>
+   </Configuration>
+   ```
+
+| Id | Do | Must see | OK | Note |
+|---|---|---|---|---|
+| M1 | Double-click `C:\idearm-sandbox\idearm.wsb`. In the Sandbox open File Explorer at `C:\idearm-sandbox`. | A window with a new Windows desktop opens. The folder shows the installer, `examples`, `tools` and `idearm.wsb`. | [ ] | |
+| M2 | In the Sandbox copy `examples` and `tools` to the Desktop (the mapped folder is read-only). Double-click the `.msi` and follow it to the end with the default answers. | The installer asks where to install, runs without an error and ends with Finish. If it says it must download the WebView2 runtime, let it. The Start menu has IDEARM. Write in the Note the folder it installed to. | [ ] | |
+| M3 | Start IDEARM from the Start menu. | The window opens within a few seconds with the IDEARM title bar, the welcome page and the status bar. No error dialog and no empty white window. | [ ] | |
+| M4 | Choose Help, Tool Doctor.... Click Rescan. Close the dialog. | The dialog says "No external tools found. Use Add Tools Folder to register the folder of your TASM, MASM, DOSBox, NASM or GDB." Rescan says the same. Nothing crashes. | [ ] | |
+| M5 | File, Open Folder..., choose `Desktop\examples\hello`. Open `src\main.asm`. Rest the pointer on `mov`. Open the Academic Center (`Shift+F1`) and click an instruction. | The Explorer lists the project. The source is coloured, the hover explains `MOV`, and the Academic Center shows the instruction's page. | [ ] | |
+| M6 | Press `F7` (Build Project) with no tool registered. | The build fails without a crash. Problems or the Build Log names the tool that is missing and points at the Tool Doctor. | [ ] | |
+| M7 | Help, Tool Doctor..., Add Tools Folder: choose `Desktop\tools\<your TASM folder>`, then again for `Desktop\tools\<your DOSBox folder>`. | TASM, TLINK and DOSBox are listed and read Ready. | [ ] | |
+| M8 | Press `F7`. | The Build Log shows the TASM and TLINK commands and ends with BUILD SUCCEEDED; Problems is empty. | [ ] | |
+| M9 | Press `Ctrl+F5`. Press a key in the DOSBox window when it asks. | DOSBox opens, the program prints "Hello from IDEARM!" and its window closes after the key. The Debug Console ends with the line that says the program ended with exit code 0. | [ ] | |
+| M10 | Click the margin on the line of the first `mov` to set a breakpoint and press `F5`. Press `F10` three times, look at Registers, then press `Shift+F5`. | No DOSBox window opens: the built-in emulator runs the program. It pauses on the breakpoint, each `F10` moves the yellow line, the registers that change are highlighted, and Stop ends the session. | [ ] | |
+| M11 | Close IDEARM and start it again. | It opens with the `hello` folder and `main.asm` as they were. | [ ] | |
+| M12 | In File Explorer's address bar type `%APPDATA%\IDEARM` and press `Enter`. Open `logs\session.log`. | The folder has `tools.toml`, `session.json`, `window.json` and `logs`. The log has one dated line for the build, one for the run and one for the debug session. | [ ] | |
+| M13 | Close IDEARM. Open Settings, Apps, Installed apps; find IDEARM, click the three dots, Uninstall, and confirm. | IDEARM leaves the list and the Start menu, and the folder written down in M2 is gone. `%APPDATA%\IDEARM` stays: it holds your settings, and deleting it by hand is the way to forget them. | [ ] | |
+| M14 | Close the Sandbox window and confirm. | Everything in it is discarded. Your own Windows was not changed: it has no IDEARM entry from this check in Installed apps. | [ ] | |
+
 ## Expected behavior from the implementation
 
 These are deductions for interactions that were not completed in this hand check. Prior spike and test

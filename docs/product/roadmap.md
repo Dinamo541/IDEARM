@@ -265,6 +265,10 @@ Done when the owner approves the checklist.
 
 - [ ] CI runs `cargo test --workspace`, `pnpm build` and `pnpm test` on Windows and Linux, next to the Java
       jobs. The `cfg(unix)` code compiles on Linux for the first time.
+      Written on 2026-12-04 ([ADR-028](../adr/ADR-028-packages-and-ci-for-3.0.0.md)):
+      `.github/workflows/rust.yml` tests on `windows-latest` and `ubuntu-latest` and then builds the MSI,
+      the AppImage and the `.deb` as artifacts. It has never run: the box waits for its first green run on
+      GitHub, which is also the first Linux compile.
 - [ ] Tauri bundles an MSI or NSIS installer and a Linux package. Ask the owner first: the bundlers are
       downloaded tools. `THIRD-PARTY-NOTICES.txt` covers the fonts, Lucide, Monaco, xterm.js and every Rust
       crate whose license requires a notice.
@@ -274,11 +278,14 @@ Done when the owner approves the checklist.
   - Decided on 2026-12-04 ([ADR-024](../adr/ADR-024-msi-installer-with-a-numeric-version.md)): MSI, not
     NSIS, and the official installer has a purely numeric version. For development builds
     `bundle.windows.wix.version` is `3.0.0`; with it `pnpm tauri build --bundles msi` wrote an MSI of
-    7.37 MiB. It was not installed. The Linux package and the notices are still to do.
+    7.37 MiB. It was not installed. On 2026-12-04 the targets became `msi`, `appimage` and `deb` (ADR-028); the MSI
+    built here is 7.59 MiB (7,954,432 bytes), and the Linux bundles are built by CI only. The user guide
+    tells how to install and remove each. `THIRD-PARTY-NOTICES.txt` is still to do.
 - [ ] `rustfmt` is installed, with the owner's yes, and the code is formatted. The owner said yes on
       2026-12-04, with two conditions: only after phase 6 closes, and in a commit that only formats.
 - [ ] The installed app passes the owner's check of phase 5 again on a clean Windows machine, and the
-      terminal, build and run checks on Linux.
+      terminal, build and run checks on Linux. The Windows part is the hand check's section 10, M1 to
+      M14, done by the owner in Windows Sandbox.
 
 ## Phase 8: Rust becomes the product (3.0.0)
 

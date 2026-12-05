@@ -20,13 +20,16 @@ Run from `idearm-next/` unless noted.
 - Regenerate the icons after changing a logo source in `app/src/assets/logo/`: `node scripts/make-icons.mjs`
   (in `app/`, ADR-022)
 - Build the executable without an installer: `pnpm tauri build --debug --no-bundle` (in `app/`)
+- Build the Windows installer: `pnpm tauri build --bundles msi` (in `app/`); the MSI lands in
+  `target/release/bundle/msi/`. The AppImage and the `.deb` are built by `.github/workflows/rust.yml` only.
 
 The checks the roadmap runs before a phase is closed are `cargo test --workspace -q` from `idearm-next/`,
 and `pnpm build` and `pnpm test` from `idearm-next/app/`
 ([roadmap](../product/roadmap.md), "How to run this plan").
 
 The rewrite was proven on Windows 11 with the `stable-x86_64-pc-windows-gnu` toolchain (1.100.0) and MSYS2
-UCRT64 gcc 16.1 (ADR-017). Release bundling (MSI or NSIS) and a Linux build are not proven yet.
+UCRT64 gcc 16.1 (ADR-017). The MSI builds here (ADR-024, ADR-028); the Linux build and its two bundles are proven only by the first
+green run of the Rust workflow on GitHub.
 
 ## Java application (repository root)
 

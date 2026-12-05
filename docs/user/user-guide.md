@@ -70,6 +70,26 @@ Every package carries its own Java runtime, and each one also contains `idearm-c
 | Ubuntu/Debian | `IDEARM-<version>-linux-x64.deb` | `sudo apt install ./IDEARM-<version>-linux-x64.deb`, which also installs DOSBox, NASM, binutils and GDB. IDEARM lands in `/opt/idearm` with a menu entry. |
 | Other Linux | `IDEARM-<version>-linux-x64.tar.gz` | Extract it and run `IDEARM/bin/IDEARM`. Needs GTK 3 (`libgtk-3-0`). |
 
+### Installing and removing IDEARM 3
+
+IDEARM 3, the rewrite that replaces the Java program, has no release yet: its packages are built from the
+sources or taken from a run of the **Rust** workflow on GitHub (the artifacts `idearm-windows-msi` and
+`idearm-linux-packages`). They hold the app only; the command line of §8 is not in them yet. None of them
+contains or downloads an assembler, DOSBox or a debugger: register your own in **Help → Tool Doctor...**.
+
+| System | File | Install | Remove |
+|---|---|---|---|
+| Windows 10/11 | `IDEARM_<version>_x64_en-US.msi` | Double-click it and follow the steps. It asks for administrator rights and adds IDEARM to the Start menu. It needs the WebView2 runtime, which Windows 11 has; on a Windows without it the installer downloads it from Microsoft. Windows may show "Windows protected your PC" because the file is not signed: **More info → Run anyway**. | **Settings → Apps → Installed apps → IDEARM → Uninstall**, or `msiexec /x IDEARM_<version>_x64_en-US.msi`. |
+| Ubuntu/Debian | `IDEARM_<version>_amd64.deb` | `sudo apt install ./IDEARM_<version>_amd64.deb` | `sudo apt remove idearm` |
+| Other Linux | `IDEARM_<version>_amd64.AppImage` | `chmod +x IDEARM_<version>_amd64.AppImage`, then run it. Nothing is installed. | Delete the file. |
+
+Removing the program keeps your settings (section 9: the tools you registered, the recent list, the last
+session and the log). Delete `%APPDATA%\IDEARM` on Windows, or `~/.config/idearm` and `~/.idearm` on Linux,
+to forget them too.
+
+The MSI was built and measured on Windows (about 7.6 MiB); installing it on a clean machine and the two
+Linux packages are checked in roadmap phase 7.
+
 ### Starting IDEARM from source
 
 ```bash

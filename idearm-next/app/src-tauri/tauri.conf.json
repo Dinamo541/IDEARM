@@ -26,7 +26,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["msi", "appimage", "deb"],
+    "category": "DeveloperTool",
+    "shortDescription": "IDE for learning, building and debugging x86 Assembly",
     "windows": {
       "wix": {
         "version": "3.0.0"
