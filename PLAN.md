@@ -38,7 +38,7 @@ product (2.x, frozen: bug fixes only) and the behavioural reference; the Rust an
 
 | # | Rule | Source |
 |---|---|---|
-| 1 | **English everywhere:** code, identifiers, comments, docs, ADRs, scripts and their messages, sample sources, file names, commit messages. **Only the IDE UI is bilingual:** English (default) and Spanish, switchable at runtime; every UI string goes into both resource bundles. | ADR-006 |
+| 1 | **English everywhere:** code, identifiers, comments, docs, ADRs, scripts and their messages, sample sources, file names, commit messages. **Only the IDE UI is translated:** English (default and source) and Spanish; the Rust app adds six machine-made languages. Every UI string goes into `en.json` and the other bundles follow its keys. | ADR-006, ADR-027 |
 | 2 | **No proprietary tools** (TASM, TLINK, TD, MASM, LINK, CodeView) in the repo, CI or installer, and never download them (especially not from unofficial mirrors). The IDE detects them or lets users register their own copies. | ADR-004 |
 | 3 | **N-layer architecture with dependency inversion:** Presentation → Application → Domain ← Infrastructure. No JavaFX below Presentation; no I/O in the Domain; only composition roots know concrete infrastructure classes. | ADR-007 |
 | 4 | **No `if assembler == TASM`:** variation goes through providers and adapters (ports implemented in Infrastructure, discovered with `ServiceLoader`). | technical-plan §10 |
@@ -62,7 +62,7 @@ product (2.x, frozen: bug fixes only) and the behavioural reference; the Rust an
 | Project file | `idearm.toml` (logical configuration only) + `.idearm/` local state + global `%APPDATA%\IDEARM\` (tools, settings) | ADR-003 |
 | Licensing | Public GitHub distribution; proprietary tools never bundled or downloaded | ADR-004 |
 | Editor (Java) | **Accepted:** RichTextFX 0.11.7+ behind `EditorComponent`, per-paragraph highlighting; JavaFX incubator `CodeArea` as fallback | ADR-005 |
-| Language | English artifacts; UI English (default) / Spanish | ADR-006 |
+| Language | English artifacts; UI English (default) / Spanish; in the Rust app also pt-BR, it, de, ja, ru and fr, UI strings only | ADR-006, ADR-027 |
 | First toolchain | v0.1: TASM + TLINK inside DOSBox · v0.2: MASM 6.11 (ML native on the host + LINK inside DOSBox) | technical-plan §0 |
 | First target profile | `dos-exe-16`: x86 · 8086 baseline · 16-bit code · DOS · MZ executable · OMF objects | technical-plan §7 |
 | Debugging path | v0.4 external (TD/CodeView inside DOSBox) → v0.5 own 8086 emulator with integrated panels → GDB-RSP for 32/64-bit | technical-plan §14 |
@@ -167,9 +167,31 @@ its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. 
 done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
 pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
 the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P13, P15 and P17
-are built and wait for the owner's hand check. **Next: that hand check and what it finds, P14 (the
-differences to confirm) and the rows still marked Unknown**, all of
+are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
+failures are fixed. **Next: the owner's second look at the new steps, the example's target profile, P14
+(the differences to confirm) and the rows still marked Unknown**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### After the owner's hand check: fixes, decisions and six more languages — 2026-12-04 (Claude)
+
+- The owner's results are in `docs/dev/hand-check.md`. Fixed: a window closed maximized reopens
+  maximized (`WindowPlacement::following`); a memory address may name registers (`SS:0000`); a call
+  stack frame takes the procedure or label above its line; the title bar's search box shrinks instead of
+  covering a menu.
+- The project dialogs' controls were restyled, and one tooltip layer draws every `title` in the theme.
+- [ADR-025](docs/adr/ADR-025-adapters-that-cannot-fail.md) and
+  [ADR-026](docs/adr/ADR-026-where-the-compatibility-context-is-built.md) are accepted. How each build,
+  run and debug session ended is written to `logs/session.log` in the settings folder, and the Debug
+  Console ends with the same line.
+- [ADR-027](docs/adr/ADR-027-ui-languages-follow-the-english-bundle.md): a language picker and six
+  machine-made UI translations (pt-BR, it, de, ja, ru, fr); `en.json` is the source
+  ([`docs/dev/translations.md`](docs/dev/translations.md)).
+- **Not done, the owner decides again:** the Academic Center example as `dos-com-16`. Neither product
+  has that profile or an `internal-emu` toolchain; the example stays `dos-exe-16` on the built-in
+  emulator, and a test records it.
+- Hand check added: T14, N33, W27 to W29, C22, D21, D22. Still open from before: W24 (maximized) and D18.
+- Checks: `cargo test --workspace -q` 1272 passed, 0 failed, 19 ignored; `pnpm test` 325 passed;
+  `pnpm build`.
 
 ### Roadmap phase 6, group 9: the rest of P13 — 2026-12-04 (Claude)
 
@@ -183,40 +205,6 @@ differences to confirm) and the rows still marked Unknown**, all of
   `pnpm build`.
 - Of the checklist's decision list, P1 to P13, P15, P17 and P18 are built or decided. Open: P14 (the
   differences to confirm, with its guide note and grammar test) and P16 (the scripts, in phase 8).
-
-### Roadmap phase 6, group 8: P9, the debugger's views — 2026-12-04 (Claude)
-
-- Registers: a binary column for the 16-bit ones, hex and decimal for the wide ones, a tooltip per flag.
-- Memory opens at `DS:0000`, or at the stack pointer of a 32/64-bit program, and is read again at every
-  stop. Pause, the steps and Read follow the session's capabilities; a session driven in DOSBox says so.
-- Copying a register in a chosen base is dropped. No change to the contract or to Rust.
-- Hand check: D18 to D20. Seen with `pnpm dev`: the four columns, the tooltips and the first memory view.
-- Checks: `cargo test --workspace -q` 1262 passed, 0 failed, 19 ignored; `pnpm test` 316 passed;
-  `pnpm build`.
-
-### Roadmap phase 6, group 7: P7 and P11, Package and the Academic Center — 2026-12-04 (Claude)
-
-- Contract: `package_project` (answers `PackagedProject`) and `open_example` (answers `CreatedProject`).
-- Project, Package (dist/)... saves, makes the distribution and shows what `dist/` holds. It runs to its end.
-- Academic Center: Open as Project beside Copy Example, which now reads Copied for two seconds; `Ctrl+K`,
-  `Ctrl+F`, `Alt+Left` and `Alt+Right` while the focus is inside. Previous and next instruction: dropped.
-- The example project is a DOS program for TASM next to the open project, or in `~/IDEARM_Projects`.
-- Hand check: C20, A10 and A11. Seen with `pnpm dev`: the Package dialog, Copied, the example opened as
-  a project and the four keys.
-- Checks: `cargo test --workspace -q` 1262 passed, 0 failed, 19 ignored; `pnpm test` 310 passed;
-  `pnpm build`. The packaging test that needs TASM and DOSBox passed on this machine.
-
-### Roadmap phase 6, group 6: P5, the last session — 2026-12-04 (Claude)
-
-- Contract: `load_session` and `save_session` with `SessionState`. The settings folder gets
-  `session.json` (folder, tabs with a file, carets, the tab showing) and `window.json`.
-- The workbench restores the session at start and writes it half a second after a change and before the
-  window closes. What is gone is left out silently. No per-project `.idearm/workspace.properties`.
-- The shell puts the window back and follows it; a place that no screen shows is not used.
-- Hand check: W23 and W24. Seen with `pnpm dev`: project, two tabs and both carets back after a reload.
-  The window's place was not watched anywhere.
-- Checks: `cargo test --workspace -q` 1259 passed, 0 failed, 18 ignored; `pnpm test` 305 passed;
-  `pnpm build`.
 
 ## 8. Verified facts
 

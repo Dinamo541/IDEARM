@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import en from "./en.json";
-import es from "./es.json";
-import { translate, translateCode } from "./index";
+import { LANGUAGES, localeOf, translate, translateCode, type Locale } from "./index";
+
+/** Every bundle next to `en.json`, by the language its file name gives it. */
+const bundles = Object.fromEntries(
+  Object.entries(import.meta.glob<Record<string, string>>("./*.json", { eager: true, import: "default" })).map(([file, bundle]) => [
+    file.slice(2, -".json".length),
+    bundle,
+  ]),
+);
 
 const placeholders = (text: string) => [...text.matchAll(/\{\d+\}/g)].map((match) => match[0]).sort();
 
@@ -18,21 +25,42 @@ function lintCodes(): string[] {
 }
 
 describe("message bundles", () => {
-  it("define the same keys in English and Spanish", () => {
-    expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort());
+  it("are one file for each language of the picker, and no other", () => {
+    expect(Object.keys(bundles).sort()).toEqual(LANGUAGES.map((language) => language.locale).sort());
   });
 
-  it("use the same placeholders in both languages", () => {
-    for (const [key, text] of Object.entries(en)) {
-      if (PER_LANGUAGE_ARGUMENTS.includes(key)) continue;
-      expect(placeholders((es as Record<string, string>)[key]), key).toEqual(placeholders(text));
+  it("define the keys of English in every language: none missing, none extra", () => {
+    const keys = Object.keys(en).sort();
+    for (const [locale, bundle] of Object.entries(bundles)) {
+      const own = new Set(Object.keys(bundle));
+      expect(keys.filter((key) => !own.has(key)), `missing in ${locale}`).toEqual([]);
+      expect([...own].filter((key) => !(key in en)), `extra in ${locale}`).toEqual([]);
+    }
+  });
+
+  it("use the placeholders of English in every language", () => {
+    for (const [locale, bundle] of Object.entries(bundles)) {
+      for (const [key, text] of Object.entries(en)) {
+        // Spanish names its own arguments here; the other languages follow English.
+        if (locale === "es" && PER_LANGUAGE_ARGUMENTS.includes(key)) continue;
+        expect(placeholders(bundle[key] ?? ""), `${locale} ${key}`).toEqual(placeholders(text));
+      }
     }
   });
 
   it("leave no message empty", () => {
-    for (const bundle of [en, es]) {
-      for (const [key, text] of Object.entries(bundle)) expect(text.trim(), key).not.toBe("");
+    for (const [locale, bundle] of Object.entries(bundles)) {
+      for (const [key, text] of Object.entries(bundle)) expect(text.trim(), `${locale} ${key}`).not.toBe("");
     }
+  });
+
+  it("name each language in its own words, and a text a language lacks is shown in English", () => {
+    expect(LANGUAGES.map((language) => language.name)).toEqual(["English", "Español", "Português (Brasil)", "Italiano", "Deutsch", "日本語", "Русский", "Français"]);
+    for (const { locale } of LANGUAGES) expect(translate(locale, "status.caret", 3, 14)).toContain("14");
+    // A language without a bundle, as one saved by a newer build, reads as English.
+    expect(translate("xx" as Locale, "status.caret", 3, 14)).toBe("Ln 3, Col 14");
+    expect([localeOf("pt-BR"), localeOf("xx"), localeOf(undefined)]).toEqual(["pt-BR", "en", "en"]);
+    expect(translateCode("de", "A2008", [], "syntax error")).toBe("syntax error");
   });
 });
 

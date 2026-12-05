@@ -20,7 +20,7 @@ import { isAssemblyPath } from "../editor/asmLanguage";
 import { caretOf, disposeModel, documentText, renameModel, replaceDocumentText, setCaret } from "../editor/models";
 import { THEMES } from "../editor/themes";
 import { MEMORY_LENGTH, addressOfView, firstMemoryAddress } from "../panels/debugFormat";
-import { isMessageKey, translate, translateCode, type MessageKey } from "../i18n";
+import { isMessageKey, translate, translateCode, type Locale, type MessageKey } from "../i18n";
 import {
   closeDocument,
   cycleDocument,
@@ -100,8 +100,14 @@ export function toggleTheme() {
   setStatus("status.theme", translate(get().locale, `theme.${theme}`));
 }
 
-export function switchLanguage() {
-  set((state) => ({ locale: state.locale === "en" ? "es" : "en" }));
+/** Shows the languages of the UI, to choose one. */
+export function chooseLanguage() {
+  set({ dialog: { kind: "language" } });
+}
+
+/** The UI speaks this language from now on; the choice is kept for the next start. */
+export function setLocale(locale: Locale) {
+  set({ locale, dialog: null });
 }
 
 export function toggleFullScreen() {

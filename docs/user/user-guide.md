@@ -98,8 +98,13 @@ needs `dpkg-deb` and `fakeroot`). The files land in `dist/release`.
   **Terminal Output**, **References**, **Debugger** and **Terminal**.
 - **Status bar**: what the IDE is doing, the target profile and CPU, the toolchain, the caret position, and the
   encoding of the active file (see below).
-- **Top right**: the play/debug/stop buttons, the light/dark theme switch and the **EN/ES** language switch.
-  The language changes immediately, including messages already on screen.
+- **Top right**: the play/debug/stop buttons. The theme switch and the language picker are at the bottom of
+  the activity bar; the picker also opens from the language shown in the status bar, from View, Change
+  Language... and from the command palette. It lists English, Español, Português (Brasil), Italiano,
+  Deutsch, 日本語, Русский and Français. The language changes immediately, including messages already on
+  screen, and is remembered. Only the labels and messages of the IDE are translated: the Academic Center,
+  this guide and the explanations in hovers and warnings are in English and Spanish, and the other six
+  languages show them in English. Those six translations are machine-made and may read oddly in places.
 - **Command palette** (`Ctrl+Shift+P`): every command, searchable.
 
 ### File encodings

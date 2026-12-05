@@ -1,7 +1,7 @@
-import { CircleX, Cpu, TriangleAlert } from "lucide-react";
+import { CircleX, Cpu, Languages, TriangleAlert } from "lucide-react";
 
 import { runCommand } from "../commands/workbenchCommands";
-import { useT } from "../i18n";
+import { LANGUAGES, useT } from "../i18n";
 import type { DebugPhase } from "../state/session";
 import { activeDocument, useWorkbench } from "../state/store";
 import { useAllDiagnostics } from "./BottomPanel";
@@ -52,8 +52,9 @@ export function StatusBar() {
           </button>
         </>
       )}
-      <button className="status-item" title={t("action.switchLanguage")} onClick={() => runCommand("view.switchLanguage")}>
-        {locale.toUpperCase()}
+      <button className="status-item" title={t("action.switchLanguage")} aria-haspopup="menu" onClick={() => runCommand("view.switchLanguage")}>
+        <Languages size={14} />
+        {LANGUAGES.find((language) => language.locale === locale)?.name}
       </button>
       {appInfo && <span className="status-item">{`${appInfo.name} ${appInfo.version}`}</span>}
     </footer>

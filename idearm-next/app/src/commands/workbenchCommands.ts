@@ -70,7 +70,7 @@ export const commands: Command[] = [
   { id: "view.previousEditor", title: "menu.view.previousEditor", menu: "view", group: 5, keys: ["Ctrl+Shift+Tab"], run: () => actions.switchDocument(-1) },
   { id: "view.focusEditor", title: "menu.view.focusEditor", menu: "view", group: 5, keys: ["Ctrl+1"], run: () => actions.editorHandle.current?.focus() },
   { id: "view.toggleTheme", title: "action.toggleTheme", menu: "view", group: 6, run: actions.toggleTheme },
-  { id: "view.switchLanguage", title: "action.switchLanguage", menu: "view", group: 6, run: actions.switchLanguage },
+  { id: "view.switchLanguage", title: "action.switchLanguage", menu: "view", group: 6, run: actions.chooseLanguage },
   { id: "view.fullScreen", title: "menu.view.fullScreen", menu: "view", group: 6, keys: ["Ctrl+Alt+F11"], run: actions.toggleFullScreen },
 
   // Project

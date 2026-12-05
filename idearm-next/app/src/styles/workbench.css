@@ -2008,3 +2008,22 @@ button.status-item:hover {
   pointer-events: none;
   app-region: no-drag;
 }
+
+/* ---- The language menu: over the right end of the status bar, with nothing dimmed behind it ---- */
+
+.overlay.clear {
+  background: none;
+}
+
+.menu-popup.language-menu {
+  position: fixed;
+  top: auto;
+  right: 8px;
+  bottom: calc(var(--size-status-bar) + 4px);
+  left: auto;
+  min-width: 200px;
+}
+
+.menu-popup.language-menu button {
+  padding-left: 12px;
+}

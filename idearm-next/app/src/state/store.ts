@@ -23,7 +23,7 @@ import type { StackFrame } from "../contract/generated/StackFrame";
 import type { TextPosition } from "../contract/generated/TextPosition";
 import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { ThemeName } from "../editor/themes";
-import type { Locale } from "../i18n";
+import { localeOf, type Locale } from "../i18n/languages";
 import type { FolderSetupForm, TargetChoice } from "./projectSetup";
 import type { DocumentsState } from "./documents";
 import { initialSession, type SessionState } from "./session";
@@ -124,6 +124,8 @@ export type Dialog =
   | { kind: "brokenDescription"; root: string; reason: string; file: string; line: number | null; recoverable: boolean }
   /** What Package made. */
   | { kind: "packaged"; result: PackagedProject }
+  /** The languages of the UI, to choose one. */
+  | { kind: "language" }
   | { kind: "about" };
 
 /** A folder the explorer shows that is not a project: it has no `idearm.toml`. */
@@ -201,7 +203,9 @@ export const useWorkbench = create<WorkbenchState>()(
       // A layout saved by an older build may lack fields added since.
       merge: (saved, current) => {
         const persisted = saved as Partial<Pick<WorkbenchState, "theme" | "locale" | "layout">>;
-        return { ...current, ...persisted, layout: { ...current.layout, ...persisted.layout } };
+        // A language this build does not have, saved by another one, becomes English.
+        const locale = persisted.locale === undefined ? current.locale : localeOf(persisted.locale);
+        return { ...current, ...persisted, locale, layout: { ...current.layout, ...persisted.layout } };
       },
     },
   ),

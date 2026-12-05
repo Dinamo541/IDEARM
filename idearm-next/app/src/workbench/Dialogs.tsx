@@ -1,10 +1,10 @@
-import { FileText, FolderOpen, Search, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Check, FileText, FolderOpen, Search, X } from "lucide-react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 
 import logo from "../assets/logo/idearm-full.svg";
 import { api } from "../contract/api";
 import type { PackagedProject } from "../contract/generated/PackagedProject";
-import { useT, type MessageKey } from "../i18n";
+import { LANGUAGES, useT, type MessageKey } from "../i18n";
 import * as actions from "../state/actions";
 import { ENCODINGS, recentItemsShown, sameEncoding } from "../state/documents";
 import { activeDocument, useWorkbench, type Dialog } from "../state/store";
@@ -26,6 +26,42 @@ export function Modal({ title, wide = false, onDismiss = close, children }: Moda
       <div className={wide ? "dialog wide" : "dialog"} role="dialog" aria-label={title} onPointerDown={(event) => event.stopPropagation()}>
         <h2>{title}</h2>
         {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The languages of the UI, each under its own name, in a small menu over the status bar. The one in use is
+ * marked and has the focus, so the arrow keys start from it.
+ */
+export function LanguageMenu() {
+  const t = useT();
+  const locale = useWorkbench((state) => state.locale);
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") return close();
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const items = [...event.currentTarget.querySelectorAll("button")];
+    items[(items.indexOf(document.activeElement as HTMLButtonElement) + step + items.length) % items.length]?.focus();
+  };
+  return (
+    <div className="overlay clear" onPointerDown={close} onKeyDown={move}>
+      <div className="menu-popup language-menu" role="menu" aria-label={t("language.menu.title")} onPointerDown={(event) => event.stopPropagation()}>
+        {LANGUAGES.map((language) => (
+          <button
+            key={language.locale}
+            role="menuitemradio"
+            aria-checked={language.locale === locale}
+            autoFocus={language.locale === locale}
+            lang={language.locale}
+            onClick={() => actions.setLocale(language.locale)}
+          >
+            {language.name}
+            {language.locale === locale && <Check size={14} />}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -455,6 +491,8 @@ export function DialogHost({ dialog }: { dialog: Dialog }) {
       return <BrokenDescription {...dialog} />;
     case "packaged":
       return <Packaged result={dialog.result} />;
+    case "language":
+      return <LanguageMenu />;
     case "about":
       return <About />;
   }

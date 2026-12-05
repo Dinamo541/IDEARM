@@ -9,6 +9,40 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Roadmap phase 6, group 8: P9, the debugger's views — 2026-12-04 (Claude)
+
+- Registers: a binary column for the 16-bit ones, hex and decimal for the wide ones, a tooltip per flag.
+- Memory opens at `DS:0000`, or at the stack pointer of a 32/64-bit program, and is read again at every
+  stop. Pause, the steps and Read follow the session's capabilities; a session driven in DOSBox says so.
+- Copying a register in a chosen base is dropped. No change to the contract or to Rust.
+- Hand check: D18 to D20. Seen with `pnpm dev`: the four columns, the tooltips and the first memory view.
+- Checks: `cargo test --workspace -q` 1262 passed, 0 failed, 19 ignored; `pnpm test` 316 passed;
+  `pnpm build`.
+
+### Roadmap phase 6, group 7: P7 and P11, Package and the Academic Center — 2026-12-04 (Claude)
+
+- Contract: `package_project` (answers `PackagedProject`) and `open_example` (answers `CreatedProject`).
+- Project, Package (dist/)... saves, makes the distribution and shows what `dist/` holds. It runs to its end.
+- Academic Center: Open as Project beside Copy Example, which now reads Copied for two seconds; `Ctrl+K`,
+  `Ctrl+F`, `Alt+Left` and `Alt+Right` while the focus is inside. Previous and next instruction: dropped.
+- The example project is a DOS program for TASM next to the open project, or in `~/IDEARM_Projects`.
+- Hand check: C20, A10 and A11. Seen with `pnpm dev`: the Package dialog, Copied, the example opened as
+  a project and the four keys.
+- Checks: `cargo test --workspace -q` 1262 passed, 0 failed, 19 ignored; `pnpm test` 310 passed;
+  `pnpm build`. The packaging test that needs TASM and DOSBox passed on this machine.
+
+### Roadmap phase 6, group 6: P5, the last session — 2026-12-04 (Claude)
+
+- Contract: `load_session` and `save_session` with `SessionState`. The settings folder gets
+  `session.json` (folder, tabs with a file, carets, the tab showing) and `window.json`.
+- The workbench restores the session at start and writes it half a second after a change and before the
+  window closes. What is gone is left out silently. No per-project `.idearm/workspace.properties`.
+- The shell puts the window back and follows it; a place that no screen shows is not used.
+- Hand check: W23 and W24. Seen with `pnpm dev`: project, two tabs and both carets back after a reload.
+  The window's place was not watched anywhere.
+- Checks: `cargo test --workspace -q` 1259 passed, 0 failed, 18 ignored; `pnpm test` 305 passed;
+  `pnpm build`.
+
 ### Roadmap phase 6, group 5: P12, encodings and line endings — 2026-12-04 (Claude)
 
 - Contract: `read_file` takes an optional `encoding` and answers with the file's `lineEnding`;

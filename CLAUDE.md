@@ -30,7 +30,7 @@ Desktop IDE for learning, building and debugging x86 Assembly. The product is be
 ## Rules
 
 - Write code, comments, docs, scripts, file names and commit messages in English.
-- Every UI string goes into both languages: `app/src/i18n/en.json` and `es.json` in the Rust app, `messages_en.properties` and `messages_es.properties` in the Java one. Those files are the UI's only Spanish text.
+- Every UI string of the Rust app goes into `app/src/i18n/en.json`, the source, and the other languages follow its keys: `es.json`, `pt-BR.json`, `it.json`, `de.json`, `ja.json`, `ru.json` and `fr.json` get the same key (ADR-027; `docs/dev/translations.md`). The Java app has `messages_en.properties` and `messages_es.properties`. Those files are the UI's only text that is not English.
 - `docs/prompts/` and `docs/academic-assistant/` are in Spanish on purpose. Do not translate them.
 - Dependency direction: `Presentation → Application → Domain ← Infrastructure`. No JavaFX below Presentation and no I/O in the Domain.
 - Add assembler-specific behavior through providers and adapters, never with `if assembler == TASM`.
