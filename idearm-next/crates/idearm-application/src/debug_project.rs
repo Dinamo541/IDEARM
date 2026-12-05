@@ -243,6 +243,9 @@ impl<'a> DebugProject<'a> {
             Some(Err(failure)) => (None, Some(failure)),
             None => (None, None),
         };
+        // Asked before the session is closed: closing stops whatever is left of it, and a session that
+        // ended by itself would then look like one the user stopped.
+        let stopped_itself = session.state() == SessionState::Stopped;
         let close_problem = session.close().err().map(|failure| {
             let message = message_of(&failure);
             let text = format!("Debug session cleanup failed: {message}");
@@ -282,7 +285,7 @@ impl<'a> DebugProject<'a> {
             coordinator.ensure_terminal(false, &exit);
             return Ok(failed_session(exit, vec![diagnostic], message));
         }
-        if session.state() == SessionState::Stopped || info.as_ref().is_some_and(|info| info.was_stopped) {
+        if stopped_itself || info.as_ref().is_some_and(|info| info.was_stopped) {
             let stopped = stopped_info();
             coordinator.ensure_terminal(true, &stopped);
             return Ok(DebugResult::stopped(stopped, "Debug session stopped."));
@@ -980,6 +983,24 @@ mod tests {
                 .any(|event| matches!(event, DebugEvent::Output(text) if text.contains("Hello, Alex!")))
         );
         assert!(matches!(events.last(), Some(DebugEvent::Exited(_))));
+    }
+
+    /// Hand check D20: Turbo Debugger ended by itself in DOSBox and the log said "stopped by the user".
+    #[test]
+    fn a_session_that_ended_by_itself_is_not_reported_as_stopped_because_closing_it_stops_it() {
+        // As a DOSBox session: closing it stops the emulator, which leaves it in the stopped state.
+        let session = ScriptedSession::running(OnStop::End);
+        session.end(
+            SessionState::Exited,
+            Ok(ExitInfo::error(3, Duration::from_millis(50), "exit code 3")),
+        );
+        let fixture = Fixture::external("debug-ended-by-itself", session);
+
+        let (result, events) = fixture.debug_recording();
+
+        assert_eq!(result.state, SessionState::Exited);
+        assert_eq!(exit_codes(&events), [3]);
+        assert_eq!(stops(&events), 0);
     }
 
     #[test]
