@@ -162,7 +162,7 @@ describe("what IDEARM chose", () => {
 describe("the session of a program", () => {
   const started = applyRunEvent(initialSession, { task: 4, event: { type: "started", projectRoot: "C:/tareas", environment: "dosbox" } });
   const exit = (exitCode: number, wasStopped = false) =>
-    applyRunEvent(started, { task: 4, event: { type: "exited", exitInfo: { exitCode, durationMs: 2340, wasStopped, message: "" } } });
+    applyRunEvent(started, { task: 4, event: { type: "exited", exitInfo: { exitCode, durationMs: 2340, wasStopped, interrupted: false, message: "" } } });
 
   it("is shown as running from the moment the program starts", () => {
     expect(started.task).toEqual({ kind: "run", id: 4 });

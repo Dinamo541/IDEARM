@@ -57,6 +57,9 @@ pub struct ExitInfo {
     pub exit_code: i32,
     pub duration: Duration,
     pub was_stopped: bool,
+    /// The environment was closed from outside before the program ended: its window was closed or its
+    /// process was ended. `exit_code` is then the environment's own, not the program's.
+    pub interrupted: bool,
     pub message: String,
 }
 
@@ -66,6 +69,7 @@ impl ExitInfo {
             exit_code: 0,
             duration,
             was_stopped: false,
+            interrupted: false,
             message: "Program terminated successfully.".into(),
         }
     }
@@ -75,6 +79,7 @@ impl ExitInfo {
             exit_code: -1,
             duration,
             was_stopped: true,
+            interrupted: false,
             message: "Execution stopped by user.".into(),
         }
     }
@@ -84,7 +89,16 @@ impl ExitInfo {
             exit_code,
             duration,
             was_stopped: false,
+            interrupted: false,
             message: message.into(),
+        }
+    }
+
+    /// The environment ended with `process_exit_code` while the program was still running in it.
+    pub fn interrupted(process_exit_code: i32, duration: Duration, message: impl Into<String>) -> Self {
+        Self {
+            interrupted: true,
+            ..Self::error(process_exit_code, duration, message)
         }
     }
 }

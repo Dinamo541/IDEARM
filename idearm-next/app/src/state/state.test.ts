@@ -86,7 +86,7 @@ describe("documents", () => {
 });
 
 const registers = { ax: 1 } as RegisterState;
-const exit = (exitCode: number, wasStopped: boolean) => ({ exitCode, durationMs: 1, wasStopped, message: "" });
+const exit = (exitCode: number, wasStopped: boolean) => ({ exitCode, durationMs: 1, wasStopped, interrupted: false, message: "" });
 
 describe("what the lists show", () => {
   it("Open Recent narrows by kind and by what is typed, in the name or the path", () => {
@@ -198,11 +198,17 @@ describe("session events", () => {
     state = applyRunEvent(state, { task: 3, event: { type: "programOutput", text: "Hello" } });
     expect(programEnding("en", state.programSession)).toBeNull();
 
-    const exited = applyRunEvent(state, { task: 3, event: { type: "exited", exitInfo: { exitCode: 2, durationMs: 840, wasStopped: false, message: "" } } });
+    const exited = applyRunEvent(state, { task: 3, event: { type: "exited", exitInfo: { exitCode: 2, durationMs: 840, wasStopped: false, interrupted: false, message: "" } } });
     expect(exited.programOutput).toBe("Hello");
     expect(programEnding("en", exited.programSession)).toBe("[Ended: the program returned exit code 2 after 840 ms.]");
-    const stopped = applyRunEvent(state, { task: 3, event: { type: "exited", exitInfo: { exitCode: 0, durationMs: 10, wasStopped: true, message: "" } } });
+    const stopped = applyRunEvent(state, { task: 3, event: { type: "exited", exitInfo: { exitCode: 0, durationMs: 10, wasStopped: true, interrupted: false, message: "" } } });
     expect(programEnding("es", stopped.programSession)).toBe("[Terminó: detenido por el usuario.]");
+    // DOSBox closed with its X before the program ended: its own exit code 0 is not the program's (hand check C22).
+    const closed = applyRunEvent(state, { task: 3, event: { type: "exited", exitInfo: { exitCode: 0, durationMs: 900, wasStopped: false, interrupted: true, message: "" } } });
+    expect(programEnding("en", closed.programSession)).toBe(
+      "[Ended unexpectedly: the emulator was closed before the program finished (the emulator's own exit code: 0).]",
+    );
+    expect(closed.status).toEqual({ key: "status.run.interrupted", args: [0] });
     // What the program printed before its session died stays above the line.
     const died = applyRunEvent(state, { task: 3, event: { type: "failed", diagnostics: [], message: "DOSBox closed unexpectedly." } });
     expect(died.programOutput).toBe("Hello");

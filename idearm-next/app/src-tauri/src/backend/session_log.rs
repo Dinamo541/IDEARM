@@ -71,13 +71,29 @@ fn is_error(diagnostic: &Diagnostic) -> bool {
     matches!(diagnostic.severity, Severity::Error | Severity::Fatal)
 }
 
+/// One problem as `file:line: [code] message`. A tool's own message has no code and a problem of the whole
+/// project no place: what is missing is left out, not shown empty.
 fn problem(diagnostic: &Diagnostic) -> String {
-    format!("[{}] {}", diagnostic.code, diagnostic.message)
+    let place = diagnostic
+        .location
+        .as_ref()
+        .map_or(String::new(), |location| match location.line {
+            Some(line) => format!("{}:{line}: ", location.path),
+            None => format!("{}: ", location.path),
+        });
+    let code = match diagnostic.code.trim() {
+        "" => String::new(),
+        code => format!("[{code}] "),
+    };
+    format!("{place}{code}{}", diagnostic.message)
 }
 
 fn exit(exit: &ExitInfo) -> String {
     let how = if exit.was_stopped {
         "stopped by the user".to_string()
+    } else if exit.interrupted {
+        // The note says what was closed and with which exit code of its own.
+        "ended before the program finished".to_string()
     } else {
         format!("the program ended with exit code {}", exit.exit_code)
     };
@@ -98,5 +114,68 @@ fn failure(message: &str, diagnostics: &[Diagnostic]) -> String {
     match diagnostics.iter().find(|diagnostic| is_error(diagnostic)) {
         Some(first) => format!("ended unexpectedly: {why}; first problem: {}", problem(first)),
         None => format!("ended unexpectedly: {why}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use idearm_contract::Location;
+
+    use super::*;
+
+    fn error(code: &str, location: Option<(&str, Option<u32>)>) -> Diagnostic {
+        Diagnostic {
+            severity: Severity::Error,
+            code: code.into(),
+            message: "Illegal instruction".into(),
+            location: location.map(|(path, line)| Location {
+                path: path.into(),
+                line,
+                column: None,
+                length: None,
+            }),
+            tool: "tasm".into(),
+            raw_line: String::new(),
+            arguments: Vec::new(),
+        }
+    }
+
+    /// Hand check C22 read `first: [] Illegal instruction`: TASM's own messages have no code.
+    #[test]
+    fn a_problem_shows_its_place_and_its_code_and_never_an_empty_field() {
+        assert_eq!(
+            problem(&error("", Some(("src/main.asm", Some(7))))),
+            "src/main.asm:7: Illegal instruction"
+        );
+        assert_eq!(
+            problem(&error("tasm.error", Some(("src/main.asm", None)))),
+            "src/main.asm: [tasm.error] Illegal instruction"
+        );
+        assert_eq!(problem(&error("", None)), "Illegal instruction");
+        assert_eq!(
+            problem(&error("build.tool.missing", None)),
+            "[build.tool.missing] Illegal instruction"
+        );
+    }
+
+    #[test]
+    fn an_emulator_closed_before_the_program_ended_is_not_logged_as_an_exit_code_of_the_program() {
+        let ended = |interrupted, message: &str| {
+            exit(&ExitInfo {
+                exit_code: 0,
+                duration_ms: 900,
+                was_stopped: false,
+                interrupted,
+                message: message.into(),
+            })
+        };
+        assert_eq!(
+            ended(
+                true,
+                "DOSBox was closed before the program finished; DOSBox's own exit code was 0"
+            ),
+            "ended before the program finished after 900 ms (DOSBox was closed before the program finished; DOSBox's own exit code was 0)"
+        );
+        assert_eq!(ended(false, ""), "the program ended with exit code 0 after 900 ms");
     }
 }

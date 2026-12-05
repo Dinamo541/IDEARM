@@ -203,24 +203,6 @@ fn batch(executable_name: &str, spec: &LaunchSpec) -> String {
 /// afterwards.
 struct DosBoxExecutionSession(DosBoxSession);
 
-impl DosBoxExecutionSession {
-    /// The program's own status when the batch recorded a valid one, else the emulator's.
-    fn exit_code(&self, process_exit_code: i32) -> i32 {
-        self.0
-            .exit_sentinel()
-            .and_then(|content| {
-                content
-                    .strip_prefix("RC=")
-                    .unwrap_or(&content)
-                    .trim()
-                    .parse::<i32>()
-                    .ok()
-            })
-            .filter(|code| (0..=255).contains(code))
-            .unwrap_or(process_exit_code)
-    }
-}
-
 impl ExecutionSession for DosBoxExecutionSession {
     fn state(&self) -> SessionState {
         self.0.state()
@@ -228,12 +210,7 @@ impl ExecutionSession for DosBoxExecutionSession {
 
     fn wait_exit(&self, timeout: Duration) -> Option<ExitInfo> {
         self.0.wait_exit(timeout, &|process_exit_code, duration| {
-            let exit_code = self.exit_code(process_exit_code);
-            ExitInfo::error(
-                exit_code,
-                duration,
-                format!("Program terminated with exit code {exit_code}"),
-            )
+            self.0.natural_exit(process_exit_code, duration, "Program")
         })
     }
 
@@ -394,7 +371,7 @@ mod tests {
 
         let exit = session.wait_exit(Duration::from_secs(5)).unwrap();
         assert_eq!(exit.exit_code, 7);
-        assert!(!exit.was_stopped);
+        assert!(!exit.was_stopped && !exit.interrupted);
         assert_eq!(session.state(), SessionState::Exited);
         session.close();
         assert_eq!(
@@ -406,6 +383,43 @@ mod tests {
             !launcher.working_directory().exists(),
             "Closing a session removes its staging copy"
         );
+    }
+
+    /// Hand check C22: closing DOSBox with its X ends its process with 0, and ending it from the Task
+    /// Manager with 1. Neither is the program's status, which only the batch records.
+    #[test]
+    fn an_emulator_closed_before_the_program_ended_is_not_reported_as_an_exit_code_of_the_program() {
+        for process_exit_code in [0, 1] {
+            let temp = tempfile::tempdir().unwrap();
+            let launcher = Arc::new(CapturingLauncher::default());
+            let session = launch(temp.path(), &launcher, true);
+
+            *launcher.exit.lock().unwrap() = Some(process_exit_code);
+
+            let exit = session.wait_exit(Duration::from_secs(5)).unwrap();
+            assert!(exit.interrupted && !exit.was_stopped);
+            assert_eq!(exit.exit_code, process_exit_code);
+            assert!(
+                exit.message.contains("closed before the program finished"),
+                "{}",
+                exit.message
+            );
+            session.close();
+        }
+    }
+
+    /// A status that is not a number DOS can return is no status: the file was cut short.
+    #[test]
+    fn a_status_file_cut_short_counts_as_no_status() {
+        let temp = tempfile::tempdir().unwrap();
+        let launcher = Arc::new(CapturingLauncher::default());
+        let session = launch(temp.path(), &launcher, false);
+
+        fs::write(launcher.working_directory().join("C").join("EXITCODE.TXT"), "RC=").unwrap();
+        *launcher.exit.lock().unwrap() = Some(0);
+
+        assert!(session.wait_exit(Duration::from_secs(5)).unwrap().interrupted);
+        session.close();
     }
 
     #[test]

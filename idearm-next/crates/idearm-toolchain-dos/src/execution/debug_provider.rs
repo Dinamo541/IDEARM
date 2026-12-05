@@ -208,29 +208,10 @@ fn debug_configuration(drive_c: &Path, drive_s: &Path, drive_t: &Path, dialect: 
 /// hides those controls instead of showing buttons that would do nothing.
 struct DosBoxDebugSession(DosBoxSession);
 
-impl DosBoxDebugSession {
-    /// The debugger's own status when the batch recorded one, else the emulator's.
-    fn exit_code(&self, process_exit_code: i32) -> i32 {
-        self.0
-            .exit_sentinel()
-            .and_then(|content| {
-                content
-                    .strip_prefix("RC=")
-                    .and_then(|code| code.trim().parse::<i32>().ok())
-            })
-            .unwrap_or(process_exit_code)
-    }
-}
-
 impl DebugSession for DosBoxDebugSession {
     fn wait_exit(&self, timeout: Duration) -> Option<Result<ExitInfo, CodedError>> {
         let exit = self.0.wait_exit(timeout, &|process_exit_code, duration| {
-            let exit_code = self.exit_code(process_exit_code);
-            ExitInfo::error(
-                exit_code,
-                duration,
-                format!("Debug session terminated with exit code {exit_code}"),
-            )
+            self.0.natural_exit(process_exit_code, duration, "Debug session")
         });
         exit.map(Ok)
     }

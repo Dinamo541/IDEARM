@@ -34,7 +34,8 @@ export interface ProgramSession {
   /** What the program runs in, such as `dosbox`; empty until it starts. */
   environment: string;
   /** `starting` covers the build that comes first. */
-  state: "starting" | "running" | "exited" | "stopped" | "failed";
+  /** `interrupted`: the emulator was closed before the program ended; `exitCode` is then the emulator's own. */
+  state: "starting" | "running" | "exited" | "stopped" | "interrupted" | "failed";
   exitCode: number | null;
   durationMs: number | null;
   /** Why it never started. */
@@ -241,13 +242,14 @@ export function applyDebugEvent<S extends SessionState>(state: S, { task, event 
 function endedSession(session: ProgramSession | null, kind: ProgramSession["kind"], exit: ExitInfo): ProgramSession {
   return {
     ...(session ?? startingSession(kind)),
-    state: exit.wasStopped ? "stopped" : "exited",
+    state: exit.wasStopped ? "stopped" : exit.interrupted ? "interrupted" : "exited",
     exitCode: exit.wasStopped ? null : exit.exitCode,
     durationMs: exit.durationMs,
   };
 }
 
 function exitStatus(exit: ExitInfo, stopped: MessageKey, finished: MessageKey): StatusMessage {
+  if (exit.interrupted) return status("status.run.interrupted", exit.exitCode);
   return exit.wasStopped ? status(stopped) : status(finished, exit.exitCode);
 }
 

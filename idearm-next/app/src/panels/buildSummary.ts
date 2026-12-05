@@ -33,6 +33,8 @@ export function programEnding(locale: Locale, session: ProgramSession | null): s
       return translate(locale, "console.ended.exited", session.exitCode ?? 0, session.durationMs ?? 0);
     case "stopped":
       return translate(locale, "console.ended.stopped");
+    case "interrupted":
+      return translate(locale, "console.ended.interrupted", session.exitCode ?? 0);
     case "failed":
       return translate(locale, "console.ended.failed", session.message?.trim() || translate(locale, "console.ended.noReason"));
     default:

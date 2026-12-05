@@ -67,6 +67,7 @@ pub fn exit_info(exit: ExitInfo) -> wire::ExitInfo {
         exit_code: exit.exit_code,
         duration_ms: u32::try_from(exit.duration.as_millis()).unwrap_or(u32::MAX),
         was_stopped: exit.was_stopped,
+        interrupted: exit.interrupted,
         message: exit.message,
     }
 }

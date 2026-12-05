@@ -445,7 +445,7 @@ function pauseAt(step: number) {
   if (step >= EXECUTABLE_LINES.length) {
     session = null;
     debug.emit(task, { type: "output", text: "Hello from IDEARM!\r\n" });
-    debug.emit(task, { type: "exited", exitInfo: { exitCode: 0, durationMs: 1200, wasStopped: false, message: "" } });
+    debug.emit(task, { type: "exited", exitInfo: { exitCode: 0, durationMs: 1200, wasStopped: false, interrupted: false, message: "" } });
     return;
   }
   session.step = step;
@@ -695,7 +695,7 @@ export const mockApi: Api = {
     later(() => run.emit(task, { type: "started", projectRoot, environment: "dosbox" }), 0);
     later(() => run.emit(task, { type: "programOutput", text: "Hello from IDEARM!\r\n" }), 300);
     later(
-      () => run.emit(task, { type: "exited", exitInfo: { exitCode: 0, durationMs: 300, wasStopped: false, message: "" } }),
+      () => run.emit(task, { type: "exited", exitInfo: { exitCode: 0, durationMs: 300, wasStopped: false, interrupted: false, message: "" } }),
       600,
     );
     return Promise.resolve(task);

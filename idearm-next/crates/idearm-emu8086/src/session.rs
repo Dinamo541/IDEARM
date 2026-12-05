@@ -358,6 +358,7 @@ fn work(shared: &Shared, queue: Receiver<Command>) {
                     exit_code,
                     duration,
                     was_stopped: false,
+                    interrupted: false,
                     message,
                 }),
                 StopReason::Stopped => Err(ExitInfo::stopped(duration)),

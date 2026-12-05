@@ -495,6 +495,9 @@ pub struct ExitInfo {
     pub exit_code: i32,
     pub duration_ms: u32,
     pub was_stopped: bool,
+    /// The emulator's window was closed, or its process ended, before the program did: `exit_code` is the
+    /// emulator's own.
+    pub interrupted: bool,
     pub message: String,
 }
 

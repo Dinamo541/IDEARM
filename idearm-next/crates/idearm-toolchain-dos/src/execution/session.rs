@@ -98,8 +98,36 @@ impl DosBoxSession {
         }
     }
 
+    /// How an emulator that ended on its own ended. The batch writes the program's status when the program
+    /// ends; DOSBox itself reports nothing about it. Without a valid status the emulator went away while
+    /// the program was still running: its window was closed or its process was ended, and its own exit
+    /// code says nothing about the program.
+    pub(super) fn natural_exit(&self, process_exit_code: i32, duration: Duration, what: &str) -> ExitInfo {
+        let recorded = self
+            .exit_sentinel()
+            .and_then(|content| {
+                content
+                    .strip_prefix("RC=")
+                    .unwrap_or(&content)
+                    .trim()
+                    .parse::<i32>()
+                    .ok()
+            })
+            .filter(|code| (0..=255).contains(code));
+        match recorded {
+            Some(code) => ExitInfo::error(code, duration, format!("{what} terminated with exit code {code}")),
+            None => ExitInfo::interrupted(
+                process_exit_code,
+                duration,
+                format!(
+                    "DOSBox was closed before the program finished; DOSBox's own exit code was {process_exit_code}"
+                ),
+            ),
+        }
+    }
+
     /// The text of the exit sentinel the generated batch left on drive C:, if any.
-    pub(super) fn exit_sentinel(&self) -> Option<String> {
+    fn exit_sentinel(&self) -> Option<String> {
         let sentinel = self.drive_c.join(super::EXIT_SENTINEL);
         if !is_regular_file(&sentinel) {
             return None;

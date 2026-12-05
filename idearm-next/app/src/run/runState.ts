@@ -130,6 +130,7 @@ export function sessionPill(locale: Locale, session: ProgramSession): string {
       return translate(locale, "run.pill.exited", session.exitCode ?? 0);
     case "stopped":
       return translate(locale, "run.pill.stopped");
+    case "interrupted":
     case "failed":
       return translate(locale, "run.pill.failed");
   }
@@ -195,6 +196,8 @@ export function sessionNote(locale: Locale, session: ProgramSession | null): Ses
       };
     case "stopped":
       return { text: translate(locale, "run.session.stopped"), tone: "failed" };
+    case "interrupted":
+      return { text: translate(locale, "status.run.interrupted", session.exitCode ?? 0), tone: "failed" };
     case "failed":
       return { text: translate(locale, "run.session.failed", session.message ?? ""), tone: "failed" };
   }

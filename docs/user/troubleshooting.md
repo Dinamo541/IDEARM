@@ -269,7 +269,11 @@ memory; **Continue** then ends the program with exit code 255.
   Linux (inside the folder `IDEARM_USER_DATA_DIR` names, when it is set). Each line has its date in UTC, the
   project and what happened, in English: `run of C:\work\hello: the program ended with exit code 0 after 840
   ms`, `debug of ...: ended unexpectedly: ...`, or `build debug of ...: failed without a diagnostic: a tool
-  closed unexpectedly or reported nothing`. The Debug Console and the Build Log end with the same
+  closed unexpectedly or reported nothing`. When DOSBox is closed with its X, or ended from the Task Manager,
+  while the program is still running, the line says `ended before the program finished` and gives DOSBox's
+  own exit code, which is not the program's; closed at `Press any key to close DOSBox...`, the program had
+  already ended and its exit code is reported. A failed build names its first error as `file:line: message`.
+  The Debug Console and the Build Log end with the same
   information and keep their text until the next run or build. The file restarts when it reaches 256 KiB;
   the one before it is `session.1.log`.
 - If the IDE shows *IDEARM could not start.*, the dialog gives the reason below it; include it when you report

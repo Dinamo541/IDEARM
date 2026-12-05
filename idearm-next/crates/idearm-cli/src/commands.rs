@@ -150,8 +150,9 @@ pub fn run(args: &[String], keyboard: Option<Keyboard>, out: &Stream, err: &Stre
         &events,
     );
 
+    // An emulator closed before the program ended gave no exit code of the program: that is a failed run.
     let exited = if result.state == SessionState::Exited {
-        result.exit_info.as_ref()
+        result.exit_info.as_ref().filter(|exit| !exit.interrupted)
     } else {
         None
     };
