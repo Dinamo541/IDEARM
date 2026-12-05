@@ -30,21 +30,21 @@ commands, flags, defaults, exit codes and message texts are the same in both; wh
 | `build [dir]`, configuration `debug` by default, `--config`, `--release`, `--debug` | `Main.java:85` | Done | `build_defaults_to_debug_configuration_and_accepts_release_flag`; `src/commands.rs::a_build_reads_its_folder_configuration_and_format` | The user guide said "release by default"; corrected on 2026-12-04 (P17). |
 | `build` without `idearm.toml`: exit 2, text or JSON | `Main.java:104` | Done | `rejects_build_when_project_file_missing`; `build_rejects_missing_project_with_valid_json_output` | |
 | `build` result text, `BUILD SUCCEEDED [cfg]` and artifacts | `Main.java:136`, `:569` | Done | `tests/local_tools.rs::builds_and_cleans_hello_project_end_to_end` (ignored without tools) | No default test pins the text. |
-| Failed build: `BUILD <STATUS> [cfg]` on stderr, exit 1 | `Main.java:577` | Done | none | |
+| Failed build: `BUILD <STATUS> [cfg]` on stderr, exit 1 | `Main.java:577` | Done | `cli.rs::a_failed_build_says_so_on_stderr_and_ends_with_one` | |
 | Problems list with `file:line:col`, errors on stderr | `Main.java:580` | Done | `src/commands.rs::a_problem_is_located_by_file_line_and_column_or_by_its_tool` | The stream each line goes to is untested. |
 | `build --json` | `Main.java:612` | Done | `src/commands.rs::a_build_result_as_json_lists_artifacts_and_located_problems` | |
 | `run [dir]` with `--config`, `--release`, `--debug`, `--json` | `Main.java:151` | Done | `rejects_run_when_project_file_missing` (error path only) | |
 | `run` texts `[RUN] ...`, exit code and duration | `Main.java:196` | Done | `tests/local_tools.rs::a_dos_program_ends_with_its_exit_code_in_the_automatic_dosbox` (ignored without tools) | Whether the test asserts the CLI text is not confirmed. |
-| `run --json`, `run` failure text, exit 0 only for exit code 0 | `Main.java:208`, `:228` | Done | none | |
-| `run` forwards stdin lines to the program | `Main.java:212`, `:532` | Done | none | |
+| `run --json`, `run` failure text, exit 0 only for exit code 0 | `Main.java:208`, `:228` | Done | `cli.rs::a_run_that_cannot_start_tells_why_and_ends_with_one`; exit 0 by `local_tools.rs::a_dos_program_ends_with_its_exit_code_in_the_automatic_dosbox` (ignored without DOSBox) | |
+| `run` forwards stdin lines to the program | `Main.java:212`, `:532` | Done | none | Only a program without a console of its own reads them, which is Linux: the Linux check of phase 7. |
 | `dist` and its alias `package`, text and `--json` | `Main.java:239` | Done | `rejects_dist_when_project_file_missing`; `tests/local_tools.rs::packages_hello_world_project_successfully` (ignored without tools) | JSON and failure output untested. |
 | `clean [dir]`, text and `--json` | `Main.java:333` | Done | `cleans_a_project_and_reports_it` | Failure output untested. |
 | `import [dir] [--toolchain X] [--json]` | `Main.java:351` | Done | `imports_existing_project_directory` | JSON and failure output untested. |
 | `new <folder>` with `--name`, `--target`, `--cpu`, `--toolchain`, `--toolchain-version`, `--debug <backend>`, `--json` | `Main.java:400` | Done | `creates_new_project_with_defaults`; `creates_new_project_with_json_output`; `rejects_new_project_when_folder_missing`; `rejects_new_project_when_already_exists` | `--toolchain-version` and `--debug <backend>` untested. |
 | `doctor` and bare `tools`: the tool list; exit 1 with no tools | `Main.java:502` | Done | `runs_doctor_command_successfully` | The test accepts exit 0 or 1; the per-tool lines are untested. |
-| `tools add <folder>` | `Main.java:485` | Done | none | No test registers a folder. |
+| `tools add <folder>` | `Main.java:485` | Done | `cli.rs::tools_add_refuses_a_folder_without_tools_and_a_folder_that_is_missing` | Only the refusals are tested: registering needs a real tool and would write the user's `tools.toml`. |
 | `IDEARM_BUILD_TIMEOUT_SECONDS`, `IDEARM_STAGING_DIR`, `IDEARM_TOOL_PATH` | `Main.java:548`, `:556` | Done | `crates/idearm-infrastructure/src/staging_location.rs` (staging only) | |
-| Launchers `scripts/idearm.ps1` and `scripts/idearm.sh`, which the user guide tells students to use | `scripts/` | Missing | none | Both start the Java jar from `idearm-cli/target`. The Rust CLI is only reached with `cargo run -p idearm-cli`. |
+| Launchers `scripts/idearm.ps1` and `scripts/idearm.sh`, which the user guide tells students to use | `scripts/` | Missing | none | Both start the Java jar from `idearm-cli/target`. P16: moved to phase 8, a step of `docs/dev/release-3.0.0.md`. |
 
 ## 2. Academic Center and learning aids
 
@@ -103,34 +103,34 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | Feature | Java source | Status | Proof | Notes |
 |---|---|---|---|---|
 | File, New File (`Ctrl+N`) | `WorkbenchMenuBar` | Different | `shortcuts.test.ts` "reach their commands" | Java names the file in the explorer; Rust opens an untitled document. |
-| File, New Folder | `WorkbenchMenuBar` | Missing | none | Section 5 covers the explorer's own New Folder. |
+| File, New Folder | `WorkbenchMenuBar` | Different | hand check section 8 (the explorer's New Folder) | No item in the File menu: the explorer's toolbar and context menu create the folder (P3). |
 | File, New Project (`Ctrl+Shift+N`) and the welcome page's New Project | `WorkbenchMenuBar`, `WelcomeView` | Done | `app/src/state/projectSetup.test.tsx`; `app/src/commands/shortcuts.test.ts` | P2, 2026-12-03 (ADR-023). Hand check N1 to N4. Create stays disabled while no toolchain for the target is ready (amendment 1). |
 | File, Open File, Open Project, Open Recent (`Ctrl+R`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
-| File, Import Project | `WorkbenchMenuBar` | Missing | none | The CLI has `import`. |
+| File, Import Project | `WorkbenchMenuBar` | Dropped | none needed | P2, ADR-023: opening a folder offers to set it up as a project. The CLI keeps `import`. |
 | File, Save, Save As, Save All (`Ctrl+K S`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | The key is tested, the save itself in section 4. |
 | File, Reopen with Encoding and Save with Encoding; the status bar's encoding badge opens the same menu | `WorkbenchMenuBar`, `StatusBarView` | Different | `app/src-tauri/tests/backend.rs::a_file_tells_its_line_ending_and_is_reopened_and_checked_in_a_chosen_encoding`; `analysis.test.ts` "keeps the encoding of a document only when saving in it worked" | Since 2026-12-04 (P12): two File commands and the badge open one dialog with both actions, not a submenu. Reopening is refused while the document has unsaved changes. Hand check W21 and W22. |
 | File, Exit; closing the window asks about unsaved files | `WorkbenchMenuBar` | Done | `app/src/workbench/workbench.test.tsx` "lets the window close only when no document has unsaved changes" | P4, 2026-12-03: File, Exit, the close button and `Alt+F4` all ask (Save All, Don't Save, Cancel). Hand check E1 to E4. |
 | Close editor (`Ctrl+W`, `Ctrl+F4`) with Save, Don't Save, Cancel | `EditorAreaView` | Done | `shortcuts.test.ts` "reach their commands" | The prompt has no test. |
 | View, Command Palette (`Ctrl+Shift+P`, `F1`) | `CommandPaletteDialog` | Done | `app/src/commands/registry.test.ts` "matches every word, in any order and case" | |
 | View, Terminal (`` Ctrl+` ``) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | Rust adds `Ctrl+Ñ`. |
-| View, Toggle Minimap | `WorkbenchMenuBar` | Done | none | |
+| View, Toggle Minimap | `WorkbenchMenuBar` | Done | hand check W30 | |
 | View, Full Screen (`Ctrl+Alt+F11`, and `F11` outside a debug session) | `WindowChrome` | Done | `shortcuts.test.ts` "make the F11 key toggle full screen outside a debug session and step into during one" | `Esc` leaves full screen since 2026-12-04, when nothing else wants the key: `chrome.test.ts` "Esc in full screen"; hand check W20. |
 | Project, Build (`F7`), Clean and Build (`Shift+F7`), Clean | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
 | Project, Package (dist) | `WorkbenchMenuBar` | Done | `app/src/run/runActions.test.tsx` "Project, Package"; `app/src-tauri/tests/backend.rs::packaging_is_refused_when_the_release_build_cannot_be_made`, `::packaging_a_project_writes_its_distribution_into_dist` (ignored without tools) | P7, 2026-12-04: saves, packages and shows what `dist/` holds. It cannot be stopped once started. Hand check C20. |
 | Project, Properties | `ProjectPropertiesDialog` | Done | `app/src/state/projectSetup.test.tsx` | P6, 2026-12-03. See section 5. |
 | Run, Run (`Ctrl+F5`), Debug (`F5`), Stop (`Shift+F5`), the steps, Toggle Breakpoint (`F9`) | `WorkbenchMenuBar` | Done | `shortcuts.test.ts` "reach their commands" | |
-| Run, Run (keep open) | `WorkbenchMenuBar` | Missing | none | In Rust a DOSBox run always waits for a key (hand check C16). |
+| Run, Run (keep open) | `WorkbenchMenuBar` | Dropped | hand check C16 | P14, kept difference: a DOSBox run always waits for a key. |
 | Help, Doctor | `DoctorDialog` | Done | `app/src/state/tools.test.ts` | P1, 2026-12-03: Help, Tool Doctor, and the palette. See section 5. |
-| Help, About | `WorkbenchMenuBar` | Done | none | |
+| Help, About | `WorkbenchMenuBar` | Done | hand check A8 | |
 | The menus fold into one button in a narrow window | `WorkbenchMenuBar.setCompact` | Done | hand check T10 | Below 760 px. |
 | Toolbar: Command Center | `WorkbenchToolBar` | Done | `app/src/workbench/workbench.test.tsx` "opens the command palette from the Command Center" | |
 | Toolbar: Run, Debug, Build | `WorkbenchToolBar` | Different | `app/src/run/runActions.test.tsx` | Rust has one Run group at the top right of the editor, with an arrow for Run, Debug and Build (ADR-019). |
-| Toolbar: Recent button | `WorkbenchToolBar` | Different | none | Reached from the menu, `Ctrl+R` and the welcome page. |
+| Toolbar: Recent button | `WorkbenchToolBar` | Different | hand check W25 | Reached from the menu, `Ctrl+R` and the welcome page. |
 | Toolbar: Theme and Language buttons | `WorkbenchToolBar` | Different | `app/src/workbench/chrome.test.ts` "is named in the status bar when the theme command changes it" | At the bottom of the activity bar in Rust. |
 | Window buttons, drag, double click, resize, Snap Layouts | `WindowChrome` (ADR-015) | Done | `workbench.test.tsx` "asks the window to minimize, maximize and close from its own buttons"; hand check section T | ADR-020. `window_chrome.rs` has no test of its own. |
 | Minimum window size 500 x 360, panes fit a small window | `WorkbenchView` | Done | `chrome.test.ts` "holds at the minimum window size: the editor keeps 240 x 120" | |
 | Show and hide the side bar (`Ctrl+B`) and the panel (`Ctrl+J`) | `WorkbenchView` | Done | `shortcuts.test.ts` "hide and show every area of the window from the View menu" | |
-| Status bar: message, target, toolchain, caret position | `StatusBarView` | Done | none | Target and toolchain hide below 700 px, as in Java (a media query, added 2026-12-03). Hand check E19. |
+| Status bar: message, target, toolchain, caret position | `StatusBarView` | Done | `workbench.test.tsx` "status bar"; hand check E19 | Target and toolchain hide below 700 px, as in Java (a media query, added 2026-12-03). Hand check E19. |
 | Welcome page: Open Project, Recent, Commands, Dictionary, tips | `WelcomeView` | Done | `workbench.test.tsx` "wraps its content in the block that scrolls from the logo down" | The test checks the layout, not each card. |
 | Open Recent: search, Clear history | `OpenRecentDialog` | Done | `crates/idearm-infrastructure/src/persistence/recent_items.rs::clearing_history_does_not_delete_any_referenced_file` | |
 | Open Recent: All, Projects, Files filter | `OpenRecentDialog` | Done | `app/src/state/state.test.ts` "Open Recent narrows by kind and by what is typed, in the name or the path" | P13, 2026-12-04. Hand check W25. |
@@ -143,8 +143,8 @@ Java source: `view/WorkbenchView.java`, `WorkbenchMenuBar`, `WorkbenchToolBar`, 
 | The open files and their carets are reopened | `WorkbenchSession` | Done | `app/src/state/lastSession.test.ts` "comes back with its project, the tabs that still exist, their carets and the tab that was showing"; `app/src-tauri/tests/backend.rs::the_session_is_empty_the_first_time_and_is_kept_for_the_next_backend` | P5, 2026-12-04: `session.json` in the settings folder, written half a second after a change and before the window closes. Documents without a file are not kept. Hand check W23. |
 | Per-project `.idearm/workspace.properties` | `WorkbenchSession` | Dropped | none | P5, 2026-12-04: one session for the app, in the settings folder. In Rust `.idearm/` holds the breakpoints only. |
 | Settings folder `%APPDATA%/IDEARM` or `~/.idearm`, `IDEARM_USER_DATA_DIR` | `WorkbenchBootstrap` | Done | `app/src-tauri/tests/backend.rs::recent_items_are_kept_in_the_settings_folder_of_the_user` | |
-| Smoke runs: `IDEARM_SMOKE` and its six variants | `App.java:36` | Missing | none | The mock backend (`pnpm dev`) and Vitest do that job in Rust. |
-| Tooltips after 450 ms that name the shortcut | `HoverHelp` | Partial | none | Plain `title` tooltips. |
+| Smoke runs: `IDEARM_SMOKE` and its six variants | `App.java:36` | Dropped | none needed | P14: the mock backend (`pnpm dev`) and Vitest do that job in Rust. |
+| Tooltips after 450 ms that name the shortcut | `HoverHelp` | Done | `chrome.test.ts` (`tooltipPlace`); hand check N33 and W27 | One tooltip layer since 2026-12-04: 450 ms, the theme's colours, the shortcut after the name. |
 | A chord's first key expires after 2 s | `WorkbenchView:483` | Done | `registry.test.ts` "forgets the first stroke after the timeout" | |
 
 Only in Rust: Midnight; every area but the title bar can be hidden; three layout buttons in the title bar;
@@ -167,7 +167,7 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | The line endings are kept on save | `EditorDocumentViewModel` | Done | `crates/idearm-application/src/documents.rs::saving_keeps_the_line_separator_and_changes_the_encoding` | |
 | The status bar shows the encoding and the line ending (`UTF-8 · LF`) | `StatusBarView` | Done | the same backend test (the line ending the file tells); `state.test.ts` "takes the text, the encoding and the line ending of a file reopened in another encoding" | Since 2026-12-04 (P12). Hand check W21. |
 | Undo, redo, clipboard, move, duplicate and delete line, indent, comment with `;`, go to line | `EditorCommand`, `LineEditing` | Done | hand check W10 (open for `Ctrl+Shift+Z`) | Monaco's own commands; none has an automated test. `Ctrl+Shift+Z` is taken by `CodeEditor.tsx` since 2026-12-03. |
-| Find and replace | `EditorActions` | Done | none | Monaco's widget also has regular expressions, whole word and case. |
+| Find and replace | `EditorActions` | Done | hand check E24 | Monaco's widget also has regular expressions, whole word and case. |
 | Word wrap (`Alt+Z`) | `EditorCommand.WRAP` | Done | `shortcuts.test.ts` "reach their commands" | |
 | Completion (`Ctrl+Space`): instructions, registers, directives and the project's symbols | `CompletionPopup` | Done | `crates/idearm-application/src/editor/completion.rs::includes_instructions_and_symbols` | Monaco's popup, without Java's kind badges. |
 | Completion leaves out what the target CPU lacks | `CompletionView` | Done | `completion.rs::what_the_context_cannot_use_is_left_out` | |
@@ -179,14 +179,14 @@ module `idearm-language`. Rust: `app/src/editor/` (Monaco), `app/src/panels/`,
 | The 13 lint codes: `lint.unknown-instruction` and `-suggestion`, `lint.missing-exit`, `lint.undefined-target`, `lint.addressing.invalid`, `lint.cpu-baseline` and its five variants, `lint.long-mode-invalid`, `lint.dos-non-ascii-string` | the rules of `idearm-language` | Done | `linter.rs::reports_a_mistyped_mnemonic_and_suggests_the_real_one`, `::warns_on_missing_program_termination`, `::warns_on_undefined_jump_target`, `::rejects_two_bases_with_explicit_reason`, `::warns_on_cpu_baseline_violations`, `::long_mode_detects_invalid_instructions`, `::warns_on_non_ascii_in_a_string_literal_data_definition` | The same 13 codes on both sides. |
 | The linter knows the file's encoding | `LintSource` | Done | the same backend test; `analysis.test.ts` "tells the linter the encoding the file is saved in" | Since 2026-12-04 (P12) the editor passes the document's encoding, so `lint.dos-non-ascii-string` is silent for a file saved as CP437. What Java passes was not confirmed. |
 | Squiggles by severity, the whole line when the tool gives no column | `DiagnosticMarks` | Done | `asmLanguage.test.ts` "covers the whole line when the tool gives no column" | |
-| Problems panel: build and lint problems | `DiagnosticItemViewModel` | Partial | none | The panel has no test. A row opens on one click, not two; the tooltip with the original English text was not found. |
+| Problems panel: build and lint problems | `DiagnosticItemViewModel` | Done | `workbench.test.tsx` "problems panel"; hand check E25 | A row opens on one click (P14). Since 2026-12-04 a message the bundle words another way tells the backend's English text on hover. |
 | Outline: segments, procedures, labels, nested | `DocumentOutlineView` | Done | `crates/idearm-application/src/editor/outline.rs::nests_the_labels_of_a_procedure_inside_it` | In the Explorer; `Ctrl+Shift+O` also works. |
 | Go to definition (`F12`) | `RichTextFxEditorComponent` | Done | `crates/idearm-application/src/editor/document.rs::definition_and_references_follow_the_symbol_under_the_cursor`; `shortcuts.test.ts` "leave the editor's own keys to the editor"; `state.test.ts` "finds the document a place from the backend names" | Since 2026-12-04 (P10) a Monaco provider asks the backend; a definition in another file opens it in a tab. Hand check W18. |
 | Find references (`Shift+F12`) and the References tab | `ReferenceItemViewModel` | Different | the same tests | Since 2026-12-04 (P10) Monaco's peek view lists the references, read-only, files without a tab included. The References tab is dropped, as decided. Hand check W19. |
-| Editor context menu: Show in Academic Center, Go to definition, Find references | `setupContextMenu` | Different | none | Monaco's default menu. |
+| Editor context menu: Show in Academic Center, Go to definition, Find references | `setupContextMenu` | Different | hand check E22 | Monaco's default menu. |
 | The symbol index follows the files | `ProjectSymbolIndex` | Done | `document.rs::a_project_index_holds_its_sources_and_skips_generated_folders`; `app/src-tauri/tests/backend.rs::a_symbol_written_by_another_program_is_found_once_the_watch_reports_it` | P13, 2026-12-04: a change on disk under the open project, saved here or made by another program, makes the next editor query read the sources again. Only the open project is watched. Java's behaviour was not confirmed. Hand check W26. |
 | Minimap, with the breakpoints and the execution line drawn on it | `CodeMinimap` | Different | none | Monaco's minimap. P13, 2026-12-04: the debug marks on it are dropped. |
-| Spaces and tabs drawn inside the selection | `WhitespaceSelectionRenderer` | Done | none | `renderWhitespace: "selection"` is set in `CodeEditor.tsx` since 2026-12-03. Hand check: select a line with spaces. |
+| Spaces and tabs drawn inside the selection | `WhitespaceSelectionRenderer` | Done | hand check E24 | `renderWhitespace: "selection"` is set in `CodeEditor.tsx` since 2026-12-03. |
 | Breakpoint margin: click to toggle | `RichTextFxEditorComponent` | Done | `state.test.ts` "toggles a line on and off, whatever the spelling of the path" | The click itself is untested. |
 | Breakpoint margin: hollow mark for a disabled breakpoint, ghost mark under the pointer | `RichTextFxEditorComponent` | Partial | `app/src/state/state.test.ts` "lists the enabled lines of one document" | P8, 2026-12-03: a disabled breakpoint has a hollow mark (hand check D14). No ghost mark under the pointer. |
 
@@ -218,7 +218,7 @@ app's commands are the ones in `app/src-tauri/src/commands.rs`.
 | Explorer: delete to the Recycle Bin, after a confirmation | `ProjectExplorerView` | Done | `project_files.rs::deletes_entries_inside_the_project`; `app/src/workbench/workbench.test.tsx` (`ConfirmDelete`) | P3, 2026-12-03: `Delete` or the context menu, always confirmed. The tests delete permanently; the Recycle Bin path is hand check E9. |
 | Explorer: copy path, copy relative path, collapse all | `ProjectExplorerView` | Done | `app/src/state/explorer.test.ts` | P3, 2026-12-03. Hand check E11, E12. |
 | Explorer: follows changes made on disk | `ProjectExplorerViewModel` | Done | `app/src-tauri/tests/backend.rs` (`watch_project`) | P3, 2026-12-03: the tree is read again on the `project-files-changed` event. Since 2026-12-03 a tab without unsaved changes is read again (`app/src/state/workspace.test.tsx`); one with them is left alone and the status bar says so. Hand check E13, E20, E21. |
-| Explorer: icons per kind of file | `ExplorerIcons` | Done | none | Compared on 2026-12-03: Java tells sources, includes, `.toml`, programs (`.exe`, `.com`) and the rest apart. Rust now has an icon for `.toml` and for programs; `.inc` shares the source icon. Hand check E14. |
+| Explorer: icons per kind of file | `ExplorerIcons` | Done | hand check E14 | Compared on 2026-12-03: Java tells sources, includes, `.toml`, programs (`.exe`, `.com`) and the rest apart. Rust now has an icon for `.toml` and for programs; `.inc` shares the source icon. Hand check E14. |
 | Tools are found from the environment, the registered folders, the usual folders and `PATH` | `ToolDetector` | Done | `infrastructure/tools/detector.rs::finds_tools_below_a_picked_folder` | |
 | Tool Doctor: each tool with its version, kind, path and whether it is ready; Rescan | `DoctorDialog` | Done | `app/src-tauri/tests/backend.rs` (`list_tools`, `rescan_tools`); `app/src/state/tools.test.ts` | P1, 2026-12-03: Java's columns and its rule for ready (the executable and its companions exist). The CLI's `doctor` still has no ready column. Hand check E15, E16. |
 | Add a tools folder (`tools.toml`) | `DoctorDialog` | Done | `infrastructure/tools/registry.rs::a_registered_folder_is_remembered_with_its_roles`; `app/src-tauri/tests/backend.rs` (`add_tools_folder`) | P1, 2026-12-03: a folder picker in the Tool Doctor. Hand check E17. |
@@ -232,13 +232,13 @@ app's commands are the ones in `app/src-tauri/src/commands.rs`.
 | Build timeout of 60 s, changed with `IDEARM_BUILD_TIMEOUT_SECONDS` | `Main.java:556` | Done | `app/src-tauri/src/backend/composition.rs::the_build_timeout_is_the_configured_number_of_seconds` | The variable is the only way in both products. |
 | Package (dist): release build, `dosbox.conf`, `run.bat`, zip | `menu.project.package` | Done | `infrastructure/workspace/dos_dist_packager.rs::the_zip_holds_the_whole_distribution`; `app/src-tauri/tests/backend.rs::packaging_a_project_writes_its_distribution_into_dist` (ignored without tools) | P7, 2026-12-04: Project, Package (dist/)... Hand check C20. |
 | Run in DOSBox, Stop, the exit code shown | `menu.run.run` | Done | `toolchain-dos/execution/run_provider.rs::the_batch_records_the_exact_exit_code_and_closes_the_emulator`; `app/src/run/run.test.ts`; hand check C3, C16, C17 | |
-| Run (Pause on Exit) | `menu.run.runKeepOpen` | Different | none | No menu item. A DOSBox run of the app waits for a key before it closes (hand check C16). |
+| Run (Pause on Exit) | `menu.run.runKeepOpen` | Different | hand check C16 | No menu item. A DOSBox run of the app waits for a key before it closes (hand check C16). |
 | Run a native program | `idearm-infrastructure` | Done | `infrastructure/process/host_execution.rs::a_real_program_reads_a_line_and_answers` | On Windows it opens its own console window. |
 | Values that would inject DOSBox commands are refused; long names are warned about | `idearm-application` | Done | `application/run.rs::values_that_would_inject_dosbox_commands_never_reach_the_emulator` | |
 | Runtime resources are copied beside the program | `[resources]` | Done | `toolchain-dos/execution/run_provider.rs::resources_keep_their_place_next_to_the_program` | Not for implicit projects (ADR-019). |
 | Projects of several modules, includes, excludes, another program left out | `[sources]` | Done | `application/source_set.rs::expands_a_module_pattern_into_sorted_files`; `application/build.rs::leaves_another_program_out_of_the_build_and_says_so` | |
 | Build Log with a closing summary | `BottomPanelView` | Done | `app/src/state/state.test.ts` "closes the build log with the errors and a line that says how the build ended" | |
-| Program console: typing key by key (KEYS mode) | `BottomPanelView` | Different | none | Rust sends whole lines. |
+| Program console: typing key by key (KEYS mode) | `BottomPanelView` | Different | none needed | P14, kept difference: Rust sends whole lines (user guide, section 10). |
 | Terminal | `TerminalPanelView` (one line-based terminal) | Different | `app/src/terminal/sessions.test.ts` "sends each key as it is typed and draws what the shell answers"; `infrastructure/process/terminal.rs::closing_a_terminal_leaves_no_process_behind`; hand check section B | A real terminal in tabs (ADR-018). |
 
 Only in Rust: one-press Run of a loose file, with the answer to "how is it built?" remembered (ADR-019);
@@ -383,3 +383,7 @@ the selection, the status bar in a narrow window, `idearm.toml` after a rename, 
 settled from code on 2026-12-03 and their rows say how; the owner still looks at the status bar and the
 icons. Rows whose proof is "none" need a
 test or a hand-check step before they count as proven.
+
+Reviewed on 2026-12-04: the rows that had no proof got a test (three in `cli.rs`, the Problems panel, the
+grammar) or a hand-check step (E24, E25, W30). The rows that still say "none" are dropped features, known
+limits, the launchers of P16 and `run` forwarding the terminal's lines, which only a Linux program uses.

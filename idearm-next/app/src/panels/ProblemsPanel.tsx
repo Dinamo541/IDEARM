@@ -44,6 +44,7 @@ export function ProblemsPanel({ diagnostics, onOpen, onShowInAcademicCenter }: P
           const Icon = ICON[diagnostic.severity];
           const { location } = diagnostic;
           const subject = diagnostic.arguments[0];
+          const message = translateCode(locale, diagnostic.code, diagnostic.arguments, diagnostic.message);
           return (
             <tr key={index} className="clickable" onClick={() => location && onOpen(location)}>
               <td className={`severity severity-${diagnostic.severity}`}>
@@ -53,7 +54,8 @@ export function ProblemsPanel({ diagnostics, onOpen, onShowInAcademicCenter }: P
               <td>{location?.path}</td>
               <td>{location?.line}</td>
               <td className="mono">{diagnostic.code}</td>
-              <td>{translateCode(locale, diagnostic.code, diagnostic.arguments, diagnostic.message)}</td>
+              {/* A translated message tells its original English text on hover, to search for it. */}
+              <td title={message === diagnostic.message ? undefined : diagnostic.message}>{message}</td>
               <td>
                 {subject && (
                   <button

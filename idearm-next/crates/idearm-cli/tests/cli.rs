@@ -233,3 +233,52 @@ fn cleans_a_project_and_reports_it() {
     assert_eq!(as_json.code, 0);
     assert_eq!(json(&as_json.out), serde_json::json!({"status": "CLEANED", "project": project}));
 }
+
+/// A new project whose only source is not Assembly: its build fails with the tools and without them.
+fn broken_project(parent: &std::path::Path) -> String {
+    let project = parent.join("BrokenApp");
+    run(&["new", project.to_str().unwrap()]);
+    fs::write(project.join("src").join("main.asm"), "this is not assembly\n").unwrap();
+    project.to_str().unwrap().to_string()
+}
+
+#[test]
+fn a_failed_build_says_so_on_stderr_and_ends_with_one() {
+    let parent = tempfile::tempdir().unwrap();
+    let project = broken_project(parent.path());
+
+    let outcome = run(&["build", &project]);
+    assert_eq!(outcome.code, 1, "{}", outcome.out);
+    assert!(outcome.err.contains("BUILD FAILED [debug]"), "{}", outcome.err);
+    assert!(!outcome.out.contains("BUILD SUCCEEDED"), "{}", outcome.out);
+}
+
+#[test]
+fn a_run_that_cannot_start_tells_why_and_ends_with_one() {
+    let parent = tempfile::tempdir().unwrap();
+    let project = broken_project(parent.path());
+
+    let outcome = run(&["run", &project]);
+    assert_eq!(outcome.code, 1, "{}", outcome.out);
+    assert!(outcome.err.contains("[RUN] Execution failed"), "{}", outcome.err);
+    assert!(!outcome.out.contains("Program finished"), "{}", outcome.out);
+
+    let as_json = run(&["run", &project, "--json"]);
+    assert_eq!(as_json.code, 1);
+    let status = json(&as_json.out);
+    assert_ne!(status["status"], "EXITED");
+    assert_eq!(status["exitCode"], -1);
+}
+
+#[test]
+fn tools_add_refuses_a_folder_without_tools_and_a_folder_that_is_missing() {
+    let empty = tempfile::tempdir().unwrap();
+    let outcome = run(&["tools", "add", empty.path().to_str().unwrap()]);
+    assert_eq!(outcome.code, 1);
+    assert!(outcome.err.starts_with("No known tools were found in "), "{}", outcome.err);
+
+    let missing = empty.path().join("nowhere");
+    let outcome = run(&["tools", "add", missing.to_str().unwrap()]);
+    assert_eq!(outcome.code, 1);
+    assert!(outcome.err.starts_with("Error: "), "{}", outcome.err);
+}

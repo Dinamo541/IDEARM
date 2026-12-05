@@ -4,6 +4,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { OutlineItem } from "../contract/generated/OutlineItem";
 import type { ToolStatus } from "../contract/generated/ToolStatus";
 import type { DebugEvent } from "../contract/generated/DebugEvent";
@@ -32,6 +33,7 @@ const { applyDebugEvent } = await import("../state/session");
 const { CommandCenter, MenuBackdrop, WINDOW_CONTROLS, WindowControls } = await import("./TitleBar");
 const { coversWindow, windowCovered } = await import("./windowState");
 const { ConfirmDelete, DialogHost } = await import("./Dialogs");
+const { ProblemsPanel } = await import("../panels/ProblemsPanel");
 
 type Props = Record<string, unknown> & { children?: ReactNode };
 
@@ -233,6 +235,39 @@ describe("bottom panel", () => {
     expect(labels("problems", false)).toEqual(["panel.problems.title", "panel.build.title", "panel.console.title", "panel.terminal.title"]);
     expect(labels("terminal", true)).toHaveLength(TABS.length);
     expect(labels("debug", false)).toContain("panel.debug.title");
+  });
+});
+
+describe("problems panel", () => {
+  const problem = (changes: Partial<Diagnostic>): Diagnostic => ({
+    severity: "error",
+    code: "tasm.undefined-symbol",
+    message: "Undefined symbol: COUNT",
+    location: { path: "src/main.asm", line: 12, column: null, length: null },
+    tool: "tasm",
+    rawLine: "",
+    arguments: [],
+    ...changes,
+  });
+  const panel = (diagnostics: Diagnostic[]) =>
+    renderToStaticMarkup(<ProblemsPanel diagnostics={diagnostics} onOpen={() => undefined} onShowInAcademicCenter={() => undefined} />);
+
+  it("lists what the build and the checks while typing reported, each with its file, line and code", () => {
+    const lint = problem({ severity: "warning", code: "lint.program.no-exit", message: "No exit", tool: "idearm-linter", arguments: ["int"] });
+    const markup = panel([lint, problem({})]);
+    expect(markup.match(/<tr class="clickable"/g)).toHaveLength(2);
+    expect(markup).toContain("Undefined symbol: COUNT");
+    expect(markup).toContain("src/main.asm</td><td>12</td>");
+    expect(markup).toContain("lint.program.no-exit");
+    // Only a problem that names its subject offers its page of the Academic Center.
+    expect(markup.match(/Show in Academic Center/g)).toHaveLength(2);
+  });
+
+  it("tells on hover the text the backend wrote when the bundle words it another way, and says when there is no problem", () => {
+    const markup = panel([problem({ code: "explorer.entry.missing", message: "Entry not found: old.asm", arguments: ["old.asm"] })]);
+    expect(markup).toContain('<td title="Entry not found: old.asm">old.asm no longer exists.</td>');
+    expect(panel([problem({})])).not.toContain("<td title=");
+    expect(panel([])).toContain("No problems");
   });
 });
 

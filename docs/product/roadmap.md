@@ -217,6 +217,11 @@ Done when every step of the check passes and the three ADRs are accepted.
       ([ADR-023](../adr/ADR-023-project-setup-from-the-app.md), hand check section 8), then P8 (hand check
       D13 to D17), then P10, P15, P17 and the `Esc` of P13 (hand check W18 to W20 and E23), then P12 (W21, W22), then P5 (W23, W24), then P7 and P11 (C20, A10, A11), then P9 (D18 to D20), then the rest of P13 (W25, W26, C21). After the owner's check of 2026-12-04: T14, N33, W27 to W29, C22, D21, D22. The box stays open
       until the rows marked Unknown are settled and the rows without a test get one or a hand-check step.
+      Reviewed on 2026-12-04: no row is Unknown, P14 is settled (user guide, section 10) and P16 moved to
+      phase 8. Every row now names a test or a hand-check step, except `run` forwarding the terminal's
+      lines, which only a Linux program uses (the Linux check of phase 7). **Still waiting for a hand-check
+      pass:** C9, C20 to C22, D13 to D22, A10, A11, W14, W19 to W30, N17 to N33, E2 to E4, E17, E20 to E25,
+      T14, and the 100 % and 150 % columns of T4 to T13.
 - [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:
   - under GDB on Linux the program's input is empty;
@@ -226,20 +231,23 @@ Done when every step of the check passes and the three ADRs are accepted.
 
   Settled by P15 on 2026-12-04: the GDB limit is kept and the user guide tells it; `.idearm/` is hidden in
   the explorer (hand check E23); the Linux window controls wait for the check of phase 7; macOS stays
-  unsupported.
+  unsupported. The box waits for E23.
 - [ ] What the shortcuts page marks as not done: F12 and Shift+F12 (the backend already answers definition
       and references), Esc to leave full screen, and Ctrl+Shift+N with a new project wizard. Done on
       2026-12-03: Ctrl+Shift+N and the New Project dialog (P2, ADR-023). Done on 2026-12-04: F12 and
-      Shift+F12 with Monaco's peek view (P10) and Esc. The box waits for the hand check W18 to W20.
-- [ ] Two gaps of package 3.0: the build timeout is only the environment variable
+      Shift+F12 with Monaco's peek view (P10) and Esc. W18 passed the owner's check on 2026-12-04; the box waits for W19 and W20.
+- [x] Two gaps of package 3.0: the build timeout is only the environment variable
       `IDEARM_BUILD_TIMEOUT_SECONDS`, so decide whether it becomes a project or app setting; the symbol index
       is not refreshed when files change outside the editor. Decided on 2026-12-04 (P18): the timeout stays
       an environment variable, with no setting in the UI. The index follows the open project's files since
-      2026-12-04 (P13, hand check W26).
+      2026-12-04 (P13; `backend.rs::a_symbol_written_by_another_program_is_found_once_the_watch_reports_it`;
+      hand check W26 looks at it in the window).
 - [ ] Domain gaps:
   - ports for the staging root and for tool detection;
   - public names for `HostKind`, `BuildStatus`, `SessionState` and `Severity`, which are copied three times
     today.
+
+  Not started on 2026-12-04: the four names are still defined in the domain and again in the contract.
 - [x] Decisions on two open design points, each recorded in an ADR:
   - whether adapters may fail: `assemble` and `link` return no `Result`, so the Java adapter-level
     rejections are gone;
