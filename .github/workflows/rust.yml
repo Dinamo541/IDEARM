@@ -30,13 +30,14 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
 
-      # What Tauri links on Linux: WebKitGTK and the libraries of its window.
+      # What Tauri links on Linux: WebKitGTK and the libraries of its window. ping is the endless command
+      # of a pseudo-terminal test.
       - name: Install the Linux libraries of Tauri
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential curl wget file pkg-config \
+            build-essential curl wget file pkg-config iputils-ping \
             libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
 
       - name: Set up pnpm
