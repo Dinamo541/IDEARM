@@ -46,6 +46,7 @@
   color: var(--success-fg);
 }
 
+.run-session.interrupted,
 .run-session.failed {
   color: var(--danger-fg);
 }

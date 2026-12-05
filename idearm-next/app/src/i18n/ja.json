@@ -456,6 +456,7 @@
   "run.pill.exited": "終了コード {0}",
   "run.pill.stopped": "停止",
   "run.pill.failed": "開始失敗",
+  "run.pill.interrupted": "途中で閉じられました",
   "run.session.starting": "実行の前にビルドしています...",
   "run.session.running": "プログラムは {0} で実行中です。独自のウィンドウを持つプログラムの出力はそちらに表示されます。",
   "run.session.exited": "プログラムは {1} 秒後に終了コード {0} で終了しました。",

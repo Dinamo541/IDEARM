@@ -456,6 +456,7 @@
   "run.pill.exited": "Exit code {0}",
   "run.pill.stopped": "Stopped",
   "run.pill.failed": "Did not start",
+  "run.pill.interrupted": "Closed early",
   "run.session.starting": "Building before the run...",
   "run.session.running": "The program is running in {0}. A program with a window of its own prints there.",
   "run.session.exited": "The program ended with exit code {0} after {1} s.",

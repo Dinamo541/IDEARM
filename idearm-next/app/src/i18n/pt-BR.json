@@ -456,6 +456,7 @@
   "run.pill.exited": "Código de saída {0}",
   "run.pill.stopped": "Interrompido",
   "run.pill.failed": "Não iniciou",
+  "run.pill.interrupted": "Fechado antes do fim",
   "run.session.starting": "Compilando antes de executar...",
   "run.session.running": "O programa está em execução em {0}. Um programa com janela própria imprime nela.",
   "run.session.exited": "O programa terminou com o código de saída {0} após {1} s.",

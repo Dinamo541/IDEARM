@@ -131,6 +131,8 @@ export function sessionPill(locale: Locale, session: ProgramSession): string {
     case "stopped":
       return translate(locale, "run.pill.stopped");
     case "interrupted":
+      // The program had started: its emulator was closed before it ended.
+      return translate(locale, "run.pill.interrupted");
     case "failed":
       return translate(locale, "run.pill.failed");
   }
