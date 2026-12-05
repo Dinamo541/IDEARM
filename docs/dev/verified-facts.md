@@ -141,3 +141,12 @@ Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
 - A window created with `visible: false` and maximized while hidden is not shown by `maximize()`; `show()` then
   shows it maximized (tao on Windows 11, Tauri 2.12). Before `show()` the process has one visible top-level
   window, tao's own 6 x 6 "Tao Thread Event Target", which draws nothing.
+
+**Packaging of the Rust app (verified 2026-12-05)**
+- `target/release/idearm-app.exe` built with `stable-x86_64-pc-windows-gnu` imports `WebView2Loader.dll`, the
+  only DLL it needs that Windows does not have. Copied alone into an empty folder it ends with `0xC0000135`
+  before its first line runs. `tauri-build` copies the DLL beside the executable, and the MSI installs both.
+- There is no switch to link the loader statically with this toolchain: `webview2-com-sys` 0.39.1 links
+  `WebView2LoaderStatic.lib` only under `target_env = "msvc"` and `WebView2Loader.dll` otherwise (its
+  `src/lib.rs`). Tauri's `staticVCRuntime` is about the Visual C++ runtime, not this loader. Read in the
+  source, not checked on a built file: an MSVC build, such as the one of `windows-latest`, needs no DLL.

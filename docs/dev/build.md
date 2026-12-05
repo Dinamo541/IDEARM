@@ -22,6 +22,10 @@ Run from `idearm-next/` unless noted.
 - Build the executable without an installer: `pnpm tauri build --debug --no-bundle` (in `app/`)
 - Build the Windows installer: `pnpm tauri build --bundles msi` (in `app/`); the MSI lands in
   `target/release/bundle/msi/`. The AppImage and the `.deb` are built by `.github/workflows/rust.yml` only.
+- Share the executable without the installer: copy `target/release/idearm-app.exe` together with
+  `target/release/WebView2Loader.dll`. Built with the `windows-gnu` toolchain, the executable alone ends at
+  once with `0xC0000135` (DLL not found); the MSI installs both
+  ([verified facts](verified-facts.md), "Packaging of the Rust app").
 - Refresh the third-party notices after a dependency changes: `node scripts/third-party-notices.cjs` (at the
   repository root, after `pnpm install`). It writes `idearm-next/THIRD-PARTY-NOTICES.txt` from Cargo's metadata
   and `node_modules`: the crates and npm packages inside the app, the font, and their license files.
