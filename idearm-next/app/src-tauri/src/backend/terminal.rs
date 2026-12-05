@@ -385,8 +385,14 @@ mod tests {
             .start(&HostTerminalRunner::new(), &env::temp_dir(), SIZE, window.emit())
             .unwrap();
 
-        // The shell has to compute the answer, so the echo of the typed keys is not mistaken for it.
-        terminals.write(id, "echo ('idearm-' + 'terminal-check')\r").unwrap();
+        // The shell has to compute the answer, so the echo of the typed keys is not mistaken for it:
+        // PowerShell on Windows, the user's shell elsewhere.
+        let typed = if cfg!(windows) {
+            "echo ('idearm-' + 'terminal-check')\r"
+        } else {
+            "echo idearm-'terminal'-check\r"
+        };
+        terminals.write(id, typed).unwrap();
 
         let shown = |events: &[TerminalEvent]| -> String {
             events
