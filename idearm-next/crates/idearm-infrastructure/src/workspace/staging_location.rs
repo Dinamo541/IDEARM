@@ -21,6 +21,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use idearm_domain::execution::dosbox::is_mountable;
+use idearm_domain::port::StagingLocation;
 
 use super::short_paths;
 
@@ -35,6 +36,16 @@ struct Host<'a> {
     user: String,
     short_name: &'a dyn Fn(&Path) -> Option<String>,
     usable: &'a dyn Fn(&Path) -> bool,
+}
+
+/// The staging location of this machine, resolved each time it is asked.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SystemStagingLocation;
+
+impl StagingLocation for SystemStagingLocation {
+    fn root(&self) -> PathBuf {
+        resolve()
+    }
 }
 
 /// The staging root for this machine.

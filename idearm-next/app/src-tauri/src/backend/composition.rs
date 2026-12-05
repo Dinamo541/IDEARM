@@ -11,7 +11,8 @@ use idearm_application::{
     SourceClassifier,
 };
 use idearm_domain::port::{
-    DebugEnvironmentProvider, DistPackager, ExecutionEnvironmentProvider, ProcessLauncher, ToolchainProvider,
+    DebugEnvironmentProvider, DistPackager, ExecutionEnvironmentProvider, ProcessLauncher, StagingLocation,
+    ToolchainProvider,
 };
 use idearm_emu8086::Emu8086DebugEnvironmentProvider;
 use idearm_infrastructure::persistence::{
@@ -25,7 +26,7 @@ use idearm_infrastructure::process::{
 use idearm_infrastructure::tools::DefaultToolRegistry;
 use idearm_infrastructure::workspace::{
     DosDistPackager, FileBuildWorkspace, FileSourceMirror, LocalDocumentFiles, LocalProjectFiles, NativeDistPackager,
-    staging_location,
+    staging_location::SystemStagingLocation,
 };
 use idearm_toolchain_dos::HybridToolRunner;
 use idearm_toolchain_dos::borland::BorlandToolchainProvider;
@@ -83,12 +84,23 @@ impl Composition {
 
     /// As [`Composition::system`], keeping the user's settings in `user_data`.
     pub fn with(user_data: &Path, build_timeout: Duration) -> Self {
-        Self::with_tools(user_data, build_timeout, DefaultToolRegistry::system())
+        Self::with_tools(
+            user_data,
+            build_timeout,
+            DefaultToolRegistry::system(),
+            &SystemStagingLocation,
+        )
     }
 
-    /// As [`Composition::with`], building with the tools of `tools` instead of the ones of this machine.
-    pub fn with_tools(user_data: &Path, build_timeout: Duration, tools: DefaultToolRegistry) -> Self {
-        let staging_root = staging_location::resolve();
+    /// As [`Composition::with`], building with the tools of `tools` instead of the ones of this machine, in the
+    /// staging folder `staging` names.
+    pub fn with_tools(
+        user_data: &Path,
+        build_timeout: Duration,
+        tools: DefaultToolRegistry,
+        staging: &dyn StagingLocation,
+    ) -> Self {
+        let staging_root = staging.root();
         // One launcher owns every emulator it starts, so none outlives the program (ADR-002).
         let launcher: Arc<dyn ProcessLauncher> = Arc::new(JobProcessLauncher::new());
         let runner = CompositeToolRunner::new(

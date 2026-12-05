@@ -20,6 +20,7 @@ use idearm_contract::{
 };
 use idearm_domain::model::{HostKind, ToolInstallation, WindowPlacement};
 use idearm_infrastructure::tools::DefaultToolRegistry;
+use idearm_infrastructure::workspace::staging_location::SystemStagingLocation;
 
 use backend::composition::Composition;
 use backend::{Backend, wire};
@@ -105,6 +106,7 @@ impl Sandbox {
             &self.0.join("settings"),
             Duration::from_secs(60),
             tools,
+            &SystemStagingLocation,
         ))
     }
 

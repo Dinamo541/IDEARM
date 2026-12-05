@@ -37,6 +37,20 @@ pub enum SessionState {
     Failed,
 }
 
+impl SessionState {
+    /// The name in files and in what scripts read. It never changes: `tools.toml`, the command line's JSON
+    /// and the contract carry it.
+    pub fn name(self) -> &'static str {
+        match self {
+            SessionState::Starting => "STARTING",
+            SessionState::Running => "RUNNING",
+            SessionState::Exited => "EXITED",
+            SessionState::Stopped => "STOPPED",
+            SessionState::Failed => "FAILED",
+        }
+    }
+}
+
 /// How a program execution finished or was terminated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExitInfo {

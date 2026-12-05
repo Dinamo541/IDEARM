@@ -11,12 +11,11 @@ use idearm_application::{
     BuildEvent, BuildResult, CleanProject, CreateProject, FolderSetup, ImportProject, ImportRequest, ProjectOptions,
     RunEvent, RunEventSink,
 };
-use idearm_domain::build::{BuildStatus, CancellationToken};
+use idearm_domain::build::CancellationToken;
 use idearm_domain::diagnostic::{Diagnostic, Severity};
 use idearm_domain::execution::{ExecutionSession, SessionState};
 use idearm_domain::files::absolute_normalized;
 use idearm_domain::info;
-use idearm_domain::model::HostKind;
 use idearm_domain::port::ToolRegistry;
 use idearm_infrastructure::persistence::TomlProjectRepository;
 use idearm_infrastructure::tools::DefaultToolRegistry;
@@ -159,7 +158,7 @@ pub fn run(args: &[String], keyboard: Option<Keyboard>, out: &Stream, err: &Stre
     if json {
         let exit = result.exit_info.as_ref();
         let status = JsonObject::new()
-            .text("status", session_state_name(result.state))
+            .text("status", result.state.name())
             .number("exitCode", exit.map_or(-1, |exit| exit.exit_code))
             .number("durationMs", exit.map_or(0, |exit| exit.duration.as_millis()))
             .finish();
@@ -464,7 +463,7 @@ pub fn doctor(out: &Stream) -> i32 {
         } else {
             format!("v{}", tool.version)
         };
-        let host = host_kind_name(tool.host_kind);
+        let host = tool.host_kind.name();
         println(
             out,
             &format!("[{}] {} {version} ({host})", role.to_uppercase(), tool.tool_id),
@@ -548,7 +547,7 @@ fn print_build_result(result: &BuildResult, out: &Stream, err: &Stream) {
     } else {
         println(
             err,
-            &format!("BUILD {} [{}]", build_status_name(result.status), result.configuration),
+            &format!("BUILD {} [{}]", result.status.name(), result.configuration),
         );
     }
 
@@ -592,7 +591,7 @@ fn build_json(result: &BuildResult) -> String {
         .map(|artifact| json::quoted(&artifact.to_string_lossy()));
     let diagnostics = result.diagnostics.iter().map(|diagnostic| {
         let mut node = JsonObject::new()
-            .text("severity", severity_name(diagnostic.severity))
+            .text("severity", diagnostic.severity.name())
             .text("message", &diagnostic.message)
             .text("tool", &diagnostic.tool);
         if let Some(location) = &diagnostic.location {
@@ -604,7 +603,7 @@ fn build_json(result: &BuildResult) -> String {
         node.finish()
     });
     JsonObject::new()
-        .text("status", build_status_name(result.status))
+        .text("status", result.status.name())
         .text("configuration", &result.configuration)
         .raw("artifacts", &json::array(artifacts))
         .raw("diagnostics", &json::array(diagnostics))
@@ -626,49 +625,10 @@ fn bracketed(items: &[String]) -> String {
     format!("[{}]", items.join(", "))
 }
 
-// The names below are part of the output format scripts read, so they are spelled out here.
-
-fn build_status_name(status: BuildStatus) -> &'static str {
-    match status {
-        BuildStatus::Succeeded => "SUCCEEDED",
-        BuildStatus::Failed => "FAILED",
-        BuildStatus::Cancelled => "CANCELLED",
-        BuildStatus::TimedOut => "TIMED_OUT",
-    }
-}
-
-fn session_state_name(state: SessionState) -> &'static str {
-    match state {
-        SessionState::Starting => "STARTING",
-        SessionState::Running => "RUNNING",
-        SessionState::Exited => "EXITED",
-        SessionState::Stopped => "STOPPED",
-        SessionState::Failed => "FAILED",
-    }
-}
-
-fn severity_name(severity: Severity) -> &'static str {
-    match severity {
-        Severity::Info => "INFO",
-        Severity::Warning => "WARNING",
-        Severity::Error => "ERROR",
-        Severity::Fatal => "FATAL",
-    }
-}
-
-fn host_kind_name(host: HostKind) -> &'static str {
-    match host {
-        HostKind::DosReal => "DOS_REAL",
-        HostKind::DosDpmi => "DOS_DPMI",
-        HostKind::Win32Console => "WIN32_CONSOLE",
-        HostKind::Win64 => "WIN64",
-        HostKind::LinuxElf => "LINUX_ELF",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use idearm_domain::build::BuildStatus;
     use idearm_domain::diagnostic::Location;
 
     fn args(values: &[&str]) -> Vec<String> {

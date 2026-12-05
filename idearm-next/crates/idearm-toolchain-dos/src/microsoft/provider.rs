@@ -155,13 +155,7 @@ const MASM_ONLY: &[SourceMark] = &[
 ];
 
 fn unsupported_host(rule: &str, program: &str, host_kind: HostKind) -> CodedError {
-    let host = match host_kind {
-        HostKind::DosReal => "DOS_REAL",
-        HostKind::DosDpmi => "DOS_DPMI",
-        HostKind::Win32Console => "WIN32_CONSOLE",
-        HostKind::Win64 => "WIN64",
-        HostKind::LinuxElf => "LINUX_ELF",
-    };
+    let host = host_kind.name();
     CodedError::new("toolchain.unsupported-host", format!("{rule}: {host}")).with_arguments([program, host])
 }
 

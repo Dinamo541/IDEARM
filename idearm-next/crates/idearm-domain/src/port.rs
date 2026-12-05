@@ -61,6 +61,31 @@ pub trait ToolchainProvider: Send + Sync {
     }
 }
 
+/// The installations found for each role. The preferred installation of a role comes first.
+pub type DetectedRoles = Vec<(String, Vec<ToolInstallation>)>;
+
+/// Looks for the tools installed on this machine. A registry asks it instead of searching itself, so a test
+/// says what is found without a tool on the disk.
+pub trait ToolDetector: Send + Sync {
+    /// Every tool found on this machine, under each role it can fill.
+    fn detect_all(&self) -> DetectedRoles;
+
+    /// The tools in a folder the user picked, and in its subfolders.
+    fn detect_under(&self, folder: &Path) -> DetectedRoles;
+}
+
+/// Where builds and runs keep their temporary folders on this machine.
+pub trait StagingLocation: Send + Sync {
+    fn root(&self) -> PathBuf;
+}
+
+/// A folder already chosen is a location: tests and callers that resolved it once pass it as it is.
+impl StagingLocation for PathBuf {
+    fn root(&self) -> PathBuf {
+        self.clone()
+    }
+}
+
 /// The tool installations known on this machine.
 pub trait ToolRegistry: Send + Sync {
     fn find(&self, tool_id: &str) -> Option<ToolInstallation>;

@@ -10,7 +10,7 @@ use idearm_domain::build::BuildStatus;
 use idearm_domain::diagnostic::{Diagnostic, Location, Severity};
 use idearm_domain::execution::ExitInfo;
 use idearm_domain::files::entry_names;
-use idearm_domain::model::{HostKind, RecentItem, RecentKind, ToolInstallation};
+use idearm_domain::model::{RecentItem, RecentKind, ToolInstallation};
 use idearm_domain::port::Deletion;
 use idearm_domain::{CodedError, debug};
 use idearm_language::index::SymbolKind;
@@ -388,14 +388,7 @@ pub fn tool_status(role: &str, tool: &ToolInstallation) -> wire::ToolStatus {
         role: role.to_string(),
         tool_id: tool.tool_id.clone(),
         version: tool.version.clone(),
-        host_kind: match tool.host_kind {
-            HostKind::DosReal => "DOS_REAL",
-            HostKind::DosDpmi => "DOS_DPMI",
-            HostKind::Win32Console => "WIN32_CONSOLE",
-            HostKind::Win64 => "WIN64",
-            HostKind::LinuxElf => "LINUX_ELF",
-        }
-        .into(),
+        host_kind: tool.host_kind.name().into(),
         path: path(&tool.executable),
         ready: tool.executable.is_file() && tool.companions.values().all(|companion| companion.exists()),
     }

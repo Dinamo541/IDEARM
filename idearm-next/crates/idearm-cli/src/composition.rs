@@ -9,7 +9,8 @@ use std::time::Duration;
 use idearm_application::{BuildProject, PackageProject, RunProject};
 use idearm_domain::DomainError;
 use idearm_domain::port::{
-    DebugEnvironmentProvider, DistPackager, ExecutionEnvironmentProvider, ProcessLauncher, ToolchainProvider,
+    DebugEnvironmentProvider, DistPackager, ExecutionEnvironmentProvider, ProcessLauncher, StagingLocation,
+    ToolchainProvider,
 };
 use idearm_emu8086::Emu8086DebugEnvironmentProvider;
 use idearm_infrastructure::persistence::TomlProjectRepository;
@@ -18,7 +19,9 @@ use idearm_infrastructure::process::{
     JobProcessLauncher, ProcessService,
 };
 use idearm_infrastructure::tools::DefaultToolRegistry;
-use idearm_infrastructure::workspace::{DosDistPackager, FileBuildWorkspace, NativeDistPackager, staging_location};
+use idearm_infrastructure::workspace::{
+    DosDistPackager, FileBuildWorkspace, NativeDistPackager, staging_location::SystemStagingLocation,
+};
 use idearm_toolchain_dos::HybridToolRunner;
 use idearm_toolchain_dos::borland::BorlandToolchainProvider;
 use idearm_toolchain_dos::execution::{DosBoxDebugEnvironmentProvider, DosBoxExecutionEnvironmentProvider};
@@ -42,10 +45,11 @@ pub struct Composition {
 impl Composition {
     /// What this machine offers: its registered and detected tools, and its staging folder.
     pub fn system() -> Self {
-        Self::new(DefaultToolRegistry::system(), staging_location::resolve())
+        Self::new(DefaultToolRegistry::system(), &SystemStagingLocation)
     }
 
-    pub fn new(tools: DefaultToolRegistry, staging_root: PathBuf) -> Self {
+    pub fn new(tools: DefaultToolRegistry, staging: &dyn StagingLocation) -> Self {
+        let staging_root = staging.root();
         // One launcher owns every emulator it starts, so none outlives the program (ADR-002).
         let launcher: Arc<dyn ProcessLauncher> = Arc::new(JobProcessLauncher::new());
         let runner = CompositeToolRunner::new(

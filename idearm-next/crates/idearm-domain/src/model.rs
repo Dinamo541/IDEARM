@@ -84,6 +84,35 @@ pub enum HostKind {
     LinuxElf,
 }
 
+impl HostKind {
+    pub const ALL: [HostKind; 5] = [
+        HostKind::DosReal,
+        HostKind::DosDpmi,
+        HostKind::Win32Console,
+        HostKind::Win64,
+        HostKind::LinuxElf,
+    ];
+
+    /// The name in files and in what scripts read. It never changes: `tools.toml`, the command line's JSON
+    /// and the contract carry it.
+    pub fn name(self) -> &'static str {
+        match self {
+            HostKind::DosReal => "DOS_REAL",
+            HostKind::DosDpmi => "DOS_DPMI",
+            HostKind::Win32Console => "WIN32_CONSOLE",
+            HostKind::Win64 => "WIN64",
+            HostKind::LinuxElf => "LINUX_ELF",
+        }
+    }
+
+    /// The host with this name, in any letter case.
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|host| host.name().eq_ignore_ascii_case(name))
+    }
+}
+
 /// Portable logical project settings; machine installations never belong here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Project {
@@ -579,6 +608,44 @@ impl ToolchainSelection {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::build::BuildStatus;
+    use crate::diagnostic::Severity;
+    use crate::execution::SessionState;
+
+    /// These names are written to tools.toml and printed for scripts: a change here breaks both.
+    #[test]
+    fn the_names_scripts_and_files_read_are_spelled_once_and_stay_as_they_are() {
+        let hosts: Vec<&str> = HostKind::ALL.iter().map(|host| host.name()).collect();
+        assert_eq!(hosts, ["DOS_REAL", "DOS_DPMI", "WIN32_CONSOLE", "WIN64", "LINUX_ELF"]);
+        for host in HostKind::ALL {
+            assert_eq!(HostKind::named(&host.name().to_lowercase()), Some(host));
+        }
+        assert_eq!(HostKind::named("MACOS"), None);
+
+        let statuses = [
+            BuildStatus::Succeeded,
+            BuildStatus::Failed,
+            BuildStatus::Cancelled,
+            BuildStatus::TimedOut,
+        ];
+        assert_eq!(
+            statuses.map(BuildStatus::name),
+            ["SUCCEEDED", "FAILED", "CANCELLED", "TIMED_OUT"]
+        );
+        let states = [
+            SessionState::Starting,
+            SessionState::Running,
+            SessionState::Exited,
+            SessionState::Stopped,
+            SessionState::Failed,
+        ];
+        assert_eq!(
+            states.map(SessionState::name),
+            ["STARTING", "RUNNING", "EXITED", "STOPPED", "FAILED"]
+        );
+        let severities = [Severity::Info, Severity::Warning, Severity::Error, Severity::Fatal];
+        assert_eq!(severities.map(Severity::name), ["INFO", "WARNING", "ERROR", "FATAL"]);
+    }
 
     #[test]
     fn catalog_contains_dos_exe_16() {

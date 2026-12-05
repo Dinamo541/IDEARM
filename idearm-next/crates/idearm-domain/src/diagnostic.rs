@@ -8,6 +8,19 @@ pub enum Severity {
     Fatal,
 }
 
+impl Severity {
+    /// The name in files and in what scripts read. It never changes: `tools.toml`, the command line's JSON
+    /// and the contract carry it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Severity::Info => "INFO",
+            Severity::Warning => "WARNING",
+            Severity::Error => "ERROR",
+            Severity::Fatal => "FATAL",
+        }
+    }
+}
+
 /// A place in a source file. Line, column and length are 1-based when present.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Location {

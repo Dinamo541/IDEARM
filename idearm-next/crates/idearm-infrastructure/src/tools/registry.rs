@@ -17,10 +17,10 @@ use idearm_domain::CodedError;
 use idearm_domain::execution::dosbox;
 use idearm_domain::files::absolute_normalized;
 use idearm_domain::model::{HostKind, ToolInstallation};
-use idearm_domain::port::ToolRegistry;
+use idearm_domain::port::{ToolDetector, ToolRegistry};
 use toml::{Table, Value};
 
-use super::detector::{self, SOURCE_DETECTED, UNKNOWN_VERSION};
+use super::detector::{SOURCE_DETECTED, SystemToolDetector, UNKNOWN_VERSION};
 use crate::failure::reason;
 
 const SOURCE_REGISTERED: &str = "registered";
@@ -37,32 +37,11 @@ struct State {
     detection_done: Mutex<bool>,
     auto_detect: bool,
     config_file: Option<PathBuf>,
+    detector: Arc<dyn ToolDetector>,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-fn host_name(host: HostKind) -> &'static str {
-    match host {
-        HostKind::DosReal => "DOS_REAL",
-        HostKind::DosDpmi => "DOS_DPMI",
-        HostKind::Win32Console => "WIN32_CONSOLE",
-        HostKind::Win64 => "WIN64",
-        HostKind::LinuxElf => "LINUX_ELF",
-    }
-}
-
-fn host_named(name: &str) -> Option<HostKind> {
-    [
-        HostKind::DosReal,
-        HostKind::DosDpmi,
-        HostKind::Win32Console,
-        HostKind::Win64,
-        HostKind::LinuxElf,
-    ]
-    .into_iter()
-    .find(|host| host_name(*host).eq_ignore_ascii_case(name))
 }
 
 impl DefaultToolRegistry {
@@ -73,6 +52,11 @@ impl DefaultToolRegistry {
 
     /// A registry that remembers its tools in `config_file`, or nowhere.
     pub fn with_config(auto_detect: bool, config_file: Option<PathBuf>) -> Self {
+        Self::with_detector(auto_detect, config_file, Arc::new(SystemToolDetector))
+    }
+
+    /// As [`DefaultToolRegistry::with_config`], finding tools with `detector` instead of searching this machine.
+    pub fn with_detector(auto_detect: bool, config_file: Option<PathBuf>, detector: Arc<dyn ToolDetector>) -> Self {
         Self {
             state: Arc::new(State {
                 registered: Mutex::default(),
@@ -80,6 +64,7 @@ impl DefaultToolRegistry {
                 detection_done: Mutex::new(false),
                 auto_detect,
                 config_file,
+                detector,
             }),
         }
     }
@@ -143,7 +128,7 @@ impl DefaultToolRegistry {
             let (Some(id), Some(executable)) = (text("id"), text("executable")) else {
                 continue;
             };
-            let Some(host_kind) = host_named(text("host").unwrap_or("DOS_REAL")) else {
+            let Some(host_kind) = HostKind::named(text("host").unwrap_or("DOS_REAL")) else {
                 continue;
             };
             let companions = item.get("companions").and_then(Value::as_table).into_iter().flatten();
@@ -176,7 +161,7 @@ impl DefaultToolRegistry {
             item.insert("id".into(), text(&tool.tool_id));
             item.insert("version".into(), text(&tool.version));
             item.insert("executable".into(), path_text(&tool.executable));
-            item.insert("host".into(), text(host_name(tool.host_kind)));
+            item.insert("host".into(), text(tool.host_kind.name()));
             if let Some(sha256) = &tool.sha256 {
                 item.insert("sha256".into(), text(sha256));
             }
@@ -208,9 +193,9 @@ impl DefaultToolRegistry {
         if !self.state.auto_detect || *done {
             return;
         }
-        let found = detector::detect_all();
+        let found = self.state.detector.detect_all();
         let mut detected = locked(&self.state.detected);
-        for (role, tools) in found.iter() {
+        for (role, tools) in &found {
             if let Some(preferred) = tools.first() {
                 detected.insert(role.to_lowercase(), preferred.clone());
             }
@@ -286,7 +271,7 @@ impl ToolRegistry for DefaultToolRegistry {
         }
         self.ensure_detected();
         let mut added: Vec<ToolInstallation> = Vec::new();
-        for (role, tools) in detector::detect_under(&absolute_normalized(folder)).iter() {
+        for (role, tools) in &self.state.detector.detect_under(&absolute_normalized(folder)) {
             let Some(found) = tools.first() else {
                 continue;
             };
@@ -349,6 +334,7 @@ fn global_config_path() -> PathBuf {
 mod tests {
     use super::*;
     use crate::testing::TempDir;
+    use idearm_domain::port::DetectedRoles;
 
     fn registered(id: &str, version: &str, executable: PathBuf, host_kind: HostKind) -> ToolInstallation {
         ToolInstallation::registered(id, version, executable, host_kind)
@@ -359,6 +345,47 @@ mod tests {
             source: SOURCE_DETECTED.into(),
             ..registered(id, version, executable, host_kind)
         }
+    }
+
+    /// A detector that finds what a test says, wherever it is asked to look.
+    struct Finds(DetectedRoles);
+
+    impl ToolDetector for Finds {
+        fn detect_all(&self) -> DetectedRoles {
+            self.0.clone()
+        }
+
+        fn detect_under(&self, _folder: &Path) -> DetectedRoles {
+            self.0.clone()
+        }
+    }
+
+    #[test]
+    fn the_registry_asks_its_detector_and_searches_nothing_itself() {
+        let temp = TempDir::new();
+        let nasm = temp.write("anywhere/nasm.exe", "");
+        let config = temp.file("config/tools.toml");
+        let found = detected("nasm", "3.02", nasm.clone(), HostKind::Win64);
+        let finds = || Arc::new(Finds(vec![("nasm".to_string(), vec![found.clone()])]));
+
+        // Detection: the role resolves to what the detector reports, and only when detection is on.
+        let registry = DefaultToolRegistry::with_detector(true, None, finds());
+        assert_eq!(registry.find("NASM").unwrap().executable, nasm);
+        assert_eq!(registry.all().keys().collect::<Vec<_>>(), ["nasm"]);
+        assert!(
+            DefaultToolRegistry::with_detector(false, None, finds())
+                .find("nasm")
+                .is_none()
+        );
+
+        // A picked folder: what the detector reports there is registered and saved.
+        let registry = DefaultToolRegistry::with_detector(false, Some(config.clone()), finds());
+        let added = registry.register_folder(&temp.file("anywhere")).unwrap();
+        assert_eq!(added.len(), 1);
+        assert_eq!(added[0].source, SOURCE_REGISTERED);
+        let reloaded = DefaultToolRegistry::with_config(false, Some(config));
+        reloaded.load_from_global_config();
+        assert_eq!(reloaded.find("nasm").unwrap().executable, nasm);
     }
 
     #[test]

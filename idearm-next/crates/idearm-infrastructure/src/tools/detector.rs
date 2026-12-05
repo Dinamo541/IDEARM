@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 
 use idearm_domain::execution::dosbox;
 use idearm_domain::model::{HostKind, ToolInstallation};
+use idearm_domain::port::{DetectedRoles, ToolDetector};
 use regex::Regex;
 
 use super::binary_scanner;
@@ -79,6 +80,20 @@ impl DetectedTools {
         if found.iter().all(|existing| existing.executable != tool.executable) {
             found.push(tool.clone());
         }
+    }
+}
+
+/// The detector of this machine: it searches the folders named at the top of this file.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SystemToolDetector;
+
+impl ToolDetector for SystemToolDetector {
+    fn detect_all(&self) -> DetectedRoles {
+        detect_all().0
+    }
+
+    fn detect_under(&self, folder: &Path) -> DetectedRoles {
+        detect_under(folder).0
     }
 }
 

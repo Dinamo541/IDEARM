@@ -64,6 +64,19 @@ pub enum BuildStatus {
     TimedOut,
 }
 
+impl BuildStatus {
+    /// The name in files and in what scripts read. It never changes: `tools.toml`, the command line's JSON
+    /// and the contract carry it.
+    pub fn name(self) -> &'static str {
+        match self {
+            BuildStatus::Succeeded => "SUCCEEDED",
+            BuildStatus::Failed => "FAILED",
+            BuildStatus::Cancelled => "CANCELLED",
+            BuildStatus::TimedOut => "TIMED_OUT",
+        }
+    }
+}
+
 /// Arguments are adapter-formatted. Outputs are relative to the session output root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolInvocation {

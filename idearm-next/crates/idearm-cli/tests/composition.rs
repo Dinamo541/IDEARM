@@ -17,10 +17,16 @@ use idearm_infrastructure::tools::DefaultToolRegistry;
 
 /// The providers of this program, with no tools and a staging folder nothing is written to.
 fn composition() -> Composition {
-    Composition::new(
-        DefaultToolRegistry::empty(),
-        std::env::temp_dir().join("idearm-cli-composition-test"),
-    )
+    Composition::new(DefaultToolRegistry::empty(), &staging_folder())
+}
+
+fn staging_folder() -> PathBuf {
+    std::env::temp_dir().join("idearm-cli-composition-test")
+}
+
+#[test]
+fn the_staging_folder_is_the_one_the_location_names() {
+    assert_eq!(composition().staging_root, staging_folder());
 }
 
 #[test]
