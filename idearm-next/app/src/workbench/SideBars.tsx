@@ -11,7 +11,7 @@ import { ExplorerPanel } from "../panels/ExplorerPanel";
 import { OutlinePanel } from "../panels/OutlinePanel";
 import * as actions from "../state/actions";
 import { activeDocument, useWorkbench, type DebugTab, type SideView } from "../state/store";
-import { runCommand } from "../commands/workbenchCommands";
+import { runCommand, withShortcut } from "../commands/workbenchCommands";
 import { activityTarget, toggleOutlineSection } from "./chrome";
 import { SideSection } from "./SideSection";
 import { Tabs } from "./Tabs";
@@ -28,7 +28,7 @@ export function ActivityBar() {
   const action = (command: string, label: MessageKey, icon: ReactNode, active = false) => (
     <button
       className={`activity-item${active ? " active" : ""}`}
-      title={t(label)}
+      title={withShortcut(t(label), command)}
       aria-label={t(label)}
       onClick={() => runCommand(command)}
     >
@@ -41,7 +41,7 @@ export function ActivityBar() {
         <button
           key={view}
           className={`activity-item${layout.sideBarVisible && shows.includes(layout.sideView) ? " active" : ""}`}
-          title={t(label)}
+          title={withShortcut(t(label), `view.${view}`)}
           aria-label={t(label)}
           onClick={() => actions.toggleSideView(activityTarget(shows, layout.sideView, view))}
         >
@@ -111,11 +111,11 @@ export function SideBar() {
   );
 }
 
-const DEBUG_TABS: Array<{ id: DebugTab; label: MessageKey }> = [
-  { id: "registers", label: "debug.tab.registers" },
-  { id: "memory", label: "debug.tab.memory" },
-  { id: "stack", label: "debug.tab.stack" },
-  { id: "disassembly", label: "debug.tab.disassembly" },
+const DEBUG_TABS: Array<{ id: DebugTab; label: MessageKey; hint: MessageKey }> = [
+  { id: "registers", label: "debug.tab.registers", hint: "debug.tab.registers.hint" },
+  { id: "memory", label: "debug.tab.memory", hint: "debug.tab.memory.hint" },
+  { id: "stack", label: "debug.tab.stack", hint: "debug.tab.stack.hint" },
+  { id: "disassembly", label: "debug.tab.disassembly", hint: "debug.tab.disassembly.hint" },
 ];
 
 function DebugControls() {
@@ -126,7 +126,7 @@ function DebugControls() {
   const paused = phase === "paused";
   const steps = paused && sessionCan(views, "step");
   const control = (command: string, label: MessageKey, icon: ReactNode, enabled: boolean, className = "") => (
-    <button className={`icon-button ${className}`} title={t(label)} aria-label={t(label)} disabled={!enabled} onClick={() => runCommand(command)}>
+    <button className={`icon-button ${className}`} title={withShortcut(t(label), command)} aria-label={t(label)} disabled={!enabled} onClick={() => runCommand(command)}>
       {icon}
     </button>
   );

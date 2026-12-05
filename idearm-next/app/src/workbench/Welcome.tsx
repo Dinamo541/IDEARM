@@ -3,14 +3,14 @@ import type { ReactNode } from "react";
 
 import logo from "../assets/logo/idearm-full.svg";
 import compactLogo from "../assets/logo/idearm-32.svg";
-import { commands, runCommand } from "../commands/workbenchCommands";
+import { commands, runCommand, withShortcut } from "../commands/workbenchCommands";
 import { useT, type MessageKey } from "../i18n";
 
 /** What the editor area shows with nothing open. It scrolls when the window is too short for it. */
 export function Welcome() {
   const t = useT();
   const card = (command: string, title: MessageKey, description: MessageKey, icon: ReactNode) => (
-    <button className="welcome-card" onClick={() => runCommand(command)}>
+    <button className="welcome-card" title={withShortcut(t(description), command)} onClick={() => runCommand(command)}>
       <span className="welcome-icon">{icon}</span>
       <span className="welcome-text">
         <strong>{t(title)}</strong>

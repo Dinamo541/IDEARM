@@ -15,6 +15,23 @@ export interface PhysicalBounds {
   height: number;
 }
 
+/**
+ * Where a tooltip of this size goes for the control at `anchor`: under it and centred on it, or over it when
+ * there is no room below, and always inside the window with a small margin.
+ */
+export function tooltipPlace(
+  anchor: { left: number; top: number; width: number; height: number },
+  size: { width: number; height: number },
+  viewport: { width: number; height: number },
+): { left: number; top: number } {
+  const [gap, margin] = [6, 4];
+  const centred = anchor.left + anchor.width / 2 - size.width / 2;
+  const left = Math.max(margin, Math.min(centred, viewport.width - size.width - margin));
+  const below = anchor.top + anchor.height + gap;
+  const top = below + size.height + margin <= viewport.height ? below : Math.max(margin, anchor.top - gap - size.height);
+  return { left: Math.round(left), top: Math.round(top) };
+}
+
 const NOWHERE: PhysicalBounds = { x: 0, y: 0, width: 0, height: 0 };
 
 /**

@@ -14,6 +14,7 @@ import { ActivityBar, DebugBar, SideBar } from "./SideBars";
 import { Splitter } from "./Splitter";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
+import { Tooltips } from "./Tooltips";
 import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, centerKeepsKey, escapeIsFree, fitLayout, keepsNativeMenu } from "./chrome";
 import { useViewportSize, useWindowFocused, windowCovered } from "./windowState";
 
@@ -87,6 +88,7 @@ export function Workbench() {
 
   return (
     <div className={`workbench${focused ? "" : " unfocused"}`}>
+      <Tooltips />
       <TitleBar />
       <div className="workbench-body">
         {(layout.activityBarVisible || fitted.sideBarWidth !== null) && (

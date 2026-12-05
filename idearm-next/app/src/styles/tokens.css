@@ -77,6 +77,7 @@
   --selection-muted: #2a2d2e;
   --strong: #ffffff;
   --border-strong: #454545;
+  --control-border: #606060;
   --shadow: rgba(0, 0, 0, 0.5);
   --overlay-dim: rgba(0, 0, 0, 0.3);
   --menu-focus: #2f62d0;
@@ -153,6 +154,7 @@
   --selection-muted: #f2f2f2;
   --strong: #1f1f1f;
   --border-strong: #cecece;
+  --control-border: #9a9a9a;
   --shadow: rgba(0, 0, 0, 0.16);
   --overlay-dim: rgba(0, 0, 0, 0.12);
   --menu-focus: #2f6fed;
@@ -229,6 +231,7 @@
   --selection-muted: #152437;
   --strong: #f4f7fc;
   --border-strong: #2a3444;
+  --control-border: #45546c;
   --shadow: rgba(0, 0, 0, 0.65);
   --overlay-dim: rgba(0, 0, 0, 0.3);
   --menu-focus: #1d3a5f;

@@ -98,6 +98,15 @@ export const commands: Command[] = [
   { id: "help.sources", title: "menu.help.sources", menu: "help", group: 2, run: actions.showSources },
 ];
 
+/** The first shortcut of a command, as its menu shows it. */
+export const shortcutOf = (id: string) => commands.find((command) => command.id === id)?.keys?.[0];
+
+/** A tooltip that also says how to do the same from the keyboard: `Step Over (F10)`. */
+export function withShortcut(text: string, command: string): string {
+  const shortcut = shortcutOf(command);
+  return shortcut ? `${text} (${shortcut})` : text;
+}
+
 export function runCommand(id: string) {
   commands.find((command) => command.id === id)?.run();
 }

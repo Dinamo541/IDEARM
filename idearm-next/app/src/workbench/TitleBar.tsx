@@ -7,7 +7,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import mark16 from "../assets/logo/idearm-16.svg";
 import mark24 from "../assets/logo/idearm-24.svg";
 import type { Command, MenuId } from "../commands/registry";
-import { commands, runCommand } from "../commands/workbenchCommands";
+import { commands, runCommand, withShortcut } from "../commands/workbenchCommands";
 import { api, events } from "../contract/api";
 import { useT, type MessageKey } from "../i18n";
 import { useWorkbench } from "../state/store";
@@ -26,7 +26,6 @@ const MENUS: Array<[MenuId, MessageKey]> = [
 /** Below this width the six menus fold into one, so a window snapped to a narrow zone keeps its controls. */
 const COMPACT_MENU_QUERY = "(max-width: 760px)";
 
-const shortcutOf = (id: string) => commands.find((command) => command.id === id)?.keys?.[0];
 
 function MenuItems({ menu, onRun }: { menu: MenuId; onRun: (command: Command) => void }) {
   const t = useT();
@@ -129,12 +128,11 @@ export function MenuBar({ compact }: { compact: boolean }) {
 /** The search box in the middle of the bar. It opens the command palette, as VS Code's Command Center. */
 export function CommandCenter({ label }: { label: string }) {
   const t = useT();
-  const shortcut = shortcutOf("view.commandPalette");
   const title = t("workbench.commandCenter");
   return (
     <button
       className="command-center"
-      title={shortcut ? `${title} (${shortcut})` : title}
+      title={withShortcut(title, "view.commandPalette")}
       aria-label={title}
       onClick={() => runCommand("view.commandPalette")}
     >
@@ -148,11 +146,10 @@ export function CommandCenter({ label }: { label: string }) {
 function LayoutToggle({ command, active, children }: { command: string; active: boolean; children: ReactNode }) {
   const t = useT();
   const title = t(commands.find((candidate) => candidate.id === command)!.title);
-  const shortcut = shortcutOf(command);
   return (
     <button
       className="icon-button"
-      title={shortcut ? `${title} (${shortcut})` : title}
+      title={withShortcut(title, command)}
       aria-label={title}
       aria-pressed={active}
       onClick={() => runCommand(command)}

@@ -1680,27 +1680,43 @@ button.status-item:hover {
 
 /* ---- Forms in a dialog: New Project, Set up this folder, Project Properties ---- */
 
+/* A form sits in the middle of the window, with room above and below it. */
+.overlay:has(.form) {
+  align-items: center;
+  padding: 24px 0;
+}
+
 .dialog:has(.form) {
-  max-height: calc(100vh - 100px);
+  max-height: calc(100vh - 48px);
+  margin-top: 0;
+  padding: 24px 28px 0;
   overflow: auto;
+}
+
+.dialog:has(.form) h2 {
+  margin-bottom: 20px;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .form p {
   margin: 0;
 }
 
-/* The buttons stay in view while the fields above them scroll: they cover the dialog's bottom padding. */
+/*
+ * The buttons stay in view while the fields above them scroll. The dialog has no bottom padding of its own
+ * here: the buttons' padding is that space, so they never slide over the last field.
+ */
 .form .dialog-actions {
   position: sticky;
   bottom: 0;
-  margin: 6px 0 -20px;
-  padding: 10px 0 20px;
+  margin: 4px 0 0;
+  padding: 14px 0 22px;
+  border-top: 1px solid var(--border-strong);
   background: var(--raised);
 }
 
@@ -1710,37 +1726,138 @@ button.status-item:hover {
     margin-top: 12px;
   }
 
+  .overlay:has(.form) {
+    padding: 12px 0;
+  }
+
   .dialog:has(.form) {
-    max-height: calc(100vh - 32px);
+    max-height: calc(100vh - 24px);
+    margin-top: 0;
   }
 }
 
+/* Text boxes and lists look alike: the same height, a border that shows, and a ring while they have the focus. */
+.form input:not([type="checkbox"], [type="radio"]),
 .form select {
-  padding: 3px 6px;
-  border: 1px solid var(--border-strong);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
-  background: var(--input);
-  color: inherit;
+  background-color: var(--input);
+  color: var(--fg);
   font: inherit;
 }
 
+.form input:not([type="checkbox"], [type="radio"]):hover,
+.form select:hover {
+  border-color: var(--fg-muted);
+}
+
+.form input:not([type="checkbox"], [type="radio"]):focus,
 .form select:focus {
   border-color: var(--focus-border);
   outline: none;
+  box-shadow: 0 0 0 1px var(--focus-border);
 }
 
+/* A list draws its own arrow, in the colour of its text, so it shows in every theme. */
+.form select {
+  padding-right: 30px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right 15px center,
+    right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.form select option {
+  background: var(--raised);
+  color: var(--fg);
+}
+
+/* Check boxes and radio buttons are drawn here, so they are told apart from the text beside them. */
 .form input[type="checkbox"],
 .form input[type="radio"] {
   flex: none;
+  width: 16px;
+  height: 16px;
   margin: 0;
   padding: 0;
-  accent-color: var(--accent-emphasis);
+  appearance: none;
+  border: 1px solid var(--control-border);
+  background: var(--input);
+  cursor: pointer;
+}
+
+.form input[type="checkbox"] {
+  border-radius: 3px;
+}
+
+.form input[type="radio"] {
+  border-radius: 50%;
+}
+
+.form input[type="checkbox"]:hover,
+.form input[type="radio"]:hover {
+  border-color: var(--fg-muted);
+}
+
+.form input[type="checkbox"]:checked,
+.form input[type="radio"]:checked {
+  border-color: var(--accent-emphasis);
+  background: var(--accent-emphasis);
+}
+
+.form input[type="radio"]:checked {
+  box-shadow: inset 0 0 0 3px var(--input);
+}
+
+.form input[type="checkbox"]:checked {
+  background-image:
+    linear-gradient(45deg, transparent 44%, var(--button-fg) 44%, var(--button-fg) 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 44%, var(--button-fg) 44%, var(--button-fg) 58%, transparent 58%);
+  background-position:
+    2px 7px,
+    6px 4px;
+  background-size:
+    5px 5px,
+    8px 8px;
+  background-repeat: no-repeat;
+}
+
+.form input[type="checkbox"]:focus-visible,
+.form input[type="radio"]:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+
+/* The choices of a radio group, each a row that can be clicked anywhere; the chosen one stands out. */
+.form-group[role="radiogroup"] label.check-row {
+  align-items: center;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.form-group[role="radiogroup"] label.check-row:hover {
+  background: var(--hover);
+}
+
+.form-group[role="radiogroup"] label.check-row:has(input:checked) {
+  border-color: var(--accent-emphasis);
+  background: var(--accent-subtle);
+  color: var(--strong);
 }
 
 .form-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px 16px;
+  gap: 14px 16px;
 }
 
 .form-group {
@@ -1866,4 +1983,28 @@ button.status-item:hover {
 
 .dialog .search-field + .segmented {
   margin-top: 8px;
+}
+
+.form .form-inline .button {
+  height: 30px;
+}
+
+/* ---- Tooltips: drawn by the app for whatever has a title, above every overlay ---- */
+
+.tooltip {
+  position: fixed;
+  z-index: 300;
+  max-width: min(360px, calc(100vw - 8px));
+  padding: 5px 9px;
+  border: 1px solid var(--control-border);
+  border-radius: 5px;
+  background: var(--raised);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  pointer-events: none;
+  app-region: no-drag;
 }

@@ -7,7 +7,22 @@ const { api } = await import("../contract/api");
 const actions = await import("../state/actions");
 const { defaultLayout, migratePersisted, useWorkbench } = await import("../state/store");
 const chrome = await import("./chrome");
-const { activityTarget, dragRegionProps, fitLayout, keepsNativeMenu, maximizeButtonBounds, maximizeButtonShown, toggleOutlineSection } = chrome;
+const { tooltipPlace, activityTarget, dragRegionProps, fitLayout, keepsNativeMenu, maximizeButtonBounds, maximizeButtonShown, toggleOutlineSection } = chrome;
+
+describe("a tooltip", () => {
+  const viewport = { width: 800, height: 600 };
+  const size = { width: 100, height: 24 };
+
+  it("goes under its control, centred on it", () => {
+    expect(tooltipPlace({ left: 300, top: 100, width: 40, height: 20 }, size, viewport)).toEqual({ left: 270, top: 126 });
+  });
+
+  it("stays inside the window: pushed in from an edge, and over the control at the bottom", () => {
+    expect(tooltipPlace({ left: 2, top: 100, width: 20, height: 20 }, size, viewport).left).toBe(4);
+    expect(tooltipPlace({ left: 780, top: 100, width: 20, height: 20 }, size, viewport).left).toBe(696);
+    expect(tooltipPlace({ left: 300, top: 570, width: 40, height: 22 }, size, viewport).top).toBe(540);
+  });
+});
 
 describe("the place of the maximize button", () => {
   // The button of a 1264 px wide window: 46 px wide, 35 high, second from the right.

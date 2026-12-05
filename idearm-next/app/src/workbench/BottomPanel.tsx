@@ -23,12 +23,12 @@ export function useAllDiagnostics(): Diagnostic[] {
 }
 
 /** Problems, Build Log, Debug Console and Terminal, as text tabs. */
-export const TABS: Array<{ id: BottomTab; label: MessageKey }> = [
-  { id: "problems", label: "panel.problems.title" },
-  { id: "output", label: "panel.build.title" },
-  { id: "console", label: "panel.console.title" },
-  { id: "terminal", label: "panel.terminal.title" },
-  { id: "debug", label: "panel.debug.title" },
+export const TABS: Array<{ id: BottomTab; label: MessageKey; hint: MessageKey; command: string }> = [
+  { id: "problems", label: "panel.problems.title", hint: "panel.problems.hint", command: "view.problems" },
+  { id: "output", label: "panel.build.title", hint: "panel.build.hint", command: "view.output" },
+  { id: "console", label: "panel.console.title", hint: "panel.console.hint", command: "view.console" },
+  { id: "terminal", label: "panel.terminal.title", hint: "panel.terminal.hint", command: "view.terminal" },
+  { id: "debug", label: "panel.debug.title", hint: "panel.debug.hint", command: "view.debugger" },
 ];
 
 /**
