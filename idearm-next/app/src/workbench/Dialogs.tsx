@@ -8,6 +8,7 @@ import { LANGUAGES, useT, type MessageKey } from "../i18n";
 import * as actions from "../state/actions";
 import { ENCODINGS, recentItemsShown, sameEncoding } from "../state/documents";
 import { activeDocument, useWorkbench, type Dialog } from "../state/store";
+import { focusInside, keepTabInside } from "./focusTrap";
 import { BrokenDescription, FolderSetup, NewProject, ProjectPropertiesDialog } from "./ProjectDialogs";
 
 export const close = () => useWorkbench.setState({ dialog: null });
@@ -23,7 +24,16 @@ interface ModalProps {
 export function Modal({ title, wide = false, onDismiss = close, children }: ModalProps) {
   return (
     <div className="overlay" onPointerDown={onDismiss} onKeyDown={(event) => event.key === "Escape" && onDismiss()}>
-      <div className={wide ? "dialog wide" : "dialog"} role="dialog" aria-label={title} onPointerDown={(event) => event.stopPropagation()}>
+      <div
+        ref={focusInside}
+        className={wide ? "dialog wide" : "dialog"}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onKeyDown={keepTabInside}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
         <h2>{title}</h2>
         {children}
       </div>
