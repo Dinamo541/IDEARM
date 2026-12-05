@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RegisterState } from "../contract/generated/RegisterState";
 import { buildSummary, programEnding } from "../panels/buildSummary";
-import { buildProblemsShown, recentItemsShown, sessionOf, closeDocument, cycleDocument, documentAt, documentEdited, documentReopened, sameEncoding, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
+import { buildProblemsShown, recentItemsShown, sessionOf, closeDocument, cycleDocument, documentAt, documentDeleted, documentEdited, documentReopened, sameEncoding, documentRef, documentSaved, openDocument, openUntitled, type DocumentsState } from "./documents";
 import {
   applyBuildEvent,
   applyDebugEvent,
@@ -23,6 +23,16 @@ describe("documents", () => {
     const reopened = openDocument(three, file("a.asm"));
     expect(reopened.documents).toHaveLength(3);
     expect(reopened.activeKey).toBe(keyOf("a.asm"));
+  });
+
+  // Hand check W26: the tab of a file deleted on disk stayed open with no mark.
+  it("marks a document whose file is gone until it is saved or read again", () => {
+    const gone = documentDeleted(three, keyOf("a.asm"), true);
+    expect(gone.documents.find((document) => document.key === keyOf("a.asm"))?.deleted).toBe(true);
+    expect(documentDeleted(gone, keyOf("a.asm"), true)).toBe(gone);
+    expect(documentDeleted(three, keyOf("a.asm"), false)).toBe(three);
+    const saved = documentSaved(gone, keyOf("a.asm"), "nop");
+    expect(saved.documents.find((document) => document.key === keyOf("a.asm"))?.deleted).toBe(false);
   });
 
   it("finds the document a place from the backend names: the open one, or else a file of the project", () => {

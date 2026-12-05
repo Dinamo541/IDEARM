@@ -998,6 +998,12 @@ input::placeholder {
   cursor: pointer;
 }
 
+/* The file is gone from the disk: the name is struck out, as a deleted file is in other editors. */
+.editor-tab.deleted > span {
+  color: var(--danger-fg);
+  text-decoration: line-through;
+}
+
 .editor-tab:hover {
   color: var(--tab-active-fg);
 }

@@ -25,6 +25,7 @@ import {
   closeDocument,
   cycleDocument,
   documentAt,
+  documentDeleted,
   documentEdited,
   documentEncoded,
   documentReopened,
@@ -591,9 +592,14 @@ async function readChangedDocuments(root: string) {
   const inside = (document: OpenDocument) =>
     !document.untitled && (document.projectRoot === root || (document.projectRoot === null && relativeTo(root, document.path) !== null));
   for (const opened of get().documents.filter(inside)) {
-    const file = await api.readFile(opened.projectRoot, opened.path).catch(() => null);
+    let gone = false;
+    const file = await api.readFile(opened.projectRoot, opened.path).catch((error: unknown) => {
+      gone = (error as Partial<CommandError> | null)?.code === "file.read.missing";
+      return null;
+    });
+    // A file that is gone keeps its tab and its text, marked as deleted; one that cannot be read stays as it is.
+    set((state) => documentDeleted(state, opened.key, gone));
     const document = get().documents.find((candidate) => candidate.key === opened.key);
-    // A file that is gone or cannot be read keeps its tab as it is.
     if (!file || !document || file.text === document.savedText) continue;
     const live = documentText(document);
     if (document.dirty && live !== file.text) {

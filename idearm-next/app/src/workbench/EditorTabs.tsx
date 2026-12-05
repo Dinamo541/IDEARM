@@ -34,8 +34,8 @@ export function EditorTabs({ documents, activeKey, onSelect, onClose }: EditorTa
             key={document.key}
             role="tab"
             aria-selected={document.key === activeKey}
-            className={`editor-tab${document.key === activeKey ? " active" : ""}`}
-            title={document.dirty ? t("editor.tab.unsaved", path) : path}
+            className={`editor-tab${document.key === activeKey ? " active" : ""}${document.deleted ? " deleted" : ""}`}
+            title={document.deleted ? t("editor.tab.deleted", path) : document.dirty ? t("editor.tab.unsaved", path) : path}
             onClick={() => onSelect(document.key)}
             onAuxClick={(event) => event.button === 1 && onClose(document.key)}
           >

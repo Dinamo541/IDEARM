@@ -92,6 +92,14 @@ describe("editor tabs", () => {
     expect(fullPath({ projectRoot: "/home/ana/hello", path: "src/main.asm", untitled: false })).toBe("/home/ana/hello/src/main.asm");
   });
 
+  // Hand check W26: a file deleted on disk kept its tab with no mark.
+  it("strike out a file that was deleted on disk and say so in the tooltip", () => {
+    const gone = document("extra.inc", { deleted: true });
+    const [tab] = withClass(EditorTabs({ documents: [gone], activeKey: null, onSelect: vi.fn(), onClose: vi.fn() }), "editor-tab");
+    expect(tab.props.className).toBe("editor-tab deleted");
+    expect(tab.props.title).toBe("C:\\course\\hello\\src\\extra.inc\nDeleted on disk");
+  });
+
   it("select on a click and close from the close button without selecting", () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();

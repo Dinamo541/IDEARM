@@ -43,7 +43,11 @@ impl DocumentFiles for LocalDocumentFiles {
     }
 
     fn read(&self, file: &Path) -> Result<Vec<u8>, CodedError> {
-        fs::read(file).map_err(|cause| failure("file.read.failed", file, cause))
+        // A file that is gone has a code of its own: the editor marks its tab instead of reporting a failure.
+        fs::read(file).map_err(|cause| match cause.kind() {
+            io::ErrorKind::NotFound => failure("file.read.missing", file, cause),
+            _ => failure("file.read.failed", file, cause),
+        })
     }
 
     fn write(&self, file: &Path, bytes: &[u8]) -> Result<(), CodedError> {
@@ -78,7 +82,7 @@ mod tests {
 
         let failure = LocalDocumentFiles::new().read(&file).unwrap_err();
 
-        assert_eq!(failure.code, "file.read.failed");
+        assert_eq!(failure.code, "file.read.missing");
         assert_eq!(failure.arguments[0], file.to_string_lossy());
     }
 

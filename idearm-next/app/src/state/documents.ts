@@ -23,6 +23,8 @@ export interface OpenDocument extends DocumentId {
   /** The text last read from or written to disk. */
   savedText: string;
   dirty: boolean;
+  /** The file was deleted behind the editor. The tab says so until the text is saved or the file is back. */
+  deleted?: boolean;
 }
 
 export interface DocumentsState {
@@ -190,7 +192,13 @@ export function documentEdited(state: DocumentsState, key: string, text: string)
 
 export function documentSaved(state: DocumentsState, key: string, text: string): DocumentsState {
   const current = state.documents.find((document) => document.key === key);
-  return current ? replaceDocument(state, { ...current, savedText: text, dirty: false }) : state;
+  return current ? replaceDocument(state, { ...current, savedText: text, dirty: false, deleted: false }) : state;
+}
+
+/** Marks the document whose file is gone from the disk, or takes the mark away once the file is back. */
+export function documentDeleted(state: DocumentsState, key: string, deleted: boolean): DocumentsState {
+  const current = state.documents.find((document) => document.key === key);
+  return current && Boolean(current.deleted) !== deleted ? replaceDocument(state, { ...current, deleted }) : state;
 }
 
 /** The encodings a file can be reopened or saved in, by the names the backend gives them (`Charset::COMMON`). */
@@ -204,7 +212,7 @@ export function sameEncoding(left: string, right: string): boolean {
 export function documentReopened(state: DocumentsState, key: string, file: { text: string; encoding: string; lineEnding: string }): DocumentsState {
   const current = state.documents.find((document) => document.key === key);
   if (!current) return state;
-  return replaceDocument(state, { ...current, savedText: file.text, encoding: file.encoding, lineEnding: file.lineEnding, dirty: false });
+  return replaceDocument(state, { ...current, savedText: file.text, encoding: file.encoding, lineEnding: file.lineEnding, dirty: false, deleted: false });
 }
 
 /** Names the encoding the document is saved in from now on. */
