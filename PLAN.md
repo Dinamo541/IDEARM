@@ -168,11 +168,27 @@ done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 
 pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
 the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
-failures are fixed; P14 is settled. Phase 7: the Rust workflow and the three bundles are written, and
+failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed. Phase 7: the Rust workflow and the three bundles are written, and
 `rustfmt` formats the code. **Next: the open hand-check steps, the first run of the Rust workflow on
 GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### After the owner's hand check of 2026-12-05 — 2026-12-05 (Claude)
+
+- The owner's results are in `docs/dev/hand-check.md`: W24, W27 to W30 and T14 pass; D21 stays open only
+  for `SS:0000`.
+- In an Assembly source the Tab key writes a tab character (owner's decision); the Problems tooltip labels
+  the English original in every language.
+- The project dialogs scroll only their fields, above the buttons, and their lists are the app's own
+  (`workbench/Select.tsx`), not the system's.
+- A DOSBox closed before the program ended is reported as that, with DOSBox's own exit code, not as exit
+  code 0 (`ExitInfo.interrupted`); the log's build line names the error as `file:line: [code] message`.
+- The window starts hidden in the colour of the theme and shows when the page's skeleton is laid out; the
+  workbench replaces it in place. Measured: shown after about 0.6 s, ready after about 1.2 s
+  ([`docs/dev/verified-facts.md`](docs/dev/verified-facts.md)).
+- Hand check added: E26, C23, W31, W32. Checks: `cargo test --workspace -q` 1283 passed, 0 failed,
+  19 ignored; `pnpm test` 339 passed; `pnpm build`; `cargo fmt --all --check`.
 
 ### After the owner's review of the phase 7 batch — 2026-12-04 (Claude)
 
@@ -199,27 +215,6 @@ GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 - [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md) lists the steps of phase 8. None is done.
 - `rustfmt` is installed and the code is formatted, in a commit that only formats.
 - Checks: `cargo test --workspace -q` 1275 passed, 0 failed, 19 ignored; `pnpm test` 330 passed;
-  `pnpm build`.
-
-### After the owner's hand check: fixes, decisions and six more languages — 2026-12-04 (Claude)
-
-- The owner's results are in `docs/dev/hand-check.md`. Fixed: a window closed maximized reopens
-  maximized (`WindowPlacement::following`); a memory address may name registers (`SS:0000`); a call
-  stack frame takes the procedure or label above its line; the title bar's search box shrinks instead of
-  covering a menu.
-- The project dialogs' controls were restyled, and one tooltip layer draws every `title` in the theme.
-- [ADR-025](docs/adr/ADR-025-adapters-that-cannot-fail.md) and
-  [ADR-026](docs/adr/ADR-026-where-the-compatibility-context-is-built.md) are accepted. How each build,
-  run and debug session ended is written to `logs/session.log` in the settings folder, and the Debug
-  Console ends with the same line.
-- [ADR-027](docs/adr/ADR-027-ui-languages-follow-the-english-bundle.md): a language picker and six
-  machine-made UI translations (pt-BR, it, de, ja, ru, fr); `en.json` is the source
-  ([`docs/dev/translations.md`](docs/dev/translations.md)).
-- **Not done, the owner decides again:** the Academic Center example as `dos-com-16`. Neither product
-  has that profile or an `internal-emu` toolchain; the example stays `dos-exe-16` on the built-in
-  emulator, and a test records it.
-- Hand check added: T14, N33, W27 to W29, C22, D21, D22. Still open from before: W24 (maximized) and D18.
-- Checks: `cargo test --workspace -q` 1272 passed, 0 failed, 19 ignored; `pnpm test` 325 passed;
   `pnpm build`.
 
 ## 8. Verified facts

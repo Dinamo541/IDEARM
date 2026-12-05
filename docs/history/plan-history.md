@@ -9,6 +9,27 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### After the owner's hand check: fixes, decisions and six more languages — 2026-12-04 (Claude)
+
+- The owner's results are in `docs/dev/hand-check.md`. Fixed: a window closed maximized reopens
+  maximized (`WindowPlacement::following`); a memory address may name registers (`SS:0000`); a call
+  stack frame takes the procedure or label above its line; the title bar's search box shrinks instead of
+  covering a menu.
+- The project dialogs' controls were restyled, and one tooltip layer draws every `title` in the theme.
+- [ADR-025](../adr/ADR-025-adapters-that-cannot-fail.md) and
+  [ADR-026](../adr/ADR-026-where-the-compatibility-context-is-built.md) are accepted. How each build,
+  run and debug session ended is written to `logs/session.log` in the settings folder, and the Debug
+  Console ends with the same line.
+- [ADR-027](../adr/ADR-027-ui-languages-follow-the-english-bundle.md): a language picker and six
+  machine-made UI translations (pt-BR, it, de, ja, ru, fr); `en.json` is the source
+  ([`docs/dev/translations.md`](../dev/translations.md)).
+- **Not done, the owner decides again:** the Academic Center example as `dos-com-16`. Neither product
+  has that profile or an `internal-emu` toolchain; the example stays `dos-exe-16` on the built-in
+  emulator, and a test records it.
+- Hand check added: T14, N33, W27 to W29, C22, D21, D22. Still open from before: W24 (maximized) and D18.
+- Checks: `cargo test --workspace -q` 1272 passed, 0 failed, 19 ignored; `pnpm test` 325 passed;
+  `pnpm build`.
+
 ### Roadmap phase 6, group 9: the rest of P13 — 2026-12-04 (Claude)
 
 - Open Recent: an All, Projects, Files filter and an X per row (`remove_recent_item`).
