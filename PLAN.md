@@ -174,6 +174,17 @@ GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### After the owner's review of the phase 7 batch — 2026-12-04 (Claude)
+
+- The Rust workflow packages only for `main`, pull requests and on request; the Release workflow starts
+  only for tags matching `v[0-9]*`, so `v2-java-final` publishes nothing.
+- `node scripts/third-party-notices.cjs` writes `idearm-next/THIRD-PARTY-NOTICES.txt`; the MSI, the
+  AppImage and the `.deb` carry it and `LICENSE` (MSI: 7.65 MiB).
+- The domain gaps of phase 6 are closed: the ports `ToolDetector` and `StagingLocation`, and one
+  `name()` for `HostKind`, `BuildStatus`, `SessionState` and `Severity`.
+- Checks: `cargo test --workspace -q` 1278 passed, 0 failed, 19 ignored; `pnpm test` 330 passed;
+  `pnpm build`; `cargo fmt --all --check`.
+
 ### Phase 6 reviewed, phase 7 written, phase 8 prepared — 2026-12-04 (Claude)
 
 - The owner's decisions of the day are in the roadmap's "Open decisions" and in
