@@ -350,13 +350,29 @@ Differences to confirm as intended (recommended: keep all):
   whole-line program input instead of KEYS mode; the call stack in the bottom tab; Run always waits for a
   key in DOSBox instead of a separate "Run (keep open)"; the Java smoke variables are not ported.
 
+  Settled on 2026-12-04, each told in the user guide, section 10:
+
+  | Difference | Settled as | Proof |
+  |---|---|---|
+  | The Academic Center is a side bar view with seven layers and replaces the Mnemonics Dictionary | kept | hand check A1 to A11 |
+  | One Run group in the title bar instead of toolbar buttons | kept | `run/run.test.ts` |
+  | A real terminal instead of the line terminal | kept | hand check section 3 |
+  | One click opens a problem | kept | `ProblemsPanel.tsx`; the guide said double-click and is fixed |
+  | Theme, language and layout live in the WebView's storage | kept | the guide's section 9 has the row |
+  | One highlighting grammar for the three dialects | **fixed** | it lacked 109 instructions and 8 directives of the catalog; `asmLanguage.test.ts`, "one grammar for the three dialects", compares the grammar with the corpus |
+  | Whole-line program input instead of KEYS mode | kept | hand check C-section, program input |
+  | The call stack is in the bottom Debugger tab | kept | `debugViews.test.tsx` |
+  | Run always waits for a key in DOSBox; no separate "Run (keep open)" | kept | `idearm-toolchain-dos` run plan tests |
+  | The Java smoke variables (`IDEARM_SMOKE`, `IDEARM_VISUAL_SMOKE`) | dropped | none needed |
+
 Known limits and the command line:
 
 - **P15.** The four limits of section 7. Recommended: keep the GDB input limit and document it; hide
   `.idearm/` in the explorer; leave Linux window controls to the check of phase 7; macOS stays unsupported. Done on 2026-12-04:
   `.idearm/` is hidden (hand check E23) and the user guide already told the GDB limit.
 - **P16.** `scripts/idearm.ps1` and `scripts/idearm.sh` start the Java jar. Recommended: point them at the
-  Rust CLI in phase 8, when Rust becomes the product.
+  Rust CLI in phase 8, when Rust becomes the product. **Moved to phase 8** on 2026-12-04; it is a step of
+  `docs/dev/release-3.0.0.md`.
 - **P17.** The user guide says `build` is "release by default"; both products default to `debug`.
   Recommended: fix the guide. Fixed on 2026-12-04.
 - **P18.** The build timeout stays an environment variable, as in Java. Recommended: keep. Decided by the

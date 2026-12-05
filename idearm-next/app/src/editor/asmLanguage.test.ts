@@ -54,6 +54,61 @@ describe("asm word lists", () => {
   });
 });
 
+/** The JSON files of one folder of the backend's knowledge corpus, flattened. */
+const corpus = <T>(files: Record<string, T[]>) => Object.values(files).flat();
+const CATALOG_INSTRUCTIONS = corpus(
+  import.meta.glob<Array<{ mnemonic: string; aliases: Array<{ name: string }> }>>(
+    "../../../crates/idearm-language/resources/knowledge/semantic/instructions/*.json",
+    { eager: true, import: "default" },
+  ),
+);
+const CATALOG_REGISTERS = corpus(
+  import.meta.glob<Array<{ name: string; views?: Array<{ name: string }> }>>(
+    "../../../crates/idearm-language/resources/knowledge/semantic/registers/*.json",
+    { eager: true, import: "default" },
+  ),
+);
+const CATALOG_SYNTAX = corpus(
+  import.meta.glob<Array<{ token: string; syntaxClass: string }>>(
+    "../../../crates/idearm-language/resources/knowledge/semantic/syntax/*.json",
+    { eager: true, import: "default" },
+  ),
+);
+
+/** The colour the grammar gives a word of the catalog, or null when it has none for it. */
+function colourOf(word: string): string | null {
+  const lower = word.toLowerCase();
+  if (INSTRUCTIONS.includes(lower)) return "instruction";
+  if (REGISTERS.includes(lower)) return "register";
+  if (DIRECTIVES.includes(lower) || (asmLanguage.dotDirectives as string[]).includes(lower)) return "directive";
+  // The rules of the tokenizer for .386, %macro and @data, and the location counters.
+  if (/^\.[0-9]+p?$/.test(lower) || /^%[a-z]+$/.test(lower) || /^@[a-z]+$/.test(lower)) return "directive";
+  if (lower === "$" || lower === "$$") return "identifier";
+  return null;
+}
+
+describe("one grammar for the three dialects", () => {
+  it("colours every instruction of the catalog, and its aliases, as an instruction", () => {
+    const words = CATALOG_INSTRUCTIONS.flatMap((entry) => [entry.mnemonic, ...entry.aliases.map((alias) => alias.name)]);
+    expect(words.length).toBeGreaterThan(290);
+    expect(words.filter((word) => colourOf(word) !== "instruction")).toEqual([]);
+  });
+
+  it("colours every register of the catalog, and its narrower views, as a register", () => {
+    const names = CATALOG_REGISTERS.flatMap((register) => [register.name, ...(register.views ?? []).map((view) => view.name)]);
+    expect(names.length).toBeGreaterThan(50);
+    expect(names.filter((name) => colourOf(name) !== "register")).toEqual([]);
+  });
+
+  it("colours every directive, operator, type and keyword of TASM, MASM and NASM", () => {
+    // Brackets and colons are not words: the tokenizer has its own rules for them.
+    const words = CATALOG_SYNTAX.filter((entry) => /[a-z$]/i.test(entry.token));
+    expect(words.length).toBeGreaterThan(100);
+    expect(words.filter((entry) => colourOf(entry.token) === null).map((entry) => entry.token)).toEqual([]);
+    expect(words.filter((entry) => ["instruction", "register"].includes(colourOf(entry.token) ?? "")).map((entry) => entry.token)).toEqual([]);
+  });
+});
+
 describe("diagnosticToMarker", () => {
   const diagnostic = (location: Diagnostic["location"]): Diagnostic => ({
     severity: "error",

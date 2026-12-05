@@ -15,6 +15,7 @@ This guide covers:
 7. [Keyboard shortcuts](#7-keyboard-shortcuts)
 8. [The command line](#8-the-command-line)
 9. [Where IDEARM keeps things](#9-where-idearm-keeps-things)
+10. [What changed from IDEARM 2](#10-what-changed-from-idearm-2)
 
 When something fails, see the [troubleshooting guide](troubleshooting.md).
 
@@ -133,7 +134,7 @@ like any other. IDEARM still stays quiet when it cannot be sure: a macro or a la
 
 Build errors, linker errors and educational warnings are listed together, with the warnings found while typing
 below the ones the build reported; a new check replaces only its own group, so neither erases the other.
-Double-click a row to open the file at that line. Messages written by the tools (TASM, MASM, NASM, ld) keep the tool's own words, so you can search for
+Click a row to open the file at that line (IDEARM 2 needs a double click). Messages written by the tools (TASM, MASM, NASM, ld) keep the tool's own words, so you can search for
 them online; messages written by IDEARM itself follow the language you selected, and hovering over one shows the
 original English text.
 
@@ -753,6 +754,7 @@ in the terminal and passes what you type to it.
 | `%APPDATA%\IDEARM\session.json` | `~/.idearm/session.json` | The folder, the tabs and the carets of the last session, shown again at the next start. Delete it to start empty. |
 | `%APPDATA%\IDEARM\window.json` | `~/.idearm/window.json` | Where the window was and how large. Delete it to get the default place. |
 | `%APPDATA%\IDEARM\logs\session.log` | `~/.idearm/logs/session.log` | One dated line for each build, run and debug session that ended, saying how. See [troubleshooting](troubleshooting.md), section 8. Safe to delete. |
+| inside the app's WebView data | same | IDEARM 3 only: the theme, the language and the layout of the panels. There is no file to edit. |
 | `%LOCALAPPDATA%\IDEARM\staging` | `~/.cache/idearm/staging` | Temporary build and run folders; old ones are removed automatically. |
 | `%LOCALAPPDATA%\IDEARM\tools` | `~/.local/share/idearm/tools` | A place for tools you unzip yourself, such as DOSBox-X; searched automatically. |
 
@@ -766,3 +768,21 @@ space or an accent (`C:\Users\Juan Pérez`), IDEARM uses the first of these that
 | `IDEARM_TOOL_PATH` | Extra folders to search for tools, separated by `;` on Windows and `:` on Linux. |
 | `IDEARM_STAGING_DIR` | Another temporary folder; it must be outside your projects and, for DOS builds, have an ASCII path without spaces. |
 | `IDEARM_BUILD_TIMEOUT_SECONDS` | How long a build may take before it is stopped (60 seconds by default). |
+
+---
+
+## 10. What changed from IDEARM 2
+
+IDEARM 3 is a new program that does what IDEARM 2 did. These things work differently on purpose:
+
+| In IDEARM 2 | In IDEARM 3 |
+|---|---|
+| Help → Academic Assistance opens the Mnemonics Dictionary in a window | The **Academic Center** is a view of the side bar (`Shift+F1`), with instructions, registers, concepts, services, syntax, learning paths and examples. |
+| Build, Run and Debug are buttons of a toolbar | One **Run** group at the top right, and the Run menu. |
+| The Terminal tab runs one command line at a time | The Terminal tab is a real terminal of your system. |
+| A double click on a problem opens its file | One click does. |
+| The window's theme and language are in a settings file | They are kept, with the layout of the panels, inside the app's own data; there is no file to edit. |
+| Each assembler has its own highlighting | One highlighting for TASM, MASM and NASM. It knows every instruction, register and directive of the Academic Center, so a word of another dialect is coloured too; the assembler still decides what is valid. |
+| The built-in emulator can read the keyboard key by key (KEYS mode) | You type a whole line for the program and press `Enter` (section 6.9). |
+| The call stack is in the debugger's side bar | It is in the **Debugger** tab of the bottom panel, with the breakpoints and the watches. |
+| Run and "Run (keep open)" are two commands | Run always waits for a key before the DOSBox window closes. |

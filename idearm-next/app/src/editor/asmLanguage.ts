@@ -1,5 +1,6 @@
 // The `asm` language: one Monarch grammar for the TASM, MASM and NASM dialects.
-// It only colours; everything semantic comes from the backend.
+// It only colours; everything semantic comes from the backend. The word lists hold every word of the
+// backend's catalog, which `asmLanguage.test.ts` checks: no dialect loses a colour the Java editor gave it.
 import type { languages } from "monaco-editor/editor/editor.api";
 
 export const ASM_LANGUAGE_ID = "asm";
@@ -43,6 +44,17 @@ export const INSTRUCTIONS = [
   // x87
   "fld", "fst", "fstp", "fild", "fist", "fistp", "fadd", "faddp", "fsub", "fsubp", "fmul", "fmulp", "fdiv", "fdivp",
   "fcom", "fcomp", "fcompp", "fchs", "fabs", "fsqrt", "finit", "fninit", "fwait", "fxch", "fldz", "fld1", "fldpi",
+  // The rest of the catalog of the Academic Center: system, MMX, SSE and AVX
+  "movabs", "cmovnbe", "cmovnb", "cmovnae", "cmovna", "cmovnc", "cmovnle", "cmovnl", "cmovnge", "cmovng", "cmovo",
+  "cmovno", "cmovp", "cmovpe", "cmovnp", "cmovpo", "insd", "outsd", "ud2", "ftst", "fstsw", "fnstsw", "bound",
+  "arpl", "lar", "lsl", "sysret", "salc", "icebp", "int1", "lgdt", "lidt", "lmsw", "smsw", "sldt", "str", "verr",
+  "verw", "clts", "invlpg", "rdmsr", "wrmsr", "rsm", "sysexit", "swapgs", "rdtscp", "lldt", "ltr", "sgdt", "sidt",
+  "invd", "wbinvd", "emms", "movd", "movq", "paddb", "paddw", "paddd", "pxor", "pcmpeqb", "movss", "addss", "addsd",
+  "mulsd", "comisd", "ucomisd", "cvtsi2sd", "cvtsd2si", "movaps", "movups", "movdqa", "movdqu", "addps", "mulps",
+  "divps", "sqrtps", "xorps", "andps", "ldmxcsr", "stmxcsr", "fxsave", "fxrstor", "pshufb", "vaddps", "vmovaps",
+  "vzeroupper", "vpxor", "subps", "maxps", "minps", "rcpps", "rsqrtps", "movapd", "movupd", "addpd", "subpd",
+  "mulpd", "divpd", "paddq", "psubq", "addsubps", "haddps", "dpps", "roundps", "pcmpestri", "crc32", "vmulps",
+  "vmovups", "vpaddd",
 ];
 
 export const REGISTERS = [
@@ -74,7 +86,9 @@ export const DIRECTIVES = [
   "flat", "stdcall", "pascal", "basic", "fortran", "nothing", "para", "use16", "use32", "use64",
   // NASM
   "section", "bits", "default", "rel", "abs", "absolute", "istruc", "iend", "at", "endstruc", "strict", "nosplit",
-  "cpu",
+  "cpu", "common", "reso", "resy", "resz",
+  // TASM processor and compatibility modes
+  "p386", "p486", "p586", "quirks",
 ];
 
 const NUMBER_SEPARATOR = "[0-9a-f_]*";
