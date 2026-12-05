@@ -194,7 +194,10 @@ impl<'a> RunProject<'a> {
             &forward_build_output,
         )? {
             Outcome::Ready(build) => build,
-            Outcome::Failed(failed) => return Ok(RunResult::failed(failed.diagnostics, failed.output)),
+            Outcome::Failed(failed) => {
+                let summary = fresh_build::failure_summary(&failed);
+                return Ok(RunResult::failed(failed.diagnostics, summary));
+            }
         };
         let target = &build.plan.target;
 

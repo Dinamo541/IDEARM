@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use idearm_domain::CodedError;
-use idearm_domain::build::{self, BuildPlan, CancellationToken};
+use idearm_domain::build::{self, BuildPlan, BuildStatus, CancellationToken};
 use idearm_domain::model::Project;
 use idearm_domain::port::ToolchainProvider;
 
@@ -23,6 +23,19 @@ use crate::{include_resolver, paths};
 pub(crate) enum Outcome {
     Ready(Box<ReadyBuild>),
     Failed(BuildResult),
+}
+
+/// What a run or a debug session says when the build before it did not give a program: how it ended, in
+/// a few words. What the tools printed is in the build log, and the problems are in the diagnostics.
+pub(crate) fn failure_summary(failed: &BuildResult) -> String {
+    match failed.status {
+        BuildStatus::Cancelled => "The build was stopped.".to_string(),
+        BuildStatus::TimedOut => "The build timed out.".to_string(),
+        _ => {
+            let errors = failed.diagnostics.iter().filter(|problem| problem.is_error()).count();
+            format!("The build failed with {errors} error(s).")
+        }
+    }
 }
 
 pub(crate) struct ReadyBuild {

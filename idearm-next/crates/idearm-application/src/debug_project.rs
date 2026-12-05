@@ -166,7 +166,10 @@ impl<'a> DebugProject<'a> {
             &forward_build_output,
         )? {
             Outcome::Ready(build) => build,
-            Outcome::Failed(failed) => return Ok(DebugResult::failed(failed.diagnostics, failed.output)),
+            Outcome::Failed(failed) => {
+                let summary = fresh_build::failure_summary(&failed);
+                return Ok(DebugResult::failed(failed.diagnostics, summary));
+            }
         };
 
         let profile = target_profiles::require(&project.target.profile)?;
@@ -1127,7 +1130,7 @@ mod tests {
         assert!(fixture.environment().last_launch().is_none());
         assert_eq!(result.state, SessionState::Failed);
         assert_eq!(result.diagnostics[0].code, "build.failed");
-        assert_eq!(result.output, "Build Failed");
+        assert_eq!(result.output, "The build failed with 1 error(s).");
         assert!(matches!(&events[..], [DebugEvent::Output(text)] if text == "Build Failed"));
     }
 
