@@ -9,6 +9,7 @@ import { diagnosticToMarker } from "./markers";
 import { documentKey, type DocumentId } from "../state/documents";
 import { caretOf, modelFor } from "./models";
 import { monaco } from "./monacoSetup";
+import { TEXT_OPTIONS } from "./textOptions";
 import { MONACO_THEME, type ThemeName } from "./themes";
 import "./editor.css";
 
@@ -69,14 +70,11 @@ export function CodeEditor(props: CodeEditorProps) {
       fontSize: 14,
       lineHeight: 19,
       glyphMargin: true,
-      tabSize: 4,
-      insertSpaces: true,
       renderLineHighlight: "all",
-      renderWhitespace: "selection",
       scrollBeyondLastLine: false,
       smoothScrolling: true,
       fixedOverflowWidgets: true,
-
+      ...TEXT_OPTIONS,
     });
     editorRef.current = editor;
     decorations.current = editor.createDecorationsCollection();

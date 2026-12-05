@@ -6,6 +6,7 @@ import type { DocumentRef } from "../contract/generated/DocumentRef";
 import type { TextPosition } from "../contract/generated/TextPosition";
 import { documentKey, documentRef, type DocumentId } from "../state/documents";
 import { ASM_LANGUAGE_ID, isAssemblyPath } from "./asmLanguage";
+import { indentationFor } from "./textOptions";
 
 export function languageForPath(path: string): string {
   return isAssemblyPath(path) ? ASM_LANGUAGE_ID : "plaintext";
@@ -40,7 +41,10 @@ export function modelFor(id: DocumentId, initialText: string): monaco.editor.ITe
     return existing;
   }
   documents.set(uri.toString(), id);
-  return monaco.editor.createModel(initialText, languageForPath(id.path), uri);
+  const model = monaco.editor.createModel(initialText, languageForPath(id.path), uri);
+  const indentation = indentationFor(id.path);
+  if (indentation) model.updateOptions(indentation);
+  return model;
 }
 
 /** The address of the model of an open document, or null when the document has no tab. */

@@ -114,7 +114,9 @@ needs `dpkg-deb` and `fakeroot`). The files land in `dist/release`.
 - **Document outline** (below the explorer): the segments, procedures and labels of the open file.
 - **Editor** (center): syntax highlighting for MASM/TASM and NASM, completion (`Ctrl+Space`), hover help for
   instructions, registers and numbers (hex/decimal/binary), go to definition (`F12`) and find references
-  (`Shift+F12`).
+  (`Shift+F12`). In an Assembly source (`.asm`, `.inc`, `.mac`, `.s`) the `Tab` key writes a tab character, four
+  columns wide, not spaces; in other files it writes spaces, or what the file already uses. Select text to see
+  which is which: a tab is drawn as an arrow and a space as a dot.
 - **Bottom panel**: **Problems**, **Build Log** (every command the IDE ran and what the tools printed),
   **Terminal Output**, **References**, **Debugger** and **Terminal**.
 - **Status bar**: what the IDE is doing, the target profile and CPU, the toolchain, the caret position, and the

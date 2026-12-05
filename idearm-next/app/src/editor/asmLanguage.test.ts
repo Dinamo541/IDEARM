@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
 import { DIRECTIVES, INSTRUCTIONS, NUMBER_PATTERNS, REGISTERS, asmLanguage } from "./asmLanguage";
 import { diagnosticToMarker } from "./markers";
+import { TEXT_OPTIONS, indentationFor } from "./textOptions";
 
 /** The pattern the tokenizer would pick: the first one, in order, that matches the whole literal. */
 function numberKind(literal: string): string | null {
@@ -135,5 +136,21 @@ describe("diagnosticToMarker", () => {
     expect(diagnosticToMarker(diagnostic(null), 10, lineEnd).startLineNumber).toBe(1);
     const pastEnd = diagnosticToMarker(diagnostic({ path: "main.asm", line: 99, column: null, length: null }), 10, lineEnd);
     expect(pastEnd.startLineNumber).toBe(10);
+  });
+});
+
+describe("white space in the editor", () => {
+  it("writes a tab character for the Tab key in Assembly sources and keeps spaces elsewhere", () => {
+    for (const path of ["src/main.asm", "LIB\MACROS.INC", "boot.s", "io.mac"]) {
+      expect(indentationFor(path)).toEqual({ insertSpaces: false, tabSize: 4 });
+    }
+    expect(indentationFor("idearm.toml")).toBeNull();
+    expect(indentationFor("notes.txt")).toBeNull();
+    expect(TEXT_OPTIONS.insertSpaces).toBe(true);
+  });
+
+  it("draws tabs and spaces only inside the selection", () => {
+    expect(TEXT_OPTIONS.renderWhitespace).toBe("selection");
+    expect(TEXT_OPTIONS.tabSize).toBe(4);
   });
 });
