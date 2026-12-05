@@ -1,7 +1,7 @@
 // The dialogs that create a project, set up a folder and change a project (ADR-023). What they offer and
 // send is worked out in state/projectSetup.ts; here it is only laid out.
 import { X } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 
 import type { DebuggerOption } from "../contract/generated/DebuggerOption";
 import type { ProjectOptions } from "../contract/generated/ProjectOptions";
@@ -26,6 +26,7 @@ import {
 } from "../state/projectSetup";
 import { useWorkbench, type Dialog } from "../state/store";
 import { close, Modal } from "./Dialogs";
+import { Select } from "./Select";
 
 /** Where the description that could not be read is kept when Properties writes a valid one over it. */
 const BACKUP = "idearm.toml.bak";
@@ -46,18 +47,14 @@ interface ChoiceProps {
 
 function Choice({ label, value, options, placeholder, onChange }: ChoiceProps) {
   const t = useT();
+  const id = useId();
   return (
-    <label>
-      {t(label)}
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        {placeholder !== undefined && <option value="">{placeholder}</option>}
-        {options.map(([option, text]) => (
-          <option key={option} value={option}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="form-group">
+      <span id={id} className="form-legend">
+        {t(label)}
+      </span>
+      <Select value={value} options={placeholder === undefined ? options : [["", placeholder], ...options]} onChange={onChange} labelledBy={id} />
+    </div>
   );
 }
 
@@ -163,6 +160,8 @@ export function NewProject({ options, error, draft }: Extract<Dialog, { kind: "n
   return (
     <Modal title={t("dialog.newProject.title")}>
       <form className="form" onSubmit={submit}>
+        {/* Only the fields scroll: the error and the buttons stay under them, in view. */}
+        <div className="form-body">
         <label>
           {t("dialog.newProject.name")}
           <input autoFocus spellCheck={false} value={name} onChange={(event) => setName(event.target.value)} />
@@ -178,6 +177,7 @@ export function NewProject({ options, error, draft }: Extract<Dialog, { kind: "n
           <span className="hint">{t("dialog.newProject.parent.hint")}</span>
         </label>
         <TargetFields options={options} choice={choice} onChange={setChoice} onDoctor={doctor} />
+        </div>
         <Failure error={error} />
         <div className="dialog-actions">
           <button type="button" className="button" onClick={close}>
@@ -225,6 +225,8 @@ export function FolderSetup({ folder, survey, options, error, draft }: Extract<D
   return (
     <Modal title={t("dialog.setup.title")} onDismiss={notNow}>
       <form className="form" onSubmit={submit}>
+        {/* Only the fields scroll: the error and the buttons stay under them, in view. */}
+        <div className="form-body">
         <p>{t("dialog.setup.intro")}</p>
         <p className="hint mono">{folder}</p>
         <div className="form-group">
@@ -256,6 +258,7 @@ export function FolderSetup({ folder, survey, options, error, draft }: Extract<D
           </TargetFields>
         </fieldset>
         {view.hint && <p className="hint">{t(view.hint)}</p>}
+        </div>
         <Failure error={error} />
         <div className="dialog-actions">
           <button type="button" className="button" onClick={notNow}>
@@ -291,6 +294,8 @@ export function ProjectPropertiesDialog({ root, options, sources, loaded, error 
   return (
     <Modal title={t("dialog.properties.title")}>
       <form className="form" onSubmit={submit}>
+        {/* Only the fields scroll: the error and the buttons stay under them, in view. */}
+        <div className="form-body">
         {loaded.recovered && <p className="form-warning">{t("dialog.properties.recovered", BACKUP)}</p>}
         <div className="form-fields">
           <Choice
@@ -361,6 +366,7 @@ export function ProjectPropertiesDialog({ root, options, sources, loaded, error 
               {t("dialog.newProject.browse")}
             </button>
           </span>
+        </div>
         </div>
         <Failure error={error} />
         <div className="dialog-actions">

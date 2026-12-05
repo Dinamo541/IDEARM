@@ -1686,38 +1686,54 @@ button.status-item:hover {
   padding: 24px 0;
 }
 
+/* The dialog itself does not scroll: its fields do, between the title and the buttons. */
 .dialog:has(.form) {
+  display: flex;
+  flex-direction: column;
   max-height: calc(100vh - 48px);
   margin-top: 0;
-  padding: 24px 28px 0;
-  overflow: auto;
+  padding: 24px 0 0;
+  overflow: hidden;
 }
 
 .dialog:has(.form) h2 {
-  margin-bottom: 20px;
+  flex: none;
+  margin: 0 28px 18px;
 }
 
 .form {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.form-body {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
+  /* Room at the top and the sides for the focus ring of a field at the edge. */
+  padding: 2px 28px 16px;
+  overflow: auto;
+}
+
+.form > .form-error {
+  flex: none;
+  padding: 0 28px 10px;
 }
 
 .form p {
   margin: 0;
 }
 
-/*
- * The buttons stay in view while the fields above them scroll. The dialog has no bottom padding of its own
- * here: the buttons' padding is that space, so they never slide over the last field.
- */
+/* The buttons are below the scrolling fields, not over them: no field is ever behind the buttons. */
 .form .dialog-actions {
-  position: sticky;
-  bottom: 0;
-  margin: 4px 0 0;
-  padding: 14px 0 22px;
+  flex: none;
+  margin: 0;
+  padding: 14px 28px 22px;
   border-top: 1px solid var(--border-strong);
-  background: var(--raised);
 }
 
 /* A short window gives the dialog its height back. */
@@ -1738,7 +1754,7 @@ button.status-item:hover {
 
 /* Text boxes and lists look alike: the same height, a border that shows, and a ring while they have the focus. */
 .form input:not([type="checkbox"], [type="radio"]),
-.form select {
+.form .select {
   height: 30px;
   padding: 0 10px;
   border: 1px solid var(--control-border);
@@ -1749,34 +1765,81 @@ button.status-item:hover {
 }
 
 .form input:not([type="checkbox"], [type="radio"]):hover,
-.form select:hover {
+.form .select:hover {
   border-color: var(--fg-muted);
 }
 
 .form input:not([type="checkbox"], [type="radio"]):focus,
-.form select:focus {
+.form .select:focus {
   border-color: var(--focus-border);
   outline: none;
   box-shadow: 0 0 0 1px var(--focus-border);
 }
 
-/* A list draws its own arrow, in the colour of its text, so it shows in every theme. */
-.form select {
-  padding-right: 30px;
-  appearance: none;
-  background-image:
-    linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position:
-    right 15px center,
-    right 10px center;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
+/* A list is a button that shows the chosen text and an arrow; its options open in the colours of the theme. */
+.form .select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
   cursor: pointer;
 }
 
-.form select option {
+.select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.select:disabled {
+  cursor: default;
+}
+
+/* Placed by the component from where its button is, so the scrolling fields never cut it. */
+.select-list {
+  position: fixed;
+  z-index: 200;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
   background: var(--raised);
+  box-shadow: 0 2px 8px var(--shadow);
   color: var(--fg);
+  list-style: none;
+}
+
+.select-list[hidden] {
+  display: none;
+}
+
+.select-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.select-list li.active {
+  background: var(--selection);
+  color: var(--strong);
+}
+
+.select-list li svg {
+  flex: none;
 }
 
 /* Check boxes and radio buttons are drawn here, so they are told apart from the text beside them. */

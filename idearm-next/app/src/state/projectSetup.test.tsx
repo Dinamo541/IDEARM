@@ -81,8 +81,8 @@ const PROPERTIES: ProjectProperties = {
 };
 
 /** The texts of the options a rendered dialog marks as selected. */
-const selected = (markup: string) => [...markup.matchAll(/<option[^>]*selected=""[^>]*>([^<]*)</g)].map((match) => match[1]);
-const optionTexts = (markup: string) => [...markup.matchAll(/<option[^>]*>([^<]*)</g)].map((match) => match[1]);
+const selected = (markup: string) => [...markup.matchAll(/<li[^>]*role="option"[^>]*aria-selected="true"[^>]*>([^<]*)</g)].map((match) => match[1]);
+const optionTexts = (markup: string) => [...markup.matchAll(/<li[^>]*role="option"[^>]*>([^<]*)</g)].map((match) => match[1]);
 const disabledButtons = (markup: string) => [...markup.matchAll(/<button[^>]*disabled=""[^>]*>([^<]*)</g)].map((match) => match[1]);
 
 describe("new project dialog", () => {
