@@ -17,6 +17,7 @@ const { commands } = await import("../commands/workbenchCommands");
 const { DialogHost } = await import("../workbench/Dialogs");
 const actions = await import("./actions");
 const { useWorkbench } = await import("./store");
+const { startingSession } = await import("./session");
 
 vi.stubGlobal("window", { setTimeout, clearTimeout });
 vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
@@ -46,6 +47,23 @@ describe("leaving the open project for another one", () => {
 
     expect(get().project?.root).toBe(SECOND);
     expect(roots()).toEqual([SECOND]);
+  });
+
+  it("forgets what the last build and the last program left, unless a program still runs", async () => {
+    const left = {
+      buildLog: "tasm main.asm",
+      programOutput: "Hello",
+      programSession: { ...startingSession("debug"), state: "exited" as const },
+      buildDiagnostics: [{ severity: "error" as const, message: "Undefined symbol", file: "src/main.asm", line: 3, column: 1 }],
+    };
+    useWorkbench.setState({ ...left, task: { kind: "run", id: 4 } } as never);
+    await actions.openProject(SECOND);
+    expect(get()).toMatchObject({ buildLog: "tasm main.asm", programOutput: "Hello" });
+
+    useWorkbench.setState({ task: null });
+    await actions.openProject(FIRST);
+
+    expect(get()).toMatchObject({ buildLog: "", programOutput: "", programSession: null, buildDiagnostics: [], buildOutcome: null });
   });
 
   it("asks about unsaved changes first, with the question of closing the window, and waits for the answer", async () => {

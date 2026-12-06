@@ -49,6 +49,7 @@ import {
   applyBuildEvent,
   applyDebugEvent,
   applyRunEvent,
+  initialSession,
   startingSession,
   toggleBreakpoint,
   withBreakpointEnabled,
@@ -304,6 +305,16 @@ function closeDocumentsOutside(belongs: (document: OpenDocument) => boolean) {
     .forEach((document) => discardDocument(document.key));
 }
 
+/**
+ * Forgets what the last build, run or debug session left: the logs, the console, the problems of the build
+ * and the badge of the session. They belong to the folder that is left. A program that still runs keeps them.
+ */
+function forgetLastSession() {
+  if (get().task !== null) return;
+  const { programSession, buildLog, buildOutcome, programOutput, buildDiagnostics, waitingForInput } = initialSession;
+  set({ programSession, buildLog, buildOutcome, programOutput, buildDiagnostics, waitingForInput });
+}
+
 async function openFolder(root: string) {
   let survey: FolderSurvey;
   try {
@@ -326,7 +337,10 @@ async function loadProject(root: string, opened?: string | null) {
 
 /** Makes a project the open one and opens `opened`: its main file unless another one, or none, is given. */
 async function showProject(project: ProjectSummary, opened: string | null = project.entry) {
-  if (workspaceRoot() !== project.root) closeDocumentsOutside((document) => document.projectRoot === project.root);
+  if (workspaceRoot() !== project.root) {
+    closeDocumentsOutside((document) => document.projectRoot === project.root);
+    forgetLastSession();
+  }
   set({ project, folder: null, configuration: project.configurations[0] ?? "debug", breakpoints: [] });
   setStatus("status.project.opened", project.name);
   await rememberRecent("project", project.root);
@@ -343,6 +357,7 @@ async function showProject(project: ProjectSummary, opened: string | null = proj
 async function showFolder(root: string) {
   if (get().folder?.root !== root) {
     closeDocumentsOutside((document) => !document.untitled && document.projectRoot === null && relativeTo(root, document.path) !== null);
+    forgetLastSession();
     set({ folder: { root, name: fileName(root.replace(/[/\\]+$/, "")) }, project: null, breakpoints: [] });
     setStatus("status.folder.opened", get().folder?.name ?? root);
     await rememberRecent("project", root);
