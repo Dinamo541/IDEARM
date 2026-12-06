@@ -168,11 +168,23 @@ done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 
 pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
 the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
-failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided. Phase 7: the Rust workflow and the three bundles are written, and
+failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided, and the three of the rerun of 2026-12-06 too. Phase 7: the Rust workflow and the three bundles are written, and
 `rustfmt` formats the code. **Next: the open hand-check steps, the first run of the Rust workflow on
 GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### The tester's rerun of 2026-12-06: three items — 2026-12-06 (Claude)
+
+- The tester's marks are in `docs/dev/hand-check.md`: C9, C20, C22, C23, D16, D18, D19, D20, D22, E25, W26
+  and B16 pass, and W31 passes (owner).
+- N33: a button filled with the accent has the colour of the focus border, so the focus did not show on a
+  primary button, in any theme. It now stands 2 px off the button, as on the chosen one of a row of choices.
+- C24, new: what the last build, run or debug session left (Problems, Output, the Debug Console and the
+  badge) is forgotten when another project or folder becomes the open one, unless a task still runs.
+- D23, new: the debug side bar stops at 640 px because that is its set maximum, not a bug; no code changed.
+- Not seen in the real window: N33 and D23 were read in a headless browser, C24 has a test of the store.
+- Checks: `cargo test --workspace -q` 0 failed; `pnpm test` 352 passed; `pnpm build`.
 
 ### The 16 items of the hand-check run of 2026-12-05, and the window's edge — 2026-12-05 (Claude)
 
@@ -217,17 +229,6 @@ GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
   ([`docs/dev/verified-facts.md`](docs/dev/verified-facts.md)).
 - Hand check added: E26, C23, W31, W32. Checks: `cargo test --workspace -q` 1283 passed, 0 failed,
   19 ignored; `pnpm test` 339 passed; `pnpm build`; `cargo fmt --all --check`.
-
-### After the owner's review of the phase 7 batch — 2026-12-04 (Claude)
-
-- The Rust workflow packages only for `main`, pull requests and on request; the Release workflow starts
-  only for tags matching `v[0-9]*`, so `v2-java-final` publishes nothing.
-- `node scripts/third-party-notices.cjs` writes `idearm-next/THIRD-PARTY-NOTICES.txt`; the MSI, the
-  AppImage and the `.deb` carry it and `LICENSE` (MSI: 7.65 MiB).
-- The domain gaps of phase 6 are closed: the ports `ToolDetector` and `StagingLocation`, and one
-  `name()` for `HostKind`, `BuildStatus`, `SessionState` and `Severity`.
-- Checks: `cargo test --workspace -q` 1278 passed, 0 failed, 19 ignored; `pnpm test` 330 passed;
-  `pnpm build`; `cargo fmt --all --check`.
 
 ## 8. Verified facts
 

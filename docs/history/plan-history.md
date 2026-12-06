@@ -9,6 +9,17 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### After the owner's review of the phase 7 batch — 2026-12-04 (Claude)
+
+- The Rust workflow packages only for `main`, pull requests and on request; the Release workflow starts
+  only for tags matching `v[0-9]*`, so `v2-java-final` publishes nothing.
+- `node scripts/third-party-notices.cjs` writes `idearm-next/THIRD-PARTY-NOTICES.txt`; the MSI, the
+  AppImage and the `.deb` carry it and `LICENSE` (MSI: 7.65 MiB).
+- The domain gaps of phase 6 are closed: the ports `ToolDetector` and `StagingLocation`, and one
+  `name()` for `HostKind`, `BuildStatus`, `SessionState` and `Severity`.
+- Checks: `cargo test --workspace -q` 1278 passed, 0 failed, 19 ignored; `pnpm test` 330 passed;
+  `pnpm build`; `cargo fmt --all --check`.
+
 ### Phase 6 reviewed, phase 7 written, phase 8 prepared — 2026-12-04 (Claude)
 
 - The owner's decisions of the day are in the roadmap's "Open decisions" and in
