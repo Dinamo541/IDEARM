@@ -95,12 +95,10 @@ svg {
 
 /* ---- Frame: the title bar, then the cards over the shell colour, then the status bar ---- */
 
-/* The edge is the colour of the shell, as the title bar and the status bar are: one colour to the border. */
 .workbench {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: var(--window-edge);
   background: var(--shell);
 }
 
@@ -108,7 +106,7 @@ svg {
   display: flex;
   flex: 1;
   min-height: 0;
-  padding: 0 var(--size-gap);
+  padding: 0 var(--size-edge) var(--size-edge);
 }
 
 .workbench-center {
@@ -386,7 +384,7 @@ input::placeholder {
   flex: none;
   width: 16px;
   height: 16px;
-  margin: 0 8px 0 10px;
+  margin: 0 8px 0 14px;
 }
 
 .menu-bar {
@@ -514,12 +512,10 @@ input::placeholder {
   color: inherit;
 }
 
-/* Flush with the corner of the window, over its edge: a click in the very corner is on Close. */
 .window-controls {
   display: flex;
   flex: none;
-  height: calc(100% + var(--window-edge));
-  margin: calc(-1 * var(--window-edge)) calc(-1 * var(--window-edge)) 0 0;
+  height: 100%;
 }
 
 .window-control {
@@ -1545,7 +1541,7 @@ input::placeholder {
   align-items: center;
   flex: none;
   height: var(--size-status-bar);
-  padding: 3px 8px 0;
+  padding: 0 14px;
   background: var(--status);
   color: var(--status-fg);
   font-size: var(--font-size-small);

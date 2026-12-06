@@ -18,9 +18,7 @@ body {
 .skeleton {
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
   height: 100%;
-  padding: var(--window-edge);
   background: var(--shell);
 }
 
@@ -75,7 +73,7 @@ body {
   flex: 1;
   gap: var(--size-gap);
   min-height: 0;
-  padding: 0 var(--size-gap);
+  padding: 0 var(--size-edge) var(--size-edge);
 }
 
 .skeleton-card {
@@ -175,7 +173,7 @@ body {
   align-items: center;
   justify-content: space-between;
   height: var(--size-status-bar);
-  padding: 0 12px;
+  padding: 0 14px;
   background: var(--status);
 }
 

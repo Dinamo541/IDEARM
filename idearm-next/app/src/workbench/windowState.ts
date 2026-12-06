@@ -28,38 +28,6 @@ export function useWindowFullScreen(): boolean {
   return fullScreen;
 }
 
-/** `--window-edge` of tokens.css: the space between the edge of the window and its content, in CSS pixels. */
-export const WINDOW_EDGE = 3;
-/** On the page while its window is maximized or in full screen: there the content goes edge to edge. */
-export const WINDOW_FILLED = "data-window-filled";
-
-/** The size left inside the edge of the window. */
-export function insideEdge(viewport: { width: number; height: number }, edge: number): { width: number; height: number } {
-  return { width: viewport.width - 2 * edge, height: viewport.height - 2 * edge };
-}
-
-/**
- * The space at the edge of the window now, and keeps the page's style in step with it. It starts from what
- * `startup-shown.js` found, so a window that starts maximized never shows the space.
- */
-export function useWindowEdge(): number {
-  const [filled, setFilled] = useState(() => document.documentElement.hasAttribute(WINDOW_FILLED));
-  useEffect(() => {
-    const read = () =>
-      void Promise.all([api.windowIsMaximized(), api.windowIsFullScreen()]).then(
-        ([maximized, fullScreen]) => setFilled(maximized || fullScreen),
-        () => undefined,
-      );
-    read();
-    const subscription = events.onWindowResized(read);
-    return () => void subscription.then((unlisten) => unlisten(), () => undefined);
-  }, []);
-  useEffect(() => {
-    document.documentElement.toggleAttribute(WINDOW_FILLED, filled);
-  }, [filled]);
-  return filled ? 0 : WINDOW_EDGE;
-}
-
 let covers = 0;
 const coverListeners = new Set<() => void>();
 

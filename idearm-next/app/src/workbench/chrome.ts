@@ -117,8 +117,10 @@ const TITLE_BAR = 35;
 const STATUS_BAR = 32;
 /** The activity bar with its border. */
 const ACTIVITY_BAR = 43;
-/** The two side gaps and the borders of the side and editor cards. */
-const FRAME_WIDTH = 8 + 4;
+/** `--size-edge` of tokens.css: the space between the cards and the edge of the window or the status bar. */
+export const EDGE = 6;
+/** The two side edges and the borders of the side and editor cards. */
+const FRAME_WIDTH = 2 * EDGE + 4;
 const SASH = 4;
 /** The borders of a card. */
 const CARD = 2;
@@ -151,7 +153,7 @@ export function fitLayout(layout: Pick<Layout, "activityBarVisible" | "statusBar
     if (side < SIDE_BAR_MIN) side = null;
   }
 
-  const height = viewport.height - TITLE_BAR - (layout.statusBarVisible ? STATUS_BAR : 0) - EDITOR_MIN_HEIGHT - SASH - CARD;
+  const height = viewport.height - TITLE_BAR - (layout.statusBarVisible ? STATUS_BAR : 0) - EDITOR_MIN_HEIGHT - SASH - CARD - EDGE;
   let bottom = layout.bottomVisible ? Math.min(layout.bottomHeight, height) : null;
   if (bottom !== null && bottom < BOTTOM_MIN) bottom = null;
 

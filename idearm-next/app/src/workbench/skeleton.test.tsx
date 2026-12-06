@@ -3,8 +3,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { EDGE } from "./chrome";
 import { EditorSkeleton, ExplorerSkeleton } from "./Skeleton";
-import { WINDOW_EDGE, WINDOW_FILLED, insideEdge } from "./windowState";
 
 import page from "../../index.html?raw";
 import shownScript from "../../public/startup-shown.js?raw";
@@ -36,21 +36,20 @@ describe("the first thing the window shows", () => {
     expect(shownScript).toContain('"startup_painted"');
   });
 
-  // Owner's request of 2026-12-05: about 3 px between the edge of the window and its content, none when the
-  // window is maximized or in full screen, and the window buttons flush with the corner.
-  it("keeps a space at the edge of the window that a maximized window does not have, known before it shows", () => {
+  // Owner's request of 2026-12-05 (hand check W33): the cards are inset from the edge of the window and from
+  // the status bar, as in VS Code, in every state of the window. Only space: the workbench itself has no
+  // padding, so no band shows at the edge and the window buttons stay in the corner.
+  it("insets the cards by the same space in the workbench and in the skeleton, and nothing else", () => {
     const read = (file: string) => String(readFileSync(new URL(file, import.meta.url), "utf8"));
     const tokens = read("../styles/tokens.css");
-    expect(tokens).toContain(`--window-edge: ${WINDOW_EDGE}px;`);
-    expect(tokens.replace(/\s+/g, " ")).toContain(`:root[${WINDOW_FILLED}] { --window-edge: 0px; }`);
-    expect(styles).toMatch(/\.skeleton \{[^}]*padding: var\(--window-edge\);/);
     const workbench = read("../styles/workbench.css");
-    expect(workbench).toMatch(/\.workbench \{[^}]*padding: var\(--window-edge\);/);
-    expect(workbench).toMatch(/\.window-controls \{[^}]*margin: calc\(-1 \* var\(--window-edge\)\) calc\(-1 \* var\(--window-edge\)\) 0 0;/);
-    // The window is asked before the shell is told to show it.
-    expect(shownScript.indexOf("is_maximized")).toBeLessThan(shownScript.indexOf(".then(painted)"));
-    expect(shownScript).toContain(`toggleAttribute("${WINDOW_FILLED}"`);
-    expect(insideEdge({ width: 800, height: 600 }, WINDOW_EDGE)).toEqual({ width: 794, height: 594 });
+    expect(tokens).toContain(`--size-edge: ${EDGE}px;`);
+    const inset = "padding: 0 var(--size-edge) var(--size-edge);";
+    expect(workbench).toMatch(new RegExp(String.raw`\.workbench-body \{[^}]*` + inset.replace(/[()]/g, String.raw`\$&`)));
+    expect(styles).toMatch(new RegExp(String.raw`\.skeleton-body \{[^}]*` + inset.replace(/[()]/g, String.raw`\$&`)));
+    expect(workbench).not.toMatch(/\.workbench \{[^}]*padding/);
+    expect(workbench).not.toMatch(/\.window-controls \{[^}]*margin/);
+    expect(tokens + workbench + styles + shownScript).not.toMatch(/window-edge|window-filled/);
   });
 
   it("uses only colours of the theme, so it never flashes another one", () => {
