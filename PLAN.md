@@ -189,7 +189,9 @@ GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
   does not repeat the line the "cannot be read" dialog names (N30); there is no File, Close Folder, so row
   W31 was rewritten.
 - W31: a maximized window keeps one pixel out of its client area for a taskbar that hides itself, and it
-  was white; the window paints it ([`docs/dev/verified-facts.md`](docs/dev/verified-facts.md)).
+  was white; the window paints it ([`docs/dev/verified-facts.md`](docs/dev/verified-facts.md)). That
+  painting cost the restored window its DWM frame (a light-blue line); the frame is now given up only
+  while the window is maximized.
 - A margin between the window's edge and its content was tried twice at the owner's request and dropped
   by the owner the same day: both commits are reverted and the layout is the one from before (W33).
 - Not checked by hand: 150 % for W31 (measured in the three themes at 100 %, in Midnight also at 125 %),

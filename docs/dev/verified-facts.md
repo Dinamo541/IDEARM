@@ -145,6 +145,11 @@ Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
   taskbar hides itself (tao 0.37.3, `WM_NCCALCSIZE`: "keep a 1px for taskbar auto-hide to work"). Nothing
   paints that pixel: after a start in the maximized state it was white, the last row of the screen
   (`ffffff` at y = 1079 of 1080, release exe, 100 % and 125 %, 2026-12-05). `window_chrome.rs` paints it.
+- Painting outside the client area (`GetWindowDC` on `WM_NCPAINT`, default drawing left out) turns off the
+  frame DWM composes for the window: `DWMWA_NCRENDERING_ENABLED` reads 0 afterwards, and once the window is
+  restored Windows draws its old frame, light blue (`b9d1ea` active, `d7e4f2` inactive). Setting
+  `DWMWA_NCRENDERING_POLICY` to `DWMNCRP_ENABLED` when the window is no longer maximized brings the composed
+  frame back (reads 1, no blue pixel; release exe, 2026-12-05).
 
 **Packaging of the Rust app (verified 2026-12-05)**
 - `target/release/idearm-app.exe` built with `stable-x86_64-pc-windows-gnu` imports `WebView2Loader.dll`, the

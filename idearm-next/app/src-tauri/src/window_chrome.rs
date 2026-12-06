@@ -15,6 +15,11 @@
 //! Windows leaves it white, a line along the edge of the screen. The window paints it in the colour of the
 //! theme (hand check W31).
 //!
+//! A window that paints outside its client area loses the frame the system composes for it (DWM), and
+//! Windows then draws the old light-blue frame around it once it is restored. So the window gives that
+//! frame up only while it is maximized, where the frame is off the screen, and asks for it back when it is
+//! restored.
+//!
 //! Everywhere else these functions do nothing.
 
 use tauri::WebviewWindow;
@@ -95,6 +100,11 @@ mod imp {
         fn DefSubclassProc(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
     }
 
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmSetWindowAttribute(window: Hwnd, attribute: u32, value: *const c_void, size: u32) -> i32;
+    }
+
     #[link(name = "gdi32")]
     unsafe extern "system" {
         fn CreateSolidBrush(color: u32) -> isize;
@@ -153,6 +163,10 @@ mod imp {
     const WM_PAINT: u32 = 0x000F;
     const WM_NCPAINT: u32 = 0x0085;
     const WM_NCACTIVATE: u32 = 0x0086;
+    const WM_WINDOWPOSCHANGED: u32 = 0x0047;
+    const DWMWA_NCRENDERING_POLICY: u32 = 2;
+    const DWMNCRP_DISABLED: u32 = 1;
+    const DWMNCRP_ENABLED: u32 = 2;
     const RDW_INVALIDATE: u32 = 0x0001;
     const RDW_FRAME: u32 = 0x0400;
     const WM_ERASEBKGND: u32 = 0x0014;
@@ -196,7 +210,10 @@ mod imp {
         }
         set_icons(parent.0 as Hwnd);
         // SAFETY: the window lives on this thread and the procedure is a plain function of the program.
-        unsafe { SetWindowSubclass(parent.0 as Hwnd, edge_procedure, 1, 0) };
+        unsafe {
+            SetWindowSubclass(parent.0 as Hwnd, edge_procedure, 1, 0);
+            compose_frame(parent.0 as Hwnd);
+        }
         let class_name = wide("IDEARM_MAXIMIZE_BUTTON");
         // SAFETY: the class and the window are created on the thread that owns the parent window; the
         // pointers handed to Windows outlive the calls, and the procedure is a plain function.
@@ -301,6 +318,24 @@ mod imp {
         }
     }
 
+    /// Who draws the frame of the window: the system's compositor, except while the window is maximized and
+    /// paints its own edge. Said again only when it changes.
+    unsafe fn compose_frame(window: Hwnd) {
+        static COMPOSED: AtomicU32 = AtomicU32::new(0);
+        // SAFETY: plain calls with the window's own handle; the value outlives the call.
+        unsafe {
+            let policy = if IsZoomed(window) != 0 {
+                DWMNCRP_DISABLED
+            } else {
+                DWMNCRP_ENABLED
+            };
+            if COMPOSED.swap(policy, Ordering::SeqCst) != policy {
+                let value: *const u32 = &policy;
+                DwmSetWindowAttribute(window, DWMWA_NCRENDERING_POLICY, value.cast(), size_of::<u32>() as u32);
+            }
+        }
+    }
+
     unsafe extern "system" fn edge_procedure(
         window: Hwnd,
         message: u32,
@@ -311,6 +346,11 @@ mod imp {
     ) -> isize {
         // SAFETY: Windows calls this with the handle and the arguments of a message of the main window.
         unsafe {
+            if message == WM_WINDOWPOSCHANGED {
+                let result = DefSubclassProc(window, message, wparam, lparam);
+                compose_frame(window);
+                return result;
+            }
             if !matches!(message, WM_NCPAINT | WM_NCACTIVATE) || IsZoomed(window) == 0 {
                 return DefSubclassProc(window, message, wparam, lparam);
             }
