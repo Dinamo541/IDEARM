@@ -53,6 +53,7 @@ pub fn install(window: &WebviewWindow) {
 
 fn paint(window: &WebviewWindow, [red, green, blue]: [u8; 3]) {
     let _ = window.set_background_color(Some(Color(red, green, blue, 255)));
+    crate::window_chrome::set_edge_color([red, green, blue]);
 }
 
 /// Shows the window, once. True for the call that did it.

@@ -10,6 +10,11 @@
 //! The window also takes its two icons from the program's own `icon.ico`, each at the size Windows asks for,
 //! so the drawing made for that size is the one shown (ADR-022). Tauri gives a window a single picture.
 //!
+//! A maximized window without a frame keeps one pixel out of its client area on each edge where a taskbar
+//! hides itself, so the pointer can still call the taskbar (tao does this). The page cannot draw there and
+//! Windows leaves it white, a line along the edge of the screen. The window paints it in the colour of the
+//! theme (hand check W31).
+//!
 //! Everywhere else these functions do nothing.
 
 use tauri::WebviewWindow;
@@ -25,9 +30,16 @@ pub fn place_maximize_button(x: i32, y: i32, width: i32, height: i32) {
     imp::place(x, y, width, height);
 }
 
+/// The colour of the theme in use, for the part of a maximized window that the page does not cover.
+pub fn set_edge_color(color: [u8; 3]) {
+    imp::set_edge_color(color);
+}
+
 #[cfg(not(windows))]
 mod imp {
     pub fn install(_: &tauri::WebviewWindow) {}
+
+    pub fn set_edge_color(_: [u8; 3]) {}
 
     pub fn place(_: i32, _: i32, _: i32, _: i32) {}
 }
@@ -36,7 +48,7 @@ mod imp {
 mod imp {
     use std::ffi::c_void;
     use std::sync::OnceLock;
-    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 
     use idearm_contract::events::MAXIMIZE_BUTTON_HOVER;
     use tauri::{Emitter, WebviewWindow};
@@ -66,8 +78,39 @@ mod imp {
         hover_time: u32,
     }
 
+    #[repr(C)]
+    #[derive(Default, Clone, Copy)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+
+    type SubclassProcedure = unsafe extern "system" fn(Hwnd, u32, usize, isize, usize, usize) -> isize;
+
+    #[link(name = "comctl32")]
+    unsafe extern "system" {
+        fn SetWindowSubclass(window: Hwnd, procedure: SubclassProcedure, id: usize, data: usize) -> i32;
+        fn DefSubclassProc(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
+    }
+
+    #[link(name = "gdi32")]
+    unsafe extern "system" {
+        fn CreateSolidBrush(color: u32) -> isize;
+        fn DeleteObject(object: isize) -> i32;
+        fn ExcludeClipRect(context: isize, left: i32, top: i32, right: i32, bottom: i32) -> i32;
+    }
+
     #[link(name = "user32")]
     unsafe extern "system" {
+        fn GetWindowDC(window: Hwnd) -> isize;
+        fn ReleaseDC(window: Hwnd, context: isize) -> i32;
+        fn GetWindowRect(window: Hwnd, rectangle: *mut Rect) -> i32;
+        fn GetClientRect(window: Hwnd, rectangle: *mut Rect) -> i32;
+        fn ClientToScreen(window: Hwnd, point: *mut Rect) -> i32;
+        fn FillRect(context: isize, rectangle: *const Rect, brush: isize) -> i32;
+        fn RedrawWindow(window: Hwnd, rectangle: *const c_void, region: isize, flags: u32) -> i32;
         fn RegisterClassW(class: *const WindowClass) -> u16;
         fn CreateWindowExW(
             extended_style: u32,
@@ -108,6 +151,10 @@ mod imp {
     const HWND_TOP: Hwnd = 0;
 
     const WM_PAINT: u32 = 0x000F;
+    const WM_NCPAINT: u32 = 0x0085;
+    const WM_NCACTIVATE: u32 = 0x0086;
+    const RDW_INVALIDATE: u32 = 0x0001;
+    const RDW_FRAME: u32 = 0x0400;
     const WM_ERASEBKGND: u32 = 0x0014;
     const WM_NCHITTEST: u32 = 0x0084;
     const WM_NCMOUSEMOVE: u32 = 0x00A0;
@@ -135,6 +182,8 @@ mod imp {
     static OVERLAY: AtomicIsize = AtomicIsize::new(0);
     static HOVERED: AtomicBool = AtomicBool::new(false);
     static PRESSED: AtomicBool = AtomicBool::new(false);
+    /// The colour of the edge as Windows writes one, `0x00BBGGRR`; the dark theme's until the shell says.
+    static EDGE_COLOR: AtomicU32 = AtomicU32::new(0x001f_1f1f);
 
     fn wide(text: &str) -> Vec<u16> {
         text.encode_utf16().chain(std::iter::once(0)).collect()
@@ -146,6 +195,8 @@ mod imp {
             return;
         }
         set_icons(parent.0 as Hwnd);
+        // SAFETY: the window lives on this thread and the procedure is a plain function of the program.
+        unsafe { SetWindowSubclass(parent.0 as Hwnd, edge_procedure, 1, 0) };
         let class_name = wide("IDEARM_MAXIMIZE_BUTTON");
         // SAFETY: the class and the window are created on the thread that owns the parent window; the
         // pointers handed to Windows outlive the calls, and the procedure is a plain function.
@@ -206,6 +257,72 @@ mod imp {
         if overlay != 0 {
             // SAFETY: `overlay` is the window created by `install`; Windows ignores a destroyed handle.
             unsafe { SetWindowPos(overlay, HWND_TOP, x, y, width.max(0), height.max(0), SWP_NOACTIVATE) };
+        }
+    }
+
+    pub fn set_edge_color([red, green, blue]: [u8; 3]) {
+        let color = u32::from(red) | u32::from(green) << 8 | u32::from(blue) << 16;
+        if EDGE_COLOR.swap(color, Ordering::SeqCst) != color
+            && let Some(Ok(window)) = WINDOW.get().map(WebviewWindow::hwnd)
+        {
+            // SAFETY: a plain call; Windows ignores a destroyed handle.
+            unsafe { RedrawWindow(window.0 as Hwnd, std::ptr::null(), 0, RDW_FRAME | RDW_INVALIDATE) };
+        }
+    }
+
+    /// Fills what a maximized window has outside its client area. Most of it is beyond the screen; what
+    /// shows is the pixel kept for a taskbar that hides itself.
+    unsafe fn paint_edge(window: Hwnd) {
+        // SAFETY: called from the window's procedure with its own handle; every object is released here.
+        unsafe {
+            let (mut whole, mut client) = (Rect::default(), Rect::default());
+            if GetWindowRect(window, &mut whole) == 0 || GetClientRect(window, &mut client) == 0 {
+                return;
+            }
+            // The corner of the client area on the screen; the first two fields of a rectangle are a point.
+            let mut origin = Rect::default();
+            ClientToScreen(window, &mut origin);
+            let (left, top) = (origin.left - whole.left, origin.top - whole.top);
+            let context = GetWindowDC(window);
+            if context == 0 {
+                return;
+            }
+            ExcludeClipRect(context, left, top, left + client.right, top + client.bottom);
+            let brush = CreateSolidBrush(EDGE_COLOR.load(Ordering::SeqCst));
+            let area = Rect {
+                left: 0,
+                top: 0,
+                right: whole.right - whole.left,
+                bottom: whole.bottom - whole.top,
+            };
+            FillRect(context, &area, brush);
+            DeleteObject(brush);
+            ReleaseDC(window, context);
+        }
+    }
+
+    unsafe extern "system" fn edge_procedure(
+        window: Hwnd,
+        message: u32,
+        wparam: usize,
+        lparam: isize,
+        _id: usize,
+        _data: usize,
+    ) -> isize {
+        // SAFETY: Windows calls this with the handle and the arguments of a message of the main window.
+        unsafe {
+            if !matches!(message, WM_NCPAINT | WM_NCACTIVATE) || IsZoomed(window) == 0 {
+                return DefSubclassProc(window, message, wparam, lparam);
+            }
+            // A window without a frame has nothing else to draw there, so the default drawing is left out
+            // for `WM_NCPAINT`; activation still goes on, and may draw, so the edge is painted after it.
+            let result = if message == WM_NCACTIVATE {
+                DefSubclassProc(window, message, wparam, lparam)
+            } else {
+                0
+            };
+            paint_edge(window);
+            result
         }
     }
 
