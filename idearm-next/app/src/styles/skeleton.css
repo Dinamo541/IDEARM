@@ -18,7 +18,9 @@ body {
 .skeleton {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   height: 100%;
+  padding: var(--window-edge);
   background: var(--shell);
 }
 

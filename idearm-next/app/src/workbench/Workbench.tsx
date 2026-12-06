@@ -17,7 +17,7 @@ import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
 import { Tooltips } from "./Tooltips";
 import { BOTTOM_MIN, DEBUG_BAR_MIN, SIDE_BAR_MIN, centerKeepsKey, dragSideBar, escapeIsFree, fitLayout, keepsNativeMenu } from "./chrome";
-import { useViewportSize, useWindowFocused, windowCovered } from "./windowState";
+import { insideEdge, useViewportSize, useWindowEdge, useWindowFocused, windowCovered } from "./windowState";
 
 /** Routes every key press through the command registry before the editor or the WebView sees it. */
 function useKeyBindings() {
@@ -73,7 +73,7 @@ export function Workbench() {
   const paletteOpen = useWorkbench((state) => state.paletteOpen);
   const focused = useWindowFocused();
   // What the panes get in this window: less than they ask for, or nothing, so the editor keeps its room.
-  const viewport = useViewportSize();
+  const viewport = insideEdge(useViewportSize(), useWindowEdge());
   const fitted = fitLayout(layout, viewport);
 
   useKeyBindings();

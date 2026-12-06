@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { EditorSkeleton, ExplorerSkeleton } from "./Skeleton";
+import { WINDOW_EDGE, WINDOW_FILLED, insideEdge } from "./windowState";
 
 import page from "../../index.html?raw";
 import shownScript from "../../public/startup-shown.js?raw";
@@ -33,6 +34,23 @@ describe("the first thing the window shows", () => {
     expect(page.match(/type="module"/g)).toHaveLength(1);
     expect(themeScript).toContain('localStorage.getItem("idearm.workbench")');
     expect(shownScript).toContain('"startup_painted"');
+  });
+
+  // Owner's request of 2026-12-05: about 3 px between the edge of the window and its content, none when the
+  // window is maximized or in full screen, and the window buttons flush with the corner.
+  it("keeps a space at the edge of the window that a maximized window does not have, known before it shows", () => {
+    const read = (file: string) => String(readFileSync(new URL(file, import.meta.url), "utf8"));
+    const tokens = read("../styles/tokens.css");
+    expect(tokens).toContain(`--window-edge: ${WINDOW_EDGE}px;`);
+    expect(tokens.replace(/\s+/g, " ")).toContain(`:root[${WINDOW_FILLED}] { --window-edge: 0px; }`);
+    expect(styles).toMatch(/\.skeleton \{[^}]*padding: var\(--window-edge\);/);
+    const workbench = read("../styles/workbench.css");
+    expect(workbench).toMatch(/\.workbench \{[^}]*padding: var\(--window-edge\);/);
+    expect(workbench).toMatch(/\.window-controls \{[^}]*margin: calc\(-1 \* var\(--window-edge\)\) calc\(-1 \* var\(--window-edge\)\) 0 0;/);
+    // The window is asked before the shell is told to show it.
+    expect(shownScript.indexOf("is_maximized")).toBeLessThan(shownScript.indexOf(".then(painted)"));
+    expect(shownScript).toContain(`toggleAttribute("${WINDOW_FILLED}"`);
+    expect(insideEdge({ width: 800, height: 600 }, WINDOW_EDGE)).toEqual({ width: 794, height: 594 });
   });
 
   it("uses only colours of the theme, so it never flashes another one", () => {

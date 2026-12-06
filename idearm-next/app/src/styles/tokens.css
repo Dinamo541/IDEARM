@@ -57,9 +57,16 @@
   --size-panel-header: 32px;
   --size-status-bar: 32px;
   --size-gap: 4px;
+  /* The space between the edge of the window and its content; none in a maximized or full-screen window. */
+  --window-edge: 3px;
   --size-icon: 16px;
   --radius-card: 8px;
   --radius-control: 4px;
+}
+
+/* Set by startup-shown.js before the window is shown and kept by the workbench (windowState.ts). */
+:root[data-window-filled] {
+  --window-edge: 0px;
 }
 
 :root,
