@@ -9,6 +9,22 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Phase 6 reviewed, phase 7 written, phase 8 prepared — 2026-12-04 (Claude)
+
+- The owner's decisions of the day are in the roadmap's "Open decisions" and in
+  [ADR-028](../adr/ADR-028-packages-and-ci-for-3.0.0.md): tags `v2.0.0` and `v2-java-final`, the name
+  IDEARM, only `kernel32`, no `.COM` profile, AppImage and `.deb`, GitHub Actions, Windows Sandbox.
+- P14 is settled: the highlighting grammar lacked 109 instructions and 8 directives of the catalog and has
+  a test against the corpus; the other differences are kept or dropped (user guide, section 10). P16
+  moved to phase 8. The parity rows without proof got a test or a hand-check step (E24, E25, W30).
+- `.github/workflows/rust.yml`: format check, tests and frontend build on Windows and Linux, then the
+  MSI, the AppImage and the `.deb` as artifacts. **It has never run.** The MSI built here is 7.59 MiB.
+- Hand check section 10 (M1 to M14) is the clean-machine check in Windows Sandbox.
+- [`docs/dev/release-3.0.0.md`](../dev/release-3.0.0.md) lists the steps of phase 8. None is done.
+- `rustfmt` is installed and the code is formatted, in a commit that only formats.
+- Checks: `cargo test --workspace -q` 1275 passed, 0 failed, 19 ignored; `pnpm test` 330 passed;
+  `pnpm build`.
+
 ### After the owner's hand check: fixes, decisions and six more languages — 2026-12-04 (Claude)
 
 - The owner's results are in `docs/dev/hand-check.md`. Fixed: a window closed maximized reopens

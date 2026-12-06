@@ -168,11 +168,34 @@ done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 
 pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
 the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
-failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed. Phase 7: the Rust workflow and the three bundles are written, and
+failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided. Phase 7: the Rust workflow and the three bundles are written, and
 `rustfmt` formats the code. **Next: the open hand-check steps, the first run of the Rust workflow on
 GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### The 16 items of the hand-check run of 2026-12-05, and the window's edge — 2026-12-05 (Claude)
+
+- Each item has its commit and, where one is possible, a test; the rows of `docs/dev/hand-check.md` say what
+  was fixed and which of them the owner checks again.
+- Fixed: the console's note of a running program (C22); the log's path and the "Closed early" badge (C23);
+  variables of the listing in the emulator's watches (D16); 32 and 64-bit registers (D19); a GDB that went
+  away (D22); the second tab of a file TASM names in full (E25); the focus of dialogs (N18, N33); the tab of
+  a deleted file (W26); the terminal after opening another project (B16, new); the status bar after a failed
+  build (C9); CRLF in `run.bat` (C20); the edge of the side bar beside the debug side bar (D18).
+- D20: Turbo Debugger needs `RTM.EXE` and `DPMI16BI.OVL` beside `TD.EXE`; the session now stages them. A
+  debug session that ended by itself is no longer "stopped by the user".
+- Decided without code: Open Recent lists a folder that was opened without setting it up (N32); Properties
+  does not repeat the line the "cannot be read" dialog names (N30); there is no File, Close Folder, so row
+  W31 was rewritten.
+- W31: a maximized window keeps one pixel out of its client area for a taskbar that hides itself, and it
+  was white; the window paints it ([`docs/dev/verified-facts.md`](docs/dev/verified-facts.md)).
+- Owner's request: 3 px between the edge of the window and its content, none when maximized or in full
+  screen, the window buttons flush with the corner (W33, new). The owner reruns T4 to T11.
+- Not checked by hand: the Light and Dark themes and 150 % for W31 and W33 (measured in Midnight at 100 %
+  and 125 %), full screen for W33, and every other fix in the real window: D18 was seen in a headless browser and D20 in DOSBox by hand.
+- Checks: `cargo test --workspace -q --no-fail-fast` 1286 passed, 0 failed, 19 ignored; `pnpm test`
+  351 passed; `pnpm build`; `cargo fmt --all --check`.
 
 ### After the owner's hand check of 2026-12-05 — 2026-12-05 (Claude)
 
@@ -200,22 +223,6 @@ GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
   `name()` for `HostKind`, `BuildStatus`, `SessionState` and `Severity`.
 - Checks: `cargo test --workspace -q` 1278 passed, 0 failed, 19 ignored; `pnpm test` 330 passed;
   `pnpm build`; `cargo fmt --all --check`.
-
-### Phase 6 reviewed, phase 7 written, phase 8 prepared — 2026-12-04 (Claude)
-
-- The owner's decisions of the day are in the roadmap's "Open decisions" and in
-  [ADR-028](docs/adr/ADR-028-packages-and-ci-for-3.0.0.md): tags `v2.0.0` and `v2-java-final`, the name
-  IDEARM, only `kernel32`, no `.COM` profile, AppImage and `.deb`, GitHub Actions, Windows Sandbox.
-- P14 is settled: the highlighting grammar lacked 109 instructions and 8 directives of the catalog and has
-  a test against the corpus; the other differences are kept or dropped (user guide, section 10). P16
-  moved to phase 8. The parity rows without proof got a test or a hand-check step (E24, E25, W30).
-- `.github/workflows/rust.yml`: format check, tests and frontend build on Windows and Linux, then the
-  MSI, the AppImage and the `.deb` as artifacts. **It has never run.** The MSI built here is 7.59 MiB.
-- Hand check section 10 (M1 to M14) is the clean-machine check in Windows Sandbox.
-- [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md) lists the steps of phase 8. None is done.
-- `rustfmt` is installed and the code is formatted, in a commit that only formats.
-- Checks: `cargo test --workspace -q` 1275 passed, 0 failed, 19 ignored; `pnpm test` 330 passed;
-  `pnpm build`.
 
 ## 8. Verified facts
 

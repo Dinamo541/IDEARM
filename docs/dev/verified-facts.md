@@ -141,6 +141,10 @@ Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
 - A window created with `visible: false` and maximized while hidden is not shown by `maximize()`; `show()` then
   shows it maximized (tao on Windows 11, Tauri 2.12). Before `show()` the process has one visible top-level
   window, tao's own 6 x 6 "Tao Thread Event Target", which draws nothing.
+- A maximized window without decorations keeps one pixel out of its client area on each edge where a
+  taskbar hides itself (tao 0.37.3, `WM_NCCALCSIZE`: "keep a 1px for taskbar auto-hide to work"). Nothing
+  paints that pixel: after a start in the maximized state it was white, the last row of the screen
+  (`ffffff` at y = 1079 of 1080, release exe, 100 % and 125 %, 2026-12-05). `window_chrome.rs` paints it.
 
 **Packaging of the Rust app (verified 2026-12-05)**
 - `target/release/idearm-app.exe` built with `stable-x86_64-pc-windows-gnu` imports `WebView2Loader.dll`, the
