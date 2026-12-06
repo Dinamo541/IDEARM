@@ -190,14 +190,17 @@ GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
   W31 was rewritten.
 - W31: a maximized window keeps one pixel out of its client area for a taskbar that hides itself, and it
   was white; the window paints it ([`docs/dev/verified-facts.md`](docs/dev/verified-facts.md)). That
-  painting cost the restored window its DWM frame (a light-blue line); the frame is now given up only
-  while the window is maximized.
+  painting cost the restored window its DWM frame (a light-blue line), and asking for the frame back on
+  restore did not hold. 2026-12-06: nothing is painted outside the client area; a strip, a window of its
+  own that lets the pointer through, covers the pixel. Measured with the pixel kept by force, because this
+  PC did not keep it that day.
 - A margin between the window's edge and its content was tried twice at the owner's request and dropped
   by the owner the same day: both commits are reverted and the layout is the one from before (W33).
 - Not checked by hand: 150 % for W31 (measured in the three themes at 100 %, in Midnight also at 125 %),
   and every other fix in the real window: D18 was seen in a headless browser and D20 in DOSBox by hand.
 - Checks: `cargo test --workspace -q --no-fail-fast` 1286 passed, 0 failed, 19 ignored; `pnpm test`
-  351 passed; `pnpm build`; `cargo fmt --all --check`.
+  351 passed; `pnpm build`; `cargo fmt --all --check`. 2026-12-06, after the margin went and the strip came:
+  `pnpm test` 350 passed, `cargo fmt --all --check`.
 
 ### After the owner's hand check of 2026-12-05 — 2026-12-05 (Claude)
 

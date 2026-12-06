@@ -144,12 +144,19 @@ Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
 - A maximized window without decorations keeps one pixel out of its client area on each edge where a
   taskbar hides itself (tao 0.37.3, `WM_NCCALCSIZE`: "keep a 1px for taskbar auto-hide to work"). Nothing
   paints that pixel: after a start in the maximized state it was white, the last row of the screen
-  (`ffffff` at y = 1079 of 1080, release exe, 100 % and 125 %, 2026-12-05). `window_chrome.rs` paints it.
+  (`ffffff` at y = 1079 of 1080, release exe, 100 % and 125 %, 2026-12-05); kept by force and maximized
+  while shown it was `000000` (2026-12-06). `window_chrome.rs` lays a strip over it, a layered pop-up window
+  owned by the main one, `WS_EX_TRANSPARENT`: the last row is the colour of the page and the taskbar still
+  comes up under the pointer (debug exe, 2026-12-06). tao asks `ABM_GETAUTOHIDEBAR` for each edge; on
+  2026-12-06 it answered 0 on every edge of this PC although `ABM_GETSTATE` said the taskbar hides itself,
+  and the client area reached the last row.
 - Painting outside the client area (`GetWindowDC` on `WM_NCPAINT`, default drawing left out) turns off the
-  frame DWM composes for the window: `DWMWA_NCRENDERING_ENABLED` reads 0 afterwards, and once the window is
-  restored Windows draws its old frame, light blue (`b9d1ea` active, `d7e4f2` inactive). Setting
-  `DWMWA_NCRENDERING_POLICY` to `DWMNCRP_ENABLED` when the window is no longer maximized brings the composed
-  frame back (reads 1, no blue pixel; release exe, 2026-12-05).
+  frame DWM composes for the window for good: `DWMWA_NCRENDERING_ENABLED` reads 0 afterwards, and once the
+  window is restored Windows draws its old frame, light blue (`b9d1ea` active, `d7e4f2` inactive), at once.
+  Setting `DWMWA_NCRENDERING_POLICY` to `DWMNCRP_ENABLED` on restore does not bring it back: the attribute
+  stays 0 and the blue frame returns when the window is activated again (3 of 5 runs, release exe,
+  2026-12-06). `DWMWA_CAPTION_COLOR`, `DWMWA_BORDER_COLOR` and `DWMWA_USE_IMMERSIVE_DARK_MODE` do not colour
+  the kept pixel. So nothing paints there.
 
 **Packaging of the Rust app (verified 2026-12-05)**
 - `target/release/idearm-app.exe` built with `stable-x86_64-pc-windows-gnu` imports `WebView2Loader.dll`, the

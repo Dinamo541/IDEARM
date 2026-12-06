@@ -12,13 +12,10 @@
 //!
 //! A maximized window without a frame keeps one pixel out of its client area on each edge where a taskbar
 //! hides itself, so the pointer can still call the taskbar (tao does this). The page cannot draw there and
-//! Windows leaves it white, a line along the edge of the screen. The window paints it in the colour of the
-//! theme (hand check W31).
-//!
-//! A window that paints outside its client area loses the frame the system composes for it (DWM), and
-//! Windows then draws the old light-blue frame around it once it is restored. So the window gives that
-//! frame up only while it is maximized, where the frame is off the screen, and asks for it back when it is
-//! restored.
+//! nothing else does, a line along the edge of the screen. A strip in the colour of the theme lies over it
+//! (hand check W31). The strip is a window of its own that lets the pointer through: a window that paints
+//! outside its own client area loses the frame the system composes for it (DWM), and Windows then draws
+//! the old light-blue frame around it once it is restored.
 //!
 //! Everywhere else these functions do nothing.
 
@@ -92,6 +89,15 @@ mod imp {
         bottom: i32,
     }
 
+    #[repr(C)]
+    #[derive(Default)]
+    struct MonitorInfo {
+        size: u32,
+        monitor: Rect,
+        work: Rect,
+        flags: u32,
+    }
+
     type SubclassProcedure = unsafe extern "system" fn(Hwnd, u32, usize, isize, usize, usize) -> isize;
 
     #[link(name = "comctl32")]
@@ -100,27 +106,23 @@ mod imp {
         fn DefSubclassProc(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
     }
 
-    #[link(name = "dwmapi")]
-    unsafe extern "system" {
-        fn DwmSetWindowAttribute(window: Hwnd, attribute: u32, value: *const c_void, size: u32) -> i32;
-    }
-
     #[link(name = "gdi32")]
     unsafe extern "system" {
         fn CreateSolidBrush(color: u32) -> isize;
         fn DeleteObject(object: isize) -> i32;
-        fn ExcludeClipRect(context: isize, left: i32, top: i32, right: i32, bottom: i32) -> i32;
     }
 
     #[link(name = "user32")]
     unsafe extern "system" {
-        fn GetWindowDC(window: Hwnd) -> isize;
+        fn GetDC(window: Hwnd) -> isize;
         fn ReleaseDC(window: Hwnd, context: isize) -> i32;
-        fn GetWindowRect(window: Hwnd, rectangle: *mut Rect) -> i32;
+        fn MonitorFromWindow(window: Hwnd, flags: u32) -> isize;
+        fn GetMonitorInfoW(monitor: isize, info: *mut MonitorInfo) -> i32;
+        fn SetLayeredWindowAttributes(window: Hwnd, key: u32, alpha: u8, flags: u32) -> i32;
+        fn InvalidateRect(window: Hwnd, rectangle: *const Rect, erase: i32) -> i32;
         fn GetClientRect(window: Hwnd, rectangle: *mut Rect) -> i32;
         fn ClientToScreen(window: Hwnd, point: *mut Rect) -> i32;
         fn FillRect(context: isize, rectangle: *const Rect, brush: isize) -> i32;
-        fn RedrawWindow(window: Hwnd, rectangle: *const c_void, region: isize, flags: u32) -> i32;
         fn RegisterClassW(class: *const WindowClass) -> u16;
         fn CreateWindowExW(
             extended_style: u32,
@@ -157,18 +159,21 @@ mod imp {
     const WS_CHILD: u32 = 0x4000_0000;
     const WS_VISIBLE: u32 = 0x1000_0000;
     const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
+    const WS_POPUP: u32 = 0x8000_0000;
+    const WS_EX_TRANSPARENT: u32 = 0x0000_0020;
+    const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
+    const WS_EX_LAYERED: u32 = 0x0008_0000;
+    const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
+    const LWA_ALPHA: u32 = 0x0002;
+    const MONITOR_DEFAULTTONEAREST: u32 = 2;
+    const SWP_NOZORDER: u32 = 0x0004;
     const SWP_NOACTIVATE: u32 = 0x0010;
+    const SWP_SHOWWINDOW: u32 = 0x0040;
+    const SWP_HIDEWINDOW: u32 = 0x0080;
     const HWND_TOP: Hwnd = 0;
 
     const WM_PAINT: u32 = 0x000F;
-    const WM_NCPAINT: u32 = 0x0085;
-    const WM_NCACTIVATE: u32 = 0x0086;
     const WM_WINDOWPOSCHANGED: u32 = 0x0047;
-    const DWMWA_NCRENDERING_POLICY: u32 = 2;
-    const DWMNCRP_DISABLED: u32 = 1;
-    const DWMNCRP_ENABLED: u32 = 2;
-    const RDW_INVALIDATE: u32 = 0x0001;
-    const RDW_FRAME: u32 = 0x0400;
     const WM_ERASEBKGND: u32 = 0x0014;
     const WM_NCHITTEST: u32 = 0x0084;
     const WM_NCMOUSEMOVE: u32 = 0x00A0;
@@ -194,6 +199,8 @@ mod imp {
 
     static WINDOW: OnceLock<WebviewWindow> = OnceLock::new();
     static OVERLAY: AtomicIsize = AtomicIsize::new(0);
+    /// The strips over what a maximized window keeps out of its client area: left, top, right and bottom.
+    static EDGES: [AtomicIsize; 4] = [const { AtomicIsize::new(0) }; 4];
     static HOVERED: AtomicBool = AtomicBool::new(false);
     static PRESSED: AtomicBool = AtomicBool::new(false);
     /// The colour of the edge as Windows writes one, `0x00BBGGRR`; the dark theme's until the shell says.
@@ -211,8 +218,9 @@ mod imp {
         set_icons(parent.0 as Hwnd);
         // SAFETY: the window lives on this thread and the procedure is a plain function of the program.
         unsafe {
+            create_edges(parent.0 as Hwnd);
             SetWindowSubclass(parent.0 as Hwnd, edge_procedure, 1, 0);
-            compose_frame(parent.0 as Hwnd);
+            place_edges(parent.0 as Hwnd);
         }
         let class_name = wide("IDEARM_MAXIMIZE_BUTTON");
         // SAFETY: the class and the window are created on the thread that owns the parent window; the
@@ -279,59 +287,110 @@ mod imp {
 
     pub fn set_edge_color([red, green, blue]: [u8; 3]) {
         let color = u32::from(red) | u32::from(green) << 8 | u32::from(blue) << 16;
-        if EDGE_COLOR.swap(color, Ordering::SeqCst) != color
-            && let Some(Ok(window)) = WINDOW.get().map(WebviewWindow::hwnd)
-        {
-            // SAFETY: a plain call; Windows ignores a destroyed handle.
-            unsafe { RedrawWindow(window.0 as Hwnd, std::ptr::null(), 0, RDW_FRAME | RDW_INVALIDATE) };
+        if EDGE_COLOR.swap(color, Ordering::SeqCst) != color {
+            for edge in &EDGES {
+                // SAFETY: a plain call; Windows ignores a handle that is none or destroyed.
+                unsafe { InvalidateRect(edge.load(Ordering::SeqCst), std::ptr::null(), 0) };
+            }
         }
     }
 
-    /// Fills what a maximized window has outside its client area. Most of it is beyond the screen; what
-    /// shows is the pixel kept for a taskbar that hides itself.
-    unsafe fn paint_edge(window: Hwnd) {
-        // SAFETY: called from the window's procedure with its own handle; every object is released here.
+    /// Creates the four strips, hidden. Each belongs to the window, so it stays above it and goes with it;
+    /// it takes neither the pointer nor the focus, so the taskbar is still called through it.
+    unsafe fn create_edges(owner: Hwnd) {
+        let class_name = wide("IDEARM_WINDOW_EDGE");
+        // SAFETY: called on the thread that owns the window; the pointers outlive the calls.
         unsafe {
-            let (mut whole, mut client) = (Rect::default(), Rect::default());
-            if GetWindowRect(window, &mut whole) == 0 || GetClientRect(window, &mut client) == 0 {
-                return;
+            let instance = GetModuleHandleW(std::ptr::null());
+            let class = WindowClass {
+                style: 0,
+                procedure: strip_procedure,
+                class_extra: 0,
+                window_extra: 0,
+                instance,
+                icon: 0,
+                cursor: 0,
+                background: 0,
+                menu_name: std::ptr::null(),
+                class_name: class_name.as_ptr(),
+            };
+            RegisterClassW(&class);
+            for edge in &EDGES {
+                let strip = CreateWindowExW(
+                    WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                    class_name.as_ptr(),
+                    std::ptr::null(),
+                    WS_POPUP,
+                    0,
+                    0,
+                    0,
+                    0,
+                    owner,
+                    0,
+                    instance,
+                    std::ptr::null(),
+                );
+                SetLayeredWindowAttributes(strip, 0, 255, LWA_ALPHA);
+                edge.store(strip, Ordering::SeqCst);
             }
+        }
+    }
+
+    /// Lays each strip between the client area of a maximized window and the edge of its screen, and hides
+    /// the ones with nothing to cover: all of them while the window is not maximized.
+    unsafe fn place_edges(window: Hwnd) {
+        // SAFETY: plain calls with the window's own handle and values that outlive them.
+        unsafe {
+            let (mut client, mut origin) = (Rect::default(), Rect::default());
+            let mut info = MonitorInfo {
+                size: size_of::<MonitorInfo>() as u32,
+                ..MonitorInfo::default()
+            };
             // The corner of the client area on the screen; the first two fields of a rectangle are a point.
-            let mut origin = Rect::default();
-            ClientToScreen(window, &mut origin);
-            let (left, top) = (origin.left - whole.left, origin.top - whole.top);
-            let context = GetWindowDC(window);
-            if context == 0 {
-                return;
+            let maximized = IsZoomed(window) != 0
+                && GetClientRect(window, &mut client) != 0
+                && ClientToScreen(window, &mut origin) != 0
+                && GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut info) != 0;
+            let screen = info.monitor;
+            let (right, bottom) = (origin.left + client.right, origin.top + client.bottom);
+            let (width, height) = (screen.right - screen.left, screen.bottom - screen.top);
+            let strips = [
+                (screen.left, screen.top, origin.left - screen.left, height),
+                (screen.left, screen.top, width, origin.top - screen.top),
+                (right, screen.top, screen.right - right, height),
+                (screen.left, bottom, width, screen.bottom - bottom),
+            ];
+            for (edge, (x, y, width, height)) in EDGES.iter().zip(strips) {
+                let show = if maximized && width > 0 && height > 0 {
+                    SWP_SHOWWINDOW
+                } else {
+                    SWP_HIDEWINDOW
+                };
+                let flags = SWP_NOACTIVATE | SWP_NOZORDER | show;
+                let strip = edge.load(Ordering::SeqCst);
+                SetWindowPos(strip, HWND_TOP, x, y, width.max(0), height.max(0), flags);
             }
-            ExcludeClipRect(context, left, top, left + client.right, top + client.bottom);
-            let brush = CreateSolidBrush(EDGE_COLOR.load(Ordering::SeqCst));
-            let area = Rect {
-                left: 0,
-                top: 0,
-                right: whole.right - whole.left,
-                bottom: whole.bottom - whole.top,
-            };
-            FillRect(context, &area, brush);
-            DeleteObject(brush);
-            ReleaseDC(window, context);
         }
     }
 
-    /// Who draws the frame of the window: the system's compositor, except while the window is maximized and
-    /// paints its own edge. Said again only when it changes.
-    unsafe fn compose_frame(window: Hwnd) {
-        static COMPOSED: AtomicU32 = AtomicU32::new(0);
-        // SAFETY: plain calls with the window's own handle; the value outlives the call.
+    unsafe extern "system" fn strip_procedure(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize {
+        // SAFETY: Windows calls this with the handle and the arguments of a message of this window; every
+        // object is released here.
         unsafe {
-            let policy = if IsZoomed(window) != 0 {
-                DWMNCRP_DISABLED
-            } else {
-                DWMNCRP_ENABLED
-            };
-            if COMPOSED.swap(policy, Ordering::SeqCst) != policy {
-                let value: *const u32 = &policy;
-                DwmSetWindowAttribute(window, DWMWA_NCRENDERING_POLICY, value.cast(), size_of::<u32>() as u32);
+            match message {
+                WM_ERASEBKGND => 1,
+                WM_PAINT => {
+                    let mut area = Rect::default();
+                    GetClientRect(window, &mut area);
+                    let context = GetDC(window);
+                    let brush = CreateSolidBrush(EDGE_COLOR.load(Ordering::SeqCst));
+                    FillRect(context, &area, brush);
+                    DeleteObject(brush);
+                    ReleaseDC(window, context);
+                    ValidateRect(window, std::ptr::null());
+                    0
+                }
+                _ => DefWindowProcW(window, message, wparam, lparam),
             }
         }
     }
@@ -346,22 +405,10 @@ mod imp {
     ) -> isize {
         // SAFETY: Windows calls this with the handle and the arguments of a message of the main window.
         unsafe {
+            let result = DefSubclassProc(window, message, wparam, lparam);
             if message == WM_WINDOWPOSCHANGED {
-                let result = DefSubclassProc(window, message, wparam, lparam);
-                compose_frame(window);
-                return result;
+                place_edges(window);
             }
-            if !matches!(message, WM_NCPAINT | WM_NCACTIVATE) || IsZoomed(window) == 0 {
-                return DefSubclassProc(window, message, wparam, lparam);
-            }
-            // A window without a frame has nothing else to draw there, so the default drawing is left out
-            // for `WM_NCPAINT`; activation still goes on, and may draw, so the edge is painted after it.
-            let result = if message == WM_NCACTIVATE {
-                DefSubclassProc(window, message, wparam, lparam)
-            } else {
-                0
-            };
-            paint_edge(window);
             result
         }
     }
