@@ -57,8 +57,6 @@
   --size-panel-header: 32px;
   --size-status-bar: 32px;
   --size-gap: 4px;
-  /* The space between the cards and the edge of the window or the status bar, in the colour of the shell. */
-  --size-edge: 6px;
   --size-icon: 16px;
   --radius-card: 8px;
   --radius-control: 4px;

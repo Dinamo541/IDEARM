@@ -106,7 +106,7 @@ svg {
   display: flex;
   flex: 1;
   min-height: 0;
-  padding: 0 var(--size-edge) var(--size-edge);
+  padding: 0 var(--size-gap);
 }
 
 .workbench-center {
@@ -384,7 +384,7 @@ input::placeholder {
   flex: none;
   width: 16px;
   height: 16px;
-  margin: 0 8px 0 14px;
+  margin: 0 8px 0 10px;
 }
 
 .menu-bar {
@@ -1541,7 +1541,7 @@ input::placeholder {
   align-items: center;
   flex: none;
   height: var(--size-status-bar);
-  padding: 0 14px;
+  padding: 3px 8px 0;
   background: var(--status);
   color: var(--status-fg);
   font-size: var(--font-size-small);

@@ -3,7 +3,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { EDGE } from "./chrome";
 import { EditorSkeleton, ExplorerSkeleton } from "./Skeleton";
 
 import page from "../../index.html?raw";
@@ -34,22 +33,6 @@ describe("the first thing the window shows", () => {
     expect(page.match(/type="module"/g)).toHaveLength(1);
     expect(themeScript).toContain('localStorage.getItem("idearm.workbench")');
     expect(shownScript).toContain('"startup_painted"');
-  });
-
-  // Owner's request of 2026-12-05 (hand check W33): the cards are inset from the edge of the window and from
-  // the status bar, as in VS Code, in every state of the window. Only space: the workbench itself has no
-  // padding, so no band shows at the edge and the window buttons stay in the corner.
-  it("insets the cards by the same space in the workbench and in the skeleton, and nothing else", () => {
-    const read = (file: string) => String(readFileSync(new URL(file, import.meta.url), "utf8"));
-    const tokens = read("../styles/tokens.css");
-    const workbench = read("../styles/workbench.css");
-    expect(tokens).toContain(`--size-edge: ${EDGE}px;`);
-    const inset = "padding: 0 var(--size-edge) var(--size-edge);";
-    expect(workbench).toMatch(new RegExp(String.raw`\.workbench-body \{[^}]*` + inset.replace(/[()]/g, String.raw`\$&`)));
-    expect(styles).toMatch(new RegExp(String.raw`\.skeleton-body \{[^}]*` + inset.replace(/[()]/g, String.raw`\$&`)));
-    expect(workbench).not.toMatch(/\.workbench \{[^}]*padding/);
-    expect(workbench).not.toMatch(/\.window-controls \{[^}]*margin/);
-    expect(tokens + workbench + styles + shownScript).not.toMatch(/window-edge|window-filled/);
   });
 
   it("uses only colours of the theme, so it never flashes another one", () => {

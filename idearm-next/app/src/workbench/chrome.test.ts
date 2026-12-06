@@ -112,18 +112,18 @@ describe("fitting the panes into the window", () => {
 
   it("shrinks the panes before the editor loses its minimum", () => {
     const fitted = fitLayout(defaultLayout, { width: 560, height: 420 });
-    expect(fitted).toEqual({ sideBarWidth: 261, debugBarWidth: null, bottomHeight: 221 });
-    expect(560 - 59 - fitted.sideBarWidth!).toBeGreaterThanOrEqual(chrome.EDITOR_MIN_WIDTH);
+    expect(fitted).toEqual({ sideBarWidth: 265, debugBarWidth: null, bottomHeight: 227 });
+    expect(560 - 55 - fitted.sideBarWidth!).toBeGreaterThanOrEqual(chrome.EDITOR_MIN_WIDTH);
   });
 
   it("holds at the minimum window size: the editor keeps 240 x 120", () => {
     const fitted = fitLayout(defaultLayout, { width: 500, height: 360 });
-    expect(fitted).toEqual({ sideBarWidth: 201, debugBarWidth: null, bottomHeight: 161 });
-    expect(360 - 67 - 6 - 6 - fitted.bottomHeight!).toBeGreaterThanOrEqual(chrome.EDITOR_MIN_HEIGHT);
+    expect(fitted).toEqual({ sideBarWidth: 205, debugBarWidth: null, bottomHeight: 167 });
+    expect(360 - 67 - 6 - fitted.bottomHeight!).toBeGreaterThanOrEqual(chrome.EDITOR_MIN_HEIGHT);
   });
 
   it("leaves out a pane that cannot fit, the side bar before the debug side bar", () => {
-    expect(fitLayout(all, { width: 640, height: 600 })).toMatchObject({ sideBarWidth: null, debugBarWidth: 335 });
+    expect(fitLayout(all, { width: 640, height: 600 })).toMatchObject({ sideBarWidth: null, debugBarWidth: 339 });
     expect(fitLayout(all, { width: 500, height: 600 })).toMatchObject({ sideBarWidth: null, debugBarWidth: null });
     expect(fitLayout(all, { width: 900, height: 250 }).bottomHeight).toBeNull();
   });
@@ -131,22 +131,22 @@ describe("fitting the panes into the window", () => {
   // Hand check D18: in a window that cannot hold both bars the edge of the side bar could not be dragged wider.
   it("takes the room from the debug side bar when the edge of the side bar is dragged wider", () => {
     const viewport = { width: 796, height: 600 };
-    expect(fitLayout(all, viewport)).toMatchObject({ sideBarWidth: 170, debugBarWidth: 321 });
+    expect(fitLayout(all, viewport)).toMatchObject({ sideBarWidth: 170, debugBarWidth: 325 });
     // Before, the wanted width was kept and fitted away again: the bar stayed at 170.
     expect(fitLayout({ ...all, sideBarWidth: 250 }, viewport).sideBarWidth).toBe(170);
     const dragged = chrome.dragSideBar(all, viewport.width, 250);
-    expect(dragged).toEqual({ sideBarWidth: 250, debugBarWidth: 241 });
+    expect(dragged).toEqual({ sideBarWidth: 250, debugBarWidth: 245 });
     expect(fitLayout({ ...all, ...dragged }, viewport)).toMatchObject(dragged);
     // The debug side bar keeps its minimum, and a roomy window or a hidden bar changes nothing.
-    expect(chrome.dragSideBar(all, viewport.width, 400)).toEqual({ sideBarWidth: 251, debugBarWidth: 240 });
+    expect(chrome.dragSideBar(all, viewport.width, 400)).toEqual({ sideBarWidth: 255, debugBarWidth: 240 });
     expect(chrome.dragSideBar(all, 1600, 400)).toEqual({ sideBarWidth: 400, debugBarWidth: 380 });
     expect(chrome.dragSideBar(defaultLayout, viewport.width, 400)).toEqual({ sideBarWidth: 400, debugBarWidth: 380 });
   });
 
   it("gives the room of a hidden activity bar and status bar to the panes", () => {
     const bare = { ...defaultLayout, activityBarVisible: false, statusBarVisible: false };
-    expect(fitLayout(defaultLayout, { width: 560, height: 420 })).toEqual({ sideBarWidth: 261, debugBarWidth: null, bottomHeight: 221 });
-    expect(fitLayout(bare, { width: 560, height: 420 })).toEqual({ sideBarWidth: 300, debugBarWidth: null, bottomHeight: 253 });
+    expect(fitLayout(defaultLayout, { width: 560, height: 420 })).toEqual({ sideBarWidth: 265, debugBarWidth: null, bottomHeight: 227 });
+    expect(fitLayout(bare, { width: 560, height: 420 })).toEqual({ sideBarWidth: 300, debugBarWidth: null, bottomHeight: 259 });
   });
 
   it("keeps a hidden pane hidden", () => {

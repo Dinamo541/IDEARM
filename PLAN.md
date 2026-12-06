@@ -190,12 +190,10 @@ GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
   W31 was rewritten.
 - W31: a maximized window keeps one pixel out of its client area for a taskbar that hides itself, and it
   was white; the window paints it ([`docs/dev/verified-facts.md`](docs/dev/verified-facts.md)).
-- Owner's request: the cards are inset about 6 px from the window's edges and from the status bar, as
-  in VS Code, the same restored, maximized and in full screen (`--size-edge`; W33, new). A first version,
-  3 px around the whole window, showed as a band and was replaced. The owner reruns T4 to T11.
-- Not checked by hand: 150 % and full screen for W31 and W33 (measured in the three themes at 100 %, W31
-  also at 125 %), and every other fix in the real window: D18 was seen in a headless browser and D20 in
-  DOSBox by hand.
+- A margin between the window's edge and its content was tried twice at the owner's request and dropped
+  by the owner the same day: both commits are reverted and the layout is the one from before (W33).
+- Not checked by hand: 150 % for W31 (measured in the three themes at 100 %, in Midnight also at 125 %),
+  and every other fix in the real window: D18 was seen in a headless browser and D20 in DOSBox by hand.
 - Checks: `cargo test --workspace -q --no-fail-fast` 1286 passed, 0 failed, 19 ignored; `pnpm test`
   351 passed; `pnpm build`; `cargo fmt --all --check`.
 

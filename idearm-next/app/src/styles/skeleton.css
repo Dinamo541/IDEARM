@@ -73,7 +73,7 @@ body {
   flex: 1;
   gap: var(--size-gap);
   min-height: 0;
-  padding: 0 var(--size-edge) var(--size-edge);
+  padding: 0 var(--size-gap);
 }
 
 .skeleton-card {
@@ -173,7 +173,7 @@ body {
   align-items: center;
   justify-content: space-between;
   height: var(--size-status-bar);
-  padding: 0 14px;
+  padding: 0 12px;
   background: var(--status);
 }
 
