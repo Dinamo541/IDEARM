@@ -83,6 +83,17 @@ describe("title bar", () => {
     }
   });
 
+  it("shows the focus on a button filled with the accent, where the focus border would not show", () => {
+    for (const theme of THEMES) {
+      const colours = rule(tokens, `:root[data-theme="${theme}"]`);
+      const value = (name: string) => colours.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1];
+      expect(value("--focus-border"), theme).toBe(value("--accent-emphasis"));
+    }
+    for (const selector of [".button.accent:focus-visible", ".segmented button.active:focus-visible"]) {
+      expect(rule(workbench, selector), selector).toMatch(/outline-offset:\s*2px/);
+    }
+  });
+
   it("dims while the window is not focused", () => {
     expect(rule(workbench, ".workbench.unfocused .title-bar")).toContain("var(--title-bar-inactive-fg)");
   });

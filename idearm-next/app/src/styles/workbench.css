@@ -268,6 +268,13 @@ svg {
   filter: brightness(1.1);
 }
 
+/* A fill of the accent has the colour of the focus border, which would not show on it: it stands off instead. */
+.button.accent:focus-visible,
+.segmented button.active:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+
 /* Two or three choices side by side, one of them chosen. */
 .segmented {
   display: flex;
