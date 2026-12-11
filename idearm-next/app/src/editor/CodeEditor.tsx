@@ -1,10 +1,11 @@
 // The only component that touches Monaco. Everything else drives the editor through these props and the
 // handle, so the workbench never depends on Monaco types.
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
 import { strokeOf } from "../commands/registry";
 import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { TextPosition } from "../contract/generated/TextPosition";
+import { ghostBreakpointLine } from "./breakpointMargin";
 import { diagnosticToMarker } from "./markers";
 import { documentKey, type DocumentId } from "../state/documents";
 import { caretOf, modelFor } from "./models";
@@ -57,6 +58,8 @@ export function CodeEditor(props: CodeEditorProps) {
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const decorations = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
   const viewStates = useRef(new Map<string, monaco.editor.ICodeEditorViewState | null>());
+  /** The line of the breakpoint margin under the pointer, or null while the pointer is elsewhere. */
+  const [marginLine, setMarginLine] = useState<number | null>(null);
   const latest = useRef(props);
   useEffect(() => {
     latest.current = props;
@@ -93,6 +96,11 @@ export function CodeEditor(props: CodeEditorProps) {
         latest.current.onToggleBreakpoint?.(line);
       }
     });
+    editor.onMouseMove((event) => {
+      const overMargin = event.target.type === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN;
+      setMarginLine((overMargin && event.target.position?.lineNumber) || null);
+    });
+    editor.onMouseLeave(() => setMarginLine(null));
     // Ctrl+Shift+Z redoes, as Ctrl+Y does. It is taken here, before Monaco resolves its own bindings: on the
     // owner's machine Monaco's second binding of redo did not run while Ctrl+Y did (hand check W10).
     const node = container.current!;
@@ -163,6 +171,8 @@ export function CodeEditor(props: CodeEditorProps) {
       ...glyphs(breakpoints, "idearm-breakpoint-glyph"),
       ...glyphs(disabledBreakpoints ?? [], "idearm-breakpoint-glyph disabled"),
     ];
+    const ghost = ghostBreakpointLine(marginLine, lineCount, breakpoints, disabledBreakpoints ?? []);
+    if (ghost !== null) marks.push(...glyphs([ghost], "idearm-breakpoint-glyph ghost"));
     if (executionLine !== null && executionLine <= lineCount) {
       marks.push({
         range: new monaco.Range(executionLine, 1, executionLine, 1),
@@ -174,7 +184,7 @@ export function CodeEditor(props: CodeEditorProps) {
       });
     }
     decorations.current?.set(marks);
-  }, [breakpoints, disabledBreakpoints, executionLine, key]);
+  }, [breakpoints, disabledBreakpoints, executionLine, marginLine, key]);
 
   useImperativeHandle(ref, () => ({
     getText: () => editorRef.current?.getValue() ?? "",
