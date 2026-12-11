@@ -593,6 +593,120 @@ mod tests {
         assert!(starter.contains("ExitProcess"));
     }
 
+    /// 32-bit Windows decorates its symbols: the linker is told to start at `_main`, and the API is called
+    /// with stdcall, the arguments pushed from the last to the first.
+    #[test]
+    fn the_win_pe32_starter_starts_at_the_decorated_main_and_calls_the_api_with_stdcall() {
+        let (parent, repository) = (TempDir::new("create-pe32"), FakeRepository::empty());
+        let project = CreateProject::new(&repository)
+            .create_in_parent(parent.path(), "Hello32", &for_target("win-pe32-console"))
+            .unwrap();
+
+        assert_eq!(
+            (project.target.profile.as_str(), project.target.cpu.as_str()),
+            ("win-pe32-console", "80386")
+        );
+        assert_eq!(
+            (project.toolchain.id.as_str(), project.toolchain.version.as_str()),
+            ("nasm", ">=2.14")
+        );
+        assert_eq!(
+            (project.run.environment.as_str(), project.run.isolation.as_str()),
+            ("host", "native")
+        );
+        let starter = fs::read_to_string(parent.file("Hello32/src/main.asm")).unwrap();
+        assert!(
+            starter.contains("; Project: Hello32\n; Target:  win-pe32-console (80386)\n"),
+            "{starter}"
+        );
+        assert!(starter.contains("=====\n\nglobal _main\n"), "{starter}");
+        assert!(starter.contains("section .text\n_main:\n"), "{starter}");
+        for import in ["_GetStdHandle@4", "_WriteFile@20", "_ExitProcess@4"] {
+            assert!(starter.contains(&format!("extern {import}\n")), "{import}: {starter}");
+            assert!(starter.contains(&format!("    call {import}\n")), "{import}: {starter}");
+        }
+        assert!(
+            starter.contains("    message     db \"Hello from 32-bit Assembly!\", 13, 10\n"),
+            "{starter}"
+        );
+        // The five arguments of WriteFile, the handle last so that it is the first one on the stack.
+        let pushed: Vec<&str> = starter
+            .lines()
+            .skip_while(|line| !line.contains("call _GetStdHandle@4"))
+            .take_while(|line| !line.contains("call _WriteFile@20"))
+            .filter_map(|line| line.trim().strip_prefix("push "))
+            .filter_map(|operand| operand.split_whitespace().next())
+            .collect();
+        assert_eq!(pushed, ["0", "written", "message_len", "message", "eax"], "{starter}");
+        assert!(
+            starter.ends_with("    push 0                      ; exit code 0\n    call _ExitProcess@4\n"),
+            "{starter}"
+        );
+        // Nothing of the 64-bit starter: no RIP-relative addressing and no 64-bit register.
+        for wide in ["default rel", "rsp", "rcx", "rax"] {
+            assert!(!starter.contains(wide), "{wide}: {starter}");
+        }
+    }
+
+    /// Linux has no API to import: the program writes and ends through the kernel, with the numbers of the
+    /// 64-bit system calls, and its lines end with a line feed alone.
+    #[test]
+    fn the_linux_starter_writes_and_exits_through_system_calls() {
+        let (parent, repository) = (TempDir::new("create-elf64"), FakeRepository::empty());
+        let project = CreateProject::new(&repository)
+            .create_in_parent(parent.path(), "HelloLinux", &for_target("linux-elf64"))
+            .unwrap();
+
+        assert_eq!(
+            (project.target.profile.as_str(), project.target.cpu.as_str()),
+            ("linux-elf64", "x86-64")
+        );
+        assert_eq!(
+            (project.toolchain.id.as_str(), project.toolchain.version.as_str()),
+            ("nasm", ">=2.14")
+        );
+        assert_eq!(
+            (project.run.environment.as_str(), project.run.isolation.as_str()),
+            ("host", "native")
+        );
+        let starter = fs::read_to_string(parent.file("HelloLinux/src/main.asm")).unwrap();
+        assert!(
+            starter.contains("; Project: HelloLinux\n; Target:  linux-elf64 (x86-64)\n"),
+            "{starter}"
+        );
+        assert!(starter.contains("=====\n\ndefault rel\n\nglobal main\n"), "{starter}");
+        assert!(starter.contains("section .text\nmain:\n"), "{starter}");
+        assert!(
+            starter.contains("    message     db \"Hello from 64-bit Linux Assembly!\", 10\n"),
+            "{starter}"
+        );
+        // sys_write(stdout, message, message_len), then sys_exit(0).
+        let code: Vec<&str> = starter
+            .lines()
+            .skip_while(|line| *line != "main:")
+            .skip(1)
+            .map(|line| line.split(';').next().unwrap().trim())
+            .collect();
+        assert_eq!(
+            code,
+            [
+                "mov eax, 1",
+                "mov edi, 1",
+                "lea rsi, [message]",
+                "mov edx, message_len",
+                "syscall",
+                "mov eax, 60",
+                "xor edi, edi",
+                "syscall",
+            ],
+            "{starter}"
+        );
+        // Nothing of the Windows starters: no imported function and no carriage return.
+        for foreign in ["extern", "ExitProcess", "13, 10", "\r"] {
+            assert!(!starter.contains(foreign), "{foreign:?}: {starter}");
+        }
+    }
+
     #[test]
     fn derives_default_toolchain_and_cpu_from_target() {
         let (parent, repository) = (TempDir::new("create-defaults"), FakeRepository::empty());
