@@ -143,7 +143,7 @@ and the IDEARM screenshots are ready.
 - [x] **Owner:** run `docs/dev/hand-check.md` in the app (`pnpm tauri dev` in `idearm-next/app/`) and mark
       each step. Compare the IDEARM screenshots with the VS Code ones. Done 2026-11-30; S4: the owner
       keeps the cards, rounded 4 px, as in VS Code.
-- [ ] Every failed step becomes an item here, is fixed by a subagent with a test where one is possible, and
+- [x] Every failed step becomes an item here, is fixed by a subagent with a test where one is possible, and
       is checked again by the owner. The items of the 2026-11-30 check, ticked when fixed and tested. The
       owner's second look (2026-12-01) passed C16, C17, W16, W17 and B12; the box stays open for the short
       list at the end:
@@ -171,17 +171,19 @@ and the IDEARM screenshots are ready.
         reproduced in six runs of the code as it was, and after the fixes above the owner sees the text at
         the top, the wait for a key and the status console beside the window, in Run and in Debug, for a
         single file and for a project (hand check C16 and C17).
-  - [ ] W10: `Ctrl+Shift+Z` did not redo for the owner. Not reproduced: sent to the editor of the running
+  - [x] W10: `Ctrl+Shift+Z` did not redo for the owner. Not reproduced: sent to the editor of the running
         app, the same keys redid the cut. 2026-12-03: the editor takes the stroke itself, by the physical
-        key, and redoes, so it no longer depends on Monaco's second binding. Open until the owner tries it.
+        key, and redoes, so it no longer depends on Monaco's second binding. 2026-12-04: the owner closed
+        the step in the hand check: another application on the owner's PC takes `Ctrl+Shift+Z`, so it
+        cannot be tried on that machine; `Ctrl+Y` redoes, and `registry.test.ts` covers the binding.
   - Recorded without a fix: W14 (`Alt+Z` belongs to the NVIDIA overlay on this machine, see
     troubleshooting); T7 (the script's expectation was wrong, now corrected); C11, C12 and C14 (DOSBox
     exit `0xC0000005` on a first launch, not reproduced in nine retries); `pnpm tauri dev` (it reached
     `localhost:1420` twice on 2026-11-30, so the documented command stands).
   - Reconciled with `docs/dev/hand-check.md` on 2026-12-11: T4, T5, T6, C11 and C14 passed the owner's
     looks of 2026-12-04 and 2026-12-05. W10 passed on 2026-12-04 except `Ctrl+Shift+Z`, which another
-    application on the owner's PC captures, so it cannot be tried on that machine; `Ctrl+Y` redoes. Its
-    box above stays open for that one stroke. The only steps of the hand check still unmarked are W14
+    application on the owner's PC captures, so it cannot be tried on that machine; `Ctrl+Y` redoes. The
+    owner wrote "Step closed" there, so its box above is ticked too. The only steps of the hand check still unmarked are W14
     (`Alt+Z`, taken by the NVIDIA overlay), N26 (registering a toolchain from the two dialogs) and M1 to
     M14 (phase 7).
 - [x] Two decisions the owner made on 2026-11-30, done after the fixes above; the owner passed both on
@@ -225,7 +227,8 @@ Done when every step of the check passes and the three ADRs are accepted.
       phase 8. Every row now names a test or a hand-check step, except `run` forwarding the terminal's
       lines, which only a Linux program uses (the Linux check of phase 7). **Still waiting for a hand-check
       pass** (reconciled with `docs/dev/hand-check.md` on 2026-12-11, after the runs of 2026-12-05 and
-      2026-12-06): W14 and N26. Every other step of sections T to E is marked there.
+      2026-12-06): W14 and N26, and D24, added on 2026-12-11 for the ghost breakpoint. Every other step of
+      sections T to E is marked there.
 - [x] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:
   - under GDB on Linux the program's input is empty;
@@ -268,19 +271,27 @@ Done when every step of the check passes and the three ADRs are accepted.
   [ADR-025](../adr/ADR-025-adapters-that-cannot-fail.md) (keep the ports infallible, refuse earlier; an
   unexpected failure leaves a line in the Debug Console or the Build Log and in `logs/session.log`) and
   [ADR-026](../adr/ADR-026-where-the-compatibility-context-is-built.md) (leave it in application).
-- [ ] Every gap the checklist finds is closed or dropped by the owner.
+- [x] Every gap the checklist finds is closed or dropped by the owner. On 2026-12-11 the last three
+      Partial rows were settled: the ghost breakpoint is ported (`7f2a982`), the 32-bit and Linux starters
+      have tests of their content (`8fbacd8`), and Import from the app is Dropped, as P2 decided. No row
+      is Partial or Unknown; the one Missing row, the launchers (P16), is a step of phase 8.
 
-Done when the owner approves the checklist.
+Done when the owner approves the checklist. On 2026-12-11 the owner asked that the work go on without
+waiting for reviews, so the checklist is taken as approved for now and phases 7 and 8 are prepared; the
+owner's own approval, with W14, N26 and D24, is still what closes this phase (`PLAN.md` §7, decisions of
+2026-12-11).
 
 ## Phase 7: CI, packaging and Linux
 
-- [ ] CI runs `cargo test --workspace`, `pnpm build` and `pnpm test` on Windows and Linux, next to the Java
+- [x] CI runs `cargo test --workspace`, `pnpm build` and `pnpm test` on Windows and Linux, next to the Java
       jobs. The `cfg(unix)` code compiles on Linux for the first time.
       Written on 2026-12-04 ([ADR-028](../adr/ADR-028-packages-and-ci-for-3.0.0.md)):
       `.github/workflows/rust.yml` tests on `windows-latest` and `ubuntu-latest` and then builds the MSI,
       the AppImage and the `.deb` as artifacts (the packages only for `main`, pull requests and on request).
-      It has never run: the box waits for its first green run on
-      GitHub, which is also the first Linux compile.
+      It first ran green on 2026-12-05, after the owner's pushes. The last full run is 47905593073 of
+      2026-12-07 on `7c735aa`, started by hand: both test jobs and both package jobs passed, with the
+      artifacts `idearm-windows-msi` and `idearm-linux-packages` (read with `gh run view` on 2026-12-11).
+      The commits after `7c735aa` have not been pushed yet.
 - [ ] Tauri bundles an MSI or NSIS installer and a Linux package. Ask the owner first: the bundlers are
       downloaded tools. `THIRD-PARTY-NOTICES.txt` covers the fonts, Lucide, Monaco, xterm.js and every Rust
       crate whose license requires a notice.
@@ -295,7 +306,11 @@ Done when the owner approves the checklist.
     tells how to install and remove each. `idearm-next/THIRD-PARTY-NOTICES.txt` is generated by
     `node scripts/third-party-notices.cjs` (366 crates, 14 npm packages and the font) and the three
     packages carry it; with it the MSI is 7.65 MiB. Whether the file is really inside each package is
-    looked at in the clean-machine check and in the CI artifacts.
+    looked at in the clean-machine check and in the CI artifacts. Looked at on 2026-12-11 without
+    installing: the MSI built here (`msiexec /a`) holds `idearm-app.exe`, `WebView2Loader.dll`, `LICENSE`
+    and `THIRD-PARTY-NOTICES.txt`; the `.deb` of run 47905593073 holds `usr/bin/idearm-app` and, in
+    `usr/lib/IDEARM/`, `LICENSE` and `THIRD-PARTY-NOTICES.txt`. The AppImage was not opened: the box waits
+    for that and for the installs of the clean-machine and Linux checks.
 - [x] `rustfmt` is installed, with the owner's yes, and the code is formatted. The owner said yes on
       2026-12-04, with two conditions: only after phase 6 closes, and in a commit that only formats.
       Done on 2026-12-04: `rustup component add rustfmt`, then `cargo fmt --all` as a commit of its own;

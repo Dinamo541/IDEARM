@@ -165,14 +165,41 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
 done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
-pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits only
-for `Ctrl+Shift+Z` of W10; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
+pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 is done but
+for the pull request; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
 failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided, and the three of the rerun of 2026-12-06 too. Phase 7: the Rust workflow and the three bundles are written, and
-`rustfmt` formats the code. **Next: the open hand-check steps (W14, N26), the owner's approval of the parity checklist, the first run of the Rust workflow on
-GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
+`rustfmt` formats the code. **Next: the open hand-check steps (W14, N26, D24), the owner's approval of the parity checklist, the
+clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Going on without the owner's reviews: decisions, the last parity gaps and CI — 2026-12-11 (Claude)
+
+The owner asked on 2026-12-11 that the work go on without waiting for reviews. **Decisions taken for the
+owner, each one reversible, to be looked at together:**
+
+1. The ghost breakpoint is ported, not dropped (`7f2a982`): P8 recommended porting the debugger's marks,
+   VS Code has it, and it is one CSS rule and a pure function. Undo: revert that commit.
+2. Import from the app is labelled Dropped in the checklist. P2 and ADR-023 had already decided it; only
+   the row's label was stale.
+3. The parity checklist is taken as approved for now, so that phases 7 and 8 are not held: no row is
+   Partial or Unknown, and every Different or Dropped row has the owner's decision of 2026-12-03 or
+   2026-12-04. Phase 6 still closes only with the owner's own approval and W14, N26 and D24.
+4. Nothing of phase 8 was started: tags, deletions and the move change `main` or cannot be undone.
+
+Also done:
+
+- Phase 5: W10 and the box of the failed steps are ticked; the owner wrote "Step closed" on 2026-12-04.
+- Phase 7: the CI box is ticked. The roadmap said the Rust workflow had never run; `gh run view` shows
+  run 47905593073 of 2026-12-07 on `7c735aa` green in its four jobs. The MSI built here and the `.deb`
+  of that run hold `THIRD-PARTY-NOTICES.txt` (opened without installing); the AppImage was not opened.
+- `8fbacd8`: content tests of the 32-bit Windows and the Linux starters. Hand check D24 is new.
+- Checks: `cargo test --workspace -q` 1291 passed, 0 failed, 19 ignored; `pnpm test` 371 passed;
+  `pnpm build`; `cargo fmt --all --check`; `mvn -q compile`.
+
+**Only the owner:** W14, N26, D24; M1 to M14 in Windows Sandbox; the Linux check of phase 7; the push of
+the commits after `7c735aa`; the draft pull request; the approval of the checklist; every step of phase 8.
 
 ### Every automatic check, the Academic Center's test gaps and the roadmap reconciled — 2026-12-11 (Claude)
 
@@ -203,34 +230,6 @@ GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 - D23, new: the debug side bar stops at 640 px because that is its set maximum, not a bug; no code changed.
 - Not seen in the real window: N33 and D23 were read in a headless browser, C24 has a test of the store.
 - Checks: `cargo test --workspace -q` 0 failed; `pnpm test` 352 passed; `pnpm build`.
-
-### The 16 items of the hand-check run of 2026-12-05, and the window's edge — 2026-12-05 (Claude)
-
-- Each item has its commit and, where one is possible, a test; the rows of `docs/dev/hand-check.md` say what
-  was fixed and which of them the owner checks again.
-- Fixed: the console's note of a running program (C22); the log's path and the "Closed early" badge (C23);
-  variables of the listing in the emulator's watches (D16); 32 and 64-bit registers (D19); a GDB that went
-  away (D22); the second tab of a file TASM names in full (E25); the focus of dialogs (N18, N33); the tab of
-  a deleted file (W26); the terminal after opening another project (B16, new); the status bar after a failed
-  build (C9); CRLF in `run.bat` (C20); the edge of the side bar beside the debug side bar (D18).
-- D20: Turbo Debugger needs `RTM.EXE` and `DPMI16BI.OVL` beside `TD.EXE`; the session now stages them. A
-  debug session that ended by itself is no longer "stopped by the user".
-- Decided without code: Open Recent lists a folder that was opened without setting it up (N32); Properties
-  does not repeat the line the "cannot be read" dialog names (N30); there is no File, Close Folder, so row
-  W31 was rewritten.
-- W31: a maximized window keeps one pixel out of its client area for a taskbar that hides itself, and it
-  was white; the window paints it ([`docs/dev/verified-facts.md`](docs/dev/verified-facts.md)). That
-  painting cost the restored window its DWM frame (a light-blue line), and asking for the frame back on
-  restore did not hold. 2026-12-06: nothing is painted outside the client area; a strip, a window of its
-  own that lets the pointer through, covers the pixel. Measured with the pixel kept by force, because this
-  PC did not keep it that day.
-- A margin between the window's edge and its content was tried twice at the owner's request and dropped
-  by the owner the same day: both commits are reverted and the layout is the one from before (W33).
-- Not checked by hand: 150 % for W31 (measured in the three themes at 100 %, in Midnight also at 125 %),
-  and every other fix in the real window: D18 was seen in a headless browser and D20 in DOSBox by hand.
-- Checks: `cargo test --workspace -q --no-fail-fast` 1286 passed, 0 failed, 19 ignored; `pnpm test`
-  351 passed; `pnpm build`; `cargo fmt --all --check`. 2026-12-06, after the margin went and the strip came:
-  `pnpm test` 350 passed, `cargo fmt --all --check`.
 
 ## 8. Verified facts
 

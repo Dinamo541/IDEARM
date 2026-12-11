@@ -9,6 +9,34 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### The 16 items of the hand-check run of 2026-12-05, and the window's edge — 2026-12-05 (Claude)
+
+- Each item has its commit and, where one is possible, a test; the rows of `docs/dev/hand-check.md` say what
+  was fixed and which of them the owner checks again.
+- Fixed: the console's note of a running program (C22); the log's path and the "Closed early" badge (C23);
+  variables of the listing in the emulator's watches (D16); 32 and 64-bit registers (D19); a GDB that went
+  away (D22); the second tab of a file TASM names in full (E25); the focus of dialogs (N18, N33); the tab of
+  a deleted file (W26); the terminal after opening another project (B16, new); the status bar after a failed
+  build (C9); CRLF in `run.bat` (C20); the edge of the side bar beside the debug side bar (D18).
+- D20: Turbo Debugger needs `RTM.EXE` and `DPMI16BI.OVL` beside `TD.EXE`; the session now stages them. A
+  debug session that ended by itself is no longer "stopped by the user".
+- Decided without code: Open Recent lists a folder that was opened without setting it up (N32); Properties
+  does not repeat the line the "cannot be read" dialog names (N30); there is no File, Close Folder, so row
+  W31 was rewritten.
+- W31: a maximized window keeps one pixel out of its client area for a taskbar that hides itself, and it
+  was white; the window paints it ([`docs/dev/verified-facts.md`](../dev/verified-facts.md)). That
+  painting cost the restored window its DWM frame (a light-blue line), and asking for the frame back on
+  restore did not hold. 2026-12-06: nothing is painted outside the client area; a strip, a window of its
+  own that lets the pointer through, covers the pixel. Measured with the pixel kept by force, because this
+  PC did not keep it that day.
+- A margin between the window's edge and its content was tried twice at the owner's request and dropped
+  by the owner the same day: both commits are reverted and the layout is the one from before (W33).
+- Not checked by hand: 150 % for W31 (measured in the three themes at 100 %, in Midnight also at 125 %),
+  and every other fix in the real window: D18 was seen in a headless browser and D20 in DOSBox by hand.
+- Checks: `cargo test --workspace -q --no-fail-fast` 1286 passed, 0 failed, 19 ignored; `pnpm test`
+  351 passed; `pnpm build`; `cargo fmt --all --check`. 2026-12-06, after the margin went and the strip came:
+  `pnpm test` 350 passed, `cargo fmt --all --check`.
+
 ### After the owner's hand check of 2026-12-05 — 2026-12-05 (Claude)
 
 - The owner's results are in `docs/dev/hand-check.md`: W24, W27 to W30 and T14 pass; D21 stays open only
