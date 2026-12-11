@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { KnowledgeFilter } from "../contract/generated/KnowledgeFilter";
 import {
+  LAYERS,
   canGoBack,
   centerKeyAction,
   canGoForward,
@@ -253,6 +254,45 @@ describe("opening an entry", () => {
     await center.open("RAX", 16);
     expect(state().entry?.title).toBe("RAX");
     expect(state().filter.bitness).toBe(0);
+  });
+
+  // Java's setTargetBitnessUpdatesSelectedBitnessProperty, for each architecture and both ways of setting it.
+  it("takes each architecture, from the filter and from the project of the word that is opened", async () => {
+    for (const bitness of [16, 32, 64]) {
+      const chosen = setup();
+      await chosen.center.setBitness(bitness);
+      expect(chosen.state().filter.bitness, `filter ${bitness}`).toBe(bitness);
+
+      const opened = setup();
+      await opened.center.refresh();
+      expect(await opened.center.open("MOV", bitness)).toBe(true);
+      expect(opened.state().filter.bitness, `project ${bitness}`).toBe(bitness);
+      expect(opened.state().entry?.id).toBe("x86.instr.mov");
+    }
+  });
+
+  // Java's selectEntityNavigatesTo...: the tab changes to the one of the entity, whatever its kind.
+  it("brings the layer of the entry to the front for an entity of every kind", async () => {
+    const { center, state, titles } = setup();
+    await center.refresh();
+    const entities = [
+      ["path.r1.read_instruction", "path", "1. Reading an Instruction"],
+      ["concept.mem.segmentation", "concept", "Segmentation"],
+      ["cpu.exc.00h", "exception", "INT 00h"],
+      ["dos.int21.09h", "service", "INT 21h AH=09h"],
+      ["syntax.masm.dir.model", "syntax", ".MODEL"],
+      ["x86.reg.ds", "register", "DS"],
+      ["x86.instr.div", "instruction", "DIV"],
+    ] as const;
+    expect(entities.map(([, layer]) => layer).sort()).toEqual([...LAYERS].sort());
+
+    for (const [id, layer, title] of entities) {
+      expect(state().layer, id).not.toBe(layer);
+      expect(await center.open(id), id).toBe(true);
+      expect(state().layer, id).toBe(layer);
+      expect(state().entry?.kind, id).toBe(layer);
+      expect(titles(), id).toContain(title);
+    }
   });
 
   // Java's selectMnemonic: a word nothing documents becomes the text of the search.
