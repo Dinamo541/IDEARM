@@ -15,9 +15,9 @@ Tests marked *local tools* are `#[ignore]`d. They passed on 2026-11-28 on the ow
 | Entries for every kind of entity | Proven | `b62758c` | `crates/idearm-application/src/knowledge/entry.rs::every_entity_of_the_corpus_has_an_entry_in_both_languages`, `browse.rs::each_layer_lists_its_own_entities_and_none_is_empty` |
 | Search | Proven | `e3c59e4`, `71ed00f` | `knowledge/search.rs` (14 tests), `app/src/academic/center.test.ts` "searches across every layer" |
 | Filters with smart retention | Proven | `b62758c`, `71ed00f` | `browse.rs::a_filter_that_shows_the_opened_entity_is_kept`, `::a_filter_that_hides_the_opened_entity_is_reset` |
-| Deep links from hover and `Shift+F1` | Partly, owner | `375c4be`, `b6381d5` | The hover carries the entry id (`editor/document.rs`) and `Shift+F1` reaches its command (`app/src/commands/shortcuts.test.ts`). The click on the link in Monaco and the word under the cursor have no test. |
-| Sources on entries, Sources page | Partly, owner | `05b00b1`, `92db7c4` | `entry.rs::an_entry_shows_the_sources_the_corpus_cites_for_it`, `app/src-tauri/src/backend/knowledge.rs::the_sources_page_lists_the_works_of_annex_g_and_the_works_the_corpus_cites`. The way from About to the page has no test, and no test fails when an entity cites no source. |
-| Java scenarios ported | Partly | `b62758c`, `e3c59e4` | 22 of 24 have a counterpart. Partly: `setTargetBitnessUpdatesSelectedBitnessProperty` (16 bits only) and the tab change of `selectEntityNavigatesTo...` (registers only). |
+| Deep links from hover and `Shift+F1` | Proven since 2026-12-11; owner for Monaco | `375c4be`, `b6381d5`, `82ca949` | The hover carries the entry id (`editor/document.rs`) and `Shift+F1` reaches its command (`app/src/commands/shortcuts.test.ts`). `app/src/academic/deepLinks.test.tsx` "the link under a hover" runs the link's command and "Shift+F1" opens the entry of the word the editor reports. Monaco drawing and dispatching the link, and `getWordAtPosition`, are seen only by hand (A5 to A7). |
+| Sources on entries, Sources page | Proven since 2026-12-11 | `05b00b1`, `92db7c4`, `3d25284`, `82ca949` | `entry.rs::an_entry_shows_the_sources_the_corpus_cites_for_it`, `entry.rs::every_entity_of_the_corpus_shows_a_source`, `app/src-tauri/src/backend/knowledge.rs::the_sources_page_lists_the_works_of_annex_g_and_the_works_the_corpus_cites`, `deepLinks.test.tsx` "the way to the Sources page". |
+| Java scenarios ported | Proven since 2026-12-11 | `b62758c`, `e3c59e4`, `3d25284`, `d357cfb` | All 24 have a counterpart. The ones that were ported in part are complete: `browse.rs::the_architecture_of_a_project_stays_selected_for_16_32_and_64_bits`, `browse.rs::an_opened_entity_of_any_kind_lands_on_the_list_of_its_own_layer`, and in `app/src/academic/center.test.ts` "takes each architecture, from the filter and from the project of the word that is opened" and "brings the layer of the entry to the front for an entity of every kind". |
 | English and Spanish | Proven | `e3c59e4`, `b9c6e6a` | `backend/knowledge.rs::every_code_an_entry_carries_has_a_text_in_both_languages`, `app/src/i18n/i18n.test.ts` |
 
 Intended difference from Java: the corpus is offered as seven layers, not three.
@@ -67,6 +67,5 @@ Title bar: the spike of ADR-020 drove the wave 2 bar on the primary monitor at 1
 These are candidates for phase 6, not fixes of phase 4:
 
 - no variables view, only the hover;
-- two Java scenarios of the Academic Center are ported in part;
 - no test stops a running session, drives the current title bar, or covers Monaco's editing keys;
 - `Resumed` in the GDB session is not compared with Java.

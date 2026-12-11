@@ -9,6 +9,22 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### After the owner's hand check of 2026-12-05 — 2026-12-05 (Claude)
+
+- The owner's results are in `docs/dev/hand-check.md`: W24, W27 to W30 and T14 pass; D21 stays open only
+  for `SS:0000`.
+- In an Assembly source the Tab key writes a tab character (owner's decision); the Problems tooltip labels
+  the English original in every language.
+- The project dialogs scroll only their fields, above the buttons, and their lists are the app's own
+  (`workbench/Select.tsx`), not the system's.
+- A DOSBox closed before the program ended is reported as that, with DOSBox's own exit code, not as exit
+  code 0 (`ExitInfo.interrupted`); the log's build line names the error as `file:line: [code] message`.
+- The window starts hidden in the colour of the theme and shows when the page's skeleton is laid out; the
+  workbench replaces it in place. Measured: shown after about 0.6 s, ready after about 1.2 s
+  ([`docs/dev/verified-facts.md`](../dev/verified-facts.md)).
+- Hand check added: E26, C23, W31, W32. Checks: `cargo test --workspace -q` 1283 passed, 0 failed,
+  19 ignored; `pnpm test` 339 passed; `pnpm build`; `cargo fmt --all --check`.
+
 ### After the owner's review of the phase 7 batch — 2026-12-04 (Claude)
 
 - The Rust workflow packages only for `main`, pull requests and on request; the Release workflow starts

@@ -98,8 +98,8 @@ check ready to run. No new features.
       that only the owner's check can. Tick here what is proven. The result is in
       [`docs/dev/phase-3-audit.md`](../dev/phase-3-audit.md). A box ticked here is proven by tests, apart
       from what its note leaves to the owner's check:
-  - [ ] A (not ticked: two Java scenarios are ported in part; the click on the hover link, `Shift+F1` on
-    a word and the way to the Sources page have no test): entries for every kind of corpus entity; the
+  - [x] A (ticked on 2026-12-11, when the tests that were missing were written: `3d25284`, `82ca949`,
+    `d357cfb`; owner: Monaco drawing the hover link and taking the word under the caret): entries for every kind of corpus entity; the
     panel's search, filters with smart retention, deep links from hover and `Shift+F1`; sources on every entry and the Sources page; the Java
     `AcademicCenterViewTest` and `KnowledgeViewModelTest` scenarios ported.
   - [x] C (owner: Stop on a running session, and what DOSBox shows): the Run, Debug and Build group
@@ -178,9 +178,12 @@ and the IDEARM screenshots are ready.
     troubleshooting); T7 (the script's expectation was wrong, now corrected); C11, C12 and C14 (DOSBox
     exit `0xC0000005` on a first launch, not reproduced in nine retries); `pnpm tauri dev` (it reached
     `localhost:1420` twice on 2026-11-30, so the documented command stands).
-  - Not looked at again by the owner, so not passed: W10 (`Ctrl+Shift+Z` redoes), T4 with the window
-    restored at 100 %, the T5 Restore Down tooltip, the T6 resize cursor, and the C11 and C14 label
-    tooltips.
+  - Reconciled with `docs/dev/hand-check.md` on 2026-12-11: T4, T5, T6, C11 and C14 passed the owner's
+    looks of 2026-12-04 and 2026-12-05. W10 passed on 2026-12-04 except `Ctrl+Shift+Z`, which another
+    application on the owner's PC captures, so it cannot be tried on that machine; `Ctrl+Y` redoes. Its
+    box above stays open for that one stroke. The only steps of the hand check still unmarked are W14
+    (`Alt+Z`, taken by the NVIDIA overlay), N26 (registering a toolchain from the two dialogs) and M1 to
+    M14 (phase 7).
 - [x] Two decisions the owner made on 2026-11-30, done after the fixes above; the owner passed both on
       2026-12-01:
   - [x] Every area can be hidden, as in VS Code: the activity bar, the side bar, the debug side bar, the
@@ -193,10 +196,11 @@ and the IDEARM screenshots are ready.
         of sizes and a script that generates the icons
         ([ADR-022](../adr/ADR-022-one-logo-with-size-specific-drawings.md), hand check W17). The owner
         saw the hexagon in the taskbar too.
-- [ ] ADR-018, ADR-020 and ADR-021 become accepted once their steps pass and the owner approves the
+- [x] ADR-018, ADR-020 and ADR-021 become accepted once their steps pass and the owner approves the
       screenshots. Each needs the owner's explicit yes; none is changed without it. On 2026-12-03 the
       owner accepted ADR-018, and ADR-021 with its known differences. On 2026-12-04 the owner accepted
-      ADR-020; steps T4 to T13 without a result at 150 % stay open in the hand check as follow-ups.
+      ADR-020; the steps T4 to T13 that had no result at 150 % passed the owner's check of 2026-12-05
+      (portable exe), so sections T, B and S of the hand check have no open step.
 - [ ] **Owner:** run `gh auth login`. Then, with the owner's yes: push `feature/rust-react-migration`, open a
       draft pull request into `main`, and delete `origin/feature/midnight-dark-theme`, whose four commits
       the push carries. On 2026-12-04 the owner pushed the branch to `origin` (121 commits). There is no
@@ -220,9 +224,9 @@ Done when every step of the check passes and the three ADRs are accepted.
       Reviewed on 2026-12-04: no row is Unknown, P14 is settled (user guide, section 10) and P16 moved to
       phase 8. Every row now names a test or a hand-check step, except `run` forwarding the terminal's
       lines, which only a Linux program uses (the Linux check of phase 7). **Still waiting for a hand-check
-      pass:** C9, C20 to C22, D13 to D22, A10, A11, W14, W19 to W30, N17 to N33, E2 to E4, E17, E20 to E25,
-      T14, and the 100 % and 150 % columns of T4 to T13.
-- [ ] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
+      pass** (reconciled with `docs/dev/hand-check.md` on 2026-12-11, after the runs of 2026-12-05 and
+      2026-12-06): W14 and N26. Every other step of sections T to E is marked there.
+- [x] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:
   - under GDB on Linux the program's input is empty;
   - the explorer shows every file, including `.idearm/`;
@@ -231,11 +235,12 @@ Done when every step of the check passes and the three ADRs are accepted.
 
   Settled by P15 on 2026-12-04: the GDB limit is kept and the user guide tells it; `.idearm/` is hidden in
   the explorer (hand check E23); the Linux window controls wait for the check of phase 7; macOS stays
-  unsupported. The box waits for E23.
-- [ ] What the shortcuts page marks as not done: F12 and Shift+F12 (the backend already answers definition
+  unsupported. E23 passed in the tester's run of 2026-12-05 (computer use, release exe).
+- [x] What the shortcuts page marks as not done: F12 and Shift+F12 (the backend already answers definition
       and references), Esc to leave full screen, and Ctrl+Shift+N with a new project wizard. Done on
       2026-12-03: Ctrl+Shift+N and the New Project dialog (P2, ADR-023). Done on 2026-12-04: F12 and
-      Shift+F12 with Monaco's peek view (P10) and Esc. W18 passed the owner's check on 2026-12-04; the box waits for W19 and W20.
+      Shift+F12 with Monaco's peek view (P10) and Esc. W18 passed the owner's check on 2026-12-04; W19 and W20 passed in the tester's run of 2026-12-05
+      (computer use, release exe).
 - [x] Two gaps of package 3.0: the build timeout is only the environment variable
       `IDEARM_BUILD_TIMEOUT_SECONDS`, so decide whether it becomes a project or app setting; the symbol index
       is not refreshed when files change outside the editor. Decided on 2026-12-04 (P18): the timeout stays

@@ -165,14 +165,32 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
 done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
-pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits for
-the owner's second look at six steps; ADR-020 is accepted. Phase 6: P1 to P13, P15 and P17
+pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 waits only
+for `Ctrl+Shift+Z` of W10; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
 failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided, and the three of the rerun of 2026-12-06 too. Phase 7: the Rust workflow and the three bundles are written, and
-`rustfmt` formats the code. **Next: the open hand-check steps, the first run of the Rust workflow on
+`rustfmt` formats the code. **Next: the open hand-check steps (W14, N26), the owner's approval of the parity checklist, the first run of the Rust workflow on
 GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Every automatic check, the Academic Center's test gaps and the roadmap reconciled — 2026-12-11 (Claude)
+
+- Run on `7c735aa` before any change: `cargo test --workspace -q` 1286 passed, 0 failed, 19 ignored, and
+  the 19 pass with `-- --ignored` (local tools); `cargo fmt --all --check`; `pnpm build`; `pnpm test` 352
+  passed; `mvn -q compile`; `mvn test` 1059 run, 0 failed, 2 skipped; `node scripts/check-doc-links.cjs`
+  0 missing; `pnpm tauri build --bundles msi` wrote an MSI of 7.66 MiB, not installed.
+- Phase 4, box A is ticked. Two subagents added tests only, no product code: `3d25284` (Rust: every
+  entity shows a source, each kind lands on its own layer, 16, 32 and 64 bits) and `82ca949`, `d357cfb`
+  (Vitest: the hover link, `Shift+F1` on a word, the way to the Sources page, the store's bitness and
+  layer). Left to the hand check: Monaco drawing and dispatching the link, and `getWordAtPosition`.
+- The roadmap follows `docs/dev/hand-check.md` again: the ADR box of phase 5 and the limits and shortcuts
+  boxes of phase 6 are ticked. Unmarked steps: W14 (`Alt+Z`), N26 and M1 to M14. W10 keeps its box open
+  for `Ctrl+Shift+Z`, which another application takes on the owner's PC.
+- After the merges: `cargo test --workspace -q` 1289 passed, 0 failed, 19 ignored; `pnpm test` 364
+  passed; `pnpm build`; `cargo fmt --all --check`; `mvn -q compile`.
+- Differs from the plan: the work is on the session's branch `worktree-bridge-cse_018iAAUCbNtEN9axfKo94CJB`,
+  ahead of `feature/rust-react-migration` by fast-forward, because the main checkout holds that branch.
 
 ### The tester's rerun of 2026-12-06: three items — 2026-12-06 (Claude)
 
@@ -213,22 +231,6 @@ GitHub, the clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 - Checks: `cargo test --workspace -q --no-fail-fast` 1286 passed, 0 failed, 19 ignored; `pnpm test`
   351 passed; `pnpm build`; `cargo fmt --all --check`. 2026-12-06, after the margin went and the strip came:
   `pnpm test` 350 passed, `cargo fmt --all --check`.
-
-### After the owner's hand check of 2026-12-05 — 2026-12-05 (Claude)
-
-- The owner's results are in `docs/dev/hand-check.md`: W24, W27 to W30 and T14 pass; D21 stays open only
-  for `SS:0000`.
-- In an Assembly source the Tab key writes a tab character (owner's decision); the Problems tooltip labels
-  the English original in every language.
-- The project dialogs scroll only their fields, above the buttons, and their lists are the app's own
-  (`workbench/Select.tsx`), not the system's.
-- A DOSBox closed before the program ended is reported as that, with DOSBox's own exit code, not as exit
-  code 0 (`ExitInfo.interrupted`); the log's build line names the error as `file:line: [code] message`.
-- The window starts hidden in the colour of the theme and shows when the page's skeleton is laid out; the
-  workbench replaces it in place. Measured: shown after about 0.6 s, ready after about 1.2 s
-  ([`docs/dev/verified-facts.md`](docs/dev/verified-facts.md)).
-- Hand check added: E26, C23, W31, W32. Checks: `cargo test --workspace -q` 1283 passed, 0 failed,
-  19 ignored; `pnpm test` 339 passed; `pnpm build`; `cargo fmt --all --check`.
 
 ## 8. Verified facts
 

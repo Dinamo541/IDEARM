@@ -76,18 +76,18 @@ and the corpus in `idearm-language`. Rust: `app/src/academic/`, `crates/idearm-a
 | Previous and next instruction buttons | `selectPrevious`, `selectNext` | Dropped | none | P11, 2026-12-04: the lists and the history do it. |
 | Keys inside the Center: `Ctrl+K` or `Ctrl+F` to the search box, `Alt+Left` and `Alt+Right` for history, `Esc` to close | `setupKeyboardShortcuts` | Different | `app/src/academic/center.test.ts` "the keys inside the Center"; `app/src/workbench/chrome.test.ts` "Ctrl+K" | P11, 2026-12-04: the four keys work while the focus is inside the Center; there `Ctrl+K` does not start a chord. `Esc` does not apply: the Center is a side view, not a window. Hand check A11. |
 | Links between entries (`idearm://kb/...`) | `navigateTo` | Done | `knowledge/entry.rs::every_link_of_every_entry_opens_an_entry` | |
-| Hover: educational text, and a link that opens the entry | `HoverText`, `HoverCardPopup` | Partial | `crates/idearm-application/src/editor/hover.rs::registers_have_rich_educational_details`; hand check A7 | The click on the link has no automated test. |
-| `Shift+F1` on a word opens its entry | Java opens the dictionary | Partial | `app/src/commands/shortcuts.test.ts`; hand check A5, A6 | The binding is tested; taking the word under the caret is not. |
+| Hover: educational text, and a link that opens the entry | `HoverText`, `HoverCardPopup` | Done | `crates/idearm-application/src/editor/hover.rs::registers_have_rich_educational_details`; `app/src/academic/deepLinks.test.tsx` "the link under a hover"; hand check A7 | The test runs the link's command; Monaco drawing and dispatching the link is seen only in A7. |
+| `Shift+F1` on a word opens its entry | Java opens the dictionary | Done | `app/src/commands/shortcuts.test.ts`; `app/src/academic/deepLinks.test.tsx` "Shift+F1"; hand check A5, A6 | The tests start at the word the editor reports; Monaco's `getWordAtPosition` is seen only by hand. |
 | Explain the selection (`mov ax,[bx+si+4]`, `DS:DX`) | `HoverText` | Done | `crates/idearm-application/src/editor/explain.rs::takes_apart_an_instruction_with_a_memory_operand`, `::tells_the_meanings_of_a_colon_apart` | |
 | Sources of each entry | `entry.sources()` | Done | `knowledge/entry.rs::an_entry_shows_the_sources_the_corpus_cites_for_it` | |
 | Mnemonics Dictionary dialog, under Help | `MnemonicsDictionaryDialog` | Different | `shortcuts.test.ts` (`Shift+F1` is `view.academic`) | No separate dialog: the Center replaces it. It is reached from View, the palette, `Shift+F1` and the welcome page; there is no Help entry. |
 | Texts of the Center in EN and ES, and a language change redraws the open entry | `messages_*.properties` | Done | `AcademicView.test.tsx` "has a text in both languages for every layer, kind and section the view titles by code"; `center.test.ts` "asks for the list and the open entry again when the language changes" | |
 
-Java test scenarios: of the 18 in `AcademicCenterViewTest` and the 6 in `KnowledgeViewModelTest`, 21 have a
-Rust or Vitest counterpart. Three are ported in part: `setTargetBitnessUpdatesSelectedBitnessProperty` (16
-bits only) and `selectEntityNavigatesToSyntaxItem` and `selectEntityNavigatesToInstruction` (the change of
-layer is tested for registers only). [`phase-3-audit.md`](phase-3-audit.md) counts two; the difference was
-not settled.
+Java test scenarios: of the 18 in `AcademicCenterViewTest` and the 6 in `KnowledgeViewModelTest`, all have a
+Rust or Vitest counterpart. The three that were ported in part until 2026-12-11
+(`setTargetBitnessUpdatesSelectedBitnessProperty`, `selectEntityNavigatesToSyntaxItem` and
+`selectEntityNavigatesToInstruction`) are complete: 16, 32 and 64 bits and the layer of every kind of entity
+are tested in `knowledge/browse.rs` and in `app/src/academic/center.test.ts`.
 
 Only in Rust: the four extra layers; the "Runs on" filter, which hides what the 8086 emulator cannot run; the
 Sources page with the reference works; learning-path pages with exercises and solutions; "Show in Academic
