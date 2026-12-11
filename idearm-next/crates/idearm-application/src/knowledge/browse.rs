@@ -1074,4 +1074,72 @@ mod tests {
         assert_eq!(entity("MOV").kind(), KnowledgeEntityKind::Instruction);
         assert_eq!(entity("eax").id(), "x86.reg.eax");
     }
+
+    // The change of tab of the same three scenarios, for every kind of entity: Java selected the tab of the
+    // entity, and here the kind of the opened entity names the one layer whose list carries it.
+    #[test]
+    fn an_opened_entity_of_any_kind_lands_on_the_list_of_its_own_layer() {
+        let corpus = Corpus::get();
+        let opened = [
+            ("MOV", KnowledgeEntityKind::Instruction),
+            ("EAX", KnowledgeEntityKind::Register),
+            ("DB", KnowledgeEntityKind::Syntax),
+            ("dos.int21.09h", KnowledgeEntityKind::Service),
+            ("cpu.exc.00h", KnowledgeEntityKind::Exception),
+            ("concept.proc.stack_frame", KnowledgeEntityKind::Concept),
+            ("path.r1.read_instruction", KnowledgeEntityKind::Path),
+        ];
+        assert_eq!(opened.len(), KnowledgeEntityKind::ALL.len());
+
+        for (reference, kind) in opened {
+            let entity = entity(reference);
+            assert_eq!(entity.kind(), kind, "{reference}");
+            assert_eq!(
+                entry(corpus, reference, Language::English).map(|entry| entry.kind),
+                Some(kind),
+                "{reference}"
+            );
+            let filter = KnowledgeFilter::default().retained_for(corpus, entity, Language::English);
+            for layer in KnowledgeEntityKind::ALL {
+                let listed = browse(corpus, *layer, &filter, Language::English)
+                    .items
+                    .iter()
+                    .any(|item| item.id == entity.id());
+                assert_eq!(listed, *layer == kind, "{reference} in the {} layer", layer.id());
+            }
+        }
+    }
+
+    // AcademicCenterViewTest: setTargetBitnessUpdatesSelectedBitnessProperty, for the three architectures a
+    // project can have: the bitness stays selected while it shows the opened entity, and the lists follow it.
+    #[test]
+    fn the_architecture_of_a_project_stays_selected_for_16_32_and_64_bits() {
+        let corpus = Corpus::get();
+        let targets = [
+            (16, ArchitectureBitness::Bits16, ["AX", "PUSHA"], ["RAX", "SYSCALL"]),
+            (32, ArchitectureBitness::Bits32, ["EAX", "BSF"], ["RAX", "CQO"]),
+            (64, ArchitectureBitness::Bits64, ["RAX", "SYSCALL"], ["EAX", "AAA"]),
+        ];
+
+        for (bits, bitness, shown, hidden) in targets {
+            let target = with_bitness(ArchitectureBitness::from_bits(bits));
+            assert_eq!(target.bitness, bitness);
+            assert!(target.is_active(), "{bits} bits");
+            for word in shown {
+                let opened = entity(word);
+                let kept = target.clone().retained_for(corpus, opened, Language::English);
+                assert_eq!(kept.bitness, bitness, "{word} in {bits} bits");
+                assert!(has(&listing(opened.kind(), &kept), word), "{word} in {bits} bits");
+            }
+            for word in hidden {
+                let opened = entity(word);
+                assert!(!has(&listing(opened.kind(), &target), word), "{word} in {bits} bits");
+                assert_eq!(
+                    target.clone().retained_for(corpus, opened, Language::English),
+                    KnowledgeFilter::default(),
+                    "{word} in {bits} bits"
+                );
+            }
+        }
+    }
 }

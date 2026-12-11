@@ -1276,6 +1276,30 @@ mod tests {
     }
 
     #[test]
+    fn every_entity_of_the_corpus_shows_a_source() {
+        let corpus = Corpus::get();
+        let entities = (corpus.instructions().iter().map(KnowledgeEntity::Instruction))
+            .chain(corpus.registers().iter().map(KnowledgeEntity::Register))
+            .chain(corpus.syntax_items().iter().map(KnowledgeEntity::Syntax))
+            .chain(corpus.services().iter().map(KnowledgeEntity::Service))
+            .chain(corpus.concepts().iter().map(KnowledgeEntity::Concept))
+            .chain(corpus.learning_paths().iter().map(KnowledgeEntity::Path));
+
+        let unsourced: Vec<&str> = entities
+            .filter(|entity| {
+                let sources = entry_of(corpus, *entity, Language::English).sources;
+                sources.is_empty() || sources.iter().any(|source| source.citation.trim().is_empty())
+            })
+            .map(KnowledgeEntity::id)
+            .collect();
+        assert!(
+            unsourced.is_empty(),
+            "{} entities show no source: {unsourced:?}",
+            unsourced.len()
+        );
+    }
+
+    #[test]
     fn a_source_gives_a_page_only_when_its_citation_does() {
         let paged = source("src.irvine.5e-es#7.4.2:205");
         assert_eq!(
