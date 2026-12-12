@@ -164,9 +164,8 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 
 **In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
 its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
-done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); the draft
-pull request is opened by the owner when phase 6 closes, and sessions still do not push. Phase 5 is done but
-for the pull request; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
+done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); draft pull
+request #2 into `main` is open since 2026-12-11, and sessions push only on the owner's word. Phase 5 waits only for the old remote branch; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
 failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided, and the three of the rerun of 2026-12-06 too. Phase 7: the Rust workflow and the three bundles are written, and
 `rustfmt` formats the code. **Next: the open hand-check steps (W14, N26, D24), the owner's approval of the parity checklist, the
@@ -183,9 +182,9 @@ owner, each one reversible, to be looked at together:**
    VS Code has it, and it is one CSS rule and a pure function. Undo: revert that commit.
 2. Import from the app is labelled Dropped in the checklist. P2 and ADR-023 had already decided it; only
    the row's label was stale.
-3. The parity checklist is taken as approved for now, so that phases 7 and 8 are not held: no row is
-   Partial or Unknown, and every Different or Dropped row has the owner's decision of 2026-12-03 or
-   2026-12-04. Phase 6 still closes only with the owner's own approval and W14, N26 and D24.
+3. The parity checklist was taken as approved for now, so that phases 7 and 8 were not held. No longer
+   a decision of the session: **the owner approved the checklist later on 2026-12-11.** Phase 6 keeps
+   only its first box open, for W14, N26 and D24.
 4. Nothing of phase 8 was started: tags, deletions and the move change `main` or cannot be undone.
 
 Also done:
@@ -198,8 +197,9 @@ Also done:
 - Checks: `cargo test --workspace -q` 1291 passed, 0 failed, 19 ignored; `pnpm test` 371 passed;
   `pnpm build`; `cargo fmt --all --check`; `mvn -q compile`.
 
-**Only the owner:** W14, N26, D24; M1 to M14 in Windows Sandbox; the Linux check of phase 7; the push of
-the commits after `7c735aa`; the draft pull request; the approval of the checklist; every step of phase 8.
+**Only the owner:** W14, N26, D24; M1 to M14 in Windows Sandbox; the Linux check of phase 7; whether the
+ghost breakpoint stays and whether `origin/feature/midnight-dark-theme` is deleted; every step of phase 8.
+On the owner's word the branch was pushed up to `45d3d3b` and draft pull request #2 into `main` was opened.
 
 ### Every automatic check, the Academic Center's test gaps and the roadmap reconciled — 2026-12-11 (Claude)
 

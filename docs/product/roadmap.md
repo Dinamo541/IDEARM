@@ -205,9 +205,12 @@ and the IDEARM screenshots are ready.
       (portable exe), so sections T, B and S of the hand check have no open step.
 - [ ] **Owner:** run `gh auth login`. Then, with the owner's yes: push `feature/rust-react-migration`, open a
       draft pull request into `main`, and delete `origin/feature/midnight-dark-theme`, whose four commits
-      the push carries. On 2026-12-04 the owner pushed the branch to `origin` (121 commits). There is no
-      pull request yet, and nothing here says the old remote branch was deleted. Sessions still do not
-      push. Decided on 2026-12-04: the draft pull request is opened when phase 6 closes, by the owner.
+      the push carries. On 2026-12-04 the owner pushed the branch to `origin` (121 commits). Decided
+      on 2026-12-04: the draft pull request is opened when phase 6 closes, by the owner. On 2026-12-11,
+      on the owner's word, a session pushed the branch up to `45d3d3b` and opened draft pull request #2
+      into `main`; it stays a draft and is not merged. Sessions push only when the owner says so. The
+      box stays open for `origin/feature/midnight-dark-theme`, which is not deleted: the owner has not
+      said yes to that.
 
 Done when every step of the check passes and the three ADRs are accepted.
 
@@ -276,10 +279,8 @@ Done when every step of the check passes and the three ADRs are accepted.
       have tests of their content (`8fbacd8`), and Import from the app is Dropped, as P2 decided. No row
       is Partial or Unknown; the one Missing row, the launchers (P16), is a step of phase 8.
 
-Done when the owner approves the checklist. On 2026-12-11 the owner asked that the work go on without
-waiting for reviews, so the checklist is taken as approved for now and phases 7 and 8 are prepared; the
-owner's own approval, with W14, N26 and D24, is still what closes this phase (`PLAN.md` §7, decisions of
-2026-12-11).
+Done when the owner approves the checklist. **The owner approved it on 2026-12-11.** What stays open in
+this phase is its first box: hand check W14, N26 and D24.
 
 ## Phase 7: CI, packaging and Linux
 

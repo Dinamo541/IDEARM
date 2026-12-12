@@ -303,6 +303,8 @@ ported line becomes a work item of phase 6.
 **Answered on 2026-12-03: the owner accepted every recommendation, P1 to P18, as written.** The order of
 the work starts with P4, then P3, then P1.
 
+**Approved by the owner on 2026-12-11**, as the list stood at `45d3d3b`: no row is Partial or Unknown.
+
 Work the student would lose today:
 
 - **P1. Tool Doctor and Add tools folder in the app.** Recommended: port. Without it TASM and MASM can only
