@@ -1,0 +1,158 @@
+name: Rust
+
+# The Rust, React and Tauri product in idearm-next/ (ADR-017, ADR-028). ci.yml keeps testing the Java product
+# until phase 8 of the roadmap.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      # What Tauri links on Linux: WebKitGTK and the libraries of its window. ping is the endless command
+      # of a pseudo-terminal test.
+      - name: Install the Linux libraries of Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl wget file pkg-config iputils-ping \
+            libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: idearm-next/app/pnpm-lock.yaml
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: idearm-next
+
+      - name: Install the frontend's packages
+        working-directory: idearm-next/app
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the formatting
+        working-directory: idearm-next
+        run: cargo fmt --all --check
+
+      # The shell embeds app/dist, so the frontend is built before the workspace compiles.
+      - name: Build the frontend
+        working-directory: idearm-next/app
+        run: pnpm build
+
+      - name: Test the frontend
+        working-directory: idearm-next/app
+        run: pnpm test
+
+      # TASM, MASM, DOSBox, NASM and GDB are not installed: the tests that need them are marked #[ignore] and
+      # run locally with --include-ignored. Proprietary tools are never downloaded (ADR-004).
+      # --no-fail-fast: a failing test program does not hide the ones after it.
+      - name: Test the Rust workspace
+        working-directory: idearm-next
+        run: cargo test --workspace -q --no-fail-fast
+
+  package:
+    name: Package (${{ matrix.os }})
+    needs: test
+    # The packages are built for main, for a pull request and on request; other pushes only test.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundles: msi
+            artifact: idearm-windows-msi
+            path: idearm-next/target/release/bundle/msi/*.msi
+          - os: ubuntu-latest
+            bundles: appimage,deb
+            artifact: idearm-linux-packages
+            path: |
+              idearm-next/target/release/bundle/appimage/*.AppImage
+              idearm-next/target/release/bundle/deb/*.deb
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install the Linux libraries of Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl wget file pkg-config \
+            libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: idearm-next/app/pnpm-lock.yaml
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: idearm-next
+          key: release
+
+      - name: Install the frontend's packages
+        working-directory: idearm-next/app
+        run: pnpm install --frozen-lockfile
+
+      # Tauri builds the frontend itself (beforeBuildCommand) and downloads its bundlers: WiX on Windows,
+      # the AppImage tools on Linux. None of them is a proprietary assembler or debugger.
+      - name: Build the packages
+        working-directory: idearm-next/app
+        run: pnpm tauri build --bundles ${{ matrix.bundles }}
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+          retention-days: 14
