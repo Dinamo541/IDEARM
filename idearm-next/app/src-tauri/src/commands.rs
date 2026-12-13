@@ -569,3 +569,9 @@ pub fn startup_painted(window: tauri::WebviewWindow, page_ms: f64) {
 pub fn startup_ready(backend: Shared<'_>, page_ms: f64) {
     crate::startup::ready(&backend, page_ms);
 }
+
+/// The page's first frame and first text reached the screen, so long after it began to load.
+#[tauri::command]
+pub fn startup_presented(backend: Shared<'_>, first_frame_ms: f64, first_text_ms: f64) {
+    crate::startup::presented(&backend, first_frame_ms, first_text_ms);
+}

@@ -92,6 +92,23 @@ pub fn ready(backend: &Backend, page_ms: f64) {
     ));
 }
 
+static PRESENTED: AtomicBool = AtomicBool::new(false);
+
+/// The first frame and the first text of the page reached the screen, each so long after the page began to
+/// load. "Shown" and "ready" are moments of the program and of the page's script and do not wait for the
+/// screen; this one is what the user sees. Written once.
+pub fn presented(backend: &Backend, first_frame_ms: f64, first_text_ms: f64) {
+    if PRESENTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    backend.log(&format!(
+        "startup: on screen {} ms after the start; on the page's own clock, first frame on screen after {} ms and first text after {} ms",
+        elapsed_ms(),
+        whole(first_frame_ms),
+        whole(first_text_ms),
+    ));
+}
+
 /// The colour behind the page in the theme in use, as `#rrggbb`: the window takes it now, so a resize
 /// never shows another colour, and the next start begins with it.
 pub fn set_background(window: &WebviewWindow, backend: &Backend, color: &str) {

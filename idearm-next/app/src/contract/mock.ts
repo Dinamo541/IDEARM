@@ -533,6 +533,7 @@ export const mockApi: Api = {
   setMaximizeButtonBounds: () => Promise.resolve(),
   setWindowBackground: () => Promise.resolve(),
   startupReady: () => Promise.resolve(),
+  startupPresented: () => Promise.resolve(),
 
   openProject: (root) => {
     if (isPlain(root)) return fail("project.toml.missing", root);

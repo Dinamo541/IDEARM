@@ -108,6 +108,7 @@ pub fn run() {
             commands::set_window_background,
             commands::startup_painted,
             commands::startup_ready,
+            commands::startup_presented,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

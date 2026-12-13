@@ -88,6 +88,8 @@ const tauriApi = {
   setWindowBackground: (color: string) => invoke<void>("set_window_background", { color }),
   /** The workbench has its session back, `pageMs` after the page began to load: the shell logs how long the start took. */
   startupReady: (pageMs: number) => invoke<void>("startup_ready", { pageMs }),
+  /** The first frame and the first text of the page reached the screen, so long after it began to load. */
+  startupPresented: (firstFrameMs: number, firstTextMs: number) => invoke<void>("startup_presented", { firstFrameMs, firstTextMs }),
 
   // Project and files
   /** Rejects with `project.toml.invalid` for a description that cannot be read: what is wrong, the file, the line. */

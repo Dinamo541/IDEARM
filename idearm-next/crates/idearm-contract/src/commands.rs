@@ -170,3 +170,6 @@ pub const SET_WINDOW_BACKGROUND: &str = "set_window_background";
 pub const STARTUP_PAINTED: &str = "startup_painted";
 /// The workbench has its last session back: the shell writes to the session log how long the start took.
 pub const STARTUP_READY: &str = "startup_ready";
+/// The first frame and the first text of the page reached the screen, `firstFrameMs` and `firstTextMs`
+/// after it began to load: the shell writes them to the session log.
+pub const STARTUP_PRESENTED: &str = "startup_presented";
