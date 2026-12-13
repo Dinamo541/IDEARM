@@ -179,6 +179,14 @@ describe("set up this folder dialog", () => {
     expect(markup.toLowerCase()).not.toContain("create a project");
   });
 
+  it("offers the Tool Doctor also when a toolchain is ready, to register one that is not listed", () => {
+    for (const markup of [render(survey()), renderToStaticMarkup(<DialogHost dialog={{ kind: "newProject", options: OPTIONS }} />)]) {
+      expect(markup).toContain("Only the toolchains whose tools are registered on this computer are listed.");
+      expect(markup).toContain("Open Tool Doctor");
+      expect(markup).not.toContain("No toolchain for this target is ready");
+    }
+  });
+
   it("preselects what the folder looks written for, and its main file", () => {
     const form = setup.initialFolderSetup(OPTIONS, survey());
     expect(form).toEqual({

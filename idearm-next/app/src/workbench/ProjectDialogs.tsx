@@ -114,14 +114,13 @@ function TargetFields({ options, choice, onChange, onDoctor, children }: TargetF
         )}
         {children}
       </div>
-      {!view.ready && (
-        <p className="form-note">
-          <span className="hint">{t("project.toolchain.none")}</span>
-          <button type="button" className="button" onClick={onDoctor}>
-            {t("project.toolchain.doctor")}
-          </button>
-        </p>
-      )}
+      {/* Always offered: a toolchain that is not listed is registered there, also when another one is ready. */}
+      <p className="form-note">
+        <span className="hint">{t(view.ready ? "project.toolchain.more" : "project.toolchain.none")}</span>
+        <button type="button" className="button" onClick={onDoctor}>
+          {t("project.toolchain.doctor")}
+        </button>
+      </p>
     </>
   );
 }
