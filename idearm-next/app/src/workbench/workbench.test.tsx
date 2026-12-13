@@ -33,7 +33,8 @@ const { applyDebugEvent } = await import("../state/session");
 const { CommandCenter, MenuBackdrop, WINDOW_CONTROLS, WindowControls } = await import("./TitleBar");
 const { coversWindow, windowCovered } = await import("./windowState");
 const { ConfirmDelete, DialogHost } = await import("./Dialogs");
-const { ProblemsPanel } = await import("../panels/ProblemsPanel");
+const { ProblemsPanel, knowledgeSubject, needsToolDoctor } = await import("../panels/ProblemsPanel");
+const { buildSummary } = await import("../panels/buildSummary");
 
 type Props = Record<string, unknown> & { children?: ReactNode };
 
@@ -258,17 +259,43 @@ describe("problems panel", () => {
     ...changes,
   });
   const panel = (diagnostics: Diagnostic[]) =>
-    renderToStaticMarkup(<ProblemsPanel diagnostics={diagnostics} onOpen={() => undefined} onShowInAcademicCenter={() => undefined} />);
+    renderToStaticMarkup(<ProblemsPanel diagnostics={diagnostics} onOpen={() => undefined} onShowInAcademicCenter={() => undefined} onOpenToolDoctor={() => undefined} />);
 
   it("lists what the build and the checks while typing reported, each with its file, line and code", () => {
-    const lint = problem({ severity: "warning", code: "lint.program.no-exit", message: "No exit", tool: "idearm-linter", arguments: ["int"] });
+    const lint = problem({ severity: "warning", code: "lint.cpu-baseline", message: "PUSHA needs an 80186", tool: "idearm-linter", arguments: ["PUSHA", "80186", "8086"] });
     const markup = panel([lint, problem({})]);
     expect(markup.match(/<tr class="clickable"/g)).toHaveLength(2);
     expect(markup).toContain("Undefined symbol: COUNT");
     expect(markup).toContain("src/main.asm</td><td>12</td>");
-    expect(markup).toContain("lint.program.no-exit");
-    // Only a problem that names its subject offers its page of the Academic Center.
+    expect(markup).toContain("lint.cpu-baseline");
+    // Only a problem that names an instruction or a register offers its page of the Academic Center.
     expect(markup.match(/Show in Academic Center/g)).toHaveLength(2);
+    expect(markup).not.toContain("Open Tool Doctor");
+  });
+
+  it("offers the Academic Center only for the instruction or the register a problem names", () => {
+    const lint = (code: string, ...args: string[]) => problem({ code, tool: "idearm-linter", arguments: args });
+    expect(knowledgeSubject(lint("lint.cpu-baseline-register32", "EAX", "8086"))).toBe("EAX");
+    expect(knowledgeSubject(lint("lint.unknown-instruction-suggestion", "MOVE", "MOV"))).toBe("MOV");
+    // A word no instruction has, a label, a path and the id of a tool are not entries.
+    expect(knowledgeSubject(lint("lint.unknown-instruction", "MOVE"))).toBeUndefined();
+    expect(knowledgeSubject(lint("lint.undefined-target", "fin"))).toBeUndefined();
+    expect(knowledgeSubject(problem({ code: "build.source-not-found", arguments: ["src/main.asm"] }))).toBeUndefined();
+    expect(knowledgeSubject(problem({ code: "toolchain.not-found", arguments: ["tasm"] }))).toBeUndefined();
+  });
+
+  it("sends a build that misses a tool to the Tool Doctor, in words and with a button", () => {
+    const missing = problem({ code: "toolchain.not-found", message: "Register your own tasm installation before building.", location: null, arguments: ["tasm"] });
+    const markup = panel([missing]);
+    expect(markup).toContain("tasm is not registered. Choose Help &gt; Tool Doctor and use Add Tools Folder to register your own tasm installation.");
+    expect(markup.match(/Open Tool Doctor/g)).toHaveLength(2);
+    expect(markup).not.toContain("Show in Academic Center");
+    // The build log closes with the same words.
+    const outcome = { status: "failed" as const, configuration: "debug", artifacts: [], errors: [missing], warnings: 0 };
+    expect(buildSummary("en", outcome)[0]).toContain("Choose Help > Tool Doctor and use Add Tools Folder");
+    expect(buildSummary("es", outcome)[0]).toContain("Elige Ayuda > Doctor de herramientas y usa Agregar carpeta de herramientas");
+    for (const code of ["toolchain.invalid-path", "toolchain.missing-tool"]) expect(needsToolDoctor(problem({ code })), code).toBe(true);
+    expect(needsToolDoctor(problem({}))).toBe(false);
   });
 
   it("tells on hover the text the backend wrote when the bundle words it another way, and says when there is no problem", () => {

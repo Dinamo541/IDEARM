@@ -393,6 +393,7 @@
   "diagnostic.recent.save.failed": "Die zuletzt verwendeten Einträge konnten nicht gespeichert werden: {0}",
   "diagnostic.tools.folder.missing": "Ordner nicht gefunden: {0}",
   "diagnostic.project.name.invalid": "Der Projektname enthält unzulässige Zeichen: {0}",
+  "diagnostic.toolchain.not-found": "{0} ist nicht registriert. Wählen Sie Hilfe > Tool-Doktor und registrieren Sie Ihre eigene {0}-Installation mit „Werkzeugordner hinzufügen“.",
   "diagnostic.project.parent.invalid": "Der Ordner ist nicht vorhanden: {0}",
   "diagnostic.project.already.exists": "In {0} gibt es bereits ein Projekt",
   "diagnostic.target.profile.unsupported": "IDEARM kennt das Zielprofil {0} nicht.",

@@ -393,6 +393,7 @@
   "diagnostic.recent.save.failed": "No se pudieron guardar los elementos recientes: {0}",
   "diagnostic.tools.folder.missing": "No se encontró la carpeta: {0}",
   "diagnostic.project.name.invalid": "El nombre del proyecto tiene caracteres no permitidos: {0}",
+  "diagnostic.toolchain.not-found": "{0} no está registrado. Elige Ayuda > Doctor de herramientas y usa Agregar carpeta de herramientas para registrar tu propia instalación de {0}.",
   "diagnostic.project.parent.invalid": "La carpeta no existe: {0}",
   "diagnostic.project.already.exists": "Ya existe un proyecto en {0}",
   "diagnostic.target.profile.unsupported": "IDEARM no conoce el perfil de destino {0}.",

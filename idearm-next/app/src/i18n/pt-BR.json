@@ -393,6 +393,7 @@
   "diagnostic.recent.save.failed": "Não foi possível salvar os itens recentes: {0}",
   "diagnostic.tools.folder.missing": "Pasta não encontrada: {0}",
   "diagnostic.project.name.invalid": "O nome do projeto tem caracteres não permitidos: {0}",
+  "diagnostic.toolchain.not-found": "{0} não está registrado. Escolha Ajuda > Doutor de Ferramentas e use Adicionar Pasta de Ferramentas para registrar a sua própria instalação de {0}.",
   "diagnostic.project.parent.invalid": "A pasta não existe: {0}",
   "diagnostic.project.already.exists": "Já existe um projeto em {0}",
   "diagnostic.target.profile.unsupported": "O IDEARM não conhece o perfil de destino {0}.",

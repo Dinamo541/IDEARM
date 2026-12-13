@@ -1,4 +1,4 @@
-import { BookOpen, CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react";
+import { BookOpen, CircleCheck, CircleX, Info, TriangleAlert, Wrench } from "lucide-react";
 
 import type { Diagnostic } from "../contract/generated/Diagnostic";
 import type { Location } from "../contract/generated/Location";
@@ -10,9 +10,36 @@ import { EmptyState } from "../workbench/EmptyState";
 export interface ProblemsPanelProps {
   diagnostics: Diagnostic[];
   onOpen: (location: Location) => void;
-  /** Opens the Academic Center entry of what a diagnostic is about: its first argument. */
+  /** Opens the Academic Center entry of the instruction or register a diagnostic is about. */
   onShowInAcademicCenter: (reference: string) => void;
+  /** Opens the Tool Doctor, where a tool that a build misses is registered. */
+  onOpenToolDoctor: () => void;
 }
+
+/**
+ * The codes whose diagnostic names an instruction or a register, with the argument that holds it. The first
+ * argument of any other code is a path, a label, a number or the id of a tool: nothing the Academic Center
+ * documents.
+ */
+const KNOWLEDGE_ARGUMENT: Record<string, number> = {
+  "lint.cpu-baseline": 0,
+  "lint.long-mode-invalid": 0,
+  "lint.cpu-baseline-register32": 0,
+  "lint.cpu-baseline-register64": 0,
+  "lint.cpu-baseline-segment386": 0,
+  "lint.unknown-instruction-suggestion": 1,
+};
+
+/** What Problems offers the Academic Center entry of, or undefined when the diagnostic names none. */
+export function knowledgeSubject(diagnostic: Diagnostic): string | undefined {
+  const index = KNOWLEDGE_ARGUMENT[diagnostic.code];
+  return index === undefined ? undefined : diagnostic.arguments[index];
+}
+
+/** The build stopped because a tool is not registered, or its program is gone: the Tool Doctor fixes it. */
+const TOOL_DOCTOR_CODES = new Set(["toolchain.not-found", "toolchain.invalid-path", "toolchain.missing-tool"]);
+
+export const needsToolDoctor = (diagnostic: Diagnostic) => TOOL_DOCTOR_CODES.has(diagnostic.code);
 
 const ICON: Record<Severity, typeof Info> = {
   info: Info,
@@ -21,7 +48,7 @@ const ICON: Record<Severity, typeof Info> = {
   fatal: CircleX,
 };
 
-export function ProblemsPanel({ diagnostics, onOpen, onShowInAcademicCenter }: ProblemsPanelProps) {
+export function ProblemsPanel({ diagnostics, onOpen, onShowInAcademicCenter, onOpenToolDoctor }: ProblemsPanelProps) {
   const t = useT();
   const locale = useWorkbench((state) => state.locale);
   if (diagnostics.length === 0) {
@@ -43,7 +70,7 @@ export function ProblemsPanel({ diagnostics, onOpen, onShowInAcademicCenter }: P
         {diagnostics.map((diagnostic, index) => {
           const Icon = ICON[diagnostic.severity];
           const { location } = diagnostic;
-          const subject = diagnostic.arguments[0];
+          const subject = knowledgeSubject(diagnostic);
           const message = translateCode(locale, diagnostic.code, diagnostic.arguments, diagnostic.message);
           return (
             <tr key={index} className="clickable" onClick={() => location && onOpen(location)}>
@@ -68,6 +95,19 @@ export function ProblemsPanel({ diagnostics, onOpen, onShowInAcademicCenter }: P
                     }}
                   >
                     <BookOpen size={14} />
+                  </button>
+                )}
+                {needsToolDoctor(diagnostic) && (
+                  <button
+                    className="icon-button"
+                    title={t("project.toolchain.doctor")}
+                    aria-label={t("project.toolchain.doctor")}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpenToolDoctor();
+                    }}
+                  >
+                    <Wrench size={14} />
                   </button>
                 )}
               </td>

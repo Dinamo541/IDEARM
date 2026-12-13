@@ -393,6 +393,7 @@
   "diagnostic.recent.save.failed": "The recent items could not be saved: {0}",
   "diagnostic.tools.folder.missing": "Folder not found: {0}",
   "diagnostic.project.name.invalid": "The project name has characters that are not allowed: {0}",
+  "diagnostic.toolchain.not-found": "{0} is not registered. Choose Help > Tool Doctor and use Add Tools Folder to register your own {0} installation.",
   "diagnostic.project.parent.invalid": "The folder does not exist: {0}",
   "diagnostic.project.already.exists": "There is already a project in {0}",
   "diagnostic.target.profile.unsupported": "IDEARM does not know the target profile {0}.",

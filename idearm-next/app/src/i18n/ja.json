@@ -393,6 +393,7 @@
   "diagnostic.recent.save.failed": "最近使用した項目を保存できませんでした: {0}",
   "diagnostic.tools.folder.missing": "フォルダーが見つかりません: {0}",
   "diagnostic.project.name.invalid": "プロジェクト名に使用できない文字が含まれています: {0}",
+  "diagnostic.toolchain.not-found": "{0} が登録されていません。[ヘルプ] > [ツール ドクター] を開き、[ツール フォルダーの追加] でお持ちの {0} を登録してください。",
   "diagnostic.project.parent.invalid": "フォルダーが存在しません: {0}",
   "diagnostic.project.already.exists": "{0} には既にプロジェクトがあります",
   "diagnostic.target.profile.unsupported": "IDEARM はターゲット プロファイル {0} を認識できません。",

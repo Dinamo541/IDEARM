@@ -393,6 +393,7 @@
   "diagnostic.recent.save.failed": "Не удалось сохранить список последних элементов: {0}",
   "diagnostic.tools.folder.missing": "Папка не найдена: {0}",
   "diagnostic.project.name.invalid": "В имени проекта есть недопустимые символы: {0}",
+  "diagnostic.toolchain.not-found": "{0} не зарегистрирован. Выберите «Справка» > «Проверка инструментов» и нажмите «Добавить папку инструментов», чтобы зарегистрировать свою установку {0}.",
   "diagnostic.project.parent.invalid": "Папка не существует: {0}",
   "diagnostic.project.already.exists": "В {0} уже есть проект",
   "diagnostic.target.profile.unsupported": "IDEARM не знает целевой профиль {0}.",

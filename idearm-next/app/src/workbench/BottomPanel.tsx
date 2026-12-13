@@ -86,6 +86,7 @@ export function BottomPanel() {
             diagnostics={diagnostics}
             onOpen={actions.openLocation}
             onShowInAcademicCenter={(reference) => void actions.openKnowledgeEntry(reference)}
+            onOpenToolDoctor={() => void actions.showToolDoctor()}
           />
         )}
         {tab === "output" && (

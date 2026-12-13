@@ -393,6 +393,7 @@
   "diagnostic.recent.save.failed": "Impossible d'enregistrer les éléments récents : {0}",
   "diagnostic.tools.folder.missing": "Dossier introuvable : {0}",
   "diagnostic.project.name.invalid": "Le nom du projet contient des caractères non autorisés : {0}",
+  "diagnostic.toolchain.not-found": "{0} n'est pas enregistré. Choisissez Aide > Diagnostic des outils et utilisez Ajouter un dossier d'outils pour enregistrer votre propre installation de {0}.",
   "diagnostic.project.parent.invalid": "Le dossier n'existe pas : {0}",
   "diagnostic.project.already.exists": "Il existe déjà un projet dans {0}",
   "diagnostic.target.profile.unsupported": "IDEARM ne connaît pas le profil cible {0}.",
