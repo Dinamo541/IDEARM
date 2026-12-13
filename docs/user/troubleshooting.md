@@ -274,7 +274,8 @@ memory; **Continue** then ends the program with exit code 255.
   own exit code, which is not the program's; closed at `Press any key to close DOSBox...`, the program had
   already ended and its exit code is reported. A failed build names its first error as `file:line: message`.
   Each start of IDEARM adds a line `startup (...): window shown after N ms, ready after M ms`, counted from
-  the start of the program.
+  the start of the program, and a line `startup: on screen N ms after the start` for the moment the
+  window's content reached the screen.
   The Debug Console and the Build Log end with the same
   information and keep their text until the next run or build. The file restarts when it reaches 256 KiB;
   the one before it is `session.1.log`.

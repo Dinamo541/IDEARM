@@ -173,6 +173,19 @@ clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### The owner's clean-machine check in Windows Sandbox: M6, M3 and N26 — 2026-12-13 (Claude)
+
+- M1 to M14 are recorded in `docs/dev/hand-check.md` (MSI 3.0.0-alpha.0 from e239f09): all pass but M6 and M3.
+- M6, fixed: `toolchain.not-found` says, in the eight languages, to choose Help > Tool Doctor and use Add
+  Tools Folder; its row in Problems has an Open Tool Doctor button. Show in Academic Center is offered
+  only for the lint codes that name an instruction or a register, not for any first argument.
+- M3, open: "shown" and "ready" do not wait for the screen; a new log line, `startup: on screen`, does.
+  With `--disable-gpu` on the development PC the screen is not late: the Sandbox's delay is not proven.
+- **Decision (reversible):** New Project and Set up this folder always offer Open Tool Doctor, with a line
+  that says only registered toolchains are listed (N26; new step N34). Before, only without a ready one.
+- Not seen in the real window: M6 and N34 have tests only. To check again: M3, M6, N34.
+- Checks: `cargo test --workspace -q` 0 failed; `pnpm test` 377 passed; `pnpm build`.
+
 ### Going on without the owner's reviews: decisions, the last parity gaps and CI — 2026-12-11 (Claude)
 
 The owner asked on 2026-12-11 that the work go on without waiting for reviews. **Decisions taken for the
@@ -218,18 +231,6 @@ On the owner's word the branch was pushed up to `45d3d3b` and draft pull request
   passed; `pnpm build`; `cargo fmt --all --check`; `mvn -q compile`.
 - Differs from the plan: the work is on the session's branch `worktree-bridge-cse_018iAAUCbNtEN9axfKo94CJB`,
   ahead of `feature/rust-react-migration` by fast-forward, because the main checkout holds that branch.
-
-### The tester's rerun of 2026-12-06: three items — 2026-12-06 (Claude)
-
-- The tester's marks are in `docs/dev/hand-check.md`: C9, C20, C22, C23, D16, D18, D19, D20, D22, E25, W26
-  and B16 pass, and W31 passes (owner).
-- N33: a button filled with the accent has the colour of the focus border, so the focus did not show on a
-  primary button, in any theme. It now stands 2 px off the button, as on the chosen one of a row of choices.
-- C24, new: what the last build, run or debug session left (Problems, Output, the Debug Console and the
-  badge) is forgotten when another project or folder becomes the open one, unless a task still runs.
-- D23, new: the debug side bar stops at 640 px because that is its set maximum, not a bug; no code changed.
-- Not seen in the real window: N33 and D23 were read in a headless browser, C24 has a test of the store.
-- Checks: `cargo test --workspace -q` 0 failed; `pnpm test` 352 passed; `pnpm build`.
 
 ## 8. Verified facts
 

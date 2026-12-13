@@ -90,7 +90,9 @@ placed, sized and maximized while hidden. `index.html` carries a skeleton of the
 script of the app; `public/startup-shown.js` then calls `startup_painted` and the shell shows the window. React
 replaces the skeleton when the workbench is drawn, and the Explorer and the editor keep placeholders until
 the last session is back (`starting` in the store). Then the page calls `startup_ready` and the shell writes
-both times to the session log. A page that never calls is shown anyway after four seconds.
+both times to the session log. A page that never calls is shown anyway after four seconds. Neither time
+waits for the screen: `state/startupPaint.ts` reads the browser's paint entries and calls
+`startup_presented`, which logs when the first frame and the first text were on the screen.
 
 ## When a crate is done
 

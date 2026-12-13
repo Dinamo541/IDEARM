@@ -9,6 +9,18 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### The tester's rerun of 2026-12-06: three items — 2026-12-06 (Claude)
+
+- The tester's marks are in `docs/dev/hand-check.md`: C9, C20, C22, C23, D16, D18, D19, D20, D22, E25, W26
+  and B16 pass, and W31 passes (owner).
+- N33: a button filled with the accent has the colour of the focus border, so the focus did not show on a
+  primary button, in any theme. It now stands 2 px off the button, as on the chosen one of a row of choices.
+- C24, new: what the last build, run or debug session left (Problems, Output, the Debug Console and the
+  badge) is forgotten when another project or folder becomes the open one, unless a task still runs.
+- D23, new: the debug side bar stops at 640 px because that is its set maximum, not a bug; no code changed.
+- Not seen in the real window: N33 and D23 were read in a headless browser, C24 has a test of the store.
+- Checks: `cargo test --workspace -q` 0 failed; `pnpm test` 352 passed; `pnpm build`.
+
 ### The 16 items of the hand-check run of 2026-12-05, and the window's edge — 2026-12-05 (Claude)
 
 - Each item has its commit and, where one is possible, a test; the rows of `docs/dev/hand-check.md` say what

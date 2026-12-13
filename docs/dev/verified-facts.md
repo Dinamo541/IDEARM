@@ -136,6 +136,13 @@ Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
   637 ms (median 561), ready after 1132 to 1261 ms (median 1231).
 - Debug build against a running Vite server, as `pnpm tauri dev` leaves it once compiled: shown after 456 to
   531 ms (median about 500), ready after 1142 to 1723 ms (median about 1200).
+- The session log has a second line since 2026-12-13, `startup: on screen ...`: when the first frame (the
+  skeleton) and the first text (the workbench) reached the screen, from the browser's paint entries. Debug
+  build on the owner's PC, first run of a new WebView2 profile: first text on screen 4286 ms after the start
+  with the GPU ("ready" 4282 ms) and 3384 ms with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-gpu`
+  ("ready" 3414 ms). Software rendering alone does not delay the screen on this PC. In Windows Sandbox the
+  owner saw an empty window for 14 to 48 s with "ready" logged at 6.23 s (MSI from e239f09); its cause is
+  not proven.
 - On the page's own clock the skeleton is in the page 50 to 150 ms after the page begins to load: most of
   the time before the window shows is WebView2 starting, not the page.
 - A window created with `visible: false` and maximized while hidden is not shown by `maximize()`; `show()` then
