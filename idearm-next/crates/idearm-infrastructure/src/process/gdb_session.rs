@@ -7,7 +7,7 @@ use std::process::Child;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
-use std::thread;
+use std::thread::{self, ThreadId};
 use std::time::{Duration, Instant};
 
 use idearm_domain::CodedError;
@@ -35,6 +35,8 @@ const NO_INPUT: &str = "< /dev/null";
 /// The longest an x86 instruction can be, so a byte range is wide enough for the instructions asked for.
 const MAX_INSTRUCTION_BYTES: usize = 15;
 const SETUP_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long closing waits for the events already queued: a sink that never returns must not hold it.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 /// How long a panel waits for GDB before it shows nothing.
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 
@@ -85,6 +87,10 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 pub struct GdbProcessDebugSession {
     inner: Arc<Inner>,
+    /// The thread that delivers the events; `None` when it could not start.
+    events_thread: Option<ThreadId>,
+    /// Never receives anything: it disconnects when the last event has been delivered.
+    events_delivered: Mutex<Receiver<()>>,
 }
 
 struct Inner {
@@ -156,7 +162,11 @@ impl GdbProcessDebugSession {
             events: Mutex::new(Some(events)),
             breakpoint_work: Mutex::new(Some(breakpoint_work)),
         });
-        spawn("GdbMi-Events", move || deliver_events(&event_queue, &sink));
+        let (delivering, events_delivered) = mpsc::channel();
+        let events_thread = spawn("GdbMi-Events", move || {
+            let _delivering: Sender<()> = delivering;
+            deliver_events(&event_queue, &sink);
+        });
         let reader = Arc::clone(&inner);
         spawn("GdbMi-Reader", move || reader.read_loop(output));
         let worker = Arc::clone(&inner);
@@ -165,7 +175,11 @@ impl GdbProcessDebugSession {
                 worker.apply_pending_breakpoints();
             }
         });
-        Self { inner }
+        Self {
+            inner,
+            events_thread,
+            events_delivered: Mutex::new(events_delivered),
+        }
     }
 
     /// Configures GDB, loads the program, sets the breakpoints and starts it.
@@ -186,9 +200,10 @@ impl GdbProcessDebugSession {
     }
 }
 
-fn spawn(name: &str, work: impl FnOnce() + Send + 'static) {
+fn spawn(name: &str, work: impl FnOnce() + Send + 'static) -> Option<ThreadId> {
     // A session whose threads cannot start never answers; its commands then time out.
-    let _ = thread::Builder::new().name(name.into()).spawn(work);
+    let thread = thread::Builder::new().name(name.into()).spawn(work).ok()?;
+    Some(thread.thread().id())
 }
 
 fn deliver_events(queue: &Receiver<EventMessage>, sink: &DebugEventSink) {
@@ -761,8 +776,14 @@ impl DebugSession for GdbProcessDebugSession {
         inner.close();
     }
 
+    /// Returns once the events already queued are delivered: the caller then reports the end of the session,
+    /// and output that came after that would be lost.
     fn close(&self) -> Result<(), CodedError> {
         self.inner.close();
+        // An event sink that closes the session runs on the thread that delivers, which cannot wait for itself.
+        if self.events_thread != Some(thread::current().id()) {
+            let _ = locked(&self.events_delivered).recv_timeout(CLOSE_TIMEOUT);
+        }
         Ok(())
     }
 
@@ -939,6 +960,7 @@ impl Drop for GdbProcessDebugSession {
 #[cfg(test)]
 mod tests {
     use std::io::{self, PipeWriter};
+    use std::sync::OnceLock;
 
     use super::*;
 
@@ -967,11 +989,19 @@ mod tests {
 
     impl Fixture {
         fn new() -> Self {
+            Self::with_sink(|_| {})
+        }
+
+        /// A session whose sink runs `on_event` before the event counts as delivered.
+        fn with_sink(on_event: impl Fn(&DebugEvent) + Send + Sync + 'static) -> Self {
             let (reader, gdb_output) = io::pipe().unwrap();
             let commands = Arc::new(Mutex::new(Vec::new()));
             let events = Arc::new(Mutex::new(Vec::new()));
             let seen = Arc::clone(&events);
-            let sink: DebugEventSink = Arc::new(move |event| seen.lock().unwrap().push(event));
+            let sink: DebugEventSink = Arc::new(move |event| {
+                on_event(&event);
+                seen.lock().unwrap().push(event);
+            });
             let session = GdbProcessDebugSession::start(
                 Box::new(Commands(Arc::clone(&commands))),
                 Box::new(reader),
@@ -1080,6 +1110,62 @@ mod tests {
             matches!(events.as_slice(), [DebugEvent::Exited(_), DebugEvent::Stopped]),
             "{events:?}"
         );
+    }
+
+    /// Whoever closes the session then reports the end of the program, and no output is shown after it.
+    #[test]
+    fn closing_returns_after_the_last_output_and_the_exit_are_delivered() {
+        let (closed, close_returned) = mpsc::channel();
+        let close_returned = Mutex::new(close_returned);
+        // The sink is busy with the last output until close() returns, or long enough to see it does not.
+        let mut fixture = Fixture::with_sink(move |event| {
+            if matches!(event, DebugEvent::Output(_)) {
+                let _ = close_returned.lock().unwrap().recv_timeout(Duration::from_millis(300));
+            }
+        });
+        fixture.gdb_prints("last line");
+        fixture.gdb_prints("*stopped,reason=\"exited-normally\"");
+        fixture.exit();
+
+        fixture.session.close().unwrap();
+        let delivered = format!("{:?}", fixture.events.lock().unwrap());
+        let _ = closed.send(());
+        assert!(
+            delivered.starts_with("[Output(\"last line\\n\"), Exited(") && delivered.ends_with("), Stopped]"),
+            "{delivered}"
+        );
+    }
+
+    /// The sink runs on the thread that delivers: closing there must neither wait for itself nor lose events.
+    #[test]
+    fn the_event_sink_may_close_the_session() {
+        let session: Arc<OnceLock<GdbProcessDebugSession>> = Arc::default();
+        let (reader, mut gdb_output) = io::pipe().unwrap();
+        let (seen, events) = mpsc::channel();
+        let sink: DebugEventSink = {
+            let session = Arc::clone(&session);
+            Arc::new(move |event| {
+                let started = Instant::now();
+                if matches!(event, DebugEvent::Exited(_)) {
+                    session.wait().close().unwrap();
+                }
+                let _ = seen.send((event, started.elapsed()));
+            })
+        };
+        let commands = Box::new(Commands(Arc::default()));
+        let started = GdbProcessDebugSession::start(commands, Box::new(reader), None, sink, Instant::now());
+        assert!(session.set(started).is_ok());
+
+        gdb_output.write_all(b"*stopped,reason=\"exited-normally\"\n").unwrap();
+
+        let (exited, closing) = events.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(matches!(exited, DebugEvent::Exited(_)), "{exited:?}");
+        assert!(
+            closing < CLOSE_TIMEOUT,
+            "closing waited for its own thread: {closing:?}"
+        );
+        let (stopped, _) = events.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(matches!(stopped, DebugEvent::Stopped), "{stopped:?}");
     }
 
     #[test]

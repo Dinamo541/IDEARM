@@ -286,7 +286,8 @@ pub trait DebugSession: Send + Sync {
     fn state(&self) -> SessionState;
     fn stop(&self);
 
-    /// Stops the session if needed and frees what it holds.
+    /// Stops the session if needed and frees what it holds. The events reported before are delivered when
+    /// it returns, unless the sink itself closes the session or does not return in a bounded time.
     fn close(&self) -> Result<(), CodedError>;
 
     /// What this session supports. Everything below has a default that does
