@@ -37,6 +37,8 @@ const MAX_INSTRUCTION_BYTES: usize = 15;
 const SETUP_TIMEOUT: Duration = Duration::from_secs(2);
 /// How long closing waits for the events already queued: a sink that never returns must not hold it.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+/// Why a command failed when GDB was no longer there to answer it.
+const GDB_ENDED: &str = "GDB has ended";
 /// How long a panel waits for GDB before it shows nothing.
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 
@@ -182,11 +184,29 @@ impl GdbProcessDebugSession {
         }
     }
 
-    /// Configures GDB, loads the program, sets the breakpoints and starts it.
-    pub(crate) fn initialize(&self, spec: &DebugLaunchSpec) {
-        if let Err(reason) = self.inner.initialize(spec) {
-            self.inner.fail_to_start(reason);
+    /// Configures GDB, loads the program, sets the breakpoints and starts it. When that fails the session is
+    /// closed: the program never runs, and the IDE would wait for its end until the user pressed Stop. A GDB
+    /// that ended meanwhile is the end of the session; one that is still there fails the launch, because
+    /// nothing ended that could have an exit code.
+    pub(crate) fn initialize(&self, spec: &DebugLaunchSpec) -> Result<(), CodedError> {
+        let Err(reason) = self.inner.initialize(spec) else {
+            return Ok(());
+        };
+        self.inner.emit(DebugEvent::Output(format!(
+            "Failed initializing GDB session: {reason}\n"
+        )));
+        // The thread that reads GDB records how it ended, with its exit code. It may do so after the command
+        // that failed because of that end, and closing first would lose the code.
+        let ended = reason == GDB_ENDED && self.inner.wait_exit(SETUP_TIMEOUT).is_some();
+        self.close()?;
+        if ended {
+            return Ok(());
         }
+        Err(CodedError::new(
+            "debug.gdb.start-failed",
+            format!("GDB could not start the program: {reason}"),
+        )
+        .with_arguments([reason]))
     }
 
     /// Waits until every event emitted so far has been delivered.
@@ -343,6 +363,14 @@ impl Inner {
         self.exited.notify_all();
     }
 
+    fn wait_exit(&self, timeout: Duration) -> Option<ExitInfo> {
+        let (exit, _) = self
+            .exited
+            .wait_timeout_while(locked(&self.exit), timeout, |exit| exit.is_none())
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        exit.clone()
+    }
+
     fn set_state(&self, state: SessionState) {
         *locked(&self.state) = state;
     }
@@ -384,7 +412,7 @@ impl Inner {
             .recv_timeout(timeout)
             .map_err(|failure| match failure {
                 RecvTimeoutError::Timeout => "GDB did not answer in time",
-                RecvTimeoutError::Disconnected => "GDB has ended",
+                RecvTimeoutError::Disconnected => GDB_ENDED,
             })
     }
 
@@ -452,21 +480,6 @@ impl Inner {
         }
         drop(self.send("-exec-run"));
         Ok(())
-    }
-
-    /// Ends a session GDB could not start: without it the program never runs, the
-    /// session never ends, and the IDE would wait on it until the user pressed Stop.
-    fn fail_to_start(&self, reason: &str) {
-        self.emit(DebugEvent::Output(format!(
-            "Failed initializing GDB session: {reason}\n"
-        )));
-        self.set_state(SessionState::Exited);
-        self.finish(ExitInfo::error(
-            1,
-            self.elapsed(),
-            format!("GDB could not start the program: {reason}"),
-        ));
-        self.close();
     }
 
     /// GDB also lists FPU, vector and pseudo registers (AL, R10D...); the panel
@@ -748,13 +761,7 @@ impl Inner {
 
 impl DebugSession for GdbProcessDebugSession {
     fn wait_exit(&self, timeout: Duration) -> Option<Result<ExitInfo, CodedError>> {
-        let exit = locked(&self.inner.exit);
-        let (exit, _) = self
-            .inner
-            .exited
-            .wait_timeout_while(exit, timeout, |exit| exit.is_none())
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        exit.clone().map(Ok)
+        self.inner.wait_exit(timeout).map(Ok)
     }
 
     fn state(&self) -> SessionState {
@@ -960,6 +967,7 @@ impl Drop for GdbProcessDebugSession {
 #[cfg(test)]
 mod tests {
     use std::io::{self, PipeWriter};
+    use std::process::{Command, Stdio};
     use std::sync::OnceLock;
 
     use super::*;
@@ -1468,20 +1476,8 @@ mod tests {
         let mut fixture = Fixture::new();
         // GDB ends before answering the first setup command.
         fixture.gdb_output.take();
-        let spec = DebugLaunchSpec {
-            executable: "main.exe".into(),
-            project_root: ".".into(),
-            resources: Vec::new(),
-            args: Vec::new(),
-            environment_installation: tool(),
-            debugger_installation: tool(),
-            breakpoints: Vec::new(),
-            staging_directory: ".".into(),
-            debugger_kind: "gdb".into(),
-            listings: Vec::new(),
-        };
 
-        fixture.session.initialize(&spec);
+        fixture.session.initialize(&spec()).unwrap();
 
         // Hand check D22: this was reported as the program ending with exit code 1.
         let exit = fixture.exit();
@@ -1500,6 +1496,75 @@ mod tests {
         {
             assert!(Instant::now() < deadline, "the failure was never reported");
             thread::yield_now();
+        }
+    }
+
+    /// The exit code in the message is the one the process of GDB ended with, whoever notices its end first.
+    #[test]
+    fn a_gdb_that_ends_while_it_starts_is_reported_with_its_own_exit_code() {
+        let mut gdb = if cfg!(windows) {
+            let mut command = Command::new("cmd");
+            command.args(["/c", "exit 3"]);
+            command
+        } else {
+            let mut command = Command::new("sh");
+            command.args(["-c", "exit 3"]);
+            command
+        };
+        let mut child = gdb.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let (commands, output) = (child.stdin.take().unwrap(), child.stdout.take().unwrap());
+        let session = GdbProcessDebugSession::start(
+            Box::new(commands),
+            Box::new(output),
+            Some(GdbProcess { child, tree: None }),
+            Arc::new(|_| {}),
+            Instant::now(),
+        );
+
+        session.initialize(&spec()).unwrap();
+
+        let exit = session.wait_exit(Duration::ZERO).expect("the session ended").unwrap();
+        assert_eq!((exit.exit_code, exit.was_stopped, exit.interrupted), (3, false, true));
+        assert_eq!(
+            exit.message,
+            "GDB ended before the program finished; GDB's own exit code was 3"
+        );
+    }
+
+    /// Nothing ran and GDB did not end either. A session that ended would be shown as the program's exit, so
+    /// the launch fails instead.
+    #[test]
+    fn a_gdb_that_does_not_answer_while_it_starts_fails_the_launch() {
+        let fixture = Fixture::new();
+
+        let failure = fixture.session.initialize(&spec()).unwrap_err();
+
+        assert_eq!(
+            (failure.code.as_str(), failure.message.as_str()),
+            (
+                "debug.gdb.start-failed",
+                "GDB could not start the program: GDB did not answer in time"
+            )
+        );
+        let events = format!("{:?}", fixture.events.lock().unwrap());
+        assert_eq!(
+            events,
+            "[Output(\"Failed initializing GDB session: GDB did not answer in time\\n\")]"
+        );
+    }
+
+    fn spec() -> DebugLaunchSpec {
+        DebugLaunchSpec {
+            executable: "main.exe".into(),
+            project_root: ".".into(),
+            resources: Vec::new(),
+            args: Vec::new(),
+            environment_installation: tool(),
+            debugger_installation: tool(),
+            breakpoints: Vec::new(),
+            staging_directory: ".".into(),
+            debugger_kind: "gdb".into(),
+            listings: Vec::new(),
         }
     }
 

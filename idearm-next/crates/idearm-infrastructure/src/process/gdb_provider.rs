@@ -49,7 +49,7 @@ impl DebugEnvironmentProvider for GdbDebugEnvironmentProvider {
             CodedError::new("debug.launch.failed", format!("Failed launching GDB debugger: {cause}"))
                 .with_arguments([cause.to_string()])
         })?;
-        session.initialize(&spec);
+        session.initialize(&spec)?;
         Ok(Arc::new(session))
     }
 }
