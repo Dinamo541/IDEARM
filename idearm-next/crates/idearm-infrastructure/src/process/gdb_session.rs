@@ -506,7 +506,12 @@ impl Inner {
         let (reply, answer) = mpsc::sync_channel(0);
         let session = Arc::clone(self);
         self.send_then("-exec-run", move |record| {
-            let refused = record.as_ref().and_then(refusal);
+            // GDB ended. That may be noticed here, on the launching thread, before it waits for an answer: only
+            // dropping `reply` tells it without blocking.
+            let Some(record) = record else {
+                return;
+            };
+            let refused = refusal(&record);
             if let Err(mpsc::SendError(Some(reason))) = reply.send(refused) {
                 session.end_refused_run(&reason);
             }
@@ -1743,6 +1748,42 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_gdb_that_is_gone_when_the_program_is_run_does_not_hold_the_launch() {
+        assert_launch_returns_when_gdb_dies_at("-exec-run", Vec::new());
+    }
+
+    /// A breakpoint that cannot be set is only reported, so the launch goes on to run the program.
+    #[test]
+    fn a_gdb_that_is_gone_when_a_breakpoint_is_set_does_not_hold_the_launch() {
+        let breakpoint = Breakpoint::new("src/main.asm", 12, true).unwrap();
+        assert_launch_returns_when_gdb_dies_at("-break-insert", vec![breakpoint]);
+    }
+
+    /// The commands fail before the end of GDB's output is noticed, so they are answered on the launching thread.
+    fn assert_launch_returns_when_gdb_dies_at(command: &'static str, breakpoints: Vec<Breakpoint>) {
+        let gdb = ScriptedGdb::dying_at(Some(command), |token, _| format!("{token}^done"));
+        let (done, launched) = mpsc::channel();
+        thread::spawn(move || {
+            let spec = DebugLaunchSpec { breakpoints, ..spec() };
+            let result = gdb.session.initialize(&spec);
+            let _ = done.send((gdb, result));
+        });
+
+        let (gdb, result) = launched
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the launch returns");
+
+        result.unwrap();
+        drop(gdb.output);
+        let exit = gdb
+            .session
+            .wait_exit(Duration::from_secs(5))
+            .expect("the session ended")
+            .unwrap();
+        assert!(exit.interrupted && !exit.was_stopped, "{exit:?}");
+    }
+
     /// A session whose GDB answers every command at once with what a script says.
     struct ScriptedGdb {
         session: GdbProcessDebugSession,
@@ -1753,7 +1794,9 @@ mod tests {
 
     struct Script<F> {
         answer: F,
-        output: PipeWriter,
+        /// `None` once GDB died: every command then fails.
+        output: Option<PipeWriter>,
+        dies_at: Option<&'static str>,
     }
 
     impl<F: Fn(&str, &str) -> String> Write for Script<F> {
@@ -1761,7 +1804,11 @@ mod tests {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
             let line = std::str::from_utf8(bytes).unwrap().trim_end();
             let (token, command) = line.split_at(line.find('-').unwrap());
-            writeln!(self.output, "{}", (self.answer)(token, command))?;
+            if self.dies_at.is_some_and(|last| command.starts_with(last)) {
+                self.output.take();
+            }
+            let output = self.output.as_mut().ok_or(io::ErrorKind::BrokenPipe)?;
+            writeln!(output, "{}", (self.answer)(token, command))?;
             Ok(bytes.len())
         }
 
@@ -1772,12 +1819,18 @@ mod tests {
 
     impl ScriptedGdb {
         fn new(answer: impl Fn(&str, &str) -> String + Send + 'static) -> Self {
+            Self::dying_at(None, answer)
+        }
+
+        /// A GDB that is gone from the first command that starts with `dies_at` on.
+        fn dying_at(dies_at: Option<&'static str>, answer: impl Fn(&str, &str) -> String + Send + 'static) -> Self {
             let (reader, output) = io::pipe().unwrap();
             let events = Arc::new(Mutex::new(Vec::new()));
             let seen = Arc::clone(&events);
             let script = Script {
                 answer,
-                output: output.try_clone().unwrap(),
+                output: Some(output.try_clone().unwrap()),
+                dies_at,
             };
             let session = GdbProcessDebugSession::start(
                 Box::new(script),
