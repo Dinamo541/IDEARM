@@ -39,6 +39,9 @@ const SETUP_TIMEOUT: Duration = Duration::from_secs(2);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 /// Why a command failed when GDB was no longer there to answer it.
 const GDB_ENDED: &str = "GDB has ended";
+/// How long the launch waits for GDB to say whether the program started. A slower start goes on without it, so
+/// the user can stop it.
+const RUN_TIMEOUT: Duration = Duration::from_secs(2);
 /// How long a panel waits for GDB before it shows nothing.
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 
@@ -252,6 +255,12 @@ fn has_source_line(frame: Option<&MiValue>) -> bool {
     frame.is_some_and(|frame| frame.field("file").is_some() || frame.field("fullname").is_some())
 }
 
+/// Why GDB refused a command, in its own words; `None` when it accepted it.
+fn refusal(answer: &MiRecord) -> Option<String> {
+    let reason = || answer.text("msg").unwrap_or("GDB gave no reason").to_string();
+    answer.class.eq_ignore_ascii_case("error").then(reason)
+}
+
 /// The source file and line of a frame; an empty file and line 0 when GDB knows neither.
 fn source_position(frame: Option<&MiValue>) -> (String, u32) {
     let file = frame
@@ -416,7 +425,8 @@ impl Inner {
             })
     }
 
-    fn initialize(&self, spec: &DebugLaunchSpec) -> Result<(), &'static str> {
+    /// A setting GDB refuses does not stop the launch; a program it cannot load or run does.
+    fn initialize(self: &Arc<Self>, spec: &DebugLaunchSpec) -> Result<(), String> {
         self.request("-gdb-set pagination off", SETUP_TIMEOUT)?;
         // Asynchronous mode is what makes Pause possible: in GDB's default synchronous mode
         // "-exec-interrupt" gets no reply at all while the program runs, because GDB waits for the
@@ -430,10 +440,13 @@ impl Inner {
         let executable = absolute_normalized(&spec.executable)
             .to_string_lossy()
             .replace('\\', "/");
-        self.request(
+        let loaded = self.request(
             &format!("-file-exec-and-symbols \"{executable}\""),
             Duration::from_secs(5),
         )?;
+        if let Some(reason) = refusal(&loaded) {
+            return Err(reason);
+        }
 
         // Each argument is a quoted MI string, so one with spaces stays one argument. A line break
         // would start a new MI command, so such arguments are never sent.
@@ -475,11 +488,47 @@ impl Inner {
             self.insert_breakpoint(breakpoint);
         }
         // Without breakpoints, stop at the entry label; 32-bit Windows programs spell it _main.
-        if !any_enabled && !self.request("-break-insert -t main", SETUP_TIMEOUT)?.is_done() {
-            self.request("-break-insert -t _main", SETUP_TIMEOUT)?;
+        if !any_enabled
+            && !self.request("-break-insert -t main", SETUP_TIMEOUT)?.is_done()
+            && !self.request("-break-insert -t _main", SETUP_TIMEOUT)?.is_done()
+        {
+            self.emit(DebugEvent::Output(
+                "The program will not stop at its start: GDB found neither main nor _main in it.\n".into(),
+            ));
         }
-        drop(self.send("-exec-run"));
-        Ok(())
+        self.run()
+    }
+
+    /// Starts the program and waits for GDB's answer, which comes once the program was created. The events that
+    /// come before it are delivered meanwhile.
+    fn run(self: &Arc<Self>) -> Result<(), String> {
+        // Without a buffer an answer is either taken here or handed back to the closure, never lost in between.
+        let (reply, answer) = mpsc::sync_channel(0);
+        let session = Arc::clone(self);
+        self.send_then("-exec-run", move |record| {
+            let refused = record.as_ref().and_then(refusal);
+            if let Err(mpsc::SendError(Some(reason))) = reply.send(refused) {
+                session.end_refused_run(&reason);
+            }
+        });
+        // No answer yet, or GDB ended, which the thread that reads GDB records as the end of the session.
+        match answer.recv_timeout(RUN_TIMEOUT) {
+            Ok(Some(reason)) => Err(reason),
+            Ok(None) | Err(_) => Ok(()),
+        }
+    }
+
+    /// GDB refused to run the program after the launch had stopped waiting. Nothing ran, so the session ends as
+    /// stopped: any exit code would be taken for the program's.
+    fn end_refused_run(&self, reason: &str) {
+        if self.stopping.load(Ordering::SeqCst) {
+            return;
+        }
+        self.emit(DebugEvent::Output(format!(
+            "GDB could not start the program: {reason}\n"
+        )));
+        self.set_state(SessionState::Stopped);
+        self.finish(ExitInfo::stopped(self.elapsed()));
     }
 
     /// GDB also lists FPU, vector and pseudo registers (AL, R10D...); the panel
@@ -1551,6 +1600,202 @@ mod tests {
             events,
             "[Output(\"Failed initializing GDB session: GDB did not answer in time\\n\")]"
         );
+    }
+
+    /// GDB refusing the program, for example because the file is missing or is not a program.
+    #[test]
+    fn a_program_gdb_cannot_load_fails_the_launch_with_gdbs_reason() {
+        let gdb = ScriptedGdb::new(|token, command| match command {
+            _ if command.starts_with("-file-exec-and-symbols") => {
+                format!("{token}^error,msg=\"main.exe: not in executable format\"")
+            }
+            "-exec-run" => format!("{token}^error,msg=\"No executable specified\""),
+            _ => format!("{token}^done"),
+        });
+
+        let failure = gdb.session.initialize(&spec()).expect_err("the launch fails");
+
+        assert_eq!(
+            (failure.code.as_str(), failure.message.as_str()),
+            (
+                "debug.gdb.start-failed",
+                "GDB could not start the program: main.exe: not in executable format"
+            )
+        );
+        assert_eq!(
+            gdb.events(),
+            "[Output(\"Failed initializing GDB session: main.exe: not in executable format\\n\")]"
+        );
+    }
+
+    #[test]
+    fn a_program_gdb_cannot_run_fails_the_launch_with_gdbs_reason() {
+        let gdb = ScriptedGdb::new(|token, command| match command {
+            "-exec-run" => format!("{token}^error,msg=\"Error creating process\""),
+            _ => format!("{token}^done"),
+        });
+
+        let failure = gdb.session.initialize(&spec()).expect_err("the launch fails");
+
+        assert_eq!(
+            (failure.code.as_str(), failure.message.as_str()),
+            (
+                "debug.gdb.start-failed",
+                "GDB could not start the program: Error creating process"
+            )
+        );
+        assert_eq!(
+            gdb.events(),
+            "[Output(\"Failed initializing GDB session: Error creating process\\n\")]"
+        );
+    }
+
+    /// An older GDB may not know a setting, and a 32-bit Windows program has `_main` instead of `main`.
+    #[test]
+    fn a_refused_setting_or_a_missing_main_does_not_fail_the_launch() {
+        let gdb = ScriptedGdb::new(|token, command| match command {
+            "-exec-run" => format!("{token}^running"),
+            "-break-insert -t main" => format!("{token}^error,msg=\"Function not defined.\""),
+            _ if command.starts_with("-gdb-set") => format!("{token}^error,msg=\"No symbol in current context.\""),
+            _ => format!("{token}^done"),
+        });
+
+        gdb.session.initialize(&spec()).unwrap();
+
+        gdb.session.await_events();
+        assert_eq!(gdb.events(), "[]");
+        assert!(gdb.session.wait_exit(Duration::ZERO).is_none());
+    }
+
+    /// The program still runs; the user is told why it did not stop where a session without breakpoints does.
+    #[test]
+    fn a_program_without_an_entry_label_runs_and_says_it_will_not_stop() {
+        let gdb = ScriptedGdb::new(|token, command| match command {
+            "-exec-run" => format!("{token}^running"),
+            _ if command.starts_with("-break-insert") => format!("{token}^error,msg=\"No symbol table is loaded.\""),
+            _ => format!("{token}^done"),
+        });
+
+        gdb.session.initialize(&spec()).unwrap();
+
+        gdb.session.await_events();
+        assert_eq!(
+            gdb.events(),
+            "[Output(\"The program will not stop at its start: GDB found neither main nor _main in it.\\n\")]"
+        );
+        assert!(gdb.session.wait_exit(Duration::ZERO).is_none());
+    }
+
+    #[test]
+    fn events_that_arrive_before_the_answer_to_run_keep_their_order() {
+        let gdb = ScriptedGdb::new(|token, command| match command {
+            "-exec-run" => {
+                format!("*running,thread-id=\"all\"\n~\"hello\"\n*stopped,reason=\"exited-normally\"\n{token}^running")
+            }
+            _ => format!("{token}^done"),
+        });
+
+        gdb.session.initialize(&spec()).unwrap();
+
+        let exit = gdb
+            .session
+            .wait_exit(Duration::ZERO)
+            .expect("the program ended")
+            .unwrap();
+        assert_eq!((exit.exit_code, exit.was_stopped, exit.interrupted), (0, false, false));
+        gdb.session.await_events();
+        let events = gdb.events();
+        assert!(
+            events.starts_with("[Resumed, Output(\"hello\"), Exited(") && events.ends_with("), Stopped]"),
+            "{events}"
+        );
+    }
+
+    /// The launch does not wait for ever, so Stop works; the refusal that comes later still ends the session,
+    /// and not as a program that ended with some exit code.
+    #[test]
+    fn a_refusal_to_run_that_comes_late_ends_the_session_as_stopped() {
+        let (run, run_token) = mpsc::channel();
+        let mut gdb = ScriptedGdb::new(move |token, command| match command {
+            "-exec-run" => {
+                let _ = run.send(token.to_string());
+                String::new()
+            }
+            _ => format!("{token}^done"),
+        });
+        gdb.session.initialize(&spec()).unwrap();
+        assert!(gdb.session.wait_exit(Duration::ZERO).is_none());
+
+        let token = run_token.try_recv().unwrap();
+        writeln!(gdb.output, "{token}^error,msg=\"Error creating process\"").unwrap();
+
+        let exit = gdb
+            .session
+            .wait_exit(Duration::from_secs(5))
+            .expect("the session ended")
+            .unwrap();
+        assert!(exit.was_stopped);
+        assert_eq!(gdb.session.state(), SessionState::Stopped);
+        gdb.session.close().unwrap();
+        assert_eq!(
+            gdb.events(),
+            "[Output(\"GDB could not start the program: Error creating process\\n\")]"
+        );
+    }
+
+    /// A session whose GDB answers every command at once with what a script says.
+    struct ScriptedGdb {
+        session: GdbProcessDebugSession,
+        /// What GDB prints without being asked.
+        output: PipeWriter,
+        events: Arc<Mutex<Vec<DebugEvent>>>,
+    }
+
+    struct Script<F> {
+        answer: F,
+        output: PipeWriter,
+    }
+
+    impl<F: Fn(&str, &str) -> String> Write for Script<F> {
+        /// The session writes each command whole: its token, the command and a line break.
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let line = std::str::from_utf8(bytes).unwrap().trim_end();
+            let (token, command) = line.split_at(line.find('-').unwrap());
+            writeln!(self.output, "{}", (self.answer)(token, command))?;
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl ScriptedGdb {
+        fn new(answer: impl Fn(&str, &str) -> String + Send + 'static) -> Self {
+            let (reader, output) = io::pipe().unwrap();
+            let events = Arc::new(Mutex::new(Vec::new()));
+            let seen = Arc::clone(&events);
+            let script = Script {
+                answer,
+                output: output.try_clone().unwrap(),
+            };
+            let session = GdbProcessDebugSession::start(
+                Box::new(script),
+                Box::new(reader),
+                None,
+                Arc::new(move |event| seen.lock().unwrap().push(event)),
+                Instant::now(),
+            );
+            Self {
+                session,
+                output,
+                events,
+            }
+        }
+
+        fn events(&self) -> String {
+            format!("{:?}", self.events.lock().unwrap())
+        }
     }
 
     fn spec() -> DebugLaunchSpec {

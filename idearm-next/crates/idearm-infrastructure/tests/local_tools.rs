@@ -213,6 +213,34 @@ fn gdb_pauses_and_stops_a_program_that_never_ends() {
     assert_eq!(session.state(), SessionState::Stopped);
 }
 
+/// GDB stays alive after refusing the file, so only the launch can say that nothing started.
+#[test]
+#[ignore = "needs GDB on this machine"]
+fn gdb_refuses_a_file_that_is_not_a_program() {
+    let project = tempfile::tempdir().unwrap();
+    let executable = project.path().join("main.exe");
+    fs::write(&executable, "this is not a program").unwrap();
+    let gdb = tool("gdb");
+    let spec = DebugLaunchSpec {
+        executable,
+        project_root: project.path().to_path_buf(),
+        resources: Vec::new(),
+        args: Vec::new(),
+        environment_installation: gdb.clone(),
+        debugger_installation: gdb,
+        breakpoints: Vec::new(),
+        staging_directory: project.path().to_path_buf(),
+        debugger_kind: "gdb".into(),
+        listings: Vec::new(),
+    };
+
+    let launched = GdbDebugEnvironmentProvider::new().launch_debug(spec, Arc::new(|_| {}));
+
+    let failure = launched.err().expect("the launch fails");
+    assert_eq!(failure.code, "debug.gdb.start-failed");
+    assert!(failure.message.contains("not in executable format"), "{failure:?}");
+}
+
 /// The real path of a Windows run: `start` opens a console window for the generated batch, which
 /// runs the program and leaves its exit code where the session reads it.
 #[test]
