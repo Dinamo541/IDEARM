@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (user requirement)
 - **Date:** 2026-09-14
-- **Reference:** `docs/technical-plan.md` §9, §10, §19, §22 (F1)
+- **Reference:** `docs/history/technical-plan.md` §9, §10, §19, §22 (F1)
 
 ## Context
 The user asked for an N-layer architecture. IDEARM combines a desktop UI, orchestration of external processes

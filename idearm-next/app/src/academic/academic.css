@@ -1,0 +1,366 @@
+/* The Academic Center inside the side bar. Colors and fonts are the workbench tokens of styles/tokens.css. */
+
+.academic-center {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.academic-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 6px;
+}
+
+.academic-toolbar-space {
+  flex: 1;
+}
+
+.academic-toolbar .icon-button.active {
+  background: var(--accent-subtle);
+  color: var(--accent-fg);
+}
+
+.academic-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 10px 8px;
+}
+
+.academic-filters label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.academic-filters label span {
+  flex: none;
+  min-width: 86px;
+}
+
+.academic-filters select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--input);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 400;
+}
+
+.academic-filters select:focus {
+  border-color: var(--accent-emphasis);
+  outline: none;
+}
+
+.academic-filter-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.academic-count,
+.academic-muted {
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+
+.academic-reset {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.academic-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 8px 8px;
+}
+
+.academic-layers button {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.academic-layers button:hover {
+  color: var(--strong);
+}
+
+.academic-layers button.active {
+  border-color: var(--accent-muted);
+  background: var(--accent-subtle);
+  color: var(--accent-fg);
+}
+
+.academic-center .result-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.academic-empty,
+.academic-notice {
+  margin: 12px 14px;
+  color: var(--fg-muted);
+}
+
+.academic-notice {
+  color: var(--warning-fg);
+}
+
+.badge.kind-syntax {
+  color: var(--token-directive);
+}
+
+.badge.kind-service,
+.badge.kind-exception {
+  background: var(--warning-subtle);
+  color: var(--warning-fg);
+}
+
+.badge.kind-concept,
+.badge.kind-path {
+  background: var(--success-subtle);
+  color: var(--success-fg);
+}
+
+/* ---- An entry and the sources page ---- */
+
+.academic-entry .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+}
+
+.academic-summary {
+  color: var(--fg);
+}
+
+.academic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+
+.academic-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+
+.academic-chip.clickable:hover {
+  border-color: var(--accent-muted);
+  color: var(--accent-fg);
+}
+
+.academic-chip.invalid {
+  border-style: dashed;
+  color: var(--fg-subtle);
+}
+
+.academic-chip.status-consulted {
+  border-color: transparent;
+  background: var(--success-subtle);
+  color: var(--success-fg);
+}
+
+.academic-sources .academic-chip {
+  align-self: flex-start;
+}
+
+.academic-chip.status-outside,
+.academic-chip.status-reserved,
+.academic-chip.status-located,
+.academic-chip.status-pending,
+.academic-chip.status-unreadable {
+  border-color: transparent;
+  background: var(--warning-subtle);
+  color: var(--warning-fg);
+}
+
+.academic-section {
+  margin-top: 4px;
+}
+
+.academic-section ul {
+  margin: 0 0 8px;
+  padding-left: 16px;
+}
+
+.academic-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.section-flags .academic-items {
+  flex-flow: row wrap;
+  gap: 4px;
+}
+
+.academic-flag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 26px;
+  padding: 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--raised);
+  font-size: 11px;
+}
+
+.academic-flag.effect-unaffected {
+  color: var(--fg-subtle);
+}
+
+.academic-flag.effect-modified,
+.academic-flag.effect-set,
+.academic-flag.effect-cleared {
+  border-color: var(--accent-muted);
+  color: var(--accent-fg);
+}
+
+.academic-flag.effect-undefined {
+  border-color: var(--warning-muted);
+  color: var(--warning-fg);
+}
+
+.academic-code pre {
+  padding: 8px 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 7px;
+  background: var(--input);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.academic-card {
+  padding: 8px 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 7px;
+  background: var(--raised);
+}
+
+.academic-card-title {
+  color: var(--strong);
+  font-weight: 600;
+}
+
+.academic-caption {
+  margin-top: 6px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.academic-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.academic-row .button {
+  flex: none;
+}
+
+.academic-row .button.plain,
+.academic-row .button.current {
+  border-color: transparent;
+  background: none;
+  color: var(--strong);
+  cursor: default;
+}
+
+.academic-row .button.current {
+  border-color: var(--accent-muted);
+  background: var(--accent-subtle);
+  color: var(--accent-fg);
+}
+
+.academic-here {
+  color: var(--accent-fg);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.academic-caveat {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--warning-subtle);
+  color: var(--warning-fg);
+}
+
+.academic-solution summary,
+.academic-work summary {
+  color: var(--accent-fg);
+  cursor: pointer;
+}
+
+.academic-sources ul,
+.academic-works {
+  padding-left: 0;
+  list-style: none;
+}
+
+.academic-sources li {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 6px;
+}
+
+.academic-citation,
+.academic-citations {
+  color: var(--fg-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.academic-works {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.academic-work .academic-chip {
+  display: inline-block;
+  margin: 4px 0;
+}
+
+.academic-datum {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.academic-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.academic-center:focus {
+  outline: none;
+}

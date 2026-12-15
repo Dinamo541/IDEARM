@@ -40,7 +40,7 @@ public final class TerminalPanelView extends BorderPane {
         // Output Area
         terminalArea.setEditable(false);
         terminalArea.setWrapText(true);
-        terminalArea.setStyle("-fx-font-family: 'Consolas'; -fx-font-size: 12px;");
+        terminalArea.setStyle("-fx-font-family: 'JetBrains Mono'; -fx-font-size: 12px;");
         if (viewModel != null) {
             terminalArea.textProperty().bind(viewModel.terminalTextProperty());
             terminalArea.textProperty().addListener((obs, oldV, newV) -> terminalArea.setScrollTop(Double.MAX_VALUE));
@@ -90,12 +90,17 @@ public final class TerminalPanelView extends BorderPane {
                             : localization.get("terminal.status.stopped"),
                     viewModel.runningProperty(), localization.localeProperty()
             ));
-            statusBadge.styleProperty().bind(Bindings.createStringBinding(
-                    () -> viewModel.isRunning()
-                            ? "-fx-background-color: -color-success-subtle; -fx-text-fill: -color-success-fg;"
-                            : "-fx-background-color: -color-bg-subtle; -fx-text-fill: -color-fg-muted;",
-                    viewModel.runningProperty()
-            ));
+            Runnable updateTerminalStatus = () -> {
+                if (viewModel.isRunning()) {
+                    if (!statusBadge.getStyleClass().contains("running")) {
+                        statusBadge.getStyleClass().add("running");
+                    }
+                } else {
+                    statusBadge.getStyleClass().remove("running");
+                }
+            };
+            viewModel.runningProperty().addListener((obs, oldV, newV) -> updateTerminalStatus.run());
+            updateTerminalStatus.run();
         }
 
         headerBar.getChildren().addAll(dirLabel, spacer, statusBadge, restartBtn, clearBtn);
@@ -110,7 +115,7 @@ public final class TerminalPanelView extends BorderPane {
         promptSymbol.getStyleClass().add("terminal-prompt");
 
         inputField.promptTextProperty().bind(localization.text("terminal.input.placeholder"));
-        inputField.setStyle("-fx-font-family: 'Consolas'; -fx-font-size: 12px;");
+        inputField.setStyle("-fx-font-family: 'JetBrains Mono'; -fx-font-size: 12px;");
         HBox.setHgrow(inputField, Priority.ALWAYS);
 
         inputField.setOnKeyPressed(event -> {

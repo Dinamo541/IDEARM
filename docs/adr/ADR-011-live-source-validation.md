@@ -1,6 +1,6 @@
 # ADR-011: Validating the source while it is typed, and one source of truth for a mnemonic
 
-Date: 2026-09-23. Status: accepted. Implements **P2-06** of [`docs/action-plan.md`](../action-plan.md) and extends
+Date: 2026-09-23. Status: accepted. Implements **P2-06** of [`docs/history/action-plan.md`](../history/action-plan.md) and extends
 it with an unknown-instruction rule.
 
 ## Context
@@ -78,7 +78,7 @@ Measured on the development machine, on a generated 104 KB / 7 600-line DOS prog
   a questionable practice in a program that assembles, red for a word that cannot assemble at all. The cost of
   that choice is that a false positive looks fatal, so the guards, not the severity, are what keeps the rule
   honest; the one case that still slips through, a macro from a file missing from `[sources] modules`, is written
-  up in `docs/troubleshooting.md`.
+  up in `docs/user/troubleshooting.md`.
 
   There is no longer a family the rule skips wholesale. It briefly carried a guard that ignored every word
   starting with `F` and every `SET`/`CMOV` followed by a condition code, because the catalog described neither the

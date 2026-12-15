@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (spike S5)
 - **Date:** 2026-09-14
-- **Reference:** `docs/technical-plan.md` §15, §18 · `spikes/REPORT.md` (S5)
+- **Reference:** `docs/history/technical-plan.md` §15, §18 · `spikes/REPORT.md` (S5)
 
 ## Context
 The editor must highlight MASM/TASM syntax and, later, offer completion, hover, folding, outline and diagnostics.

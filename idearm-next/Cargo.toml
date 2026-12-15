@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+# Every crate under crates/ joins automatically, so adding one never edits this file.
+members = ["crates/*", "app/src-tauri"]
+
+[workspace.package]
+version = "3.0.0-alpha.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+idearm-contract = { path = "crates/idearm-contract" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ts-rs = "11"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

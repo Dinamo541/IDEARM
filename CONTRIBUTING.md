@@ -7,7 +7,7 @@ fixes, small example programs, accessibility improvements and focused code chang
 
 - Search [existing issues](https://github.com/Dinamo541/IDEARM/issues) for related work. For a substantial
   feature or architectural change, open an issue explaining the problem and proposed approach first.
-- Read [PLAN.md](PLAN.md) for project rules and verified facts, and the
+- Read [PLAN.md](PLAN.md) for project rules, the [verified facts](docs/dev/verified-facts.md), and the
   [architecture decisions](docs/adr/) for the reasoning behind the design.
 - Keep code, comments, documentation and commit messages in **English**. The application interface supports
   both **English and Spanish**; UI changes must update both message bundles.
@@ -77,7 +77,7 @@ xvfb-run -a mvn -B verify -DexcludedGroups=requires-tasm,requires-masm
 
 That command requires NASM, binutils, GDB, DOSBox, Xvfb and xauth. See the
 [CI workflow](.github/workflows/ci.yml) for its setup. UI changes should also be checked in both themes and
-languages; the [workbench verification guide](docs/workbench-shortcuts.md#maintenance-and-verification)
+languages; the [workbench verification guide](docs/user/workbench-shortcuts.md#maintenance-and-verification)
 documents the desktop smoke test and isolated history configuration.
 
 ## Reporting bugs

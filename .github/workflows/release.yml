@@ -1,10 +1,11 @@
 name: Release
 
-# A tag such as v1.0.0 publishes the release; v1.0.0-rc.1 publishes a pre-release.
+# A tag such as v1.0.0 publishes the release; v1.0.0-rc.1 publishes a pre-release. Only a tag whose name
+# goes on with a digit is a version: v2-java-final and other names that start with v publish nothing.
 on:
   push:
     tags:
-      - 'v*'
+      - 'v[0-9]*'
   workflow_dispatch:
 
 # Publishing the release creates it in the repository.

@@ -1,0 +1,11 @@
+[package]
+name = "idearm-emu8086"
+description = "In-process 8086 emulator and debugger engine: CPU, COM/MZ loader, DOS/BIOS services, listing source map."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+idearm-domain = { path = "../idearm-domain" }
+# Local date and time for INT 21h 2Ah/2Ch and INT 1Ah.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
