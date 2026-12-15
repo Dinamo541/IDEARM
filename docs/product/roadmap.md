@@ -216,7 +216,7 @@ Done when every step of the check passes and the three ADRs are accepted.
 
 ## Phase 6: parity with the Java product
 
-- [ ] `docs/dev/parity-checklist.md` lists every Java feature, with its Rust status and the test that
+- [x] `docs/dev/parity-checklist.md` lists every Java feature, with its Rust status and the test that
       proves it. Sources: `docs/user/user-guide.md`, the views in `idearm-app/.../view/` and the CLI
       commands. Read-only subagents, one per area, can build it. The owner decides which features may be
       dropped. First version written on 2026-12-01:
@@ -231,7 +231,7 @@ Done when every step of the check passes and the three ADRs are accepted.
       lines, which only a Linux program uses (the Linux check of phase 7). **Still waiting for a hand-check
       pass** (reconciled with `docs/dev/hand-check.md` on 2026-12-11, after the runs of 2026-12-05 and
       2026-12-06): W14 and N26, and D24, added on 2026-12-11 for the ghost breakpoint. Every other step of
-      sections T to E is marked there.
+      sections T to E is marked there. W14 and N26 passed on 2026-12-13, D24 and the new N34 on 2026-12-14.
 - [x] The checklist also settles, as fixed, kept or dropped, the known limits of the Java product listed in
       `docs/history/plan-history.md`:
   - under GDB on Linux the program's input is empty;
@@ -279,8 +279,8 @@ Done when every step of the check passes and the three ADRs are accepted.
       have tests of their content (`8fbacd8`), and Import from the app is Dropped, as P2 decided. No row
       is Partial or Unknown; the one Missing row, the launchers (P16), is a step of phase 8.
 
-Done when the owner approves the checklist. **The owner approved it on 2026-12-11.** What stays open in
-this phase is its first box: hand check W14, N26 and D24.
+Done when the owner approves the checklist. **The owner approved it on 2026-12-11.** Its last
+hand-check steps, W14, N26 and D24, passed by 2026-12-14.
 
 ## Phase 7: CI, packaging and Linux
 
@@ -318,7 +318,7 @@ this phase is its first box: hand check W14, N26 and D24.
       the Rust workflow runs `cargo fmt --all --check`.
 - [ ] The installed app passes the owner's check of phase 5 again on a clean Windows machine, and the
       terminal, build and run checks on Linux. The Windows part is the hand check's section 10, M1 to
-      M14, done by the owner in Windows Sandbox.
+      M14, done by the owner in Windows Sandbox: all pass but M3 (2026-12-14).
 
 ## Phase 8: Rust becomes the product (3.0.0)
 

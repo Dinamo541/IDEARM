@@ -168,8 +168,7 @@ done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 
 request #2 into `main` is open since 2026-12-11, and sessions push only on the owner's word. Phase 5 waits only for the old remote branch; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
 failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided, and the three of the rerun of 2026-12-06 too. Phase 7: the Rust workflow and the three bundles are written, and
-`rustfmt` formats the code. **Next: the open hand-check steps (W14, N26, D24), the owner's approval of the parity checklist, the
-clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
+`rustfmt` formats the code. **Next: hand check M3 (the slow first frame in Windows Sandbox), the Linux check of phase 7, then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
@@ -180,10 +179,11 @@ clean-machine check in Windows Sandbox (M1 to M14), then phase 8 by
   Tools Folder; its row in Problems has an Open Tool Doctor button. Show in Academic Center is offered
   only for the lint codes that name an instruction or a register, not for any first argument.
 - M3, open: "shown" and "ready" do not wait for the screen; a new log line, `startup: on screen`, does.
-  With `--disable-gpu` on the development PC the screen is not late: the Sandbox's delay is not proven.
+  Sandbox, 2026-12-14: page ready at 4.4 s, first frame on screen at 35.6 s, so WebView2 presents late. The
+  Sandbox has a virtual GPU by default: next, try `<vGPU>Disable</vGPU>`. One launch found no WebView2 runtime.
 - **Decision (reversible):** New Project and Set up this folder always offer Open Tool Doctor, with a line
   that says only registered toolchains are listed (N26; new step N34). Before, only without a ready one.
-- Not seen in the real window: M6 and N34 have tests only. To check again: M3, M6, N34.
+- M6, N34 and D24 passed by hand on 2026-12-14.
 - Checks: `cargo test --workspace -q` 0 failed; `pnpm test` 377 passed; `pnpm build`.
 
 ### Going on without the owner's reviews: decisions, the last parity gaps and CI — 2026-12-11 (Claude)

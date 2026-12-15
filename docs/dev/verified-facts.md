@@ -141,8 +141,10 @@ Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
   build on the owner's PC, first run of a new WebView2 profile: first text on screen 4286 ms after the start
   with the GPU ("ready" 4282 ms) and 3384 ms with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-gpu`
   ("ready" 3414 ms). Software rendering alone does not delay the screen on this PC. In Windows Sandbox the
-  owner saw an empty window for 14 to 48 s with "ready" logged at 6.23 s (MSI from e239f09); its cause is
-  not proven.
+  owner saw an empty window for 14 to 48 s with "ready" logged at 6.23 s (MSI from e239f09). Measured there
+  on 2026-12-14 (MSI from d62d6d0): on the page's clock, ready after 4418 ms and first frame on screen after
+  35556 ms, so the wait is WebView2's presentation, not the page. Windows Sandbox has a virtual GPU by default
+  (Microsoft's `.wsb` documentation); whether that GPU is the cause is not proven.
 - On the page's own clock the skeleton is in the page 50 to 150 ms after the page begins to load: most of
   the time before the window shows is WebView2 starting, not the page.
 - A window created with `visible: false` and maximized while hidden is not shown by `maximize()`; `show()` then
