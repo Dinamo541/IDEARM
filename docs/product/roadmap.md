@@ -319,7 +319,7 @@ hand-check steps, W14, N26 and D24, passed by 2026-12-14.
 - [ ] The installed app passes the owner's check of phase 5 again on a clean Windows machine, and the
       terminal, build and run checks on Linux. The Windows part is the hand check's section 10, M1 to
       M14, done in Windows Sandbox: all pass (2026-12-14; M3 after a repair of the Sandbox's own WebView2
-      registry value). The Linux part is open.
+      registry value). The Linux part is open: the hand check's section 11, L1 to L28.
 
 ## Phase 8: Rust becomes the product (3.0.0)
 

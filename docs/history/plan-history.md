@@ -9,6 +9,24 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Every automatic check, the Academic Center's test gaps and the roadmap reconciled — 2026-12-11 (Claude)
+
+- Run on `7c735aa` before any change: `cargo test --workspace -q` 1286 passed, 0 failed, 19 ignored, and
+  the 19 pass with `-- --ignored` (local tools); `cargo fmt --all --check`; `pnpm build`; `pnpm test` 352
+  passed; `mvn -q compile`; `mvn test` 1059 run, 0 failed, 2 skipped; `node scripts/check-doc-links.cjs`
+  0 missing; `pnpm tauri build --bundles msi` wrote an MSI of 7.66 MiB, not installed.
+- Phase 4, box A is ticked. Two subagents added tests only, no product code: `3d25284` (Rust: every
+  entity shows a source, each kind lands on its own layer, 16, 32 and 64 bits) and `82ca949`, `d357cfb`
+  (Vitest: the hover link, `Shift+F1` on a word, the way to the Sources page, the store's bitness and
+  layer). Left to the hand check: Monaco drawing and dispatching the link, and `getWordAtPosition`.
+- The roadmap follows `docs/dev/hand-check.md` again: the ADR box of phase 5 and the limits and shortcuts
+  boxes of phase 6 are ticked. Unmarked steps: W14 (`Alt+Z`), N26 and M1 to M14. W10 keeps its box open
+  for `Ctrl+Shift+Z`, which another application takes on the owner's PC.
+- After the merges: `cargo test --workspace -q` 1289 passed, 0 failed, 19 ignored; `pnpm test` 364
+  passed; `pnpm build`; `cargo fmt --all --check`; `mvn -q compile`.
+- Differs from the plan: the work is on the session's branch `worktree-bridge-cse_018iAAUCbNtEN9axfKo94CJB`,
+  ahead of `feature/rust-react-migration` by fast-forward, because the main checkout holds that branch.
+
 ### The tester's rerun of 2026-12-06: three items — 2026-12-06 (Claude)
 
 - The tester's marks are in `docs/dev/hand-check.md`: C9, C20, C22, C23, D16, D18, D19, D20, D22, E25, W26

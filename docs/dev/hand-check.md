@@ -370,6 +370,147 @@ Set-ItemProperty $k -Name EBWebView -Value 'C:\Program Files (x86)\Microsoft\Edg
 | M13 | Close IDEARM. Open Settings, Apps, Installed apps; find IDEARM, click the three dots, Uninstall, and confirm. | IDEARM leaves the list and the Start menu, and the folder written down in M2 is gone. `%APPDATA%\IDEARM` stays: it holds your settings, and deleting it by hand is the way to forget them. | [x] | 2026-12-13 (owner, Windows Sandbox, MSI 3.0.0-alpha.0 built from e239f09): pass. |
 | M14 | Close the Sandbox window and confirm. | Everything in it is discarded. Your own Windows was not changed: it has no IDEARM entry from this check in Installed apps. | [x] | 2026-12-13 (owner, Windows Sandbox, MSI 3.0.0-alpha.0 built from e239f09): pass. No IDEARM entry in the host's installed-apps registry keys, no C:\Program Files\IDEARM. |
 
+## 11. Linux desktop (L)
+
+Added 2026-12-15 for roadmap phase 7 (ADR-028). The owner does it; nobody has done these steps yet. It
+covers the two Linux packages, the window, the terminal, Build and Run, and what
+[the parity checklist](parity-checklist.md) leaves to this check: the window controls on a real desktop and
+the lines `idearm run` passes to the program. It takes about an hour, plus the Linux installation.
+
+**Prepare, once:**
+
+1. Use **Ubuntu 26.04 Desktop, 64-bit (amd64)**, on a PC or in a virtual machine with its own desktop. CI
+   builds the packages on Ubuntu 26.04, so an older system may refuse them with `GLIBC_... not found`; that
+   was not tried. WSL does not serve: its windows are drawn by Windows, so L6 to L10 would prove nothing.
+2. On GitHub open the repository's Actions, Rust, and the newest green run **of the pull request** (a run of
+   a push has no packages). Signed in, download the artifact `idearm-linux-packages`, kept for 14 days. Write
+   the commit of the run here: `____`
+3. In Ubuntu unzip it into a new folder `~/idearm-check`. Open a terminal of the system there; below it is
+   "the outside terminal". Do not install any tool yet: L1 is about a system that has none.
+4. If IDEARM is not in English, click the language at the right end of the status bar and choose it.
+
+The program of steps L20 to L23. It asks for a name, reads up to the end of the line, greets, and its exit
+code is the number of bytes it read:
+
+```nasm
+default rel
+
+global main
+
+section .data
+    question     db "What is your name? "
+    question_len equ $ - question
+    greeting     db "Hello, "
+    greeting_len equ $ - greeting
+
+section .bss
+    typed resb 64
+
+section .text
+main:
+    mov eax, 1                  ; write the question
+    mov edi, 1
+    lea rsi, [question]
+    mov edx, question_len
+    syscall
+    xor ebx, ebx                ; bytes read so far
+.next:
+    cmp ebx, 64
+    je .answer
+    xor eax, eax                ; read one byte
+    xor edi, edi
+    lea rsi, [typed]
+    add rsi, rbx
+    mov edx, 1
+    syscall
+    test eax, eax               ; the input ended
+    jle .answer
+    inc ebx
+    lea rsi, [typed]
+    cmp byte [rsi + rbx - 1], 10 ; the line ended
+    jne .next
+.answer:
+    mov eax, 1
+    mov edi, 1
+    lea rsi, [greeting]
+    mov edx, greeting_len
+    syscall
+    mov eax, 1
+    mov edi, 1
+    lea rsi, [typed]
+    mov edx, ebx
+    syscall
+    mov eax, 60                 ; the exit code is the number of bytes read
+    mov edi, ebx
+    syscall
+```
+
+**The packages and the window**
+
+| Id | Do | Must see | OK | Note |
+|---|---|---|---|---|
+| L1 | In the outside terminal run `chmod +x IDEARM_*.AppImage`, then `./IDEARM_*.AppImage`. If it names `libfuse.so.2`, run `sudo apt install libfuse2t64` and start it again. | The window opens with the IDEARM title bar, the welcome page and the status bar; no empty window. Write in the Note whether it needed `libfuse2t64`, and what the outside terminal printed. | [ ] | |
+| L2 | Close IDEARM. Run `./IDEARM_*.AppImage --appimage-extract` and then `find squashfs-root -name LICENSE -o -name THIRD-PARTY-NOTICES.txt`. | Both files are listed, in IDEARM's own folder. This closes the packages' box of roadmap phase 7. | [ ] | |
+| L3 | Run `dpkg -I IDEARM_*.deb`, then `sudo apt install ./IDEARM_*.deb`. | The first shows the package `idearm` and its `Depends` line; copy that line to the Note. The second ends without an error. | [ ] | |
+| L4 | Open Ubuntu's applications, type IDEARM and start it. | IDEARM is there with its icon, and its window opens with the welcome page. | [ ] | |
+| L5 | In the outside terminal run `cat ~/.idearm/logs/session.log`. | One `startup (release build): window shown ...` line for each start. Copy the last one to the Note. There may be no `on screen` line: it was only seen on Windows. | [ ] | |
+| L6 | Drag the window by an empty part of the title bar. Double-click the same place, twice. | The window follows the pointer. The first double click maximizes it and the second brings it back to its size, each only once. | [ ] | |
+| L7 | Use the window buttons: Minimize, and bring it back from the dock; Maximize, then Restore Down. | Each does what it says, and the middle button changes its icon and its name between Maximize and Restore Down. There is no Snap Layouts flyout on Linux; that is expected. | [ ] | |
+| L8 | Rest the pointer on each edge and each corner, and drag them. | The pointer changes to the resize arrow and the window is resized from all eight. It stops shrinking at about 500 x 360. | [ ] | |
+| L9 | Drag the title bar to the left edge of the screen, then to the top. Press `F11` twice. | The window takes the left half, then the whole screen. `F11` enters full screen and leaves it. The title bar and the status bar stay whole each time. | [ ] | |
+| L10 | Click each menu, open the command palette (`Ctrl+Shift+P`) and press `Esc`. Close IDEARM with its Close button. Run `pgrep -a idearm-app` outside. | The menus open under their names and the palette in the middle. After closing, `pgrep` prints nothing. | [ ] | |
+
+**The terminal.** First install the tools in the outside terminal:
+`sudo apt install nasm binutils gdb git build-essential rustup`. Then start IDEARM again.
+
+| Id | Do | Must see | OK | Note |
+|---|---|---|---|---|
+| L11 | Help, Tool Doctor..., Rescan. Close it. | `nasm`, `ld` and `gdb` are listed with their versions and paths, and each reads Ready. | [ ] | |
+| L12 | File, New Project...: name `hello`, Location: Browse... to the folder `idearm-check`, Target "Linux, 64-bit", Toolchain NASM, Create. | The project opens with `src/main.asm`, a program that prints "Hello from 64-bit Linux Assembly!". | [ ] | |
+| L13 | Press `` Ctrl+` `` (or View, Terminal). Run `pwd`, then `echo $SHELL $TERM`. Press the up arrow. Type `ls sr` and press `Tab`. | A prompt of your shell, in the folder of `hello`; the second command prints `/bin/bash xterm-256color`. The up arrow recalls the last command and `Tab` completes `src/`. | [ ] | |
+| L14 | Run `ls --color=always /usr`, then `ping localhost`; after three replies press `Ctrl+C`. Run `clear`. | The names have readable colors. The ping stops and the prompt returns. The screen is cleared. | [ ] | |
+| L15 | Run `nano`, type a word, drag the top edge of the panel, leave with `Ctrl+X` and then `N`. | nano fills the terminal, is drawn again at the new size, and the earlier text is back when it closes. | [ ] | |
+| L16 | Select text with the mouse, press `Ctrl+C`, then `Ctrl+V` at the prompt. Click New Terminal, write something in each, and change between the two. Type `exit` in one and click Kill Terminal (the bin) on the other. | The selection is pasted. Each tab keeps its text. `exit` shows "The shell ended with exit code 0." and the bin removes its tab. | [ ] | |
+
+**Build and Run**
+
+| Id | Do | Must see | OK | Note |
+|---|---|---|---|---|
+| L17 | With `src/main.asm` of `hello` open press `F7`. | The Build Log shows the `nasm` and `ld` commands and ends with BUILD SUCCEEDED. Problems is empty. | [ ] | |
+| L18 | Press `Ctrl+F5`. | No other window opens: on Linux the program has none. The Debug Console shows "Hello from 64-bit Linux Assembly!" and then that the program ended with exit code 0. The status bar reads "Program finished (exit code 0)". | [ ] | |
+| L19 | Write a line `xyz ax` under `main:` and press `Ctrl+F5`. Click the row in Problems. Delete the line, save and press `Ctrl+F5`. | The first time nothing runs, the Build Log ends with BUILD FAILED and the row goes to the line. The second time the program prints its text again. | [ ] | |
+| L20 | File, New Project..., as in L12 with the name `reader`. Replace all of `src/main.asm` with the program above, save and press `Ctrl+F5`. | The Debug Console shows "What is your name?" while the program waits, and the field under it, "Type a line for the program and press Enter", can be used. | [ ] | |
+| L21 | Type `Ana` in that field and press `Enter`. | "Hello, Ana", and the program ends with exit code 4 (three letters and the end of the line). If it keeps waiting after `Enter`, mark it failed: the code sends a carriage return there and not the line feed Linux programs wait for (read in the code on 2026-12-15, not run). Stop it with `Shift+F5`. | [ ] | |
+| L22 | Press `Ctrl+F5` again and, while it waits, press `Shift+F5`. Run `pgrep -x main` outside. | The Debug Console reads "The session was stopped." and `pgrep` prints nothing. | [ ] | |
+
+**The command line.** The packages do not hold it, so it is built from the source. In the outside terminal,
+with the commit you wrote above (the first `cargo` command takes some minutes):
+
+```sh
+rustup default stable
+git clone --branch feature/rust-react-migration https://github.com/Dinamo541/IDEARM.git ~/idearm-check/source
+cd ~/idearm-check/source/idearm-next
+git checkout <commit>
+```
+
+| Id | Do | Must see | OK | Note |
+|---|---|---|---|---|
+| L23 | Run `cargo run -q -p idearm-cli -- run ~/idearm-check/reader`. When it asks, type `Ana` and press `Enter`. | "Hello, Ana" and then `[RUN] Program finished with exit code 4 after N ms.` This is the parity checklist's row about the lines `run` forwards. | [ ] | |
+| L24 | Run `echo Ana` piped into the same command: `echo Ana \| cargo run -q -p idearm-cli -- run ~/idearm-check/reader`. | The same answer and exit code, without typing. | [ ] | |
+| L25 | Run `cargo test -q -p idearm-cli --test local_tools -- --ignored linux`. | `2 passed; 0 failed`. They create, build, run and debug a Linux project with the real NASM, ld and GDB; CI does not run them, because it has no tools. | [ ] | |
+
+**DOS programs, and leaving.** L26 is optional: it needs your own copy of TASM, which IDEARM never
+downloads. Copy `examples/hello` from the cloned source to `~/idearm-check/hello-dos` for it.
+
+| Id | Do | Must see | OK | Note |
+|---|---|---|---|---|
+| L26 | Run `sudo apt install dosbox`. In the Tool Doctor use Add Tools Folder... with your TASM folder, and Rescan. Open the project `hello-dos`, press `F7` and then `Ctrl+F5`. | TASM, TLINK and DOSBox read Ready. The build succeeds and DOSBox shows "Hello from IDEARM!" and waits for a key; after it, IDEARM reports exit code 0. | [ ] | |
+| L27 | Close IDEARM and run `sudo apt remove idearm`. Look for IDEARM in the applications, and run `ls ~/.idearm ~/.config/idearm`. | IDEARM is gone from the applications. The settings are still there, as [the user guide](../user/user-guide.md) says. | [ ] | |
+| L28 | Run `./IDEARM_*.AppImage` from `~/idearm-check`. Open the project `hello`, press `F7` and `Ctrl+F5`, then open a terminal and run `nasm -v` and `git --version`. | The AppImage builds and runs `hello` as in L17 and L18, and both commands work in its terminal without a library error. | [ ] | |
+
+When something fails, write in the Note the id, the exact text, and the output of
+`echo $XDG_SESSION_TYPE $XDG_CURRENT_DESKTOP`.
+
 ## Expected behavior from the implementation
 
 These are deductions for interactions that were not completed in this hand check. Prior spike and test

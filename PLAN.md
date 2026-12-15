@@ -168,9 +168,18 @@ done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 
 request #2 into `main` is open since 2026-12-11, and sessions push only on the owner's word. Phase 5 waits only for the old remote branch; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
 failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided, and the three of the rerun of 2026-12-06 too. Phase 7: the Rust workflow and the three bundles are written, and
-`rustfmt` formats the code. **Next: the Linux check of phase 7, then phase 8 by
+`rustfmt` formats the code. **Next: the Linux check of phase 7 (the hand check's section 11), then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### The guide of the Linux check — 2026-12-15 (Claude)
+
+- Section 11 of `docs/dev/hand-check.md`, L1 to L28: the AppImage and the `.deb`, the window controls, the
+  terminal, build and run, typed input, and `idearm run` with a typed line. Nobody has done it yet.
+- It asks for Ubuntu 26.04 Desktop, because CI builds the packages there; older systems were not tried.
+- Read in the code, not run: the Debug Console's input field ends each line with a carriage return
+  (`OutputPanel.tsx`), and nothing turns it into the line feed a Linux program waits for. L21 shows it.
+- Checks: the sample program assembles with NASM 3.01 (`-f elf64`); it was not linked or run.
 
 ### The owner's clean-machine check in Windows Sandbox: M6, M3 and N26 — 2026-12-13 (Claude)
 
@@ -213,24 +222,6 @@ Also done:
 **Only the owner:** W14, N26, D24; M1 to M14 in Windows Sandbox; the Linux check of phase 7; whether the
 ghost breakpoint stays and whether `origin/feature/midnight-dark-theme` is deleted; every step of phase 8.
 On the owner's word the branch was pushed up to `45d3d3b` and draft pull request #2 into `main` was opened.
-
-### Every automatic check, the Academic Center's test gaps and the roadmap reconciled — 2026-12-11 (Claude)
-
-- Run on `7c735aa` before any change: `cargo test --workspace -q` 1286 passed, 0 failed, 19 ignored, and
-  the 19 pass with `-- --ignored` (local tools); `cargo fmt --all --check`; `pnpm build`; `pnpm test` 352
-  passed; `mvn -q compile`; `mvn test` 1059 run, 0 failed, 2 skipped; `node scripts/check-doc-links.cjs`
-  0 missing; `pnpm tauri build --bundles msi` wrote an MSI of 7.66 MiB, not installed.
-- Phase 4, box A is ticked. Two subagents added tests only, no product code: `3d25284` (Rust: every
-  entity shows a source, each kind lands on its own layer, 16, 32 and 64 bits) and `82ca949`, `d357cfb`
-  (Vitest: the hover link, `Shift+F1` on a word, the way to the Sources page, the store's bitness and
-  layer). Left to the hand check: Monaco drawing and dispatching the link, and `getWordAtPosition`.
-- The roadmap follows `docs/dev/hand-check.md` again: the ADR box of phase 5 and the limits and shortcuts
-  boxes of phase 6 are ticked. Unmarked steps: W14 (`Alt+Z`), N26 and M1 to M14. W10 keeps its box open
-  for `Ctrl+Shift+Z`, which another application takes on the owner's PC.
-- After the merges: `cargo test --workspace -q` 1289 passed, 0 failed, 19 ignored; `pnpm test` 364
-  passed; `pnpm build`; `cargo fmt --all --check`; `mvn -q compile`.
-- Differs from the plan: the work is on the session's branch `worktree-bridge-cse_018iAAUCbNtEN9axfKo94CJB`,
-  ahead of `feature/rust-react-migration` by fast-forward, because the main checkout holds that branch.
 
 ## 8. Verified facts
 
