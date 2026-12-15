@@ -445,6 +445,9 @@ impl ExecutionSession for HostExecutionSession {
         if text.is_empty() {
             return;
         }
+        // The Enter key is a carriage return. No terminal stands between the IDE and this pipe to turn it into
+        // the line feed that ends a line.
+        let text = text.replace('\r', "\n");
         if let Some(input) = locked(&self.input).as_mut() {
             // A program that ended or closed its input has nobody to type to.
             let _ = input.write_all(text.as_bytes()).and_then(|()| input.flush());
@@ -624,6 +627,18 @@ mod tests {
     }
 
     #[test]
+    fn the_enter_key_reaches_the_program_as_the_end_of_a_line() {
+        let (process, program) = fake(false);
+        let session = HostExecutionSession::new(process, None, Instant::now());
+
+        session.send_input("Ana\r");
+
+        assert_eq!(program.typed(), "Ana\n");
+        program.end(0);
+        assert!(session.wait_exit(WAIT).is_some());
+    }
+
+    #[test]
     fn a_program_with_its_own_console_is_not_interactive() {
         let (process, program) = fake(true);
         let session = HostExecutionSession::new(process, None, Instant::now());
@@ -661,7 +676,8 @@ mod tests {
         let (listener, shown) = collector();
         session.on_output(listener);
 
-        session.send_input("Ana\n");
+        // As the IDE's input field sends it.
+        session.send_input("Ana\r");
 
         assert_eq!(session.wait_exit(Duration::from_secs(30)).unwrap().exit_code, 0);
         assert_eq!(shown.lock().unwrap().trim(), "Hello, Ana!");

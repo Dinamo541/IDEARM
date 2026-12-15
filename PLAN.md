@@ -177,9 +177,12 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 - Section 11 of `docs/dev/hand-check.md`, L1 to L28: the AppImage and the `.deb`, the window controls, the
   terminal, build and run, typed input, and `idearm run` with a typed line. Nobody has done it yet.
 - It asks for Ubuntu 26.04 Desktop, because CI builds the packages there; older systems were not tried.
-- Read in the code, not run: the Debug Console's input field ends each line with a carriage return
-  (`OutputPanel.tsx`), and nothing turns it into the line feed a Linux program waits for. L21 shows it.
+- Fixed: the Debug Console's input field ends a line with a carriage return, the Enter key the emulator
+  expects, and a Linux program, which reads a pipe, got it as it was and kept waiting for a line feed.
+  `HostExecutionSession::send_input` now turns it into one, as a terminal does. L21 checks it by hand, with
+  packages built after the fix.
 - Checks: the sample program assembles with NASM 3.01 (`-f elf64`); it was not linked or run.
+  `cargo test --workspace -q` 1304 passed, 0 failed, 20 ignored (Windows); `cargo fmt --all --check`; clippy without warnings.
 
 ### The owner's clean-machine check in Windows Sandbox: M6, M3 and N26 — 2026-12-13 (Claude)
 
