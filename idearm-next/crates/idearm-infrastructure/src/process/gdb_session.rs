@@ -316,6 +316,18 @@ impl Inner {
         self.exited.notify_all();
     }
 
+    /// Records the exit of a program that ended by itself and queues its last events as one step: whoever
+    /// `wait_exit` wakes may close the session, which drops every event not queued yet, and whoever gets
+    /// `Exited` may ask for the exit at once.
+    fn finish_with_events(&self, exit: ExitInfo) {
+        let mut recorded = locked(&self.exit);
+        recorded.get_or_insert_with(|| exit.clone());
+        self.emit(DebugEvent::Exited(exit));
+        self.emit(DebugEvent::Stopped);
+        drop(recorded);
+        self.exited.notify_all();
+    }
+
     fn set_state(&self, state: SessionState) {
         *locked(&self.state) = state;
     }
@@ -600,9 +612,7 @@ impl Inner {
             0 => ExitInfo::success(self.elapsed()),
             code => ExitInfo::error(code, self.elapsed(), format!("Process exited with code {code}")),
         };
-        self.finish(exit.clone());
-        self.emit(DebugEvent::Exited(exit));
-        self.emit(DebugEvent::Stopped);
+        self.finish_with_events(exit);
     }
 
     /// After a stop, reports where the program is and what its registers hold.
