@@ -168,19 +168,19 @@ done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 
 request #2 into `main` is open since 2026-12-11, and sessions push only on the owner's word. Phase 5 waits only for the old remote branch; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
 failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided, and the three of the rerun of 2026-12-06 too. Phase 7: the Rust workflow and the three bundles are written, and
-`rustfmt` formats the code. **Next: hand check M3 (the slow first frame in Windows Sandbox), the Linux check of phase 7, then phase 8 by
+`rustfmt` formats the code. **Next: the Linux check of phase 7, then phase 8 by
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
 ### The owner's clean-machine check in Windows Sandbox: M6, M3 and N26 — 2026-12-13 (Claude)
 
-- M1 to M14 are recorded in `docs/dev/hand-check.md` (MSI 3.0.0-alpha.0 from e239f09): all pass but M6 and M3.
+- M1 to M14 are recorded in `docs/dev/hand-check.md` (MSI 3.0.0-alpha.0 from e239f09): all passed but M6 and M3.
 - M6, fixed: `toolchain.not-found` says, in the eight languages, to choose Help > Tool Doctor and use Add
   Tools Folder; its row in Problems has an Open Tool Doctor button. Show in Academic Center is offered
   only for the lint codes that name an instruction or a register, not for any first argument.
-- M3, open: "shown" and "ready" do not wait for the screen; a new log line, `startup: on screen`, does.
-  Sandbox, 2026-12-14: page ready at 4.4 s, first frame on screen at 35.6 s, so WebView2 presents late. The
-  Sandbox has a virtual GPU by default: next, try `<vGPU>Disable</vGPU>`. One launch found no WebView2 runtime.
+- M3, passed on 2026-12-14 with no code change: on screen 8.6 and 7.7 s after the start with the virtual GPU off
+  (46 s with it on, the likely cause). "Could not find the WebView2 Runtime" was the Sandbox's own image: its
+  registry named a runtime folder that is not there. Both are in `docs/dev/verified-facts.md`.
 - **Decision (reversible):** New Project and Set up this folder always offer Open Tool Doctor, with a line
   that says only registered toolchains are listed (N26; new step N34). Before, only without a ready one.
 - M6, N34 and D24 passed by hand on 2026-12-14.

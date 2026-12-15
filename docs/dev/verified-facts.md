@@ -144,7 +144,14 @@ Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
   owner saw an empty window for 14 to 48 s with "ready" logged at 6.23 s (MSI from e239f09). Measured there
   on 2026-12-14 (MSI from d62d6d0): on the page's clock, ready after 4418 ms and first frame on screen after
   35556 ms, so the wait is WebView2's presentation, not the page. Windows Sandbox has a virtual GPU by default
-  (Microsoft's `.wsb` documentation); whether that GPU is the cause is not proven.
+  (Microsoft's `.wsb` documentation). Without it (`<vGPU>Disable</vGPU>`, same MSI, 2026-12-14) two starts put
+  the first frame on screen after 868 and 764 ms of the page's clock, 8642 and 7659 ms after the start, of which
+  7807 and 6604 ms are before the window shows. That GPU is the likely cause; the same guest was not tried with it.
+- "Could not find the WebView2 Runtime" on a Windows that has the runtime: the `EBWebView` value of
+  `HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\ClientState\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}` names a
+  version folder that does not exist. Proven in Windows Sandbox on 2026-12-14: it named 158.0.4370.61, only
+  159.0.4402.55 was there, and changing that value alone ended the error. The Sandbox's base image was rebuilt
+  on 2026-12-13 at 05:11 with the Windows update KB5143579; the owner's run before that had no error.
 - On the page's own clock the skeleton is in the page 50 to 150 ms after the page begins to load: most of
   the time before the window shows is WebView2 starting, not the page.
 - A window created with `visible: false` and maximized while hidden is not shown by `maximize()`; `show()` then
