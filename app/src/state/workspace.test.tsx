@@ -18,6 +18,7 @@ const { DialogHost } = await import("../workbench/Dialogs");
 const actions = await import("./actions");
 const { useWorkbench } = await import("./store");
 const { startingSession } = await import("./session");
+const { documentEncoded } = await import("./documents");
 
 vi.stubGlobal("window", { setTimeout, clearTimeout });
 vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
@@ -138,6 +139,56 @@ describe("a file that changes on disk behind the editor", () => {
   it("does not touch a tab whose file is as the tab last saw it", async () => {
     await actions.reloadChangedDocuments(FIRST);
     expect(models.replaceDocumentText).not.toHaveBeenCalled();
+  });
+
+  it("is read again in the encoding of its tab, not guessed again", async () => {
+    useWorkbench.setState((state) => documentEncoded(state, mainOf(FIRST).key, "CP437"));
+    const read = vi.spyOn(api, "readFile");
+
+    await actions.reloadChangedDocuments(FIRST);
+
+    expect(read).toHaveBeenCalledWith(FIRST, "src/main.asm", "CP437");
+  });
+});
+
+describe("saving", () => {
+  it("leaves the tab unsaved when the user typed while the file was written", async () => {
+    models.documentText.mockReturnValueOnce("; saved\n").mockReturnValue("; saved\n; typed meanwhile\n");
+
+    expect(await actions.saveDocument(mainOf(FIRST))).toBe(true);
+
+    expect(mainOf(FIRST)).toMatchObject({ savedText: "; saved\n", dirty: true });
+  });
+
+  const otherOf = () => get().documents.find((document) => document.path === "src/other.asm")!;
+  const openOther = async () => {
+    await api.writeFile(FIRST, "src/other.asm", "; other\n", "utf-8");
+    await actions.openFile(FIRST, "src/other.asm");
+  };
+
+  it("under the name of another open tab, gives that tab the text just saved", async () => {
+    await openOther();
+    // The text of the tab saved, then the text of the tab whose file it replaces.
+    models.documentText.mockReturnValueOnce("; from main\n").mockReturnValueOnce("; other\n");
+
+    await actions.saveDocumentAs(mainOf(FIRST).key, `${FIRST}/src/other.asm`);
+
+    expect(get().documents.map((document) => document.path)).toEqual(["src/other.asm"]);
+    expect(get().activeKey).toBe(otherOf().key);
+    expect(otherOf()).toMatchObject({ savedText: "; from main\n", dirty: false });
+    expect(models.replaceDocumentText).toHaveBeenCalledWith(expect.objectContaining({ path: "src/other.asm" }), "; from main\n");
+  });
+
+  it("under the name of another open tab with unsaved changes, keeps them and says so", async () => {
+    await openOther();
+    actions.documentChanged(otherOf(), "; mine\n");
+    models.documentText.mockReturnValueOnce("; from main\n").mockReturnValueOnce("; mine\n");
+
+    await actions.saveDocumentAs(mainOf(FIRST).key, `${FIRST}/src/other.asm`);
+
+    expect(otherOf()).toMatchObject({ savedText: "; from main\n", dirty: true });
+    expect(models.replaceDocumentText).not.toHaveBeenCalled();
+    expect(get().status).toEqual({ key: "status.changedOnDisk", args: ["other.asm"] });
   });
 });
 

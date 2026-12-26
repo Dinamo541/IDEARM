@@ -190,9 +190,10 @@ export function documentEdited(state: DocumentsState, key: string, text: string)
   return replaceDocument(state, { ...current, dirty: !current.dirty });
 }
 
-export function documentSaved(state: DocumentsState, key: string, text: string): DocumentsState {
+/** The file now holds `text`. The editor may hold newer text, typed while the file was written, which stays unsaved. */
+export function documentSaved(state: DocumentsState, key: string, text: string, live = text): DocumentsState {
   const current = state.documents.find((document) => document.key === key);
-  return current ? replaceDocument(state, { ...current, savedText: text, dirty: false, deleted: false }) : state;
+  return current ? replaceDocument(state, { ...current, savedText: text, dirty: live !== text, deleted: false }) : state;
 }
 
 /** Marks the document whose file is gone from the disk, or takes the mark away once the file is back. */

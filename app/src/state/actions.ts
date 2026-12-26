@@ -624,25 +624,31 @@ async function readChangedDocuments(root: string) {
     !document.untitled && (document.projectRoot === root || (document.projectRoot === null && relativeTo(root, document.path) !== null));
   for (const opened of get().documents.filter(inside)) {
     let gone = false;
-    const file = await api.readFile(opened.projectRoot, opened.path).catch((error: unknown) => {
+    // In the encoding the tab has: a file reopened as CP437 is not guessed again as another one.
+    const file = await api.readFile(opened.projectRoot, opened.path, opened.encoding).catch((error: unknown) => {
       gone = (error as Partial<CommandError> | null)?.code === "file.read.missing";
       return null;
     });
     // A file that is gone keeps its tab and its text, marked as deleted; one that cannot be read stays as it is.
     set((state) => documentDeleted(state, opened.key, gone));
     const document = get().documents.find((candidate) => candidate.key === opened.key);
-    if (!file || !document || file.text === document.savedText) continue;
-    const live = documentText(document);
-    if (document.dirty && live !== file.text) {
-      // The file is what the tab is compared with from now on, so this is said once for each change.
-      set((state) => ({ documents: state.documents.map((each) => (each.key === document.key ? { ...each, savedText: file.text } : each)) }));
-      setStatus("status.changedOnDisk", document.name);
-      continue;
-    }
-    set((state) => documentSaved(state, document.key, file.text));
-    if (live !== file.text) replaceDocumentText(document, file.text);
-    if (get().activeKey === document.key) analyzeSoon(get().documents.find((candidate) => candidate.key === document.key) ?? null);
+    if (file && document) takeFileText(document, file.text);
   }
+}
+
+/** An open document whose file now holds `text`: a tab without unsaved changes takes it, one with them is left alone. */
+function takeFileText(document: OpenDocument, text: string) {
+  if (text === document.savedText) return;
+  const live = documentText(document);
+  if (document.dirty && live !== text) {
+    // The file is what the tab is compared with from now on, so this is said once for each change.
+    set((state) => ({ documents: state.documents.map((each) => (each.key === document.key ? { ...each, savedText: text } : each)) }));
+    setStatus("status.changedOnDisk", document.name);
+    return;
+  }
+  set((state) => documentSaved(state, document.key, text));
+  if (live !== text) replaceDocumentText(document, text);
+  if (get().activeKey === document.key) analyzeSoon(get().documents.find((candidate) => candidate.key === document.key) ?? null);
 }
 
 /** Takes away the reason the open dialog shows for its last failure, once the user changes something in it. */
@@ -780,10 +786,16 @@ export async function saveDocumentAs(key: string, target: string) {
   } catch (error) {
     return setStatus("status.saveFailed", path, errorMessage(error));
   }
+  const targetKey = documentKey({ projectRoot, path });
+  const open = targetKey === key ? undefined : get().documents.find((candidate) => candidate.key === targetKey);
   discardDocument(key);
-  set((state) => openDocument(state, { projectRoot, path, text, encoding: document.encoding }));
   refreshExplorer();
   setStatus("status.saved", path);
+  if (!open) return set((state) => openDocument(state, { projectRoot, path, text, encoding: document.encoding }));
+  // The file of another tab was written over: that tab follows it as it follows a change on disk, and one
+  // with unsaved changes keeps them and says so.
+  set((state) => ({ ...documentEncoded(state, targetKey, document.encoding), activeKey: targetKey }));
+  takeFileText({ ...open, encoding: document.encoding }, text);
 }
 
 function isAbsolutePath(path: string): boolean {
@@ -801,7 +813,7 @@ export async function saveDocument(document: OpenDocument | null = activeDocumen
   if (!document || text === null || text === undefined) return false;
   try {
     await api.writeFile(document.projectRoot, document.path, text, document.encoding);
-    set((state) => documentSaved(state, document.key, text));
+    set((state) => documentSaved(state, document.key, text, documentText(document) ?? text));
     setStatus("status.saved", document.name);
     const { project } = get();
     if (project && document.projectRoot === project.root && samePath(document.path, DESCRIPTION)) await rereadProject(project.root);
