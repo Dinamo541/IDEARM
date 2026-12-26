@@ -45,7 +45,7 @@ commands, flags, defaults, exit codes and message texts are the same in both; wh
 | `doctor` and bare `tools`: the tool list; exit 1 with no tools | `Main.java:502` | Done | `runs_doctor_command_successfully` | The test accepts exit 0 or 1; the per-tool lines are untested. |
 | `tools add <folder>` | `Main.java:485` | Done | `cli.rs::tools_add_refuses_a_folder_without_tools_and_a_folder_that_is_missing` | Only the refusals are tested: registering needs a real tool and would write the user's `tools.toml`. |
 | `IDEARM_BUILD_TIMEOUT_SECONDS`, `IDEARM_STAGING_DIR`, `IDEARM_TOOL_PATH` | `Main.java:548`, `:556` | Done | `crates/idearm-infrastructure/src/staging_location.rs` (staging only) | |
-| Launchers `scripts/idearm.ps1` and `scripts/idearm.sh`, which the user guide tells students to use | `scripts/` | Missing | none | Both start the Java jar from `idearm-cli/target`. P16: moved to phase 8, a step of `docs/dev/release-3.0.0.md`. |
+| Launchers `scripts/idearm.ps1` and `scripts/idearm.sh`, which the user guide tells students to use | `scripts/` | Done | none; run by hand on 2026-12-26 | Both start the Rust command line from a clone with `cargo run -q -p idearm-cli` (P16, phase 8 step 5): `doctor` and `--version` ran through them on Windows, and an unknown command gave exit code 2. |
 
 ## 2. Academic Center and learning aids
 
