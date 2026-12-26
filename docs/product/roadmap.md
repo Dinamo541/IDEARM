@@ -25,6 +25,9 @@ writes the briefs, merges the results and runs the checks. It writes little code
     `git merge --ff-only feature/rust-react-migration` first.
   - Starting several of them in one batch can fail one of them with a git race. If that happens, launch it
     again.
+- **Antigravity CLI.** Proposed on 2026-12-25, not yet used for a work package: `agy` in print mode can be a
+  code-writing subagent that edits and runs only allowed commands, while the orchestrator makes the worktree
+  and the commit. See [`docs/dev/agy-subagent.md`](../dev/agy-subagent.md).
 - **Root `Cargo.toml`.** No subagent edits it. Its members are a glob, so a new crate needs no change there.
 - **Shared files.** Some files are touched by several packages: `app/src-tauri/src/lib.rs`, the
   `idearm-contract` crate and the TypeScript it generates, `app/src/i18n/en.json` and `es.json`,

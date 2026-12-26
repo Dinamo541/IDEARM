@@ -172,6 +172,15 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### The proposal to use Antigravity CLI as a subagent is saved — 2026-12-25 (Claude)
+
+- The owner approved saving it. It is still a **proposal**: `agy` has had no work package, and there are
+  no rules for `pnpm`. [`docs/dev/agy-subagent.md`](docs/dev/agy-subagent.md) says what was tried with
+  `agy` 1.6.1 on Windows and how it would fit the orchestrator's flow; `scripts/agy-settings.json` holds
+  the allow and deny rules; the roadmap's "How to run this plan" has one bullet that points to them.
+- The worktree `.claude/worktrees/agy-smoke` of the trial is kept.
+- Checks: `node scripts/check-doc-links.cjs`; the settings file parses as JSON. No code changed.
+
 ### The findings of the Linux check: two fixes and the two steps of the guide — 2026-12-25 (Claude)
 
 - L16 and L22 of `docs/dev/hand-check.md` now ask for what the app shows: `exit` closes its tab, and a
