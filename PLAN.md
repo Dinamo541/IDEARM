@@ -158,13 +158,24 @@ Latest entries only, newest first. Add each new entry at the top. Everything old
 checklist of the Java product to its release 2.0.0 and the rewrite's phase 0, waves 1 and 2 and vertical
 slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
 
-**In short:** the repository holds one product, the Rust, React and Tauri application, at version 3.0.0.
-Roadmap phases 0 to 7 are done. Phase 8: steps 0 and 3 to 7 of
-[`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md) are done in local commits on
-`feature/rust-react-migration`, pushed to `origin` with CI green; pull request #2 into `main` is ready for
-review. **Next: the owner merges pull request #2; then, each with the owner's yes, the release (step 9) and
-GitHub (step 10). `v2.0.0` is not published.** The work is listed in
-[`docs/product/roadmap.md`](docs/product/roadmap.md).
+**In short:** IDEARM 3.0.0, the Rust, React and Tauri application, is released: `main` holds it and
+[the release](https://github.com/Dinamo541/IDEARM/releases/tag/v3.0.0) is the latest one. Every roadmap
+phase, 0 to 8, is done. **Next: what remains is in the issues of the `v3.0` milestone on GitHub.**
+`v2.0.0` is not published. The work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Phase 8, steps 8 to 10: IDEARM 3.0.0 is released — 2026-12-26 (Claude)
+
+- **Step 8.** The owner merged pull request #2 into `main` with a merge commit, `38df67c`. Its head was
+  `655ec0c`: `3793a4e` fixed the three findings of the Codex review of `a26e564` (edits typed during a
+  save, Save As onto another open tab, rereading in the tab's encoding), and CI was green on it.
+- **Step 9.** The owner created and pushed the annotated tag `v3.0.0` on `38df67c`. Release run
+  `52018716007` passed, the first full run of `release.yml`, and published the MSI, the AppImage, the
+  `.deb` and `SHA256SUMS.txt`; the sums match the downloaded files. In the release's text the two links
+  to the guides were made absolute. The owner installed the published MSI on Windows: pass.
+- **Step 10.** Milestone `v3.0`; labels editor, debugger, toolchain-dos, toolchain-nasm, academic-center
+  and terminal; issues #3 to #8; the repository description and topics. The hand check has no open row
+  and the domain gaps of phase 6 were closed, so neither got an issue.
+- **Not done:** step 1, by the owner's decision (`v2.0.0` is not published).
 
 ### Phase 8, steps 0 and 3 to 7: the repository holds only the Rust product — 2026-12-26 (Claude)
 

@@ -351,9 +351,10 @@ the push and the pull request
   - `PLAN.md` §3 to §5 and §10;
   - `docs/dev/build.md`;
   - `ci.yml` and `release.yml`.
-- [ ] Set ADR-017 to done, superseding ADR-001 and ADR-005. Release `v3.0.0` with the owner's yes.
-      The ADRs are set and the version is `3.0.0` (2026-12-26). The box waits for the release.
-- [ ] On GitHub, with the owner's yes:
+- [x] Set ADR-017 to done, superseding ADR-001 and ADR-005. Release `v3.0.0` with the owner's yes.
+      The ADRs are set and the version is `3.0.0` (2026-12-26). Released on 2026-12-26: tag `v3.0.0` on
+      `38df67c`, Release run `52018716007`.
+- [x] On GitHub, with the owner's yes (done on 2026-12-26; issues #3 to #8):
   - a `v3.0` milestone;
   - area labels: editor, debugger, toolchain-dos, toolchain-nasm, academic-center and terminal;
   - issues for what remains;

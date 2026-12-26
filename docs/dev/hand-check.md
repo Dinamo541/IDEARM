@@ -374,7 +374,12 @@ Set-ItemProperty $k -Name EBWebView -Value 'C:\Program Files (x86)\Microsoft\Edg
 **The MSI of 3.0.0 on the owner's own Windows, 2026-12-26.** Not in the Sandbox, and told by the owner, not
 row by row: `IDEARM_3.0.0_x64_en-US.msi` installed and IDEARM started; the Tool Doctor, building and
 running `hello` passed; and the two changes of `3887986` to the size the window starts with were seen in
-a window on Windows for the first time, and passed. Not confirmed: IDEARM 3 next to an installed IDEARM 2.
+a window on Windows for the first time, and passed. Not confirmed: IDEARM 3 next to an installed IDEARM 2
+(issue #8).
+
+**The published MSI of 3.0.0, 2026-12-26.** Told by the owner, not row by row: the
+`IDEARM_3.0.0_x64_en-US.msi` of the release `v3.0.0`, built from `38df67c`, was installed on the owner's
+Windows and everything passed.
 
 ## 11. Linux desktop (L)
 

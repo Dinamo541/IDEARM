@@ -1,7 +1,7 @@
 # Release 3.0.0: the steps of roadmap phase 8
 
-Written on 2026-12-04, before any of it was done. **Executed on 2026-12-26, in local commits: steps 0 and
-3 to 7. Not executed: steps 1, 2, 8, 9 and 10.** What differed from the text below is in `PLAN.md` §7. Every step marked
+Written on 2026-12-04, before any of it was done. **Executed on 2026-12-26: steps 0 and 2 to 10. Not executed:
+step 1, by the owner's decision.** What differed from the text below is in `PLAN.md` §7. Every step marked
 **owner's yes** changes something that is hard to take back (a tag, a deletion, a push, a release): the
 session asks first and waits for the answer, once per step.
 
