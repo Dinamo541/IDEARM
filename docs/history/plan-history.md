@@ -9,6 +9,43 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### The fixes and N35 seen in the Ubuntu VM with new packages — 2026-12-25 (Claude)
+
+- The owner had the branch pushed (six commits, to `cb58266`). CI on it passed: runs 51901138814 and
+  51901143960 (CI), 51901138827 and 51901144295 (Rust); the packages are artifacts of 51901144295.
+- Its `.deb`, installed in the VM over the earlier one, showed in the window: a start maximized on the
+  1280 x 800 screen is restored to 1024 x 640, inside the screen; New Project opens on "Windows/Linux
+  (NASM)" with "Linux, 64-bit", and the project it creates builds and runs; N35 passes and is ticked.
+- C7 of the hand check asked for "The session was stopped." in the Debug Console, which shows
+  "[Ended: stopped by the user.]" there. Only its text was corrected; it was not run again.
+- Still open in section 11: L8 (the pointer's shape), L26 and L27, for the owner.
+- Checks: `node scripts/check-doc-links.cjs`. No code changed.
+
+### The proposal to use Antigravity CLI as a subagent is saved — 2026-12-25 (Claude)
+
+- The owner approved saving it. It is still a **proposal**: `agy` has had no work package, and there are
+  no rules for `pnpm`. [`docs/dev/agy-subagent.md`](../dev/agy-subagent.md) says what was tried with
+  `agy` 1.6.1 on Windows and how it would fit the orchestrator's flow; `scripts/agy-settings.json` holds
+  the allow and deny rules; the roadmap's "How to run this plan" has one bullet that points to them.
+- The worktree `.claude/worktrees/agy-smoke` of the trial is kept.
+- Checks: `node scripts/check-doc-links.cjs`; the settings file parses as JSON. No code changed.
+
+### The findings of the Linux check: two fixes and the two steps of the guide — 2026-12-25 (Claude)
+
+- L16 and L22 of `docs/dev/hand-check.md` now ask for what the app shows: `exit` closes its tab, and a
+  stopped run reads "[Ended: stopped by the user.]". Both are ticked from the run of 2026-12-25, which
+  saw exactly that. The app did not change for them.
+- Fixed: restoring a window that started maximized on a 1280 x 800 screen gave one larger than the screen.
+  Cause: the size the window starts with (1280 x 800 by default, or the saved one) was never compared with
+  its screen. `WindowPlacement::fitted_to` cuts it to the screen's free area, and a window that would
+  cover all of it gets four fifths of each side. A window that fits is not touched.
+- Fixed: New Project on Linux opened on DOS, then on "Windows, 64-bit". Cause: the profile the dialogs
+  start with was `dos-exe-16` on every system. `dialog_target_profile` gives `linux-elf64` on Linux only.
+- **Not seen in a window on Linux:** both fixes have tests only. They need packages built after this.
+- Checks: `cargo test --workspace -q` 1307 passed, 0 failed, 20 ignored (Windows); `cargo fmt --all --check`;
+  clippy without warnings; `pnpm test` 382 passed; `pnpm build`; `mvn -q compile`; the link check.
+
+
 ### The Linux check in the Ubuntu VM: 23 of 28 steps seen passing — 2026-12-25 (Claude)
 
 - Ubuntu 26.04.1 (Wayland GNOME) in VirtualBox on Lady, packages of run 49508183308 (head 2876048). The window

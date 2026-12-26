@@ -335,19 +335,23 @@ check is older than them.
 ## Phase 8: Rust becomes the product (3.0.0)
 
 The ordered steps, with their commands, checks and undo, are in
-[`docs/dev/release-3.0.0.md`](../dev/release-3.0.0.md), written on 2026-12-04. None is done: tags,
-deletions, the move, pushes and the release each need the owner's yes.
+[`docs/dev/release-3.0.0.md`](../dev/release-3.0.0.md), written on 2026-12-04. Its steps 0 and 3 to 7 were done on 2026-12-26, in local commits. Still to do, each
+with the owner's yes: the tags `v2.0.0` and `v2-java-final` (steps 1 and 2), the push and the pull request
+(step 8), the release (step 9) and GitHub (step 10).
 
 - [ ] Tag the last Java commit, with the name from open decision 4. Then remove the Maven modules, `pom.xml`
-      and `spikes/` from `main`. The tag keeps them.
-- [ ] Move `idearm-next/` to the repository root: `Cargo.toml`, `Cargo.lock`, `crates/` and `app/`.
-- [ ] Rewrite these for the Rust product:
+      and `spikes/` from `main`. The tag keeps them. The removal is done on the branch (2026-12-26). The
+      box waits for the tag `v2-java-final`, which goes on `5cb7325` and is not created.
+- [x] Move `idearm-next/` to the repository root: `Cargo.toml`, `Cargo.lock`, `crates/` and `app/`.
+      Done on 2026-12-26.
+- [x] Rewrite these for the Rust product (2026-12-26; the workflows were read, not run on GitHub):
   - the README, with badges, install steps and screenshots;
   - the commands in `CLAUDE.md`;
   - `PLAN.md` §3 to §5 and §10;
   - `docs/dev/build.md`;
   - `ci.yml` and `release.yml`.
 - [ ] Set ADR-017 to done, superseding ADR-001 and ADR-005. Release `v3.0.0` with the owner's yes.
+      The ADRs are set and the version is `3.0.0` (2026-12-26). The box waits for the release.
 - [ ] On GitHub, with the owner's yes:
   - a `v3.0` milestone;
   - area labels: editor, debugger, toolchain-dos, toolchain-nasm, academic-center and terminal;

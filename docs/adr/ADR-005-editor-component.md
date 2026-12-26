@@ -1,6 +1,6 @@
 # ADR-005 — Code editor component
 
-- **Status:** Accepted (spike S5)
+- **Status:** Superseded by [ADR-017](ADR-017-rust-and-react-rewrite.md) on 2026-12-26: the editor is Monaco. It was the editor of IDEARM 1.x and 2.x.
 - **Date:** 2026-09-14
 - **Reference:** `docs/history/technical-plan.md` §15, §18 · `spikes/REPORT.md` (S5)
 

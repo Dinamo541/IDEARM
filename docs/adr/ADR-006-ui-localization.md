@@ -1,6 +1,6 @@
 # ADR-006 — UI localization and project language
 
-- **Status:** Accepted (user requirement)
+- **Status:** Accepted (user requirement). Since 2026-12-26 the Java bundles (`messages_*.properties`) are gone with the Java product, and [ADR-027](ADR-027-ui-languages-follow-the-english-bundle.md) rules the UI languages; what this ADR says about the bundles and their tests describes IDEARM 2.x.
 - **Date:** 2026-09-14
 - **Reference:** `docs/history/technical-plan.md` FR-63, NFR-11, §15, §22 (F3)
 

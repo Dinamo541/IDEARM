@@ -158,24 +158,45 @@ Latest entries only, newest first. Add each new entry at the top. Everything old
 checklist of the Java product to its release 2.0.0 and the rewrite's phase 0, waves 1 and 2 and vertical
 slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/history/plan-history.md`](docs/history/plan-history.md).
 
-**In short:** the Java product is frozen at 2.x. In the rewrite, every Java module except `idearm-app` has
-its crate, and the Tauri shell opens, builds, runs and debugs `examples/hello`. Roadmap phases 0 to 4 are
-done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 (121 commits); draft pull
-request #2 into `main` is open since 2026-12-11, and sessions push only on the owner's word. Phase 5 waits only for the old remote branch; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
-are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
-failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided, and the three of the rerun of 2026-12-06 too. Phase 7: the Rust workflow and the three bundles are written, and
-`rustfmt` formats the code. Phase 7 is closed since 2026-12-26. **Next: phase 8 by
-[`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md), one owner's yes per step**, all of
-[`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+**In short:** the repository holds one product, the Rust, React and Tauri application, at version 3.0.0.
+Roadmap phases 0 to 7 are done. Phase 8: steps 0 and 3 to 7 of
+[`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md) are done in local commits on
+`feature/rust-react-migration`, which is ahead of `origin`; draft pull request #2 into `main` is open since
+2026-12-11. **Next, each with the owner's yes: the tags `v2.0.0` and `v2-java-final` (steps 1 and 2), the
+push and the pull request (step 8), the release (step 9) and GitHub (step 10).** The work is listed in
+[`docs/product/roadmap.md`](docs/product/roadmap.md).
 
-### Phase 8, steps 3 to 7: the repository holds only the Rust product — 2026-12-26 (Claude)
+### Phase 8, steps 0 and 3 to 7: the repository holds only the Rust product — 2026-12-26 (Claude)
 
-- The owner approved steps 3 to 7 of `docs/dev/release-3.0.0.md` in one go. Steps 1, 2, 8, 9 and 10 are
-  not approved: no tag, no push, no merge, no release. `backup/pre-3.0.0` is at `5cb7325`.
+- The owner approved step 0 and then steps 3 to 7 of `docs/dev/release-3.0.0.md` in one go. **Not approved
+  and not done: steps 1, 2, 8, 9 and 10.** No tag, no push, no merge, no release. Every commit is local.
+- Step 0: clean tree, all checks green, `backup/pre-3.0.0` at `5cb7325`. `f19f705` is right for `v2.0.0`.
 - **The tag `v2-java-final` goes on `5cb7325113f77055fb1b4611c8df62cc563d97e2`**, the last commit that
-  holds the Java product. It is not created yet.
-- Step 3: `pom.xml`, the nine Maven modules, `spikes/` and `scripts/package-native.ps1` are removed.
-  The two `.java` files left, in `docs/academic-assistant/tools/`, are research tools of those docs.
+  holds the Java product. It is not created.
+- Step 3 (`f01b243`): `pom.xml`, the nine Maven modules, `spikes/` and `scripts/package-native.ps1` are
+  removed. The two `.java` files left, in `docs/academic-assistant/tools/`, are research tools of those
+  docs. Links to the removed files became plain text.
+- Step 4 (`75dff43`): `Cargo.toml`, `Cargo.lock`, `.cargo/`, `rustfmt.toml`, `crates/` and `app/` are at
+  the root, and the generated `THIRD-PARTY-NOTICES.txt` replaced the Java one. Thirteen paths out of the
+  crates lost one `..`. `app/node_modules` was installed again with `pnpm install --frozen-lockfile`.
+- **Not done in step 4:** the owner's deny rule on `target/` stopped moving Maven's `target/` to
+  `scratch/` and Cargo's `idearm-next/target` to the root. Both are where they were, and the checks ran
+  with `CARGO_TARGET_DIR` set to `idearm-next/target`. The Java modules' own `target/` folders stay too.
+- Step 5, three subagents in worktrees, merged one at a time (`bba212d`, `9be86aa`, `6b16c57`) and their
+  worktrees removed: `ci.yml` is the Rust workflow and `rust.yml` is gone; `release.yml` builds the MSI,
+  the AppImage and the `.deb` from a `v*.*.*` tag and publishes them with `SHA256SUMS.txt`; the launchers
+  start the Rust command line (P16, run by hand on Windows); the README, the developer docs, the user
+  guide and the troubleshooting guide describe one product. **The workflows were read, not run.**
+- Step 6 (`1ec358b`): version `3.0.0`; `bundle.windows.wix.version` is removed. Step 7: ADR-017 is done,
+  ADR-001 and ADR-005 are superseded, ADR-006 has its note, and the roadmap's boxes are ticked.
+- Left for the owner: the README's three screenshots are of IDEARM 2; `docs/dev/branding.md` and the two
+  icon exporters in `scripts/` still describe the Java assets; the user guide keeps statements its
+  rewrite could not confirm in the code (4.2 "Build only this file", the Academic Center's numbers,
+  troubleshooting's "Library Folders"); the installed 3.0.0 has not been through the hand check.
+- Checks at the end: `cargo test --workspace -q` 1307 passed, 0 failed, 20 ignored; `cargo clippy --workspace
+  --all-targets` without warnings; `cargo fmt --all --check` (after formatting two lines the move shortened);
+  `pnpm test` 382 passed; `pnpm build`; `pnpm tauri build --bundles msi` wrote `IDEARM_3.0.0_x64_en-US.msi`
+  (7.68 MiB), not installed; `node scripts/check-doc-links.cjs` 263 links, 0 missing.
 
 ### Phase 7 is closed: L8, L26 and L27 pass on Linux — 2026-12-26 (Claude)
 
@@ -196,42 +217,6 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 - **Roadmap phase 7 is closed:** its last two boxes are ticked. The commits after `cb58266` change only
   docs and are not pushed. Phase 8 is not started.
 - Checks: `node scripts/check-doc-links.cjs`. No code changed.
-
-### The fixes and N35 seen in the Ubuntu VM with new packages — 2026-12-25 (Claude)
-
-- The owner had the branch pushed (six commits, to `cb58266`). CI on it passed: runs 51901138814 and
-  51901143960 (CI), 51901138827 and 51901144295 (Rust); the packages are artifacts of 51901144295.
-- Its `.deb`, installed in the VM over the earlier one, showed in the window: a start maximized on the
-  1280 x 800 screen is restored to 1024 x 640, inside the screen; New Project opens on "Windows/Linux
-  (NASM)" with "Linux, 64-bit", and the project it creates builds and runs; N35 passes and is ticked.
-- C7 of the hand check asked for "The session was stopped." in the Debug Console, which shows
-  "[Ended: stopped by the user.]" there. Only its text was corrected; it was not run again.
-- Still open in section 11: L8 (the pointer's shape), L26 and L27, for the owner.
-- Checks: `node scripts/check-doc-links.cjs`. No code changed.
-
-### The proposal to use Antigravity CLI as a subagent is saved — 2026-12-25 (Claude)
-
-- The owner approved saving it. It is still a **proposal**: `agy` has had no work package, and there are
-  no rules for `pnpm`. [`docs/dev/agy-subagent.md`](docs/dev/agy-subagent.md) says what was tried with
-  `agy` 1.6.1 on Windows and how it would fit the orchestrator's flow; `scripts/agy-settings.json` holds
-  the allow and deny rules; the roadmap's "How to run this plan" has one bullet that points to them.
-- The worktree `.claude/worktrees/agy-smoke` of the trial is kept.
-- Checks: `node scripts/check-doc-links.cjs`; the settings file parses as JSON. No code changed.
-
-### The findings of the Linux check: two fixes and the two steps of the guide — 2026-12-25 (Claude)
-
-- L16 and L22 of `docs/dev/hand-check.md` now ask for what the app shows: `exit` closes its tab, and a
-  stopped run reads "[Ended: stopped by the user.]". Both are ticked from the run of 2026-12-25, which
-  saw exactly that. The app did not change for them.
-- Fixed: restoring a window that started maximized on a 1280 x 800 screen gave one larger than the screen.
-  Cause: the size the window starts with (1280 x 800 by default, or the saved one) was never compared with
-  its screen. `WindowPlacement::fitted_to` cuts it to the screen's free area, and a window that would
-  cover all of it gets four fifths of each side. A window that fits is not touched.
-- Fixed: New Project on Linux opened on DOS, then on "Windows, 64-bit". Cause: the profile the dialogs
-  start with was `dos-exe-16` on every system. `dialog_target_profile` gives `linux-elf64` on Linux only.
-- **Not seen in a window on Linux:** both fixes have tests only. They need packages built after this.
-- Checks: `cargo test --workspace -q` 1307 passed, 0 failed, 20 ignored (Windows); `cargo fmt --all --check`;
-  clippy without warnings; `pnpm test` 382 passed; `pnpm build`; `mvn -q compile`; the link check.
 
 ## 8. Verified facts
 

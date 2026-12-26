@@ -1,7 +1,7 @@
 # ADR-017: Rewrite IDEARM in Rust and React
 
-Date: 2026-11-20. Status: accepted, in progress. Supersedes ADR-001 and ADR-005 once the rewrite reaches
-parity; until then the Java application stays the shipped product and the behavioural reference.
+Date: 2026-11-20. Status: done (3.0.0). Supersedes ADR-001 and ADR-005. The rewrite reached parity on
+2026-12-11 and the Java application left the repository on 2026-12-26; the tag `v2-java-final` keeps it.
 
 ## Context
 
