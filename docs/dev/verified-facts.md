@@ -3,7 +3,7 @@
 Copied verbatim from `PLAN.md` §8 on 2026-11-27 (roadmap phase 2); only the link targets were changed.
 Add new facts here, with the date and how they were verified.
 
-Details and numbers: `spikes/REPORT.md`.
+Details and numbers: `spikes/REPORT.md`, in the tag `v2-java-final`.
 
 **Reference projects**
 - Mastermind uses **MASM 6.11**, not TASM. Its `build.py` builds a single file inside DOSBox, mounts the project
@@ -118,7 +118,7 @@ Details and numbers: `spikes/REPORT.md`.
 - `SHFileOperationW` with `FOF_ALLOWUNDO | FOF_WANTNUKEWARNING` sends entries to the Recycle Bin and asks before
   destroying anything it cannot recycle (x64 `SHFILEOPSTRUCTW`: 56 bytes; `wFunc` at 8, `pFrom` at 16, `fFlags` at 32).
 
-**Java platform and editor**
+**Java platform and editor (IDEARM 2.x, in the tag `v2-java-final`)**
 - JavaFX 25 requires JDK 23+; on JDK 25 it needs `--enable-native-access=javafx.graphics` to avoid a warning.
 - ResourceBundle lookups use explicit per-language bundles (no base bundle): `ResourceBundle.Control` cannot be used
   from a named module, and the JVM default locale on this machine is Spanish.

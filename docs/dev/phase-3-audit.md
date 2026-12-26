@@ -1,7 +1,8 @@
 # Audit of roadmap phase 3 (2026-11-28)
 
 Roadmap phase 4 asked what proves each item that phase 3 left unticked. Two read-only subagents read the
-code and the tests on `feature/rust-react-migration`. Paths are relative to `idearm-next/`. "Owner" means
+code and the tests on `feature/rust-react-migration`. Paths are relative to the repository root
+(`idearm-next/` when this was written). "Owner" means
 only the hand check in [`hand-check.md`](hand-check.md) can prove it.
 
 Tests marked *local tools* are `#[ignore]`d. They passed on 2026-11-28 on the owner's machine:

@@ -20,9 +20,9 @@ hiding it: every command it runs is visible in the Build Log.
 
 ## The product
 
-IDEARM is the Rust and React application in `idearm-next/` (ADR-017): Tauri 2, React and TypeScript,
-Monaco, Rust crates. The Java application (2.x) is frozen: bug fixes only, until the Rust one reaches parity.
-Then Java is tagged and leaves `main` (`roadmap.md`, phase 8).
+IDEARM is the Rust and React application at the repository root (ADR-017): Tauri 2, React and TypeScript,
+Monaco, Rust crates. The Java application (2.x) was frozen until the Rust one reached parity; it is kept in
+the tag `v2-java-final` and no longer on `main` (`roadmap.md`, phase 8).
 
 **Parity means keeping what the Java product does**, not only what its tests cover. A Java feature is
 dropped only when the owner says so.

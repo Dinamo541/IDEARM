@@ -2,6 +2,12 @@
 
 Designed and integrated by Codex on 2026-09-17.
 
+This file was written for the Java product (IDEARM 2.x). The `idearm-app/` paths, the Java classes and the
+smoke variables it names are in the tag `v2-java-final`. In IDEARM 3 the logo sources are in
+`app/src/assets/logo/`, `node scripts/make-icons.mjs` (in `app/`) makes the icons from them
+([ADR-022](../adr/ADR-022-one-logo-with-size-specific-drawings.md)), and the colours are tokens in
+`app/src/styles/tokens.css`.
+
 The original mark combines an **A** for Assembly with code brackets inside a hexagon. The frame suggests a
 hardware component. Its cyan-to-blue gradient and mint monogram work on both workbench themes.
 

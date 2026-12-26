@@ -1,10 +1,9 @@
-# Architecture of the Rust and React rewrite
+# Architecture
 
-This file describes `idearm-next/`, the rewrite decided in
-[ADR-017](../adr/ADR-017-rust-and-react-rewrite.md). Its sources are that ADR,
-[`idearm-next/README.md`](../../README.md) and the folders under `crates/`. The
-architecture of the Java application, which is still the shipped product, is in [`PLAN.md`](../../PLAN.md) §4
-and [ADR-007](../adr/ADR-007-n-layer-architecture.md).
+This file describes IDEARM 3: the Rust crates under `crates/`, and the React frontend and the Tauri shell in
+`app/`. The rewrite from Java was decided in [ADR-017](../adr/ADR-017-rust-and-react-rewrite.md). The Java
+application it replaced (2.x) is in the tag `v2-java-final`; its layers were set by
+[ADR-007](../adr/ADR-007-n-layer-architecture.md), which still rules this code.
 
 ## Stack
 
@@ -18,7 +17,7 @@ put the backend in Rust. Monaco gives the same editing experience without the fo
 ## Layout
 
 ```
-idearm-next/
+IDEARM/
 ├── Cargo.toml                 workspace; every folder under crates/ joins automatically
 ├── crates/
 │   ├── idearm-contract/       wire types, command names and event channels shared with the frontend
@@ -36,8 +35,8 @@ idearm-next/
     └── src-tauri/             Tauri shell: registers the commands and maps domain types to wire types
 ```
 
-Every Java module except `idearm-app` has its crate; the React frontend and the Tauri shell in `app/` take
-the place of `idearm-app`.
+Every module of the Java product except `idearm-app` had its crate; the React frontend and the Tauri shell
+in `app/` took the place of `idearm-app`.
 
 ## Layers
 
@@ -96,15 +95,17 @@ waits for the screen: `state/startupPaint.ts` reads the browser's paint entries 
 
 ## When a crate is done
 
-A crate is done when the Java tests of the module it replaces are ported and pass under `cargo test`. Every UI
-string exists in English and Spanish.
+A crate was done when the Java tests of the module it replaced were ported and passed under `cargo test`.
+Every UI string exists in `en.json` and in every other language file ([translations](translations.md)).
 
-## Not yet proven
+## What ADR-017 left to prove
 
-From ADR-017; the [roadmap](../product/roadmap.md) says which phase settles each one:
+The [roadmap](../product/roadmap.md) says which phase settled each one:
 
 - The emulator's source map, debugger engine and debug session were rebuilt from the Java tests and
   documents, so behaviour the tests do not cover may differ. The comparison of 2026-11-27 with the Java
   `debug` package left the differences listed in roadmap phase 3, package E.
-- The `cfg(unix)` code in `idearm-infrastructure` has never been compiled.
-- Release bundling (MSI/NSIS) and a Linux build.
+- The `cfg(unix)` code in `idearm-infrastructure` had never been compiled: it compiles and its tests run on
+  Linux in CI since roadmap phase 7.
+- Release bundling and a Linux build: the MSI, the AppImage and the `.deb` are built since roadmap phase 7
+  (ADR-024, ADR-028).

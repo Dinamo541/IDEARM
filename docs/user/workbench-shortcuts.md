@@ -119,9 +119,10 @@ IDEARM retains project-specific Ctrl+N (create file in explorer), Ctrl+Shift+N (
 
 Reference: [VS Code's Windows shortcut sheet](https://code.visualstudio.com/shortcuts/keyboard-shortcuts-windows.pdf).
 
-## Status in the Rust app (`idearm-next/`)
+## Status in the Rust app (IDEARM 3)
 
-Updated 2026-12-04. Everything above describes the Java product. This section says which of those bindings
+Updated 2026-12-04. Everything above describes the Java product (IDEARM 2.x, in the tag `v2-java-final`).
+This section says which of those bindings
 work in the Rust and React app. "Done" bindings are checked by `app/src/commands/shortcuts.test.ts`, which
 fails when one stops reaching its command. "Editor" bindings are Monaco's own and were not each tried by
 hand.
@@ -161,6 +162,8 @@ keeps at least 240 x 120, and a pane that still does not fit is left out until t
 Ctrl+J keep working.
 
 ## Maintenance and verification
+
+This section describes the Java product (IDEARM 2.x); its files are in the tag `v2-java-final`.
 
 - Styling: presentation resource `view/workbench.css`; theme colors are shared through JavaFX CSS lookup values.
 - Editing: `EditorCommand` defines the common keyboard/menu/palette metadata; `LineEditing` computes pure
