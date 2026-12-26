@@ -225,6 +225,9 @@ pub struct FolderSurvey {
     pub target_profile: Option<String>,
     /// The toolchain `mainFile` looks written for, among those that build `targetProfile`.
     pub toolchain: Option<String>,
+    /// The root of the project the folder lies in: the nearest folder above it that has an `idearm.toml`;
+    /// null when none has.
+    pub enclosing_project: Option<String>,
 }
 
 /// What setting up a folder writes. A file that exists is never replaced.

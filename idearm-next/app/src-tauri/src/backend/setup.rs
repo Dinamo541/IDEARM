@@ -159,6 +159,7 @@ impl Backend {
             main_file: survey.main_file,
             target_profile,
             toolchain,
+            enclosing_project: survey.enclosing_project.as_deref().map(wire::path),
         })
     }
 

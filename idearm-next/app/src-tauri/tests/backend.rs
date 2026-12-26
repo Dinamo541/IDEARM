@@ -960,6 +960,16 @@ fn a_folder_is_surveyed_without_writing_into_it() {
     assert_eq!((project.has_description, project.has_gitignore), (true, false));
     assert_eq!(project.sources, ["src/main.asm"]);
     assert_eq!(project.main_file.as_deref(), Some("src/main.asm"));
+    // A folder inside the project names it: Open Project can tell `src` was chosen instead of the project.
+    assert_eq!((survey.enclosing_project, project.enclosing_project), (None, None));
+    let inside = backend
+        .survey_folder(&wire::path(&sandbox.0.join("project/src")))
+        .unwrap();
+    assert!(!inside.has_description);
+    assert_eq!(
+        inside.enclosing_project.map(PathBuf::from),
+        Some(sandbox.0.join("project"))
+    );
     let missing = backend
         .survey_folder(&wire::path(&sandbox.0.join("nowhere")))
         .unwrap_err();

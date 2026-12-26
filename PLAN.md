@@ -172,6 +172,11 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### Open Project asks about a folder inside a project — 2026-12-25 (Claude)
+
+- GTK completes a typed project path to its `src`; IDEARM then offered to set `src` up. A chosen folder without `idearm.toml` under a project now asks: Enter opens the project, or only the folder (hand check N35, open).
+- Branch `fix/open-project-subfolder`, not merged. `cargo test --workspace -q` 1305 passed, 0 failed, 20 ignored; `pnpm test` 381; `pnpm build`; fmt and clippy clean. Not seen in the real window.
+
 ### The guide of the Linux check — 2026-12-15 (Claude)
 
 - Section 11 of `docs/dev/hand-check.md`, L1 to L28: the AppImage and the `.deb`, the window controls, the

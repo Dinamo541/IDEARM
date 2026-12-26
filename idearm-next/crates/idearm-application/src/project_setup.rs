@@ -4,7 +4,7 @@
 //! Which toolchain builds a target, which debugger reads its programs and whether their tools are here
 //! is asked of the providers and of the tool registry, so a new toolchain needs no change here.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use idearm_domain::CodedError;
 use idearm_domain::execution::dosbox;
@@ -68,6 +68,8 @@ pub struct FolderSurvey {
     pub main_file: Option<String>,
     /// How the main file looks to be built: its target profile and its toolchain.
     pub proposal: Option<(String, String)>,
+    /// The nearest folder above it that has an `idearm.toml`: the project it lies in.
+    pub enclosing_project: Option<PathBuf>,
 }
 
 /// Answers the questions of the project dialogs with the toolchains and the tools of this machine.
@@ -193,7 +195,7 @@ impl<'a> ProjectSetup<'a> {
                 .best()
                 .map(|best| (best.target_profile.clone(), best.toolchain.clone()))
         });
-        let relative = |file: &std::path::PathBuf| paths::relative_slashed(&root, file);
+        let relative = |file: &PathBuf| paths::relative_slashed(&root, file);
         Ok(FolderSurvey {
             has_description: paths::is_regular_file(&root.join("idearm.toml")),
             has_gitignore: root.join(".gitignore").exists(),
@@ -201,6 +203,11 @@ impl<'a> ProjectSetup<'a> {
             main_file: main.and_then(relative),
             proposal,
             sources: found.iter().filter_map(relative).collect(),
+            enclosing_project: root
+                .ancestors()
+                .skip(1)
+                .find(|above| paths::is_regular_file(&above.join("idearm.toml")))
+                .map(Path::to_path_buf),
         })
     }
 }
@@ -364,8 +371,33 @@ mod tests {
                 sources: Vec::new(),
                 main_file: None,
                 proposal: None,
+                enclosing_project: None,
             }
         );
+    }
+
+    /// The system's folder picker may complete a typed path to a subfolder of the project that was meant.
+    #[test]
+    fn a_folder_inside_a_project_names_the_project_it_lies_in() {
+        let project = TempDir::new("survey-inside");
+        project.write("idearm.toml", "schema = 1\n");
+        project.write("src/lib/io.asm", PROGRAM);
+        let root = absolute_normalized(project.path());
+
+        let survey_of = |folder: &Path| {
+            let (tasm, registry) = (Offered::tasm(true), FakeRegistry::empty());
+            ProjectSetup::new(&registry, vec![&tasm]).survey(folder).unwrap()
+        };
+
+        let inside = survey_of(&root.join("src"));
+        assert_eq!(
+            (inside.has_description, inside.enclosing_project.as_ref()),
+            (false, Some(&root))
+        );
+        assert_eq!(survey_of(&root.join("src/lib")).enclosing_project, Some(root.clone()));
+        // The project itself lies in no other one.
+        let itself = survey_of(&root);
+        assert_eq!((itself.has_description, itself.enclosing_project), (true, None));
     }
 
     #[test]

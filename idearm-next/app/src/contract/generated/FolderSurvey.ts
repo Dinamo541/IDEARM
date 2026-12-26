@@ -31,4 +31,9 @@ targetProfile: string | null,
 /**
  * The toolchain `mainFile` looks written for, among those that build `targetProfile`.
  */
-toolchain: string | null, };
+toolchain: string | null, 
+/**
+ * The root of the project the folder lies in: the nearest folder above it that has an `idearm.toml`;
+ * null when none has.
+ */
+enclosingProject: string | null, };

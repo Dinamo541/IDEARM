@@ -381,6 +381,30 @@ export function ProjectPropertiesDialog({ root, options, sources, loaded, error 
   );
 }
 
+/** Asked when the folder chosen to open has no `idearm.toml` and lies inside a project: Enter opens the project. */
+export function InsideProject({ folder, project }: Extract<Dialog, { kind: "insideProject" }>) {
+  const t = useT();
+  return (
+    <Modal title={t("dialog.inside.title")}>
+      <p>{t("dialog.inside.text")}</p>
+      <p className="hint mono">{folder}</p>
+      <p className="hint">{t("dialog.inside.project")}</p>
+      <p className="hint mono">{project}</p>
+      <div className="dialog-actions">
+        <button className="button" onClick={close}>
+          {t("explorer.cancel")}
+        </button>
+        <button className="button" onClick={() => void actions.openChosenFolder()}>
+          {t("dialog.inside.openFolder")}
+        </button>
+        <button autoFocus className="button accent" onClick={() => void actions.openEnclosingProject()}>
+          {t("dialog.inside.openProject")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Shown for an `idearm.toml` that cannot be read: what is wrong, where, and what can be done about it. */
 export function BrokenDescription({ root, reason, file, line, recoverable }: Extract<Dialog, { kind: "brokenDescription" }>) {
   const t = useT();

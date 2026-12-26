@@ -181,7 +181,7 @@ const dialogTitle = (key: MessageKey, ...args: Array<string | number>) => transl
 
 export async function chooseProject() {
   const root = await pickPath(() => api.pickFolder(dialogTitle("dialog.openProject.title")), { kind: "openProject" });
-  if (root) await openProject(root);
+  if (root) await openProject(root, true);
 }
 
 export async function chooseFile() {
@@ -279,10 +279,11 @@ function workspaceRoot(): string | null {
 
 /**
  * Opens a folder. One that has an `idearm.toml` opens as a project; any other one is asked about first,
- * and opens all the same (ADR-023).
+ * and opens all the same (ADR-023). `chosen` says the folder comes from a picker or was typed: one that lies
+ * inside a project is then asked about, since the picker may have completed the path to a subfolder.
  */
-export function openProject(root: string): Promise<void> {
-  return root === workspaceRoot() ? openFolder(root) : afterUnsavedChanges(() => openFolder(root));
+export function openProject(root: string, chosen = false): Promise<void> {
+  return root === workspaceRoot() ? openFolder(root, chosen) : afterUnsavedChanges(() => openFolder(root, chosen));
 }
 
 /**
@@ -315,7 +316,7 @@ function forgetLastSession() {
   set({ programSession, buildLog, buildOutcome, programOutput, buildDiagnostics, waitingForInput });
 }
 
-async function openFolder(root: string) {
+async function openFolder(root: string, chosen: boolean) {
   let survey: FolderSurvey;
   try {
     survey = await api.surveyFolder(root);
@@ -323,7 +324,22 @@ async function openFolder(root: string) {
     return setStatus("status.openFailed", errorMessage(error));
   }
   if (survey.hasDescription) await loadProject(root);
+  else if (chosen && survey.enclosingProject !== null) set({ dialog: { kind: "insideProject", folder: root, project: survey.enclosingProject, survey } });
   else await showFolderSetup(root, survey);
+}
+
+/** Opens the project the chosen folder lies in, instead of the folder. */
+export async function openEnclosingProject() {
+  const { dialog } = get();
+  if (dialog?.kind !== "insideProject") return;
+  set({ dialog: null });
+  await loadProject(dialog.project);
+}
+
+/** Opens the chosen folder itself, as any folder without an `idearm.toml` opens. */
+export async function openChosenFolder() {
+  const { dialog } = get();
+  if (dialog?.kind === "insideProject") await showFolderSetup(dialog.folder, dialog.survey);
 }
 
 /** Reads the description of a project and shows it, or offers what can be done about one that cannot be read. */

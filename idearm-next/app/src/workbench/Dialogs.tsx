@@ -9,7 +9,7 @@ import * as actions from "../state/actions";
 import { ENCODINGS, recentItemsShown, sameEncoding } from "../state/documents";
 import { activeDocument, useWorkbench, type Dialog } from "../state/store";
 import { focusInside, keepTabInside } from "./focusTrap";
-import { BrokenDescription, FolderSetup, NewProject, ProjectPropertiesDialog } from "./ProjectDialogs";
+import { BrokenDescription, FolderSetup, InsideProject, NewProject, ProjectPropertiesDialog } from "./ProjectDialogs";
 
 export const close = () => useWorkbench.setState({ dialog: null });
 
@@ -449,7 +449,7 @@ export function DialogHost({ dialog }: { dialog: Dialog }) {
           title="dialog.openProject.title"
           label="dialog.openProject.label"
           action="explorer.open"
-          onOpen={(path) => void actions.openProject(path)}
+          onOpen={(path) => void actions.openProject(path, true)}
         />
       );
     case "openFile":
@@ -497,6 +497,8 @@ export function DialogHost({ dialog }: { dialog: Dialog }) {
       return <FolderSetup {...dialog} />;
     case "projectProperties":
       return <ProjectPropertiesDialog {...dialog} />;
+    case "insideProject":
+      return <InsideProject {...dialog} />;
     case "brokenDescription":
       return <BrokenDescription {...dialog} />;
     case "packaged":

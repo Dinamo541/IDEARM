@@ -115,6 +115,8 @@ export type Dialog =
   /** `draft` is what was typed before the dialog gave way to the Tool Doctor. */
   | { kind: "newProject"; options: ProjectOptions; error?: string; draft?: { name: string; parent: string; choice: TargetChoice } }
   | { kind: "folderSetup"; folder: string; survey: FolderSurvey; options: ProjectOptions; error?: string; draft?: FolderSetupForm }
+  /** The chosen `folder` has no `idearm.toml` and lies in the project at `project`: which of the two to open. */
+  | { kind: "insideProject"; folder: string; project: string; survey: FolderSurvey }
   /** `sources` are the `.asm` files of the project, for its main file. */
   | { kind: "projectProperties"; root: string; options: ProjectOptions; sources: string[]; loaded: LoadedProjectProperties; error?: string }
   /**

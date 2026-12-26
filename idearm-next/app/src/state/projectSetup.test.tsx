@@ -67,6 +67,7 @@ const survey = (changes: Partial<FolderSurvey> = {}): FolderSurvey => ({
   mainFile: "hola.asm",
   targetProfile: "win-pe64-console",
   toolchain: "nasm",
+  enclosingProject: null,
   ...changes,
 });
 
@@ -321,6 +322,66 @@ describe("opening a folder without idearm.toml", () => {
 
     await actions.deleteEntry({ name: "apuntes.asm", path: "apuntes.asm", directory: false }, true);
     expect(get().documents).toEqual([]);
+  });
+
+  // The system's folder picker may complete a typed path to a subfolder, as GTK does with `hello/src`.
+  describe("a chosen folder that lies inside a project", () => {
+    const PROJECT = "C:/course/hello";
+    const INSIDE = `${PROJECT}/plain-src`;
+    const choose = async (folder: string) => {
+      vi.spyOn(api, "pickFolder").mockResolvedValue(folder);
+      await actions.chooseProject();
+    };
+
+    beforeEach(async () => {
+      // The mock knows the folders it was asked about.
+      await api.surveyFolder(PROJECT);
+    });
+
+    it("asks which of the two is meant, and does not offer to set the subfolder up", async () => {
+      await choose(INSIDE);
+
+      expect(get().dialog).toMatchObject({ kind: "insideProject", folder: INSIDE, project: PROJECT });
+      expect(get().project).toBeNull();
+      expect(get().folder).toBeNull();
+    });
+
+    it("opens the project on the answer Enter gives", async () => {
+      await choose(INSIDE);
+      const markup = renderToStaticMarkup(<DialogHost dialog={get().dialog!} />);
+      expect(markup).toMatch(/<button autofocus=""[^>]*>Open the project<\/button>/);
+      expect(markup).toContain("Open only this folder");
+
+      await actions.openEnclosingProject();
+
+      expect(get().dialog).toBeNull();
+      expect(get().project).toMatchObject({ root: PROJECT });
+      expect(get().folder).toBeNull();
+    });
+
+    it("still opens the subfolder when that is what the user wants", async () => {
+      await choose(INSIDE);
+
+      await actions.openChosenFolder();
+
+      expect(get().dialog).toMatchObject({ kind: "folderSetup", folder: INSIDE });
+      await actions.openFolderAsIs();
+      expect(get().folder).toEqual({ root: INSIDE, name: "plain-src" });
+    });
+
+    it("does not ask for a project, for a folder outside every project, or for a recent item", async () => {
+      await choose(PROJECT);
+      expect(get().dialog).toBeNull();
+      expect(get().project).toMatchObject({ root: PROJECT });
+
+      await choose(PLAIN);
+      expect(get().dialog).toMatchObject({ kind: "folderSetup", folder: PLAIN });
+
+      // A subfolder that was opened on purpose opens again from the recent items without the question.
+      useWorkbench.setState({ dialog: null });
+      await actions.openProject(INSIDE);
+      expect(get().dialog).toMatchObject({ kind: "folderSetup", folder: INSIDE });
+    });
   });
 
   it("stays a plain folder when idearm.toml is unticked, and writes only what was asked", async () => {

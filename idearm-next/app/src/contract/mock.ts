@@ -91,6 +91,12 @@ const startedFolders = new Set<string>();
 /** A folder named after "plain" or "empty" has no `idearm.toml` until it is set up. */
 const isPlain = (root: string) => /plain|empty/i.test(root) && !descriptions.has(root);
 /** An "empty" one has no files either, until it gets a starter or a description. */
+/** The project a plain folder lies in: the nearest one above it among the folders the mock was asked about. */
+const enclosingProject = (folder: string) =>
+  [...knownFolders, ...descriptions.keys()]
+    .filter((known) => !isPlain(known) && folder.startsWith(`${known}/`))
+    .sort((one, other) => other.length - one.length)[0] ?? null;
+
 const isBare = (root: string) => /empty/i.test(root) && isPlain(root) && !startedFolders.has(root);
 
 function sampleFile(path: string): string {
@@ -573,6 +579,7 @@ export const mockApi: Api = {
       mainFile,
       targetProfile: mainFile && "dos-exe-16",
       toolchain: mainFile && "borland-tasm",
+      enclosingProject: enclosingProject(folder),
     });
   },
   setUpFolder: (folder, name, setup, choices) => {
