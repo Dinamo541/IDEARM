@@ -172,6 +172,15 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md), one owner's yes per step**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### Phase 8, steps 3 to 7: the repository holds only the Rust product — 2026-12-26 (Claude)
+
+- The owner approved steps 3 to 7 of `docs/dev/release-3.0.0.md` in one go. Steps 1, 2, 8, 9 and 10 are
+  not approved: no tag, no push, no merge, no release. `backup/pre-3.0.0` is at `5cb7325`.
+- **The tag `v2-java-final` goes on `5cb7325113f77055fb1b4611c8df62cc563d97e2`**, the last commit that
+  holds the Java product. It is not created yet.
+- Step 3: `pom.xml`, the nine Maven modules, `spikes/` and `scripts/package-native.ps1` are removed.
+  The two `.java` files left, in `docs/academic-assistant/tools/`, are research tools of those docs.
+
 ### Phase 7 is closed: L8, L26 and L27 pass on Linux — 2026-12-26 (Claude)
 
 - Codex ran L8, L26 and L27 of `docs/dev/hand-check.md` in the Ubuntu VM with the `.deb` of run

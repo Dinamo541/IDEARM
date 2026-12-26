@@ -13,6 +13,7 @@ says about GitHub Actions was read from the workflow files, not tried.
 |---|---|
 | `main`, and the tag `v2.0.0-rc.1` | `f19f70566cfb6eb124b88eb715f970d3c1a9f2ee`; its `pom.xml` already says `2.0.0` |
 | Last commit that changed Java code | `716bccc0e8201f4ecbed9d806a433ffae71e1cfd` (2026-11-27), on the feature branch |
+| Commit for the tag `v2-java-final` | `5cb7325113f77055fb1b4611c8df62cc563d97e2` (2026-12-26): the branch's head right before step 3's commit. The tag is not created yet |
 | Java code on the branch against `main` | 110 files differ: work done after `v2.0.0-rc.1` that no release has |
 | Tags on `origin` | `v1.0.0`, `v2.0.0-rc.1`, `archive/develop-vscode-2026-look`, `archive/java-visual-smoke-fixture` |
 | `release.yml` | Runs from the workflow file **of the tagged commit**. Since 2026-12-04 only a tag matching `v[0-9]*` starts it; at `f19f705` it is still every tag that starts with `v` |
@@ -56,10 +57,10 @@ The tag keeps the last tree that still holds the Java product, with the 110 file
 That is the branch's head **right before step 3's commit**, not `716bccc`: later commits changed only the
 Rust product and the docs, and the tag should keep the docs that describe both.
 
+Step 3 was done on 2026-12-26 before this tag, so the tag names its commit, written in the table above:
+
 ```bash
-git status --short            # must print nothing
-git rev-parse HEAD            # write this hash in the table above before going on
-git tag -a v2-java-final -m "Last commit with the Java product (frozen at 2.x, ADR-017)"
+git tag -a v2-java-final 5cb7325113f77055fb1b4611c8df62cc563d97e2 -m "Last commit with the Java product (frozen at 2.x, ADR-017)"
 git push origin v2-java-final
 ```
 
