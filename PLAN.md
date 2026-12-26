@@ -9,7 +9,7 @@
 > - [`docs/dev/build.md`](docs/dev/build.md) and [`docs/dev/architecture.md`](docs/dev/architecture.md);
 > - [`docs/adr/`](docs/adr/): every decision.
 >
-> **Last updated:** 2026-11-27. Older status entries, checklists and handoff notes are kept verbatim in
+> **Last updated:** 2026-12-26. Older status entries, checklists and handoff notes are kept verbatim in
 > [`docs/history/plan-history.md`](docs/history/plan-history.md). [`docs/history/`](docs/history/README.md) is an
 > archive, not current guidance. User documentation: [`docs/user/user-guide.md`](docs/user/user-guide.md) and
 > [`docs/user/troubleshooting.md`](docs/user/troubleshooting.md).
@@ -168,9 +168,29 @@ done. The owner pushed `feature/rust-react-migration` to `origin` on 2026-12-04 
 request #2 into `main` is open since 2026-12-11, and sessions push only on the owner's word. Phase 5 waits only for the old remote branch; ADR-018, ADR-020 and ADR-021 are accepted. Phase 6: P1 to P13, P15 and P17
 are built and wait for the owner's hand check. The owner's hand check of 2026-12-04 is recorded and its four
 failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and its six items are fixed; the 16 items of its recorded run are fixed or decided, and the three of the rerun of 2026-12-06 too. Phase 7: the Rust workflow and the three bundles are written, and
-`rustfmt` formats the code. **Next: the Linux check of phase 7 (the hand check's section 11), then phase 8 by
-[`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
+`rustfmt` formats the code. Phase 7 is closed since 2026-12-26. **Next: phase 8 by
+[`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md), one owner's yes per step**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
+
+### Phase 7 is closed: L8, L26 and L27 pass on Linux — 2026-12-26 (Claude)
+
+- Codex ran L8, L26 and L27 of `docs/dev/hand-check.md` in the Ubuntu VM with the `.deb` of run
+  51901144295 (`cb58266`). Claude read its report and its 38 screenshots and ticked the three; the
+  `.deb` in the shared folder has the SHA-256 the report gives. Section 11 has no open step.
+- L8: the screenshots draw the pointer, a resize arrow on each edge and corner. L26: the owner's TASM 3.2
+  and TLINK with DOSBox 0.74-3 from apt build and run `hello-dos`, exit code 0. L27: `apt remove` takes
+  the launcher and leaves the settings, with the same SHA-256; the same `.deb` installs and opens again.
+- **Mariano accepted the two changes of `3887986` for the window on Windows:** one that covers all of
+  the work area without being maximized opens at four fifths of each side, and on a screen less than
+  800 px high the first start is cut to the height that is free. **Neither was seen in a window on
+  Windows:** they have tests, and were seen on Linux only.
+- Seen in L26, not fixed: the Tool Doctor reads "tlink 7.1" and the Build Log "Turbo Link Version 3.01".
+  It is one `TLINK.EXE`. Read from the code: the detector found no version text in it and gave 7.1, the
+  version of its product line (`tools/detector.rs`). Only the Tool Doctor and `idearm doctor` show that
+  number; the build does not use it. It does not block the merge; it is an issue for phase 8's step 10.
+- **Roadmap phase 7 is closed:** its last two boxes are ticked. The commits after `cb58266` change only
+  docs and are not pushed. Phase 8 is not started.
+- Checks: `node scripts/check-doc-links.cjs`. No code changed.
 
 ### The fixes and N35 seen in the Ubuntu VM with new packages — 2026-12-25 (Claude)
 
@@ -207,22 +227,6 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 - **Not seen in a window on Linux:** both fixes have tests only. They need packages built after this.
 - Checks: `cargo test --workspace -q` 1307 passed, 0 failed, 20 ignored (Windows); `cargo fmt --all --check`;
   clippy without warnings; `pnpm test` 382 passed; `pnpm build`; `mvn -q compile`; the link check.
-
-### The Linux check in the Ubuntu VM: 23 of 28 steps seen passing — 2026-12-25 (Claude)
-
-- Ubuntu 26.04.1 (Wayland GNOME) in VirtualBox on Lady, packages of run 49508183308 (head 2876048). The window
-  was driven from the host with injected keys and mouse and read from screenshots; L23 to L25 ran over SSH.
-  Each row of section 11 of `docs/dev/hand-check.md` has its note; the VM keeps the report and the
-  screenshots in `~/idearm-check/`.
-- Passed: L1 to L7, L9 to L15, L17 to L21, L23 to L25, L28. L25: `2 passed; 0 failed`.
-- Not marked: L8 (resizes from all eight and stops at 500 x 360; the pointer's shape was not visible), L16
-  (`exit` removes its tab and shows no "The shell ended with exit code 0."; `terminal/sessions.ts` does that
-  on purpose, so the step or the app has to change), L22 (stops the program, but the words are "[Ended:
-  stopped by the user.]", not the step's), L26 and L27 (not run: the owner's TASM, and the uninstall).
-- N35 was not tried: the packages are older than 6143b77.
-- Seen and not fixed, written under the table of section 11: Restore Down after a maximized start gives a
-  window larger than the screen; New Project on Linux starts with DOS and the "Windows, 64-bit" profile.
-- Checks: `node scripts/check-doc-links.cjs`. No code changed.
 
 ## 8. Verified facts
 

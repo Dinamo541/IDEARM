@@ -296,7 +296,7 @@ hand-check steps, W14, N26 and D24, passed by 2026-12-14.
       2026-12-07 on `7c735aa`, started by hand: both test jobs and both package jobs passed, with the
       artifacts `idearm-windows-msi` and `idearm-linux-packages` (read with `gh run view` on 2026-12-11).
       The commits after `7c735aa` have not been pushed yet.
-- [ ] Tauri bundles an MSI or NSIS installer and a Linux package. Ask the owner first: the bundlers are
+- [x] Tauri bundles an MSI or NSIS installer and a Linux package. Ask the owner first: the bundlers are
       downloaded tools. `THIRD-PARTY-NOTICES.txt` covers the fonts, Lucide, Monaco, xterm.js and every Rust
       crate whose license requires a notice.
   - Found on 2026-12-01: `pnpm tauri build` compiles the `.exe`, but the MSI bundle fails because the
@@ -314,15 +314,23 @@ hand-check steps, W14, N26 and D24, passed by 2026-12-14.
     installing: the MSI built here (`msiexec /a`) holds `idearm-app.exe`, `WebView2Loader.dll`, `LICENSE`
     and `THIRD-PARTY-NOTICES.txt`; the `.deb` of run 47905593073 holds `usr/bin/idearm-app` and, in
     `usr/lib/IDEARM/`, `LICENSE` and `THIRD-PARTY-NOTICES.txt`. The AppImage was not opened: the box waits
-    for that and for the installs of the clean-machine and Linux checks.
+    for that and for the installs of the clean-machine and Linux checks. Closed on 2026-12-26: the MSI
+    was installed in the clean-machine check (2026-12-14), the AppImage holds both files (hand check L2)
+    and the `.deb` installs, is removed and installs again (L3, L27).
 - [x] `rustfmt` is installed, with the owner's yes, and the code is formatted. The owner said yes on
       2026-12-04, with two conditions: only after phase 6 closes, and in a commit that only formats.
       Done on 2026-12-04: `rustup component add rustfmt`, then `cargo fmt --all` as a commit of its own;
       the Rust workflow runs `cargo fmt --all --check`.
-- [ ] The installed app passes the owner's check of phase 5 again on a clean Windows machine, and the
+- [x] The installed app passes the owner's check of phase 5 again on a clean Windows machine, and the
       terminal, build and run checks on Linux. The Windows part is the hand check's section 10, M1 to
       M14, done in Windows Sandbox: all pass (2026-12-14; M3 after a repair of the Sandbox's own WebView2
-      registry value). The Linux part is open: the hand check's section 11, L1 to L28.
+      registry value). The Linux part is the hand check's section 11, L1 to L28: all pass in an Ubuntu
+      26.04 VM (2026-12-25 and 2026-12-26), the last three, L8, L26 and L27, with the `.deb` of run
+      51901144295 (`cb58266`).
+
+**Phase 7 is closed (2026-12-26).** Accepted by Mariano without a look: the two changes of `3887986` to
+the size the window starts with were not seen in a window on Windows, where the MSI of the clean-machine
+check is older than them.
 
 ## Phase 8: Rust becomes the product (3.0.0)
 
