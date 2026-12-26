@@ -172,6 +172,22 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### The Linux check in the Ubuntu VM: 23 of 28 steps seen passing — 2026-12-25 (Claude)
+
+- Ubuntu 26.04.1 (Wayland GNOME) in VirtualBox on Lady, packages of run 49508183308 (head 2876048). The window
+  was driven from the host with injected keys and mouse and read from screenshots; L23 to L25 ran over SSH.
+  Each row of section 11 of `docs/dev/hand-check.md` has its note; the VM keeps the report and the
+  screenshots in `~/idearm-check/`.
+- Passed: L1 to L7, L9 to L15, L17 to L21, L23 to L25, L28. L25: `2 passed; 0 failed`.
+- Not marked: L8 (resizes from all eight and stops at 500 x 360; the pointer's shape was not visible), L16
+  (`exit` removes its tab and shows no "The shell ended with exit code 0."; `terminal/sessions.ts` does that
+  on purpose, so the step or the app has to change), L22 (stops the program, but the words are "[Ended:
+  stopped by the user.]", not the step's), L26 and L27 (not run: the owner's TASM, and the uninstall).
+- N35 was not tried: the packages are older than 6143b77.
+- Seen and not fixed, written under the table of section 11: Restore Down after a maximized start gives a
+  window larger than the screen; New Project on Linux starts with DOS and the "Windows, 64-bit" profile.
+- Checks: `node scripts/check-doc-links.cjs`. No code changed.
+
 ### Phase 8 is approved to start, and waits for its conditions — 2026-12-25 (Claude)
 
 - The owner approved starting phase 8. Section 0 of `docs/dev/release-3.0.0.md` is not met: phase 7 is open
