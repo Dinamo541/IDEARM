@@ -30,21 +30,21 @@ pillars, is in [`docs/product/vision.md`](docs/product/vision.md).
 - **Safety:** the user's program never runs directly on the host by default; it runs inside an isolated
   environment (DOSBox staging copy, emulator or VM).
 
-**Two products live here until parity (ADR-017):** the Java application in the repository root is the shipped
-product (2.x, frozen: bug fixes only) and the behavioural reference; the Rust and React rewrite in
-`idearm-next/` becomes the product at 3.0.0.
+**One product lives here (ADR-017):** the Rust, React and Tauri application, IDEARM 3. The Java and JavaFX
+application it replaced, IDEARM 2.x, left the repository on 2026-12-26; the tag `v2-java-final` keeps it,
+and it stays the behavioural reference of [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md).
 
 ## 2. Rules every contributor (human or AI) must follow
 
 | # | Rule | Source |
 |---|---|---|
-| 1 | **English everywhere:** code, identifiers, comments, docs, ADRs, scripts and their messages, sample sources, file names, commit messages. **Only the IDE UI is translated:** English (default and source) and Spanish; the Rust app adds six machine-made languages. Every UI string goes into `en.json` and the other bundles follow its keys. | ADR-006, ADR-027 |
+| 1 | **English everywhere:** code, identifiers, comments, docs, ADRs, scripts and their messages, sample sources, file names, commit messages. **Only the IDE UI is translated:** English (default and source), Spanish and six machine-made languages. Every UI string goes into `en.json` and the other bundles follow its keys. | ADR-006, ADR-027 |
 | 2 | **No proprietary tools** (TASM, TLINK, TD, MASM, LINK, CodeView) in the repo, CI or installer, and never download them (especially not from unofficial mirrors). The IDE detects them or lets users register their own copies. | ADR-004 |
-| 3 | **N-layer architecture with dependency inversion:** Presentation → Application → Domain ← Infrastructure. No JavaFX below Presentation; no I/O in the Domain; only composition roots know concrete infrastructure classes. | ADR-007 |
-| 4 | **No `if assembler == TASM`:** variation goes through providers and adapters (ports implemented in Infrastructure, discovered with `ServiceLoader`). | technical-plan §10 |
+| 3 | **N-layer architecture with dependency inversion:** Presentation → Application → Domain ← Infrastructure. No Tauri or React below Presentation; no I/O in the Domain; only composition roots know concrete infrastructure types. | ADR-007 |
+| 4 | **No `if assembler == TASM`:** variation goes through providers and adapters (ports of the Domain, implemented in Infrastructure). | technical-plan §10 |
 | 5 | **Isolation:** the user's program runs in an isolated environment by default; assemblers and linkers may run natively because they do not execute user code. | technical-plan §13 |
 | 6 | **Verify before building:** technical hypotheses must be proven and recorded (ADR or spike report) before code depends on them. Never invent facts; mark unknowns explicitly. | technical-plan |
-| 7 | **No overengineering:** create a module when its first class exists; external plugins only after ≥3 real implementations of a port. | technical-plan §9, §19 |
+| 7 | **No overengineering:** create a crate when its first type exists; external plugins only after ≥3 real implementations of a port. | technical-plan §9, §19 |
 | 8 | **Respect the user's machine:** read a file before overwriting it; ask before downloading or installing anything; do not commit or push unless asked; spike output that may contain proprietary tool logs stays in the git-ignored `spikes/out/`; never copy the user's reference projects into the repo. | Session history |
 | 9 | **Keep the status current:** at the end of every work session add a dated entry to §7, tick the roadmap boxes whose checks passed, and record new decisions as ADRs. | — |
 
@@ -55,14 +55,13 @@ product (2.x, frozen: bug fixes only) and the behavioural reference; the Rust an
 
 | Topic | Decision | Record |
 |---|---|---|
-| Rewrite | **Accepted, in progress:** Tauri 2 shell, React and TypeScript frontend with Monaco, logic in Rust, in `idearm-next/`. A VS Code fork was rejected. Supersedes ADR-001 and ADR-005 once the rewrite reaches parity; until then the rows below describe the shipped product. | ADR-017 |
-| Stack (Java) | Java 25 LTS + JavaFX 25, multi-module Maven + JPMS, AtlantaFX theme | ADR-001 |
-| Architecture | N-layer (Presentation, Application, Domain, Infrastructure) with dependency inversion; tool families are vertical slices inside Infrastructure. Carries over to the Rust crates. | ADR-007, ADR-017 |
+| Stack | **Done (3.0.0):** Tauri 2 shell, React and TypeScript frontend with Monaco, logic in Rust crates. A VS Code fork was rejected. Supersedes ADR-001 (Java 25, JavaFX, Maven) and ADR-005 (RichTextFX). | ADR-017 |
+| Packages | An MSI for Windows with a purely numeric version, an AppImage and a `.deb` for Linux, built by CI | ADR-024, ADR-028 |
+| Architecture | N-layer (Presentation, Application, Domain, Infrastructure) with dependency inversion; tool families are vertical slices inside Infrastructure | ADR-007, ADR-017 |
 | DOS environment | **Accepted:** one DOSBox provider with dialects. **Amended 2026-09-21:** automatic order DOSBox 0.74-3 → DOSBox-X → Staging for Build, Run and Debug; builds without a window (SDL dummy drivers for 0.74-3, `-silent` for DOSBox-X); `config -securemode` after the IDE's mounts; DOSBox-X for long file names | ADR-002 |
 | Project file | `idearm.toml` (logical configuration only) + `.idearm/` local state + global `%APPDATA%\IDEARM\` (tools, settings) | ADR-003 |
 | Licensing | Public GitHub distribution; proprietary tools never bundled or downloaded | ADR-004 |
-| Editor (Java) | **Accepted:** RichTextFX 0.11.7+ behind `EditorComponent`, per-paragraph highlighting; JavaFX incubator `CodeArea` as fallback | ADR-005 |
-| Language | English artifacts; UI English (default) / Spanish; in the Rust app also pt-BR, it, de, ja, ru and fr, UI strings only | ADR-006, ADR-027 |
+| Language | English artifacts; UI English (default), Spanish, pt-BR, it, de, ja, ru and fr, UI strings only | ADR-006, ADR-027 |
 | First toolchain | v0.1: TASM + TLINK inside DOSBox · v0.2: MASM 6.11 (ML native on the host + LINK inside DOSBox) | technical-plan §0 |
 | First target profile | `dos-exe-16`: x86 · 8086 baseline · 16-bit code · DOS · MZ executable · OMF objects | technical-plan §7 |
 | Debugging path | v0.4 external (TD/CodeView inside DOSBox) → v0.5 own 8086 emulator with integrated panels → GDB-RSP for 32/64-bit | technical-plan §14 |
@@ -72,13 +71,13 @@ validation, visual system, knowledge model, compatibility, native window managem
 
 ## 4. Architecture at a glance
 
-Both products follow the same layers. The Java modules are listed here; each one except `idearm-app` has a
-Rust crate of the same name in `idearm-next/crates/`, and the React frontend with its Tauri shell takes the
-place of `idearm-app`. The crates and the contract are described in
+Each layer is one or more crates in `crates/`; the React frontend with its Tauri shell, in `app/`, is the
+presentation. `idearm-contract` holds the commands and types the frontend and the shell share, and
+generates their TypeScript. The crates and the contract are described in
 [`docs/dev/architecture.md`](docs/dev/architecture.md).
 
 ```
-L1  PRESENTATION    idearm-app (JavaFX, MVVM, EN/ES localization) · idearm-cli
+L1  PRESENTATION    app/ (React and TypeScript, Tauri shell, eight UI languages) · idearm-cli
         │ calls use cases, observes application events
 L2  APPLICATION     idearm-application: CreateProject, BuildProject, RunProject, DebugProject, CleanProject, StopTask...
         │ uses model, rules and ports
@@ -104,48 +103,45 @@ Key ports (Domain) and what they separate:
 Logical vs physical: the project stores *what* is built, *with what* and *where it runs*; concrete tool paths and
 versions on a machine are never stored in the project (technical-plan §7).
 
-## 5. Repository map (2026-11-27)
+## 5. Repository map (2026-12-26)
 
 ```
 IDEARM/
 ├── PLAN.md                      ← this file
 ├── CLAUDE.md                    commands and rules for Claude Code sessions
-├── README.md, CONTRIBUTING.md, LICENSE, THIRD-PARTY-NOTICES.txt
-├── .github/workflows/           ci.yml (tests on Windows and Linux) · release.yml (tag-triggered packages)
-├── pom.xml                      parent pom of the Java product (io.github.dinamo541:idearm-parent)
+├── README.md, CONTRIBUTING.md, LICENSE, THIRD-PARTY-NOTICES.txt (generated)
+├── .github/workflows/           ci.yml (tests and packages on Windows and Linux) · release.yml (tag-triggered release)
+├── Cargo.toml, Cargo.lock       workspace; every folder under crates/ joins automatically
+├── crates/
+│   ├── idearm-domain/           L3 · Project model, profiles, planner, breakpoints, register state, memory view, ports
+│   ├── idearm-language/         L3 · Assembly lexer, parser, symbol index, instruction catalog, linter, knowledge corpus
+│   ├── idearm-application/      L2 · Build, run, debug, lint, breakpoints, package, clean and editor query use cases
+│   ├── idearm-infrastructure/   L4 · TOML repository, stores, processes, tool detection and registry
+│   ├── idearm-toolchain-dos/    L4 · TASM/TLINK and MASM/LINK, DOSBox run and debug environments, DOS dist packager, parsers
+│   ├── idearm-toolchain-nasm/   L4 · NASM assembler, GNU ld linker, their diagnostic parsers
+│   ├── idearm-emu8086/          L4 · In-process 8086 emulator, loaders, DOS/BIOS handler, debug session
+│   ├── idearm-cli/              L1 · Headless command line, the binary `idearm`
+│   └── idearm-contract/         the commands and types shared with the frontend
+├── app/                         L1 · React and TypeScript frontend (src/) and Tauri shell (src-tauri/)
 ├── docs/
 │   ├── user/                    user-guide.md, troubleshooting.md, workbench-shortcuts.md, images/
 │   ├── product/                 vision.md, roadmap.md
-│   ├── dev/                     architecture.md, build.md, verified-facts.md, branding.md
+│   ├── dev/                     architecture.md, build.md, verified-facts.md, hand-check.md, release-3.0.0.md, ...
 │   ├── adr/                     ADR-001 … ADR-028
-│   ├── release-notes/           v1.0.0.md, v2.0.0.md
+│   ├── release-notes/           v1.0.0.md, v2.0.0.md, v3.0.0.md
 │   ├── academic-assistant/, prompts/   Academic Center research and prompts (Spanish on purpose)
 │   └── history/                 archive: old plans, reviews and the former PLAN.md status (see its README)
-├── idearm-domain/               L3 · Project model, profiles, planner, breakpoints, register state, memory view, ports
-├── idearm-language/             L3 · Assembly lexer, parser, AST, multi-file symbol index, instruction catalog, linter
-├── idearm-application/          L2 · Build, run, debug, lint, breakpoints, package, clean and editor query use cases
-├── idearm-infrastructure/       L4 · TOML repository, breakpoint store, processes (Job Objects), tool detection and registry, GDB/MI
-├── idearm-toolchain-dos/        L4 · TASM/TLINK and MASM/LINK, DOSBox run/debug environments, DOS dist packager, parsers
-├── idearm-toolchain-nasm/       L4 · NASM assembler, GNU ld linker, their diagnostic parsers
-├── idearm-emu8086/              L4 · In-process 8086 emulator, loaders, DOS/BIOS handler, LST source map, debug session
-├── idearm-cli/                  L1 · Headless CLI (build, run, dist, clean, import, doctor, tools add, --json), ArchUnit tests
-├── idearm-app/                  L1 · JavaFX workbench (editor, debugger panel, Academic Center, EN/ES localization)
-├── idearm-next/                 the Rust and React rewrite (ADR-017)
-│   ├── Cargo.toml               workspace; every folder under crates/ joins automatically
-│   ├── crates/                  idearm-contract plus one crate per Java module except idearm-app
-│   └── app/                     React and TypeScript frontend (src/) and Tauri shell (src-tauri/)
-├── examples/                    Sample projects: hello, hello-input, hello64-nasm, debug-parity
-├── scripts/                     CLI launchers, package-native.ps1 (jpackage), icon exporters, check-doc-links.cjs
-├── fixtures/                    Real TASM/TLINK/ML/LINK output (diagnostics, listings, maps) for parser tests
-└── spikes/                      Throwaway experiments outside the product build; REPORT.md has the Phase 0 results
+├── examples/                    Sample projects: hello, hello-input, hello64-nasm, debug-parity, one-click
+├── scripts/                     Command-line launchers, third-party-notices.cjs, icon exporters, check-doc-links.cjs
+└── fixtures/                    Real TASM/TLINK/ML/LINK output (diagnostics, listings, maps) for parser tests
 ```
 
 ## 6. Development machine facts (Windows 11 Pro)
 
 | Item | Location / version |
 |---|---|
-| JDK / build | Temurin 25.0.3 · Maven 3.9.16 · jpackage 25.0.3 · WiX Toolset **not installed** |
-| Rust (ADR-017 evidence, 2026-11-20) | `stable-x86_64-pc-windows-gnu` 1.100.0 with MSYS2 UCRT64 gcc 16.1; `rustfmt` installed on 2026-12-04 |
+| JDK / build, for the tag `v2-java-final` only | Temurin 25.0.3 · Maven 3.9.16 · jpackage 25.0.3 |
+| Rust | `stable-x86_64-pc-windows-gnu` 1.100.0 with MSYS2 UCRT64 gcc 16.1; `rustfmt` installed on 2026-12-04 |
 | DOSBox-X 2026.08.31 portable (SHA-256 verified) | `%LOCALAPPDATA%\IDEARM\tools\dosbox-x-2026.08.31\bin\x64\Release\dosbox-x.exe` |
 | DOSBox 0.74-3 | `C:\Program Files (x86)\DOSBox-0.74-3\dosbox.exe` |
 | DOSBox Staging 0.82.2 | `C:\Codigo\Asembly\Turtoria\tools\dosbox\dosbox-staging-v0.82.2\dosbox.exe` |
@@ -247,9 +243,9 @@ new facts to that file. Details and numbers of the Phase 0 spikes: `spikes/REPOR
 The work follows [`docs/product/roadmap.md`](docs/product/roadmap.md): its phases hold every open item and
 its last section holds the decisions that wait for the owner. Do not keep a second list here. The handoff
 notes of the Java product (window chrome, icons, visual system, Academic Center, release packaging) are in
-[`docs/history/plan-history.md`](docs/history/plan-history.md); read them before changing that Java code.
+[`docs/history/plan-history.md`](docs/history/plan-history.md), as history.
 
 ## 10. How to build and run
 
-Moved to [`docs/dev/build.md`](docs/dev/build.md), which covers both products. `CLAUDE.md` lists the commands
+Moved to [`docs/dev/build.md`](docs/dev/build.md). `CLAUDE.md` lists the commands
 used most often.

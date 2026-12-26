@@ -1,43 +1,41 @@
 # IDEARM
 
-Desktop IDE for learning, building and debugging x86 Assembly. The product is being rewritten in Rust, React and Tauri in `idearm-next/` (ADR-017). The Java 25 and JavaFX application, a multi-module Maven project, is frozen at 2.x until the rewrite reaches parity.
+Desktop IDE for learning, building and debugging x86 Assembly, written in Rust, React and Tauri 2 (ADR-017). The Java and JavaFX application it replaced, IDEARM 2.x, is kept by the tag `v2-java-final`.
 
-## Commands: Rust rewrite (`idearm-next/`)
+## Commands
+
+From the repository root:
 
 - All tests: `cargo test --workspace -q`
 - One crate: `cargo test -q -p <crate>`
 - Tests with local tools: `cargo test -q -p idearm-cli --test local_tools -- --include-ignored`
 - Regenerate the TypeScript contract: `cargo test -q -p idearm-contract`
-- Frontend, in `app/`: `pnpm build` and `pnpm test`
-- Workbench in a browser against the mock backend: `pnpm dev` (in `app/`)
-- Run the app: `pnpm tauri dev` (in `app/`)
+- Format and lint: `cargo fmt --all --check` and `cargo clippy --workspace --all-targets`
+- Command line: `cargo run -q -p idearm-cli -- <command>`
 
-## Commands: Java application
+From `app/`:
 
-- Compile: `mvn -q compile` (not `-o`: the enforcer plugin is not in the local Maven cache yet)
-- One test: `mvn -q -pl <module> -am test -Dtest=<Class> -Dsurefire.failIfNoSpecifiedTests=false`
-- Default tests, without TASM, MASM, NASM or DOSBox: `mvn test`
-- Standard checks before submitting: `mvn verify`
-- Tests with local tools: `mvn test -Plocal-tools`
-- Run the app: `mvn -f idearm-app/pom.xml javafx:run`
-- After changing another module, run first: `mvn -pl idearm-app -am install -DskipTests`
-- Smoke run: `$env:IDEARM_SMOKE = '1'; mvn -f idearm-app/pom.xml javafx:run`
+- Frontend: `pnpm build` and `pnpm test`
+- Workbench in a browser against the mock backend: `pnpm dev`
+- Run the app: `pnpm tauri dev`
+- Build the installer: `pnpm tauri build`
 
-## Modules
+## Crates
 
-`idearm-domain`, `idearm-language`, `idearm-application`, `idearm-infrastructure`, `idearm-toolchain-dos`, `idearm-emu8086`, `idearm-toolchain-nasm`, `idearm-cli` and `idearm-app`.
+`crates/` holds `idearm-domain`, `idearm-language`, `idearm-application`, `idearm-infrastructure`, `idearm-toolchain-dos`, `idearm-emu8086`, `idearm-toolchain-nasm`, `idearm-cli` and `idearm-contract`. `app/src` is the React and TypeScript frontend and `app/src-tauri` is the Tauri shell.
 
 ## Rules
 
 - Write code, comments, docs, scripts, file names and commit messages in English.
-- Every UI string of the Rust app goes into `app/src/i18n/en.json`, the source, and the other languages follow its keys: `es.json`, `pt-BR.json`, `it.json`, `de.json`, `ja.json`, `ru.json` and `fr.json` get the same key (ADR-027; `docs/dev/translations.md`). The Java app has `messages_en.properties` and `messages_es.properties`. Those files are the UI's only text that is not English.
+- Every UI string goes into `app/src/i18n/en.json`, the source, and the other languages follow its keys: `es.json`, `pt-BR.json`, `it.json`, `de.json`, `ja.json`, `ru.json` and `fr.json` get the same key (ADR-027; `docs/dev/translations.md`). Those files are the UI's only text that is not English.
 - `docs/prompts/` and `docs/academic-assistant/` are in Spanish on purpose. Do not translate them.
-- Dependency direction: `Presentation → Application → Domain ← Infrastructure`. No JavaFX below Presentation and no I/O in the Domain.
+- Dependency direction: `Presentation → Application → Domain ← Infrastructure`. No Tauri or React below Presentation and no I/O in the Domain.
 - Add assembler-specific behavior through providers and adapters, never with `if assembler == TASM`.
+- A new command of the backend goes into the contract crate and into `app/src-tauri/src/commands.rs`.
 - Keep proprietary tools out of the repo, CI and installer, and never download them.
 - Files the IDE creates use lower-case extensions. Names the user types keep their spelling.
 - Prove technical hypotheses before code depends on them, and mark unknowns explicitly.
-- Do not overengineer: create a module when its first class exists.
+- Do not overengineer: create a crate when its first type exists.
 
 ## Project docs
 
@@ -46,7 +44,7 @@ Start with `docs/product/vision.md`, which says what the product must be, and `d
 `PLAN.md` is the entry point, at most 250 lines: rules (§2), key decisions (§3), architecture (§4), repository map (§5), machine facts (§6) and the latest status entries (§7). The rest lives in `docs/`:
 
 - `docs/dev/verified-facts.md`: facts already proven, which should not be re-investigated
-- `docs/dev/build.md`: build and run commands of both products
+- `docs/dev/build.md`: build and run commands
 - `docs/dev/architecture.md`: the Rust crates and the contract
 - `docs/user/`: user guide, troubleshooting and shortcuts
 - `docs/history/`: archive, not current guidance; `plan-history.md` holds the older `PLAN.md` status entries and handoff notes
