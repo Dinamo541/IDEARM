@@ -161,7 +161,7 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 **In short:** the repository holds one product, the Rust, React and Tauri application, at version 3.0.0.
 Roadmap phases 0 to 7 are done. Phase 8: steps 0 and 3 to 7 of
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md) are done in local commits on
-`feature/rust-react-migration`, which is ahead of `origin`; draft pull request #2 into `main` is open since
+`feature/rust-react-migration`, pushed to `origin` up to `7f67c06` with CI green; draft pull request #2 into `main` is open since
 2026-12-11. **Next, each with the owner's yes: the tags `v2.0.0` and `v2-java-final` (steps 1 and 2), the
 push and the pull request (step 8), the release (step 9) and GitHub (step 10).** The work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
@@ -193,6 +193,11 @@ push and the pull request (step 8), the release (step 9) and GitHub (step 10).**
   icon exporters in `scripts/` still describe the Java assets; the user guide keeps statements its
   rewrite could not confirm in the code (4.2 "Build only this file", the Academic Center's numbers,
   troubleshooting's "Library Folders"); the installed 3.0.0 has not been through the hand check.
+- **Pushed on the owner's word, 2026-12-26:** `feature/rust-react-migration` to `origin`, up to `7f67c06`,
+  which also updated draft pull request #2. The new `ci.yml` ran green for the first time: run 52002931373
+  (push) passed both test jobs; run 52002937884 (pull request) passed both test jobs and both package
+  jobs, with the artifacts `idearm-windows-msi` (7.2 MiB) and `idearm-linux-packages` (94.7 MiB).
+  `release.yml` has not run: it needs a tag. This entry's commit is local.
 - Checks at the end: `cargo test --workspace -q` 1307 passed, 0 failed, 20 ignored; `cargo clippy --workspace
   --all-targets` without warnings; `cargo fmt --all --check` (after formatting two lines the move shortened);
   `pnpm test` 382 passed; `pnpm build`; `pnpm tauri build --bundles msi` wrote `IDEARM_3.0.0_x64_en-US.msi`

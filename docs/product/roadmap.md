@@ -344,7 +344,7 @@ with the owner's yes: the tags `v2.0.0` and `v2-java-final` (steps 1 and 2), the
       box waits for the tag `v2-java-final`, which goes on `5cb7325` and is not created.
 - [x] Move `idearm-next/` to the repository root: `Cargo.toml`, `Cargo.lock`, `crates/` and `app/`.
       Done on 2026-12-26.
-- [x] Rewrite these for the Rust product (2026-12-26; the workflows were read, not run on GitHub):
+- [x] Rewrite these for the Rust product (2026-12-26; `ci.yml` ran green on GitHub in runs 52002931373 and 52002937884, `release.yml` was only read):
   - the README, with badges, install steps and screenshots;
   - the commands in `CLAUDE.md`;
   - `PLAN.md` §3 to §5 and §10;
