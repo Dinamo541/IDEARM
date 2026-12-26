@@ -35,11 +35,6 @@
     },
     "category": "DeveloperTool",
     "shortDescription": "IDE for learning, building and debugging x86 Assembly",
-    "windows": {
-      "wix": {
-        "version": "3.0.0"
-      }
-    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -4,7 +4,7 @@ resolver = "3"
 members = ["crates/*", "app/src-tauri"]
 
 [workspace.package]
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 edition = "2024"
 license = "MIT"
 

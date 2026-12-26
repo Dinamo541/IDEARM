@@ -1758,7 +1758,7 @@ dependencies = [
 
 [[package]]
 name = "idearm-app"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 dependencies = [
  "idearm-application",
  "idearm-contract",
@@ -1778,7 +1778,7 @@ dependencies = [
 
 [[package]]
 name = "idearm-application"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 dependencies = [
  "idearm-domain",
  "idearm-language",
@@ -1787,7 +1787,7 @@ dependencies = [
 
 [[package]]
 name = "idearm-cli"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 dependencies = [
  "idearm-application",
  "idearm-domain",
@@ -1802,7 +1802,7 @@ dependencies = [
 
 [[package]]
 name = "idearm-contract"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1811,11 +1811,11 @@ dependencies = [
 
 [[package]]
 name = "idearm-domain"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 
 [[package]]
 name = "idearm-emu8086"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 dependencies = [
  "chrono",
  "idearm-domain",
@@ -1823,7 +1823,7 @@ dependencies = [
 
 [[package]]
 name = "idearm-infrastructure"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 dependencies = [
  "idearm-domain",
  "libc",
@@ -1840,7 +1840,7 @@ dependencies = [
 
 [[package]]
 name = "idearm-language"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 dependencies = [
  "idearm-domain",
  "serde_json",
@@ -1849,7 +1849,7 @@ dependencies = [
 
 [[package]]
 name = "idearm-toolchain-dos"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 dependencies = [
  "idearm-domain",
  "regex",
@@ -1858,7 +1858,7 @@ dependencies = [
 
 [[package]]
 name = "idearm-toolchain-nasm"
-version = "3.0.0-alpha.0"
+version = "3.0.0"
 dependencies = [
  "idearm-domain",
  "regex",
