@@ -213,26 +213,6 @@ GitHub (step 10). `v2.0.0` is not published.** The work is listed in
   `pnpm test` 382 passed; `pnpm build`; `pnpm tauri build --bundles msi` wrote `IDEARM_3.0.0_x64_en-US.msi`
   (7.68 MiB), not installed; `node scripts/check-doc-links.cjs` 263 links, 0 missing.
 
-### Phase 7 is closed: L8, L26 and L27 pass on Linux — 2026-12-26 (Claude)
-
-- Codex ran L8, L26 and L27 of `docs/dev/hand-check.md` in the Ubuntu VM with the `.deb` of run
-  51901144295 (`cb58266`). Claude read its report and its 38 screenshots and ticked the three; the
-  `.deb` in the shared folder has the SHA-256 the report gives. Section 11 has no open step.
-- L8: the screenshots draw the pointer, a resize arrow on each edge and corner. L26: the owner's TASM 3.2
-  and TLINK with DOSBox 0.74-3 from apt build and run `hello-dos`, exit code 0. L27: `apt remove` takes
-  the launcher and leaves the settings, with the same SHA-256; the same `.deb` installs and opens again.
-- **Mariano accepted the two changes of `3887986` for the window on Windows:** one that covers all of
-  the work area without being maximized opens at four fifths of each side, and on a screen less than
-  800 px high the first start is cut to the height that is free. **Neither was seen in a window on
-  Windows:** they have tests, and were seen on Linux only.
-- Seen in L26, not fixed: the Tool Doctor reads "tlink 7.1" and the Build Log "Turbo Link Version 3.01".
-  It is one `TLINK.EXE`. Read from the code: the detector found no version text in it and gave 7.1, the
-  version of its product line (`tools/detector.rs`). Only the Tool Doctor and `idearm doctor` show that
-  number; the build does not use it. It does not block the merge; it is an issue for phase 8's step 10.
-- **Roadmap phase 7 is closed:** its last two boxes are ticked. The commits after `cb58266` change only
-  docs and are not pushed. Phase 8 is not started.
-- Checks: `node scripts/check-doc-links.cjs`. No code changed.
-
 ## 8. Verified facts
 
 Moved to [`docs/dev/verified-facts.md`](docs/dev/verified-facts.md). Do not re-investigate what is there; add
