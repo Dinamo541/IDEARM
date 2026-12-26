@@ -1,13 +1,9 @@
 #!/usr/bin/env sh
-# Launch the modular CLI after "mvn package" (Linux and macOS; scripts/idearm.ps1 on Windows).
-# Tool installations stay outside the project file.
-set -e
-project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-cli_jar=$(ls "$project_root"/idearm-cli/target/idearm-cli-*.jar 2>/dev/null | grep -v -e '-sources\.jar$' -e '-javadoc\.jar$' -e '-tests\.jar$' | head -n 1)
-libraries="$project_root/idearm-cli/target/lib"
-if [ ! -f "$cli_jar" ] || [ ! -d "$libraries" ]; then
-    echo 'Build IDEARM first: mvn package' >&2
+# Start the IDEARM command line from a clone of the source (Linux and macOS; scripts/idearm.ps1 on Windows).
+# cargo builds the idearm-cli crate when needed. The caller's directory stays the current one.
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd) || exit 2
+if ! command -v cargo >/dev/null 2>&1; then
+    echo 'IDEARM needs Rust to run from the source: install it from https://rustup.rs' >&2
     exit 2
 fi
-exec java --enable-native-access=io.github.dinamo541.idearm.infrastructure --module-path "$cli_jar:$libraries" \
-    -m io.github.dinamo541.idearm.cli/io.github.dinamo541.idearm.cli.Main "$@"
+exec cargo run -q -p idearm-cli --manifest-path "$project_root/Cargo.toml" -- "$@"

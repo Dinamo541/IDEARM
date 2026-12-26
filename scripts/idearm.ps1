@@ -1,13 +1,9 @@
-# Launch the modular CLI after "mvn package". Tool installations stay outside the project file.
-$ErrorActionPreference = 'Stop'
+# Start the IDEARM command line from a clone of the source (Windows; scripts/idearm.sh on Linux and macOS).
+# cargo builds the idearm-cli crate when needed. The caller's directory stays the current one.
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$cliJar = Get-ChildItem -Path (Join-Path $projectRoot 'idearm-cli/target') -Filter 'idearm-cli-*.jar' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -notmatch '-(sources|javadoc|tests)\.jar$' } | Select-Object -First 1 -ExpandProperty FullName
-$libraries = Join-Path $projectRoot 'idearm-cli/target/lib'
-if (-not $cliJar -or -not (Test-Path -LiteralPath $libraries)) {
-    Write-Error 'Build IDEARM first: mvn package'
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    [Console]::Error.WriteLine('IDEARM needs Rust to run from the source: install it from https://rustup.rs')
     exit 2
 }
-$modulePath = $cliJar + [IO.Path]::PathSeparator + $libraries
-& java '--enable-native-access=io.github.dinamo541.idearm.infrastructure' '--module-path' $modulePath '-m' 'io.github.dinamo541.idearm.cli/io.github.dinamo541.idearm.cli.Main' @args
+& cargo run -q -p idearm-cli --manifest-path (Join-Path $projectRoot 'Cargo.toml') -- @args
 exit $LASTEXITCODE
