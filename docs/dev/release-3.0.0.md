@@ -191,5 +191,5 @@ git push origin v3.0.0
 
 A `v3.0` milestone; the labels editor, debugger, toolchain-dos, toolchain-nasm, academic-center and
 terminal; issues for what remains (open hand-check steps, `user32` and `msvcrt` for native programs, a DOS
-`.COM` profile, the domain gaps of phase 6, native review of the six machine-made translations); the
+`.COM` profile, a checkbox in the Windows installer for the desktop shortcut (for 3.0.1), the domain gaps of phase 6, native review of the six machine-made translations); the
 repository description and topics. Then delete `backup/pre-3.0.0` and the merged feature branch.

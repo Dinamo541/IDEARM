@@ -237,7 +237,7 @@ memory; **Continue** then ends the program with exit code 255.
 
 | Message | Cause | Fix |
 |---|---|---|
-| *The program is waiting for the keyboard: type in the Console panel.* (status bar) | The program reads a key or a line (`INT 21h` functions `01h`, `07h`, `08h`, `0Ah`, or `INT 16h`). | Type in the field below **Debug Console**. Each key goes to the program as on a real PC: `Enter` ends a line, `Backspace` deletes; the program itself echoes what you type. |
+| *The program is waiting for the keyboard: type in the Console panel.* (status bar) | The program reads a key or a line (`INT 21h` functions `01h`, `07h`, `08h`, `0Ah`, or `INT 16h`). | Type in the field below **Debug Console**. Type a whole line and press `Enter`: it reaches the program then, with its `Enter`; the program itself echoes what you type. |
 | *Division by zero, or a quotient too large for its register (DIV/IDIV/AAM). The debugger stopped on that line; continuing ends the program.* | The divisor is 0, or the result does not fit: `DIV BL` needs a quotient below 256, `DIV BX` below 65 536. | Check the divisor before dividing, and clear `DX` (or `AH`) before an unsigned `DIV`. |
 | *The built-in emulator does not implement opcode ...h. Debug this program with the external debugger (Turbo Debugger or CodeView).* | An instruction the 8086 does not have, or a jump that landed in data. | Check the jumps near the line; for 80186+ programs use the external debugger. |
 | *The built-in emulator does not provide INT 33h, and the program installed no handler for it.* | The program calls a service the emulator does not have (mouse, timers, sound...). | Use the external debugger (`backend = "external"`). |

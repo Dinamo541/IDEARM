@@ -328,9 +328,9 @@ hand-check steps, W14, N26 and D24, passed by 2026-12-14.
       26.04 VM (2026-12-25 and 2026-12-26), the last three, L8, L26 and L27, with the `.deb` of run
       51901144295 (`cb58266`).
 
-**Phase 7 is closed (2026-12-26).** Accepted by Mariano without a look: the two changes of `3887986` to
-the size the window starts with were not seen in a window on Windows, where the MSI of the clean-machine
-check is older than them.
+**Phase 7 is closed (2026-12-26).** The two changes of `3887986` to the size the window starts with were
+accepted by Mariano without a look, and he saw them pass the same day on his own Windows with the MSI of
+3.0.0 (hand check, the note at the end of section 10).
 
 ## Phase 8: Rust becomes the product (3.0.0)
 

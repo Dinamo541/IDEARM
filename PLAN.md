@@ -192,12 +192,18 @@ push and the pull request (step 8), the release (step 9) and GitHub (step 10).**
 - Left for the owner: the README's three screenshots are of IDEARM 2; `docs/dev/branding.md` and the two
   icon exporters in `scripts/` still describe the Java assets; the user guide keeps statements its
   rewrite could not confirm in the code (4.2 "Build only this file", the Academic Center's numbers,
-  troubleshooting's "Library Folders"); the installed 3.0.0 has not been through the hand check.
+  troubleshooting's "Library Folders"); the installed 3.0.0 was tried by the owner, not row by row.
 - **Pushed on the owner's word, 2026-12-26:** `feature/rust-react-migration` to `origin`, up to `7f67c06`,
   which also updated draft pull request #2. The new `ci.yml` ran green for the first time: run 52002931373
   (push) passed both test jobs; run 52002937884 (pull request) passed both test jobs and both package
   jobs, with the artifacts `idearm-windows-msi` (7.2 MiB) and `idearm-linux-packages` (94.7 MiB).
   `release.yml` has not run: it needs a tag. This entry's commit is local.
+- **The owner tried the MSI of 3.0.0 on his own Windows, 2026-12-26:** install, start, Tool Doctor, build
+  and run `hello`, and the two window changes of `3887986`, all passed (hand check, end of section 10).
+  IDEARM 3 next to an installed IDEARM 2 is not confirmed. **`v2.0.0` is not tagged or published**, by
+  his decision. The release notes lost their draft comment: the emulator takes a whole line, as the
+  code does, and user guide 6.9 and the troubleshooting guide were corrected. For 3.0.1: a checkbox in
+  the Windows installer for the desktop shortcut.
 - Checks at the end: `cargo test --workspace -q` 1307 passed, 0 failed, 20 ignored; `cargo clippy --workspace
   --all-targets` without warnings; `cargo fmt --all --check` (after formatting two lines the move shortened);
   `pnpm test` 382 passed; `pnpm build`; `pnpm tauri build --bundles msi` wrote `IDEARM_3.0.0_x64_en-US.msi`

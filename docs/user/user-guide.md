@@ -688,8 +688,9 @@ value, next to the usual instruction and number help.
 
 When the program reads the keyboard (`INT 21h` functions `01h`, `07h`, `08h` or `0Ah`, or `INT 16h`), the
 **Debug Console** tab opens with a field below the output, and the status bar says the program is waiting.
-Type there: each key goes to the program at once, as on a real PC. `Enter` ends a line, `Backspace` deletes the
-last character, and the program itself echoes what you type (function `08h`, for example, does not). Try it with
+Type a line there and press `Enter`: the whole line goes to the program then, with its `Enter`, and nothing
+reaches the program before that, so correct the line in the field. The program itself echoes what it reads
+(function `08h`, for example, does not). Try it with
 `examples/hello-input`, which asks for your name and greets you.
 
 ### 6.10 When the program fails (built-in emulator)

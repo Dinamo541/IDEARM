@@ -371,6 +371,11 @@ Set-ItemProperty $k -Name EBWebView -Value 'C:\Program Files (x86)\Microsoft\Edg
 | M13 | Close IDEARM. Open Settings, Apps, Installed apps; find IDEARM, click the three dots, Uninstall, and confirm. | IDEARM leaves the list and the Start menu, and the folder written down in M2 is gone. `%APPDATA%\IDEARM` stays: it holds your settings, and deleting it by hand is the way to forget them. | [x] | 2026-12-13 (owner, Windows Sandbox, MSI 3.0.0-alpha.0 built from e239f09): pass. |
 | M14 | Close the Sandbox window and confirm. | Everything in it is discarded. Your own Windows was not changed: it has no IDEARM entry from this check in Installed apps. | [x] | 2026-12-13 (owner, Windows Sandbox, MSI 3.0.0-alpha.0 built from e239f09): pass. No IDEARM entry in the host's installed-apps registry keys, no C:\Program Files\IDEARM. |
 
+**The MSI of 3.0.0 on the owner's own Windows, 2026-12-26.** Not in the Sandbox, and told by the owner, not
+row by row: `IDEARM_3.0.0_x64_en-US.msi` installed and IDEARM started; the Tool Doctor, building and
+running `hello` passed; and the two changes of `3887986` to the size the window starts with were seen in
+a window on Windows for the first time, and passed. Not confirmed: IDEARM 3 next to an installed IDEARM 2.
+
 ## 11. Linux desktop (L)
 
 Added 2026-12-15 for roadmap phase 7 (ADR-028). The owner does it; nobody has done these steps yet. It
