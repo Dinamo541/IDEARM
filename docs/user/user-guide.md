@@ -31,7 +31,7 @@ When something fails, see the [troubleshooting guide](troubleshooting.md).
 | Debug DOS programs in Turbo Debugger or CodeView | `TD.EXE` next to your TASM, or `CV.EXE` next to your MASM |
 | Build 32/64-bit Windows programs | **NASM**, **GNU ld** and **GDB**, for example from [MSYS2](https://www.msys2.org/) |
 | Build 64-bit Linux programs | **NASM**, **GNU ld** (binutils) and **GDB** from your Linux distribution |
-| Build IDEARM from source | JDK 25 and Maven 3.9 |
+| Use the command line (§8), or start IDEARM from source | A clone of the repository and **Rust** (`cargo`); the app also needs Node.js and `pnpm` |
 
 IDEARM never includes or downloads TASM or MASM: they are proprietary, so you register the copy you already
 have (§3). DOSBox, NASM, binutils and GDB are free; install them from their official sites or your
@@ -61,21 +61,9 @@ except when a project chooses DOSBox Staging on purpose: Staging cannot run hidd
 ### Installing IDEARM
 
 Download the file for your system from the [latest release](https://github.com/Dinamo541/IDEARM/releases/latest).
-Every package carries its own Java runtime, and each one also contains `idearm-cli`, the command line (§8).
-
-| System | File | What to do |
-|---|---|---|
-| Windows 10/11 | `IDEARM-<version>-windows-x64.msi` | Double-click it. It installs for your user only (`%LOCALAPPDATA%\Programs\IDEARM`), so it needs no administrator rights. Windows shows "Windows protected your PC" for the unsigned installer: choose **More info → Run anyway**. |
-| Windows, no install | `IDEARM-<version>-windows-x64-portable.zip` | Unzip it and run `IDEARM\IDEARM.exe`. |
-| Ubuntu/Debian | `IDEARM-<version>-linux-x64.deb` | `sudo apt install ./IDEARM-<version>-linux-x64.deb`, which also installs DOSBox, NASM, binutils and GDB. IDEARM lands in `/opt/idearm` with a menu entry. |
-| Other Linux | `IDEARM-<version>-linux-x64.tar.gz` | Extract it and run `IDEARM/bin/IDEARM`. Needs GTK 3 (`libgtk-3-0`). |
-
-### Installing and removing IDEARM 3
-
-IDEARM 3, the rewrite that replaces the Java program, has no release yet: its packages are built from the
-sources or taken from a run of the **Rust** workflow on GitHub (the artifacts `idearm-windows-msi` and
-`idearm-linux-packages`). They hold the app only; the command line of §8 is not in them yet. None of them
-contains or downloads an assembler, DOSBox or a debugger: register your own in **Help → Tool Doctor...**.
+The packages hold the app only: the command line of §8 is not in them, it runs from a clone of the source.
+None of them contains or downloads an assembler, DOSBox or a debugger: register your own in
+**Help → Tool Doctor...** (§3).
 
 | System | File | Install | Remove |
 |---|---|---|---|
@@ -87,29 +75,27 @@ Removing the program keeps your settings (section 9: the tools you registered, t
 session and the log). Delete `%APPDATA%\IDEARM` on Windows, or `~/.config/idearm` and `~/.idearm` on Linux,
 to forget them too.
 
-The MSI was built and measured on Windows (about 7.6 MiB); installing it on a clean machine and the two
-Linux packages are checked in roadmap phase 7.
-
 ### Starting IDEARM from source
 
-```bash
-mvn install -DskipTests
-```
+With Rust, Node.js and `pnpm` installed, clone the repository. From its root, this runs the tests:
 
 ```bash
-mvn -f idearm-app/pom.xml javafx:run
+cargo test --workspace -q
 ```
 
-`pwsh scripts/package-native.ps1` builds the packages listed above for the system it runs on: `-Type app-image`
-for the portable archive only, `-Type installer` for the MSI or the DEB (the MSI needs the WiX Toolset, the DEB
-needs `dpkg-deb` and `fakeroot`). The files land in `dist/release`.
+And in the `app/` folder, this starts the app:
+
+```bash
+pnpm install
+pnpm tauri dev
+```
 
 ---
 
 ## 2. A tour of the workbench
 
-- **Explorer** (left): every file and folder of the project, as on disk; the Rust app leaves out
-  only the project's `.idearm/` folder, which holds the IDE's own files (§9). Right-click, or use the buttons at the
+- **Explorer** (left): every file and folder of the project, as on disk, except the project's
+  `.idearm/` folder, which holds the IDE's own files (§9). Right-click, or use the buttons at the
   top, to create, rename or delete files and folders. Files the IDE creates always get lower-case extensions.
 - **Document outline** (below the explorer): the segments, procedures and labels of the open file.
 - **Editor** (center): syntax highlighting for MASM/TASM and NASM, completion (`Ctrl+Space`), hover help for
@@ -118,7 +104,8 @@ needs `dpkg-deb` and `fakeroot`). The files land in `dist/release`.
   columns wide, not spaces; in other files it writes spaces, or what the file already uses. Select text to see
   which is which: a tab is drawn as an arrow and a space as a dot.
 - **Bottom panel**: **Problems**, **Build Log** (every command the IDE ran and what the tools printed),
-  **Terminal Output**, **References**, **Debugger** and **Terminal**.
+  **Debug Console** (what the program prints and reads), **Terminal** (a terminal of your system) and
+  **Debugger**.
 - **Status bar**: what the IDE is doing, the target profile and CPU, the toolchain, the caret position, and the
   encoding of the active file (see below).
 - **Top right**: the play/debug/stop buttons. The theme switch and the language picker are at the bottom of
@@ -156,19 +143,20 @@ like any other. IDEARM still stays quiet when it cannot be sure: a macro or a la
 
 Build errors, linker errors and educational warnings are listed together, with the warnings found while typing
 below the ones the build reported; a new check replaces only its own group, so neither erases the other.
-Click a row to open the file at that line (IDEARM 2 needs a double click). Messages written by the tools (TASM, MASM, NASM, ld) keep the tool's own words, so you can search for
+Click a row to open the file at that line. Messages written by the tools (TASM, MASM, NASM, ld) keep the tool's own words, so you can search for
 them online; messages written by IDEARM itself follow the language you selected, and hovering over one shows the
 original text, labelled as English in every language: `Original message (English): ...`.
 
 ### Academic Assistance: Comprehensive Knowledge Base and Learning Center
 
-Students and instructors can access IDEARM's integrated **Academic Assistance** system at any time:
-- Via **Help → Academic Assistance: Mnemonics Dictionary...**
+Students and instructors can access IDEARM's integrated **Academic Assistance** system, the **Academic Center**
+view of the side bar, at any time:
+- Via **View → Show Academic Center**
 - With the global hotkey **`Shift+F1`**
-- By clicking the **Academic Assistance** (book) icon in the left Activity Bar
+- By clicking the **Academic Center** icon in the left Activity Bar
 - By hovering over any instruction, addressing mode, symbol, or directive in the editor
 - By selecting any composite expression (e.g. `mov ax, [bx+si+4]`, `DS:DX`, `ES:[DI]`) and hovering or pressing `Shift+F1`
-- Or typing **Academic Assistance** in the Command Palette (`Ctrl+Shift+P` / `F1`).
+- Or typing **Academic Center** in the Command Palette (`Ctrl+Shift+P` / `F1`).
 
 Features:
 - **Examples you can run**: under an entry's example, **Copy Example** puts the code on the clipboard and
@@ -203,7 +191,7 @@ Features:
 - **Architectural Fundamentals (Block G)**: Authoritative conceptual guides for binary representations, two's complement sign extension, the fundamental difference between Carry Flag (CF) and Overflow Flag (OF) with identical operands, ASCII conversion, and boolean bitmasks.
 - **Operating Environment APIs & Third-Party Guidance**: Complete contracts for DOS/BIOS interrupts (`INT 21h`, `INT 10h`, `INT 16h`), Windows `kernel32` console programming (`stdcall`), Linux 64-bit direct `SYSCALL` ABI (registers `RAX`, `RDI`..`R9`, 128-byte red zone), and explicit clarification that **Irvine32 is a third-party library not bundled by IDEARM**.
 - **Pedagogical Diagrams**: High-contrast, theme-independent ASCII and structural diagrams for subregister slicing (RAX → EAX → AX → AH/AL, including 64-bit zero-extension on 32-bit writes), stack frames (growth downwards, caller/callee frames, parameters, local variables), and 20-bit physical address segmentation.
-- **Non-Modal Side-by-Side Reference**: The dictionary and guide windows run non-modally so students can keep references open beside their code editor without interrupting their work.
+- **Side-by-Side Reference**: The Academic Center is a view of the side bar, so students can keep references open beside their code editor without interrupting their work.
 
 ---
 
@@ -263,8 +251,8 @@ hello/
 └── .gitignore         keeps build/ and dist/ out of version control
 ```
 
-Already have a folder of `.asm` files? Use **File → Import Project...**: IDEARM finds the sources, proposes the
-entry file and writes `idearm.toml` for you.
+Already have a folder of `.asm` files? Open it with **File → Open Project...**: IDEARM offers to set the folder
+up, asks for the main file and writes `idearm.toml` for you. Your files are not modified.
 
 ### 4.2 The project file
 
@@ -427,8 +415,8 @@ After each build, IDEARM also checks your sources for common mistakes and lists 
 
 ### 4.4 Running
 
-**Run → Run** (`Ctrl+F5`) builds if needed and starts the program in a DOSBox window.
-**Run (Pause on Exit)** keeps the window open until you press a key, whatever `keep-open` says.
+**Run → Run** (`Ctrl+F5`) builds if needed and starts the program in a DOSBox window, which waits for a key
+before it closes, so you can read the output.
 
 The program runs from a copy of `bin/` and the declared resources, never from your project folder, so a program
 that deletes or overwrites files cannot damage your sources. Resources keep their path relative to the project:
@@ -536,10 +524,10 @@ runtime or import library is needed.
 
 On Windows, `Ctrl+F5` starts the program in its **own console window**, the way a DOS program opens in DOSBox.
 The program runs from a copy of `bin/` and its resources in the staging folder. The status bar shows the exit
-code (`ExitProcess` argument, or the `exit` system call's status on Linux). With **Run (Pause on Exit)**, or `keep-open = true`, the window waits for a key before
+code (`ExitProcess` argument, or the `exit` system call's status on Linux). With `keep-open = true`, the window waits for a key before
 closing, so you can read the output. **Stop** ends the program and everything it started.
 
-On Linux the program has no window of its own: what it prints appears in **Terminal Output**, and when it
+On Linux the program has no window of its own: what it prints appears in **Debug Console**, and when it
 reads the keyboard you type a line in the field below the output and press `Enter` (the line is sent with its
 newline, as a terminal would). From the command line, the program uses the terminal you started it from.
 
@@ -603,7 +591,7 @@ Click the margin left of a line number, or press `F9` on the line, to toggle a b
 Breakpoints are kept per project in `.idearm/breakpoints.json`, and **Run → Clear All Breakpoints** removes them.
 
 Put breakpoints on lines that contain an instruction. A breakpoint on a comment, a label alone or a data line
-cannot stop the program; GDB says so in the **Terminal Output** panel.
+cannot stop the program; GDB says so in the **Debug Console** panel.
 
 A breakpoint set or cleared **while the program is paused** takes effect on the next Continue, so you can stop,
 look around, decide where to look next and carry on. Unticking a breakpoint in the **BREAKPOINTS** list keeps the
@@ -623,7 +611,7 @@ CodeView do not receive the IDE's breakpoints at all — set them inside their o
 | Restart Debugging | `Ctrl+Shift+F5` | Restart |
 
 The line about to run is **highlighted in the editor** and marked with **▶** in the margin, so stepping is easy
-to follow. The program's output appears in the DOSBox window (external backend), in **Terminal Output**
+to follow. The program's output appears in the DOSBox window (external backend), in **Debug Console**
 (built-in emulator, and GDB on Linux) or in the program's console window (GDB on Windows).
 
 **Pause** is for the program that never comes back: a loop whose counter never reaches zero, a `JMP` that lands
@@ -633,7 +621,7 @@ step buttons stay available afterwards.
 
 ### 6.4 Registers
 
-The **REGISTERS** table shows each register in hexadecimal, decimal and binary. Values that changed since the
+The **Registers** tab shows each register in hexadecimal, decimal and binary. Values that changed since the
 last stop are shown in red. Right-click a register to copy its value in the base you need.
 
 - DOS programs show `AX BX CX DX SI DI BP SP CS DS ES SS IP FLAGS`, and one badge per flag
@@ -646,13 +634,13 @@ last stop are shown in red. Right-click a register to copy its value in the base
 
 ### 6.5 Call stack
 
-The **CALL STACK** tab lists, for GDB sessions, the active procedures from the innermost one:
+**CALL STACK**, in the **Debugger** tab of the bottom panel, lists, for GDB sessions, the active procedures from the innermost one:
 `#0 0x00007ff65f0c102e in main at C:\...\src\main.asm:31`. Double-click a frame to open its line. The built-in
 emulator shows the words on the stack instead: `[SP+02] 1014:0102 = 0000`, which have no line to open.
 
 ### 6.5b Disassembly
 
-The **DISASSEMBLY** tab shows the machine instructions from where the program stands, the current one
+The **Disassembly** tab shows the machine instructions from where the program stands, the current one
 highlighted, with the bytes each one occupies:
 
 ```
@@ -665,7 +653,7 @@ shows exactly what the processor will run.
 
 ### 6.6 Watches
 
-In the **WATCHES** tab, type an expression and click **Add**. Watches are evaluated again at every stop.
+Under **WATCHES**, in the **Debugger** tab of the bottom panel, type an expression and click **Add**. Watches are evaluated again at every stop.
 Numbers are shown in decimal and hexadecimal: `4660 (0x1234)`.
 
 | You write | Built-in 8086 emulator | GDB (32/64-bit) |
@@ -682,7 +670,7 @@ program, or a label in the built-in emulator, which does not know label names).
 
 ### 6.7 Memory dump
 
-The **MEMORY DUMP** tab shows 64 bytes in hexadecimal and ASCII. Type an address and press `Enter` or the
+The **Memory** tab shows 64 bytes in hexadecimal and ASCII. Type an address and press `Enter` or the
 arrow button.
 
 - DOS programs use `segment:offset` in hexadecimal. The first view is the program's data segment (`DS`) at
@@ -699,7 +687,7 @@ value, next to the usual instruction and number help.
 ### 6.9 Typing for the program (built-in emulator)
 
 When the program reads the keyboard (`INT 21h` functions `01h`, `07h`, `08h` or `0Ah`, or `INT 16h`), the
-**Terminal Output** tab opens with a field below the output, and the status bar says the program is waiting.
+**Debug Console** tab opens with a field below the output, and the status bar says the program is waiting.
 Type there: each key goes to the program at once, as on a real PC. `Enter` ends a line, `Backspace` deletes the
 last character, and the program itself echoes what you type (function `08h`, for example, does not). Try it with
 `examples/hello-input`, which asks for your name and greets you.
@@ -708,7 +696,7 @@ last character, and the program itself echoes what you type (function `08h`, for
 
 A division by zero, an instruction the emulator does not have, an interrupt with no handler, or an `INT 21h`
 function `09h` string without its `$` would make a real PC crash or hang. The emulator instead **stops on that
-line**: the line is marked with **▶**, the reason is written in **Terminal Output** and **Problems**, and the
+line**: the line is marked with **▶**, the reason is written in **Debug Console** and **Problems**, and the
 status bar shows it. Look at the registers and memory to find the cause; **Continue** or a step then ends the
 program with exit code 255. A DOS function the emulator does not provide (files, for example) only adds a
 warning to Problems, and the program goes on. The [troubleshooting guide](troubleshooting.md#the-built-in-8086-emulator-backend--emu8086)
@@ -731,7 +719,7 @@ explains each message.
 | `Ctrl+Shift+F5` | Restart debugging |
 | `Shift+F5` | Stop the running task |
 | `Ctrl+Shift+P` or `F1` | Command palette |
-| `Shift+F1` | Academic Assistance: Assembly Mnemonics Dictionary |
+| `Shift+F1` | Academic Center |
 | `Ctrl+Space` / `F12` / `Shift+F12` | Completion / Go to definition / Find references |
 | `Ctrl+B` / `Ctrl+J` | Toggle sidebar / bottom panel |
 
@@ -742,7 +730,9 @@ The complete editor list is in [workbench-shortcuts.md](workbench-shortcuts.md).
 ## 8. The command line
 
 Everything the IDE builds can also be built from a terminal, which is handy for scripts and for checking a
-project without opening the IDE. After `mvn install -DskipTests`:
+project without opening the IDE. The installed packages (MSI, `.deb`, AppImage) do not carry the command line:
+it runs from a clone of the source, through the launchers `scripts/idearm.ps1` and `scripts/idearm.sh`, and it
+needs Rust installed (`cargo`), because the launchers build it the first time. From the root of the clone:
 
 ```powershell
 .\scripts\idearm.ps1 build examples/hello --config debug
@@ -753,13 +743,17 @@ in the terminal and passes what you type to it.
 
 | Command | What it does |
 |---|---|
-| `build <dir> [--config debug\|release] [--json]` | Builds (debug by default) |
+| `new <folder> [--name <name>] [--target <profile>] [--cpu <cpu>] [--toolchain <id>] [--json]` | Creates a project in a folder |
+| `build <dir> [--config debug\|release] [--release] [--json]` | Builds (debug by default) |
 | `run <dir> [--release] [--json]` | Builds if needed and runs the program |
-| `dist <dir> [--json]` | Builds the release configuration and fills `dist/` |
+| `dist <dir> [--json]` (or `package`) | Builds the release configuration and fills `dist/` |
 | `clean <dir> [--json]` | Removes `build/` and `dist/` |
 | `import <dir> [--toolchain <id>] [--json]` | Writes `idearm.toml` for an existing folder of sources |
 | `doctor` | Lists the tools IDEARM will use |
 | `tools add <folder>` | Registers the tools found in a folder |
+| `--version`, `--help` | Prints the version, or the list of commands |
+
+`<dir>` is the project folder; without it the command works on the current folder.
 
 ---
 
@@ -767,7 +761,6 @@ in the terminal and passes what you type to it.
 
 | Location (Windows) | Location (Linux) | Contents |
 |---|---|---|
-| `%LOCALAPPDATA%\Programs\IDEARM` | `/opt/idearm` | The installed program; a portable package lives where you extracted it. |
 | `<project>/idearm.toml` | same | The project description; commit it. |
 | `<project>/build/`, `<project>/dist/` | same | Generated; Clean deletes them. |
 | `<project>/.idearm/` | same | Breakpoints and a lock file for this machine; do not commit it. |
@@ -776,7 +769,7 @@ in the terminal and passes what you type to it.
 | `%APPDATA%\IDEARM\session.json` | `~/.idearm/session.json` | The folder, the tabs and the carets of the last session, shown again at the next start. Delete it to start empty. |
 | `%APPDATA%\IDEARM\window.json` | `~/.idearm/window.json` | Where the window was and how large. Delete it to get the default place. |
 | `%APPDATA%\IDEARM\logs\session.log` | `~/.idearm/logs/session.log` | One dated line for each build, run and debug session that ended, saying how. See [troubleshooting](troubleshooting.md), section 8. Safe to delete. |
-| inside the app's WebView data | same | IDEARM 3 only: the theme, the language and the layout of the panels. There is no file to edit. |
+| inside the app's WebView data | same | The theme, the language and the layout of the panels. There is no file to edit. |
 | `%LOCALAPPDATA%\IDEARM\staging` | `~/.cache/idearm/staging` | Temporary build and run folders; old ones are removed automatically. |
 | `%LOCALAPPDATA%\IDEARM\tools` | `~/.local/share/idearm/tools` | A place for tools you unzip yourself, such as DOSBox-X; searched automatically. |
 
@@ -795,7 +788,9 @@ space or an accent (`C:\Users\Juan Pérez`), IDEARM uses the first of these that
 
 ## 10. What changed from IDEARM 2
 
-IDEARM 3 is a new program that does what IDEARM 2 did. These things work differently on purpose:
+This section is for people who used IDEARM 2. IDEARM 2 was a Java application; IDEARM 3 is a new program,
+written in Rust, that does what IDEARM 2 did, and the rest of this guide describes IDEARM 3 only. The source of
+IDEARM 2 is kept by the tag `v2-java-final` of the repository. These things work differently on purpose:
 
 | In IDEARM 2 | In IDEARM 3 |
 |---|---|

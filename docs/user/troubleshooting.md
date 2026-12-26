@@ -3,7 +3,7 @@
 When a build, a run or a debug session fails, IDEARM tells you in three places:
 
 - the **status bar**, with a one-line summary;
-- the **Problems** panel, with one row per problem (double-click opens the file at the line);
+- the **Problems** panel, with one row per problem (click it to open the file at the line);
 - the **Build Log** panel, with every command the IDE ran and everything the tools printed.
 
 Start with **Problems**. If a row does not explain enough, read the **Build Log**: the exact command is there, and
@@ -30,7 +30,7 @@ whose files are gone.
 
 | Message | Cause | Fix |
 |---|---|---|
-| *TASM was not found. Register your own copy with Add Tools Folder in the Tool Doctor before building.* (same for `tlink`, `ml`, `link`, `nasm`, `ld`) | The tool is not in any folder IDEARM searches. | In the Tool Doctor, click **Add Tools Folder...** and pick the folder with `TASM.EXE` (or its parent). From a terminal: `scripts/idearm.ps1 tools add <folder>`. |
+| *TASM was not found. Register your own copy with Add Tools Folder in the Tool Doctor before building.* (same for `tlink`, `ml`, `link`, `nasm`, `ld`) | The tool is not in any folder IDEARM searches. | In the Tool Doctor, click **Add Tools Folder...** and pick the folder with `TASM.EXE` (or its parent). From a terminal, in a clone of the source: `scripts/idearm.ps1 tools add <folder>` (user guide, section 8). |
 | *The registered tasm program no longer exists: ...* | The folder was moved or deleted after you registered it. | Register the new folder. To forget every registered tool, delete `%APPDATA%\IDEARM\tools.toml`. |
 | *TLINK needs RTM.EXE in its own folder.* (or `DPMI16BI.OVL`) | TLINK 4.x and later are DPMI programs and cannot start without these files. | Copy `RTM.EXE` and `DPMI16BI.OVL` from your TASM package next to `TLINK.EXE`. |
 | *The registered version 3.1 does not meet the requirement >=3.2.* | `[toolchain] version` in `idearm.toml` asks for a newer tool. | Register a newer copy, or relax the requirement (for example `version = "*"`). |
@@ -70,7 +70,7 @@ IDEARM checks the project before starting any tool, so these problems show no to
 
 ## 3. Assembler errors
 
-The Problems row shows the file and line; double-click it.
+The Problems row shows the file and line; click it.
 
 ### TASM
 
@@ -186,10 +186,10 @@ In a debug build the row points at the line of the failing `call`; in a release 
 
 | What you see | Cause | Fix |
 |---|---|---|
-| The console window opens and closes at once | The program ended; its window closes with it. | Use **Run → Run (Pause on Exit)**, or `keep-open = true` in `[run]`. |
+| The console window opens and closes at once | The program ended; its window closes with it. | Set `keep-open = true` in `[run]`. |
 | *Program finished (exit code -1073741819 (0xC0000005))* | The program crashed with an access violation: it read or wrote memory it does not own. | Debug it (`F5`) and step up to the crash. Common causes in 64-bit code: a misaligned stack (missing `sub rsp, 40` before a `call`), a missing shadow space, or a wrong pointer. |
 | *Program finished (exit code 5)* | The value passed to `ExitProcess` (or `INT 21h`, function `4Ch`, in `AL`). | Nothing to fix when that is what your program returns. |
-| Nothing printed in a DOS program | DOSBox closed before you could read it. | Use **Run (Pause on Exit)**. |
+| Nothing printed in a DOS program | DOSBox closed before you could read it. | Set `keep-open = true` in `[run]`. |
 | *Declared runtime resource does not exist: data/map.txt* | `[resources] files` lists a missing file. | Fix the path; it is relative to the project folder. |
 | *Resource files must be inside the project: ...* | A resource path leaves the project (`../`). | Copy the file into the project. |
 | *Program arguments cannot contain & \| < > ^ % or quotes: ...* | The arguments are written into a batch file (DOS programs, and Windows programs in their console window), where these characters are commands. DOS arguments must also be plain ASCII. | Remove them from `[run] args`. |
@@ -200,7 +200,7 @@ In a debug build the row points at the line of the failing `call`; in a release 
 | A DOS program prints *This operation is not permitted in secure mode.* | IDEARM locks DOSBox after mounting the program's folder, so a program cannot `MOUNT` your disk. | Nothing to fix: declare the files the program needs in `[resources] files`. |
 | *This machine cannot run linux-elf64 programs.* | Linux programs run on Linux. | Choose a Windows profile, or open the project on Linux. |
 | A DOS program cannot open its data file | The program opens it relative to the current folder. | Declare it in `[resources] files`; it is copied to the same relative path next to the program. |
-| Linux: a native program seems to hang | It is waiting for input: on Linux its console is the **Terminal Output** panel. | Type a line in the field below the output and press `Enter`. From the command line, type in the terminal. |
+| Linux: a native program seems to hang | It is waiting for input: on Linux its console is the **Debug Console** panel. | Type a line in the field below the output and press `Enter`. From the command line, type in the terminal. |
 | Linux: the program runs and ends, but no DOSBox window ever appears | IDEARM was started without a graphical session (neither `DISPLAY` nor `WAYLAND_DISPLAY` is set), so DOSBox runs without a window. | Start IDEARM from your desktop session, not from an SSH or text console. |
 
 A DOS program always runs from a copy, so it cannot change your project files. The same is true for native
@@ -213,7 +213,7 @@ programs, but they run directly on the operating system and can reach the rest o
 | What you see | Cause | Fix |
 |---|---|---|
 | *Breakpoint src/main.asm:12 could not be set: the line has no code, or the program was built without debug information.* | The line is a comment, a label alone, data, or an `equ`. | Move the breakpoint to an instruction. |
-| The program runs to the end without stopping | No breakpoint is on an instruction that runs. | Check the Terminal Output panel for the message above. Without breakpoints, GDB stops at `main` and the emulator at the entry point. |
+| The program runs to the end without stopping | No breakpoint is on an instruction that runs. | Check the Debug Console for the message above. Without breakpoints, GDB stops at `main` and the emulator at the entry point. |
 | *The program will not stop at its start: GDB found neither main nor _main in it.* | There are no breakpoints, and the program has no symbols or its entry label has another name. The program still runs. | Set a breakpoint, or name the entry label `main` (`_main` in 32-bit Windows programs) and declare it `global`. |
 | *GDB could not start the program: ...* | GDB refused the program, for the reason at the end of the message: for example, the file is missing or is not a program. | Build the project again, and check that an antivirus did not remove the program. |
 | The debugger stops, but no line is marked | Execution is inside Windows or a DLL, where there is no source. | **Step Out** (`Shift+F11`) or **Continue** (`F5`). |
@@ -232,12 +232,12 @@ programs, but they run directly on the operating system and can reach the rest o
 ### The built-in 8086 emulator (`backend = "emu8086"`)
 
 When the program does something the emulator cannot continue from, the debugger **stops on that line**, marks it
-with **▶**, and explains why in **Terminal Output**, **Problems** and the status bar. Inspect the registers and
+with **▶**, and explains why in **Debug Console**, **Problems** and the status bar. Inspect the registers and
 memory; **Continue** then ends the program with exit code 255.
 
 | Message | Cause | Fix |
 |---|---|---|
-| *The program is waiting for the keyboard: type in the Output panel.* (status bar) | The program reads a key or a line (`INT 21h` functions `01h`, `07h`, `08h`, `0Ah`, or `INT 16h`). | Type in the field below **Terminal Output**. Each key goes to the program as on a real PC: `Enter` ends a line, `Backspace` deletes; the program itself echoes what you type. |
+| *The program is waiting for the keyboard: type in the Console panel.* (status bar) | The program reads a key or a line (`INT 21h` functions `01h`, `07h`, `08h`, `0Ah`, or `INT 16h`). | Type in the field below **Debug Console**. Each key goes to the program as on a real PC: `Enter` ends a line, `Backspace` deletes; the program itself echoes what you type. |
 | *Division by zero, or a quotient too large for its register (DIV/IDIV/AAM). The debugger stopped on that line; continuing ends the program.* | The divisor is 0, or the result does not fit: `DIV BL` needs a quotient below 256, `DIV BX` below 65 536. | Check the divisor before dividing, and clear `DX` (or `AH`) before an unsigned `DIV`. |
 | *The built-in emulator does not implement opcode ...h. Debug this program with the external debugger (Turbo Debugger or CodeView).* | An instruction the 8086 does not have, or a jump that landed in data. | Check the jumps near the line; for 80186+ programs use the external debugger. |
 | *The built-in emulator does not provide INT 33h, and the program installed no handler for it.* | The program calls a service the emulator does not have (mouse, timers, sound...). | Use the external debugger (`backend = "external"`). |
@@ -262,7 +262,8 @@ memory; **Continue** then ends the program with exit code 255.
 - **Build Log** shows every command with its arguments. Copy one into a terminal to reproduce the problem
   outside the IDE.
 - The command line prints the same problems: `scripts/idearm.ps1 build <project> --config debug` (on Linux
-  `sh scripts/idearm.sh ...`), or with `--json` for a machine-readable result.
+  `sh scripts/idearm.sh ...`), or with `--json` for a machine-readable result. It runs from a clone of the
+  source and needs Rust; the installed packages do not carry it ([user guide](user-guide.md#8-the-command-line)).
 - `scripts/idearm.ps1 doctor` lists every tool, version and path IDEARM will use.
 - Temporary build and run folders live in `%LOCALAPPDATA%\IDEARM\staging` (on Linux `~/.cache/idearm/staging`) and
   are removed after use. If one is left behind after a crash, it is deleted automatically after a few hours.
