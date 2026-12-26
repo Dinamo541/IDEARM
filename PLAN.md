@@ -175,7 +175,7 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 ### Open Project asks about a folder inside a project — 2026-12-25 (Claude)
 
 - GTK completes a typed project path to its `src`; IDEARM then offered to set `src` up. A chosen folder without `idearm.toml` under a project now asks: Enter opens the project, or only the folder (hand check N35, open).
-- Branch `fix/open-project-subfolder`, not merged. `cargo test --workspace -q` 1305 passed, 0 failed, 20 ignored; `pnpm test` 381; `pnpm build`; fmt and clippy clean. Not seen in the real window.
+- Merged into `feature/rust-react-migration` at `6143b77` (fast-forward from `fix/open-project-subfolder`, not pushed). `cargo test --workspace -q` 1305 passed, 0 failed, 20 ignored; `pnpm test` 381; `pnpm build`; fmt and clippy clean. Not seen in the real window.
 
 ### The guide of the Linux check — 2026-12-15 (Claude)
 
