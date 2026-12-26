@@ -2,7 +2,7 @@
 
 This file describes `idearm-next/`, the rewrite decided in
 [ADR-017](../adr/ADR-017-rust-and-react-rewrite.md). Its sources are that ADR,
-[`idearm-next/README.md`](../../idearm-next/README.md) and the folders under `idearm-next/crates/`. The
+[`idearm-next/README.md`](../../README.md) and the folders under `crates/`. The
 architecture of the Java application, which is still the shipped product, is in [`PLAN.md`](../../PLAN.md) §4
 and [ADR-007](../adr/ADR-007-n-layer-architecture.md).
 

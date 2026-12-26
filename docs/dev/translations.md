@@ -1,7 +1,7 @@
 # UI translations
 
 The rules are in [ADR-027](../adr/ADR-027-ui-languages-follow-the-english-bundle.md). The bundles are in
-`idearm-next/app/src/i18n/`.
+`app/src/i18n/`.
 
 | File | Language | Made by | Reviewed by a native speaker |
 |---|---|---|---|
@@ -21,7 +21,7 @@ The rules are in [ADR-027](../adr/ADR-027-ui-languages-follow-the-english-bundle
   instructions, key names in shortcuts and encodings.
 - Labels of menus, tabs, buttons and the status bar must stay short: a long one is cut or pushes its
   neighbours.
-- Run `pnpm test` in `idearm-next/app/`: `i18n.test.ts` tells a missing key, an extra one or a changed
+- Run `pnpm test` in `app/`: `i18n.test.ts` tells a missing key, an extra one or a changed
   placeholder.
 - When a file is reviewed, write who and when in the table above.
 

@@ -3,7 +3,7 @@
 Copied verbatim from `PLAN.md` §8 on 2026-11-27 (roadmap phase 2); only the link targets were changed.
 Add new facts here, with the date and how they were verified.
 
-Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
+Details and numbers: `spikes/REPORT.md`.
 
 **Reference projects**
 - Mastermind uses **MASM 6.11**, not TASM. Its `build.py` builds a single file inside DOSBox, mounts the project

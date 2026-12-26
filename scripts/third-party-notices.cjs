@@ -1,17 +1,17 @@
-// Writes idearm-next/THIRD-PARTY-NOTICES.txt: every Rust crate and npm package that ships inside the app,
+// Writes THIRD-PARTY-NOTICES.txt: every Rust crate and npm package that ships inside the app,
 // with its license and the license files it carries, and the bundled font.
 //
 //   node scripts/third-party-notices.cjs           writes the file
 //   node scripts/third-party-notices.cjs --check   exits 1 when the file is out of date
 //
-// It needs what a build needs: `pnpm install` done in idearm-next/app, and cargo with the crates downloaded.
+// It needs what a build needs: `pnpm install` done in app, and cargo with the crates downloaded.
 // It reads Cargo's metadata and node_modules; it downloads nothing itself.
 const { execFileSync } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
-const product = path.join(__dirname, "..", "idearm-next");
+const product = path.join(__dirname, "..");
 const app = path.join(product, "app");
 const output = path.join(product, "THIRD-PARTY-NOTICES.txt");
 

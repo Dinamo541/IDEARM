@@ -3,7 +3,7 @@
 IDEARM has two products in this repository until the rewrite reaches parity (ADR-017): the Java
 application in the repository root, which is the shipped one, and the Rust and React rewrite in
 `idearm-next/`. The Java commands come from the former `PLAN.md` §10 and the Rust ones from
-[`idearm-next/README.md`](../../idearm-next/README.md).
+[`idearm-next/README.md`](../../README.md).
 
 ## Rust and React rewrite (`idearm-next/`)
 
@@ -27,13 +27,13 @@ Run from `idearm-next/` unless noted.
   once with `0xC0000135` (DLL not found); the MSI installs both
   ([verified facts](verified-facts.md), "Packaging of the Rust app").
 - Refresh the third-party notices after a dependency changes: `node scripts/third-party-notices.cjs` (at the
-  repository root, after `pnpm install`). It writes `idearm-next/THIRD-PARTY-NOTICES.txt` from Cargo's metadata
+  repository root, after `pnpm install`). It writes `THIRD-PARTY-NOTICES.txt` from Cargo's metadata
   and `node_modules`: the crates and npm packages inside the app, the font, and their license files.
   `--check` exits 1 when the file is out of date. The three packages carry the file and `LICENSE` as
   resources (`bundle.resources` in `tauri.conf.json`).
 
 The checks the roadmap runs before a phase is closed are `cargo test --workspace -q` from `idearm-next/`,
-and `pnpm build` and `pnpm test` from `idearm-next/app/`
+and `pnpm build` and `pnpm test` from `app/`
 ([roadmap](../product/roadmap.md), "How to run this plan").
 
 The rewrite was proven on Windows 11 with the `stable-x86_64-pc-windows-gnu` toolchain (1.100.0) and MSYS2
@@ -57,7 +57,7 @@ Linux: the same Maven commands; `sh scripts/idearm.sh` is the CLI launcher. The 
 (`.github/workflows/ci.yml`) runs `xvfb-run -a mvn -B verify -DexcludedGroups=requires-tasm,requires-masm` with
 apt's `nasm binutils gdb dosbox xvfb xauth`; `spikes/REPORT.md` has the Docker recipe used to reproduce it.
 
-Spikes: every command with its parameters is listed in [`spikes/REPORT.md`](../../spikes/REPORT.md#how-to-reproduce).
+Spikes: every command with its parameters is listed in `spikes/REPORT.md`.
 
 ## Documentation
 

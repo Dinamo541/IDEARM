@@ -10,7 +10,7 @@ listing and map parsers (Infrastructure layer, F1 onwards).
 | `listings/<assembler>-<version>/` | Listing files (`.LST`): line number, offset and bytes per source line |
 | `maps/<linker>-<version>/` | Map files (`.MAP`): segment layout, publics and entry point |
 
-- **Sources:** the sample programs live in [`spikes/asm/`](../spikes/asm/); each file's first comment states the
+- **Sources:** the sample programs live in `spikes/asm/`; each file's first comment states the
   expected problem and its line.
 - **Tools and versions:** TASM 4.1 / TLINK 7.1 (captured in DOSBox-X), TASM 3.2 / TLINK 3.01 (captured in DOSBox
   0.74-3), ML 6.11 (native on Windows) and LINK 5.31 (captured in DOSBox 0.74-3).

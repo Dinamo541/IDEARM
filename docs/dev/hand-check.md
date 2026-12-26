@@ -19,7 +19,7 @@ owner.
 ## Before you start
 
 - Windows 11 with TASM, MASM, NASM and DOSBox registered, and a second monitor if you have one.
-- Start the app: `pnpm tauri dev` in `idearm-next/app/`. All labels below are the English ones: if the app
+- Start the app: `pnpm tauri dev` in `app/`. All labels below are the English ones: if the app
   opens in Spanish, click the language at the right end of the status bar and choose English first.
 - Copy `examples/hello` to a folder outside the repository (for example `%TEMP%\hello`). Wherever a step
   says **hello**, it means that copy, so builds and edits never touch the repository. The samples under
@@ -134,7 +134,7 @@ About DX: in this program `mov dx, OFFSET message` writes 0000h, and DX is alrea
 starts, so the DX row does not change and is not highlighted. That is correct, and it is why no change was
 seen on 2026-11-27: `message` is the first thing in `.DATA`, so its offset is 0. Step D4 shows how to see
 that the value is right. The test `dx_holds_the_offset_of_message_in_the_hello_example` in
-`idearm-next/crates/idearm-emu8086/tests/emulator_debug_integration.rs` proves the instruction does write DX.
+`crates/idearm-emu8086/tests/emulator_debug_integration.rs` proves the instruction does write DX.
 
 | Id | Do | Must see | OK | Note |
 |---|---|---|---|---|
@@ -549,14 +549,14 @@ evidence is identified where it applies.
 - **B9–B10.** The panel fits xterm.js to its container and reports the resulting size to ConPTY. Long
   output should reflow when the width changes. Each tab owns its screen and sends input to its own
   session, so text should stay with that tab when switching. The directory-listing output and distinct
-  text in each live tab were not tried. [Terminal screen](../../idearm-next/app/src/terminal/screen.ts) · [Terminal sessions](../../idearm-next/app/src/terminal/sessions.ts)
+  text in each live tab were not tried. [Terminal screen](../../app/src/terminal/screen.ts) · [Terminal sessions](../../app/src/terminal/sessions.ts)
 - **B11.** The terminal leaves Ctrl+C with a selection and Ctrl+V to WebView2 clipboard events. With an
   empty selection, Ctrl+C is passed to xterm.js and is expected to interrupt the foreground program.
-  The full selection, paste and interrupt sequence was not exercised. [Terminal screen](../../idearm-next/app/src/terminal/screen.ts)
+  The full selection, paste and interrupt sequence was not exercised. [Terminal screen](../../app/src/terminal/screen.ts)
 - **B12–B13.** If Windows delivers the physical `Backquote` key to the IDE, the shortcut should hide the
   focused terminal, return focus to the editor, and restore the terminal and its text on the next press.
   Reopening with no sessions should create one. Existing frontend tests cover these paths with simulated
-  input. The observed shortcut result with the Windows keyboard layout is still open. [Key mapping](../../idearm-next/app/src/commands/registry.ts) · [Terminal tests](../../idearm-next/app/src/terminal/sessions.test.ts)
+  input. The observed shortcut result with the Windows keyboard layout is still open. [Key mapping](../../app/src/commands/registry.ts) · [Terminal tests](../../app/src/terminal/sessions.test.ts)
 - **B15.** The pseudoterminal and renderer make a full-screen console program plausible. Its alternate
   screen, keyboard and resize behavior have no observed result for IDEARM. [ADR-018](../adr/ADR-018-pseudo-terminal-and-xterm.md)
 - **T4–T6 and T13.** Windows owns snapping and the native resize frame, so an eligible zone should snap
@@ -566,11 +566,11 @@ evidence is identified where it applies.
   maximized remain unverified. [ADR-020](../adr/ADR-020-frameless-window-and-integrated-title-bar.md)
 - **T8–T10.** Focus styling, compact menus and pane sizing depend on window focus and available layout
   size. Similar behavior is expected at comparable logical sizes on the remaining configurations. The
-  visual artifacts in T9 still depend on the actual window and scale. [Title bar](../../idearm-next/app/src/workbench/TitleBar.tsx) · [Layout logic](../../idearm-next/app/src/workbench/chrome.ts)
+  visual artifacts in T9 still depend on the actual window and scale. [Title bar](../../app/src/workbench/TitleBar.tsx) · [Layout logic](../../app/src/workbench/chrome.ts)
 - **W10 and W14.** The workbench lists Ctrl+Y as the redo binding and delegates editor-owned bindings
   to Monaco. It binds Alt+Z to a layout flag that updates Monaco's `wordWrap` option. This supports the
   expected wrap change if the shortcut reaches the app. It does not establish why paste, Ctrl+Shift+Z
-  or Alt+Z did not produce the expected visible change in this run. [Workbench commands](../../idearm-next/app/src/commands/workbenchCommands.ts) · [Editor options](../../idearm-next/app/src/editor/CodeEditor.tsx)
+  or Alt+Z did not produce the expected visible change in this run. [Workbench commands](../../app/src/commands/workbenchCommands.ts) · [Editor options](../../app/src/editor/CodeEditor.tsx)
 
 ## Known not done (do not report)
 

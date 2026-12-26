@@ -287,7 +287,7 @@ On Windows this creates `dist/release/IDEARM-<version>-windows-x64-portable.zip`
 Extract the ZIP and start `IDEARM/IDEARM.exe`. On Linux, run
 `pwsh -File scripts/package-native.ps1 -Type app-image` to create a `.tar.gz` archive instead.
 
-The [packaging script](scripts/package-native.ps1) also supports `-Type installer` for Windows MSI or Linux
+The packaging script also supports `-Type installer` for Windows MSI or Linux
 DEB packages. Installer builds need WiX on Windows, or `dpkg-deb` and `fakeroot` on Linux. See the
 [release workflow](.github/workflows/release.yml) for automated release builds.
 

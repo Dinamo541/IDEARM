@@ -240,7 +240,7 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 ## 8. Verified facts
 
 Moved to [`docs/dev/verified-facts.md`](docs/dev/verified-facts.md). Do not re-investigate what is there; add
-new facts to that file. Details and numbers of the Phase 0 spikes: [`spikes/REPORT.md`](spikes/REPORT.md).
+new facts to that file. Details and numbers of the Phase 0 spikes: `spikes/REPORT.md`.
 
 ## 9. Next steps
 
