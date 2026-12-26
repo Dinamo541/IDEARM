@@ -12,7 +12,8 @@ How to read it:
 - **Proof** names a test that exists. Nobody ran the tests one by one for this list, so a named test proves
   that the behaviour is covered, not that this row was watched passing. "none" means no automated test; "hand
   check" names a step of [`hand-check.md`](hand-check.md).
-- Rust paths are relative to `idearm-next/`. Java paths are relative to the repository root.
+- Rust paths are relative to the repository root. Java paths are relative to the root of the tag
+  `v2-java-final`.
 - **Decision** is the owner's: `port`, `keep` (the difference stays) or `drop`. Empty until the owner
   answers; the list at the end gathers every row that needs one.
 
