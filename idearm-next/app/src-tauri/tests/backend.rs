@@ -799,7 +799,13 @@ fn the_project_options_list_every_target_with_what_this_machine_has_for_it() {
         profiles,
         ["dos-exe-16", "win-pe64-console", "win-pe32-console", "linux-elf64"]
     );
-    assert_eq!(options.default_target, "dos-exe-16");
+    // The dialogs start on the profile of this system: Linux has its own, the others the usual one.
+    let usual = if cfg!(target_os = "linux") {
+        "linux-elf64"
+    } else {
+        "dos-exe-16"
+    };
+    assert_eq!(options.default_target, usual);
 
     let dos = &options.targets[0];
     assert_eq!(

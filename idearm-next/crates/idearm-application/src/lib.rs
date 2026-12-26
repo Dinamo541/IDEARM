@@ -38,7 +38,7 @@ pub use build::{BuildEvent, BuildProject, BuildResult};
 pub use classify::{Candidate, Classification, Confidence, Reason, SourceClassifier};
 pub use clean::CleanProject;
 pub use compatibility::compatibility_context;
-pub use create::{CreateProject, DEFAULT_TARGET_PROFILE, FolderSetup, ProjectOptions};
+pub use create::{CreateProject, DEFAULT_TARGET_PROFILE, FolderSetup, ProjectOptions, dialog_target_profile};
 pub use debug_project::{DebugProject, DebugResult};
 pub use documents::ManageDocuments;
 pub use entry_selection::{builds_only_the_entry, choose_entry};

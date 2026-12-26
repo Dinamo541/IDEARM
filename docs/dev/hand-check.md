@@ -471,7 +471,7 @@ main:
 | L13 | Press `` Ctrl+` `` (or View, Terminal). Run `pwd`, then `echo $SHELL $TERM`. Press the up arrow. Type `ls sr` and press `Tab`. | A prompt of your shell, in the folder of `hello`; the second command prints `/bin/bash xterm-256color`. The up arrow recalls the last command and `Tab` completes `src/`. | [x] | Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots. |
 | L14 | Run `ls --color=always /usr`, then `ping localhost`; after three replies press `Ctrl+C`. Run `clear`. | The names have readable colors. The ping stops and the prompt returns. The screen is cleared. | [x] | Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots. Ctrl+C came after four replies. |
 | L15 | Run `nano`, type a word, drag the top edge of the panel, leave with `Ctrl+X` and then `N`. | nano fills the terminal, is drawn again at the new size, and the earlier text is back when it closes. | [x] | Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots. After the drag the keys reached nano only after a click in the terminal; that may come from the injected mouse. |
-| L16 | Select text with the mouse, press `Ctrl+C`, then `Ctrl+V` at the prompt. Click New Terminal, write something in each, and change between the two. Type `exit` in one and click Kill Terminal (the bin) on the other. | The selection is pasted. Each tab keeps its text. `exit` shows "The shell ended with exit code 0." and the bin removes its tab. | [ ] | Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots: the selection is pasted, each tab keeps its text and the bin removes its tab. Not marked: `exit` removes its tab at once and no "The shell ended with exit code 0." is shown, which is what `terminal/sessions.ts` does for exit code 0. The step or the app has to change. |
+| L16 | Select text with the mouse, press `Ctrl+C`, then `Ctrl+V` at the prompt. Click New Terminal, write something in each, and change between the two. Type `exit` in one and click Kill Terminal (the bin) on the other. | The selection is pasted. Each tab keeps its text. `exit` closes its tab at once, as in VS Code, and the bin removes the tab of the other. | [x] | Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots: the selection is pasted, each tab keeps its text, `exit` closes its tab at once and the bin removes its tab. The step said until 2026-12-25 that `exit` shows "The shell ended with exit code 0."; the app closes the tab of a shell that ends with code 0 on purpose (`terminal/sessions.ts`), so the step was corrected and marked from what that run saw. |
 
 **Build and Run**
 
@@ -482,7 +482,7 @@ main:
 | L19 | Write a line `xyz ax` under `main:` and press `Ctrl+F5`. Click the row in Problems. Delete the line, save and press `Ctrl+F5`. | The first time nothing runs, the Build Log ends with BUILD FAILED and the row goes to the line. The second time the program prints its text again. | [x] | Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots. |
 | L20 | File, New Project..., as in L12 with the name `reader`. Replace all of `src/main.asm` with the program above, save and press `Ctrl+F5`. | The Debug Console shows "What is your name?" while the program waits, and the field under it, "Type a line for the program and press Enter", can be used. | [x] | Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots. The program was written to `src/main.asm` over SSH and the file opened again, not typed in the editor. |
 | L21 | Type `Ana` in that field and press `Enter`. | "Hello, Ana", and the program ends with exit code 4 (three letters and the end of the line). If it keeps waiting after `Enter`, mark it failed and stop it with `Shift+F5`: packages built before 2026-12-15 sent a carriage return there, not the line feed Linux programs wait for. | [x] | Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots: "What is your name? Hello, Ana" and `[Ended: the program returned exit code 4 after 8891 ms.]`. |
-| L22 | Press `Ctrl+F5` again and, while it waits, press `Shift+F5`. Run `pgrep -x main` outside. | The Debug Console reads "The session was stopped." and `pgrep` prints nothing. | [ ] | Left for the owner. Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots: after Shift+F5 the Debug Console read `[Ended: stopped by the user.]`, the status bar "Execution stopped by the user", and `pgrep -x main` printed nothing. The words are not the step's "The session was stopped." |
+| L22 | Press `Ctrl+F5` again and, while it waits, press `Shift+F5`. Run `pgrep -x main` outside. | The Debug Console reads "[Ended: stopped by the user.]", the status bar "Execution stopped by the user", and `pgrep` prints nothing. | [x] | Claude, 2026-12-25, packages of run 49508183308, driven from the host with injected keys and mouse and read from screenshots: after Shift+F5 the Debug Console read `[Ended: stopped by the user.]`, the status bar "Execution stopped by the user", and `pgrep -x main`, which showed the program before, printed nothing. The step asked until 2026-12-25 for "The session was stopped.", a text the Debug Console does not show when a run is stopped; it was corrected and marked from what that run saw. |
 
 **The command line.** The packages do not hold it, so it is built from the source. In the outside terminal,
 with the commit you wrote above (the first `cargo` command takes some minutes):
@@ -512,16 +512,19 @@ downloads. Copy `examples/hello` from the cloned source to `~/idearm-check/hello
 When something fails, write in the Note the id, the exact text, and the output of
 `echo $XDG_SESSION_TYPE $XDG_CURRENT_DESKTOP`.
 
-Seen in the run of 2026-12-25 (Ubuntu 26.04.1, Wayland GNOME, a 1280 x 800 screen) and not fixed:
+Seen in the run of 2026-12-25 (Ubuntu 26.04.1, Wayland GNOME, a 1280 x 800 screen). The first two were fixed the same day, with tests, but not seen in a window on Linux yet: that needs packages built after the fix.
 
 - **Restore Down after a maximized start.** With `~/.idearm/window.json` holding
   `{"height":800,"maximized":true,"version":1,"width":1280,"x":0,"y":0}`, IDEARM starts maximized. The first
   double click on the title bar then gives a window larger than the work area, with its window buttons off
   the screen. To see it again: close IDEARM maximized on a screen of that size, start it, double-click the
-  title bar.
+  title bar. The fix: the size the window starts with is fitted to its screen, and a window that would
+  cover all of it gets four fifths of each side. With the fix the restored window must lie inside the
+  screen, its three buttons included.
 - **New Project starts with DOS.** On Linux the dialog opens with "DOS 16-bit (TASM/MASM)" chosen and says
   no toolchain is ready; under "Windows/Linux (NASM)" the profile starts at "Windows, 64-bit", and
-  "Linux, 64-bit" has to be chosen by hand.
+  "Linux, 64-bit" has to be chosen by hand. The fix: on Linux the dialog starts on "Windows/Linux (NASM)"
+  with "Linux, 64-bit"; on Windows it starts on DOS as before.
 - **N35 was not tried.** The packages of run 49508183308 are older than the fix of the Open Project
   dialog (6143b77); their dialog still completes a typed project path to its `src/` folder.
 

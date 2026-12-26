@@ -17,12 +17,19 @@ pub fn install(window: &WebviewWindow) {
     let saved = backend.window_placement();
     // A place that cannot be reached is left for the one the window opens in; it is still maximized there.
     let placed = saved.filter(|placement| placement.reachable_on(&screens(window)));
-    if let Some(placement) = placed {
+    // Neither the saved size nor the one the window opens with may be larger than the screen: that is
+    // the size the window goes back to when it is restored from maximized.
+    let opened = placed.or_else(|| current(window, None));
+    let fitted = opened.map(|placement| match free_area(window, &placement, placed.is_none()) {
+        Some(area) => placement.fitted_to(area),
+        None => placement,
+    });
+    if let Some(placement) = fitted.filter(|_| placed.is_some() || fitted != opened) {
         let _ = window.set_position(PhysicalPosition::new(placement.x, placement.y));
         let _ = window.set_size(PhysicalSize::new(placement.width, placement.height));
     }
     // The window cannot be asked where it is once it is gone, so its last normal place is followed.
-    let last = Arc::new(Mutex::new(placed.or_else(|| current(window, None))));
+    let last = Arc::new(Mutex::new(fitted));
     if saved.is_some_and(|placement| placement.maximized) {
         let _ = window.maximize();
     }
@@ -56,6 +63,23 @@ fn screens(window: &WebviewWindow) -> Vec<(i32, i32, u32, u32)> {
             )
         })
         .collect()
+}
+
+/// The part of the screen a placement is on that is free for windows: left, top, width and height in
+/// physical pixels. The screen is the one under the middle of the window. When there is none there, the
+/// screen the window opened on stands in if `opened_here`; a saved placement is then left as it is.
+fn free_area(window: &WebviewWindow, placement: &WindowPlacement, opened_here: bool) -> Option<(i32, i32, u32, u32)> {
+    let middle = |start: i32, length: u32| f64::from(start) + f64::from(length) / 2.0;
+    let monitor = window
+        .monitor_from_point(
+            middle(placement.x, placement.width),
+            middle(placement.y, placement.height),
+        )
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten().filter(|_| opened_here))?;
+    let area = monitor.work_area();
+    Some((area.position.x, area.position.y, area.size.width, area.size.height))
 }
 
 /// The placement to remember now, given the one remembered `before`: `WindowPlacement::following` decides.

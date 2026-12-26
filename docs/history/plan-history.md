@@ -9,6 +9,32 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### The guide of the Linux check — 2026-12-15 (Claude)
+
+- Section 11 of `docs/dev/hand-check.md`, L1 to L28: the AppImage and the `.deb`, the window controls, the
+  terminal, build and run, typed input, and `idearm run` with a typed line. Nobody has done it yet.
+- It asks for Ubuntu 26.04 Desktop, because CI builds the packages there; older systems were not tried.
+- Fixed: the Debug Console's input field ends a line with a carriage return, the Enter key the emulator
+  expects, and a Linux program, which reads a pipe, got it as it was and kept waiting for a line feed.
+  `HostExecutionSession::send_input` now turns it into one, as a terminal does. L21 checks it by hand, with
+  packages built after the fix.
+- Checks: the sample program assembles with NASM 3.01 (`-f elf64`); it was not linked or run.
+  `cargo test --workspace -q` 1304 passed, 0 failed, 20 ignored (Windows); `cargo fmt --all --check`; clippy without warnings.
+
+### The owner's clean-machine check in Windows Sandbox: M6, M3 and N26 — 2026-12-13 (Claude)
+
+- M1 to M14 are recorded in `docs/dev/hand-check.md` (MSI 3.0.0-alpha.0 from e239f09): all passed but M6 and M3.
+- M6, fixed: `toolchain.not-found` says, in the eight languages, to choose Help > Tool Doctor and use Add
+  Tools Folder; its row in Problems has an Open Tool Doctor button. Show in Academic Center is offered
+  only for the lint codes that name an instruction or a register, not for any first argument.
+- M3, passed on 2026-12-14 with no code change: on screen 8.6 and 7.7 s after the start with the virtual GPU off
+  (46 s with it on, the likely cause). "Could not find the WebView2 Runtime" was the Sandbox's own image: its
+  registry named a runtime folder that is not there. Both are in `docs/dev/verified-facts.md`.
+- **Decision (reversible):** New Project and Set up this folder always offer Open Tool Doctor, with a line
+  that says only registered toolchains are listed (N26; new step N34). Before, only without a ready one.
+- M6, N34 and D24 passed by hand on 2026-12-14.
+- Checks: `cargo test --workspace -q` 0 failed; `pnpm test` 377 passed; `pnpm build`.
+
 ### Going on without the owner's reviews: decisions, the last parity gaps and CI — 2026-12-11 (Claude)
 
 The owner asked on 2026-12-11 that the work go on without waiting for reviews. **Decisions taken for the

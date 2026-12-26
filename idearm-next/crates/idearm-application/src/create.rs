@@ -31,6 +31,16 @@ dist/
 /// The target profile of a project that names none.
 pub const DEFAULT_TARGET_PROFILE: &str = "dos-exe-16";
 
+/// The profile the project dialogs select at first on the system named `os`, as `std::env::consts::OS`
+/// names it: on Linux the one whose programs run there, anywhere else the usual one.
+pub fn dialog_target_profile(os: &str) -> &'static str {
+    if os == "linux" {
+        "linux-elf64"
+    } else {
+        DEFAULT_TARGET_PROFILE
+    }
+}
+
 /// The choices of a new project. Whatever is left out, or blank, follows from the target.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProjectOptions {
@@ -424,6 +434,13 @@ mod tests {
 
     use super::*;
     use crate::testing::{FakeRepository, TempDir};
+
+    #[test]
+    fn the_dialogs_start_on_the_linux_profile_only_on_linux() {
+        assert_eq!(dialog_target_profile("linux"), "linux-elf64");
+        assert_eq!(dialog_target_profile("windows"), DEFAULT_TARGET_PROFILE);
+        assert_eq!(dialog_target_profile("macos"), DEFAULT_TARGET_PROFILE);
+    }
 
     fn options(profile: &str, cpu: &str, toolchain: &str, version: &str) -> ProjectOptions {
         ProjectOptions {

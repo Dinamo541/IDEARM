@@ -94,7 +94,7 @@ impl Backend {
                 .into_iter()
                 .map(target_option)
                 .collect(),
-            default_target: application::DEFAULT_TARGET_PROFILE.into(),
+            default_target: application::dialog_target_profile(std::env::consts::OS).into(),
         }
     }
 

@@ -261,6 +261,37 @@ impl WindowPlacement {
         })
     }
 
+    /// The placement a window that is not maximized can have inside `area`, the part of its screen that
+    /// is free for windows, given as its left, top, width and height.
+    ///
+    /// A window that fits and leaves some of the area free is not touched, wherever it is. One that is
+    /// larger is cut to the area and moved inside it; one that would then cover all of it gets four
+    /// fifths of each side, so that it can be told from a maximized window and its buttons stay on the
+    /// screen. Some systems give the whole screen as the area, panels included.
+    pub fn fitted_to(self, area: (i32, i32, u32, u32)) -> Self {
+        let (left, top, area_width, area_height) = area;
+        if area_width == 0 || area_height == 0 {
+            return self;
+        }
+        let covers = self.width >= area_width && self.height >= area_height;
+        if self.width <= area_width && self.height <= area_height && !covers {
+            return self;
+        }
+        let side = |own: u32, free: u32| if covers { free / 5 * 4 } else { own.min(free) };
+        let (width, height) = (side(self.width, area_width), side(self.height, area_height));
+        let inside = |at: i32, start: i32, free: u32, own: u32| {
+            let end = i64::from(start) + i64::from(free) - i64::from(own);
+            i64::from(at).clamp(i64::from(start), end) as i32
+        };
+        Self {
+            x: inside(self.x, left, area_width, width),
+            y: inside(self.y, top, area_height, height),
+            width,
+            height,
+            maximized: self.maximized,
+        }
+    }
+
     /// The placement to remember after the window changed, given the one remembered `before`.
     ///
     /// `now` is where the window is and whether it is maximized; `own` says its place and size are its own,
@@ -735,6 +766,37 @@ mod tests {
             }
             .reachable_on(&screens)
         );
+    }
+
+    #[test]
+    fn a_window_as_large_as_its_screen_is_fitted_before_it_is_restored() {
+        let window = |x, y, width, height| WindowPlacement {
+            x,
+            y,
+            width,
+            height,
+            maximized: true,
+        };
+        // The Linux check: the window's first size, 1280 x 800, on a screen of that size.
+        assert_eq!(
+            window(0, 0, 1280, 800).fitted_to((0, 0, 1280, 800)),
+            window(0, 0, 1024, 640)
+        );
+        // The same window where the area leaves out a taskbar.
+        assert_eq!(
+            window(0, 0, 1280, 800).fitted_to((0, 0, 1280, 752)),
+            window(0, 0, 1024, 600)
+        );
+        // Larger on one side only: cut to the area and moved inside it.
+        assert_eq!(
+            window(1000, 40, 1600, 600).fitted_to((67, 32, 1213, 768)),
+            window(67, 40, 1213, 600)
+        );
+        // A window that fits is left alone, also when part of it is off the screen.
+        for fits in [window(100, 50, 1280, 800), window(-1100, 10, 1280, 800)] {
+            assert_eq!(fits.fitted_to((0, 0, 1920, 1040)), fits);
+        }
+        assert_eq!(window(0, 0, 1280, 800).fitted_to((0, 0, 0, 0)), window(0, 0, 1280, 800));
     }
 
     #[test]

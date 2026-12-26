@@ -114,6 +114,17 @@ describe("new project dialog", () => {
     });
   });
 
+  it("starts on the profile the machine says, and goes back to it inside its family", () => {
+    // What a Linux machine sends: its own profile as the one to start with.
+    const linux: ProjectOptions = { targets: [...OPTIONS.targets, native("linux-elf64", true)], defaultTarget: "linux-elf64" };
+    const first = setup.initialChoice(linux);
+    expect(first).toEqual({ profile: "linux-elf64", toolchain: "nasm", debugger: "gdb" });
+    expect(setup.targetView(linux, first).family).toBe("native");
+    expect(setup.chooseFamily(linux, "native").profile).toBe("linux-elf64");
+    expect(setup.chooseFamily(linux, "dos").profile).toBe("dos-exe-16");
+    expect(selected(render(linux))).toContain("Linux, 64-bit");
+  });
+
   it("does not create a project while no toolchain of the target is ready, and offers the Tool Doctor", () => {
     const choice = setup.chooseFamily(WITHOUT_NASM, "native");
     expect(choice).toEqual({ profile: "win-pe64-console", toolchain: null, debugger: null });
