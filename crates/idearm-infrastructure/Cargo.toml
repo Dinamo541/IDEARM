@@ -1,0 +1,35 @@
+[package]
+name = "idearm-infrastructure"
+description = "IDEARM infrastructure: project persistence, safe generated files, tool detection and managed host processes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+idearm-domain = { path = "../idearm-domain" }
+# Recursive file watching for the project explorer.
+notify = "8"
+# The pseudo-terminal of the integrated terminal: ConPTY on Windows, a Unix PTY elsewhere (ADR-018).
+portable-pty = "0.9"
+regex = "1"
+serde_json.workspace = true
+sha2 = "0.10"
+tempfile = "3"
+# `preserve_order` keeps idearm.toml in the order a person reads it.
+toml = { version = "0.9", features = ["preserve_order"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+# Job Objects, 8.3 short names, the Recycle Bin and the Ctrl+C setting a terminal shell inherits.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_JobObjects",
+    "Win32_UI_Shell",
+] }
+
+[target.'cfg(unix)'.dependencies]
+# Signals for the process group a launched program runs in.
+libc = "0.2"

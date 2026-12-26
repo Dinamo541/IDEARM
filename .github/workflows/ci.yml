@@ -1,5 +1,7 @@
 name: CI
 
+# Builds and tests the product: the Rust workspace, the React frontend and the Tauri shell (ADR-017,
+# ADR-028). The packages are built for main, for a pull request and on request.
 on:
   push:
     branches: ['**']
@@ -15,47 +17,140 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  windows:
-    name: Windows
-    runs-on: windows-latest
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@v5
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-          cache: 'maven'
-
-      # TASM, MASM, MSYS2 and DOSBox are not on the runner: the requires-* tests run locally with -Plocal-tools.
-      - name: Build and test
-        run: mvn -B verify
-
-  linux:
-    name: Linux
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v5
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@v5
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-          cache: 'maven'
-
-      # The Linux workflow with real tools: NASM, GNU ld and GDB for native programs, and the distribution's DOSBox
-      # (0.74-3) for DOS programs. Xvfb gives DOSBox and JavaFX a display; xvfb-run needs xauth. Reproduced locally
-      # in Docker on 2026-09-22 (spikes/REPORT.md, S7).
-      - name: Install NASM, GDB, DOSBox and Xvfb
+      # What Tauri links on Linux: WebKitGTK and the libraries of its window. ping is the endless command
+      # of a pseudo-terminal test.
+      - name: Install the Linux libraries of Tauri
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends nasm binutils gdb dosbox xvfb xauth
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl wget file pkg-config iputils-ping \
+            libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
 
-      # Borland and Microsoft tools cannot be redistributed, so only their tests are left out.
-      - name: Build and test
-        run: xvfb-run -a mvn -B verify -DexcludedGroups=requires-tasm,requires-masm
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install the frontend's packages
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the formatting
+        run: cargo fmt --all --check
+
+      # The shell embeds app/dist, so the frontend is built before the workspace compiles.
+      - name: Build the frontend
+        working-directory: app
+        run: pnpm build
+
+      - name: Test the frontend
+        working-directory: app
+        run: pnpm test
+
+      # TASM, MASM, DOSBox, NASM and GDB are not installed: the tests that need them are marked #[ignore] and
+      # run locally with --include-ignored. Proprietary tools are never downloaded (ADR-004).
+      # --no-fail-fast: a failing test program does not hide the ones after it.
+      - name: Test the Rust workspace
+        run: cargo test --workspace -q --no-fail-fast
+
+  package:
+    name: Package (${{ matrix.os }})
+    needs: test
+    # The packages are built for main, for a pull request and on request; other pushes only test. A tag
+    # is a push too, so release.yml, which calls this workflow, builds the packages it publishes itself.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundles: msi
+            artifact: idearm-windows-msi
+            path: target/release/bundle/msi/*.msi
+          - os: ubuntu-latest
+            bundles: appimage,deb
+            artifact: idearm-linux-packages
+            path: |
+              target/release/bundle/appimage/*.AppImage
+              target/release/bundle/deb/*.deb
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install the Linux libraries of Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl wget file pkg-config \
+            libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      - name: Install the frontend's packages
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      # Tauri builds the frontend itself (beforeBuildCommand) and downloads its bundlers: WiX on Windows,
+      # the AppImage tools on Linux. None of them is a proprietary assembler or debugger.
+      - name: Build the packages
+        working-directory: app
+        run: pnpm tauri build --bundles ${{ matrix.bundles }}
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+          retention-days: 14

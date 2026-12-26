@@ -3,7 +3,7 @@
 > Part of [`expansion-plan.md`](expansion-plan.md). Covers phase 4 of the assignment and deliverables 9 and 10.
 >
 > **Sizes:** `S` ≤ half a day · `M` 1–2 days · `L` 3 days or more, on the same scale as
-> [`docs/action-plan.md`](../action-plan.md). No dates are given: there is no basis for estimating them.
+> [`docs/action-plan.md`](../history/action-plan.md). No dates are given: there is no basis for estimating them.
 > **General definition of done:** the one in `docs/action-plan.md` ("Definition of done") applies, that is a
 > regression test that fails before and passes after, `mvn test` green, keys in both languages, a row in
 > `docs/troubleshooting.md` for each new diagnostic code, and an entry in PLAN.md §7.

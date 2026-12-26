@@ -1,0 +1,37 @@
+[package]
+name = "idearm-app"
+description = "IDEARM desktop workbench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+# The `_lib` suffix keeps the library name distinct from the binary name, which
+# Windows needs: https://github.com/rust-lang/cargo/issues/8519
+name = "idearm_app_lib"
+# Desktop only: the `cdylib` that mobile targets need fails to link with the
+# windows-gnu toolchain ("export ordinal too large").
+#
+# The unit tests under `src/backend` run from `tests/backend.rs`. Built into this
+# library they would link Tauri's dialogs, and that test program does not start on
+# Windows without the manifest of the application.
+test = false
+doctest = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+idearm-contract.workspace = true
+idearm-domain = { path = "../../crates/idearm-domain" }
+idearm-application = { path = "../../crates/idearm-application" }
+idearm-language = { path = "../../crates/idearm-language" }
+idearm-infrastructure = { path = "../../crates/idearm-infrastructure" }
+idearm-toolchain-dos = { path = "../../crates/idearm-toolchain-dos" }
+idearm-toolchain-nasm = { path = "../../crates/idearm-toolchain-nasm" }
+idearm-emu8086 = { path = "../../crates/idearm-emu8086" }
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+serde.workspace = true
+serde_json.workspace = true

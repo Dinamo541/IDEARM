@@ -1,6 +1,6 @@
 # ADR-010: Declared debugger capabilities and the built-in emulator as the default
 
-Date: 2026-09-23. Status: accepted. Supersedes the open decision **D1** of [`docs/action-plan.md`](../action-plan.md)
+Date: 2026-09-23. Status: accepted. Supersedes the open decision **D1** of [`docs/history/action-plan.md`](../history/action-plan.md)
 and implements **P2-02** and **P2-03**.
 
 ## Context

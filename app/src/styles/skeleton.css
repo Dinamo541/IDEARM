@@ -1,0 +1,207 @@
+/*
+ * The placeholders of a start: the frame index.html shows before the app's script has run, and the rows the
+ * Explorer and the editor show while the last session comes back. Loaded from index.html with tokens.css,
+ * so it paints first. The sizes are those of the workbench (workbench.css), so each part is replaced in place.
+ */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--shell);
+  overflow: hidden;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--shell);
+}
+
+.skeleton i,
+.skeleton-rows i {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--hover);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton i,
+  .skeleton-rows i {
+    animation: none;
+  }
+}
+
+.skeleton-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--size-title-bar);
+  padding: 0 14px;
+  background: var(--title-bar);
+}
+
+.skeleton-title i:nth-child(1) {
+  width: 230px;
+}
+
+.skeleton-title i:nth-child(2) {
+  width: min(38vw, 600px);
+  height: var(--size-command-center);
+}
+
+.skeleton-title i:nth-child(3) {
+  width: 200px;
+}
+
+.skeleton-body {
+  display: flex;
+  flex: 1;
+  gap: var(--size-gap);
+  min-height: 0;
+  padding: 0 var(--size-gap);
+}
+
+.skeleton-card {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.skeleton-side {
+  flex: none;
+  background: var(--sidebar);
+}
+
+.skeleton-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: calc(var(--size-activity-bar) + 1px);
+  padding-top: 14px;
+  border-right: 1px solid var(--border);
+  background: var(--rail);
+}
+
+.skeleton-rail i {
+  width: 20px;
+  height: 20px;
+}
+
+.skeleton-explorer {
+  width: min(var(--skeleton-side, 300px), 40vw);
+}
+
+.skeleton-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 13px;
+}
+
+.skeleton-rows i:nth-child(3n + 1) {
+  width: 55%;
+}
+
+.skeleton-rows i:nth-child(3n + 2) {
+  width: 75%;
+  margin-left: 14px;
+}
+
+.skeleton-rows i:nth-child(3n) {
+  width: 40%;
+  margin-left: 14px;
+}
+
+.skeleton-center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--size-gap);
+  min-width: 0;
+}
+
+.skeleton-editor {
+  flex: 1;
+  flex-direction: column;
+  background: var(--editor);
+}
+
+.skeleton-panel {
+  flex: none;
+  flex-direction: column;
+  height: min(var(--skeleton-panel, 290px), 45vh);
+  background: var(--panel);
+}
+
+.skeleton-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 18px;
+  height: var(--size-tab);
+  padding: 0 14px;
+  background: var(--tab-strip);
+}
+
+.skeleton-strip i {
+  width: 84px;
+}
+
+.skeleton-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--size-status-bar);
+  padding: 0 12px;
+  background: var(--status);
+}
+
+.skeleton-status i {
+  width: 160px;
+}
+
+/* What the saved layout hides is not drawn either. */
+[data-skeleton-hidden~="rail"] .skeleton-rail,
+[data-skeleton-hidden~="side"] .skeleton-explorer,
+[data-skeleton-hidden~="panel"] .skeleton-panel,
+[data-skeleton-hidden~="status"] .skeleton-status,
+[data-skeleton-hidden~="rail"][data-skeleton-hidden~="side"] .skeleton-side {
+  display: none;
+}
+
+/* Inside the workbench: the Explorer's rows and the editor's lines while the session is restored. */
+.skeleton-rows.lines {
+  flex: 1;
+  padding: 18px 24px;
+  background: var(--editor);
+}
+
+.skeleton-rows.lines i:nth-child(n) {
+  margin-left: 0;
+}
+
+.skeleton-rows.lines i:nth-child(4n + 2),
+.skeleton-rows.lines i:nth-child(4n + 3) {
+  margin-left: 32px;
+}

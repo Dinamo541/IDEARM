@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/logo/idearm-32.svg" />
+    <title>IDEARM</title>
+    <!-- The colours and the skeleton paint before the app's script has loaded: no white window at the start. -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/skeleton.css" />
+    <script src="/startup-theme.js"></script>
+  </head>
+
+  <body>
+    <div id="root">
+      <!-- The frame of the workbench as placeholders. React replaces it when the workbench is drawn. -->
+      <div class="skeleton" aria-hidden="true">
+        <div class="skeleton-title"><i></i><i></i><i></i></div>
+        <div class="skeleton-body">
+          <div class="skeleton-card skeleton-side">
+            <div class="skeleton-rail"><i></i><i></i><i></i></div>
+            <div class="skeleton-explorer">
+              <div class="skeleton-rows"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+          </div>
+          <div class="skeleton-center">
+            <div class="skeleton-card skeleton-editor">
+              <div class="skeleton-strip"><i></i><i></i></div>
+              <div class="skeleton-rows lines"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="skeleton-card skeleton-panel">
+              <div class="skeleton-strip"><i></i><i></i><i></i><i></i></div>
+            </div>
+          </div>
+        </div>
+        <div class="skeleton-status"><i></i><i></i></div>
+      </div>
+    </div>
+    <script src="/startup-shown.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

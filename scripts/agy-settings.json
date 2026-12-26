@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "command(regex:git (status|diff|log)( [A-Za-z0-9_./=:-]+)*)",
+      "command(regex:cargo (--version|(fmt|check|test|clippy)( [A-Za-z0-9_./=:-]+)*))"
+    ],
+    "deny": [
+      "command(regex:git (commit|push|merge|rebase|reset|checkout|switch|branch|worktree|tag|stash|clean)( .*)?)"
+    ]
+  }
+}

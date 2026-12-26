@@ -1,0 +1,139 @@
+/* One-click Run: the button group at the right end of the tab strip, its menu and its one question. */
+
+.run-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+/* With nothing open the strip only holds the group, which stays at its right end. */
+.editor-header > .editor-actions:first-child {
+  margin-left: auto;
+}
+
+/* The welcome page shares the editor area with the strip above it, and still scrolls by itself. */
+.editor-header + .welcome {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.run-target,
+.run-session {
+  margin-right: 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.run-session {
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+}
+
+.run-session.starting,
+.run-session.running {
+  border-color: var(--accent-muted);
+  background: var(--accent-subtle);
+  color: var(--accent-fg);
+}
+
+.run-session.exited {
+  border-color: var(--success-subtle);
+  background: var(--success-subtle);
+  color: var(--success-fg);
+}
+
+.run-session.interrupted,
+.run-session.failed {
+  color: var(--danger-fg);
+}
+
+.run-stop,
+.run-stop:hover:not(:disabled) {
+  color: var(--danger-fg);
+}
+
+.run-toolbar .icon-button:disabled {
+  color: var(--fg-subtle);
+  cursor: default;
+}
+
+.run-change {
+  min-width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  padding: 0 3px;
+}
+
+.run-more {
+  min-width: 20px;
+  padding: 0 2px;
+}
+
+.run-menu-backdrop {
+  /* Over the title bar too, which is a drag region: the click must reach the backdrop, not move the window. */
+  app-region: no-drag;
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+}
+
+.run-menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 200px;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 12px 32px var(--shadow);
+}
+
+.run-menu button,
+.run-pick-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.run-menu button span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.run-menu button:hover,
+.run-pick-list button:hover,
+.run-pick-list button:focus-visible {
+  background: var(--menu-focus);
+  color: var(--menu-focus-fg);
+}
+
+.run-menu button:hover kbd {
+  color: inherit;
+}
+
+.run-pick-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.run-pick-missing {
+  color: var(--warning-fg);
+  font-size: 12px;
+}
+
+.run-pick .hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+}

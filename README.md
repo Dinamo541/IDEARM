@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="idearm-app/src/main/resources/io/github/dinamo541/idearm/app/branding/idearm.svg" width="96" height="96" alt="IDEARM logo">
+  <img src="app/src/assets/logo/idearm-full.svg" width="96" height="96" alt="IDEARM logo">
 </p>
 
 <h1 align="center">IDEARM</h1>
@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Dinamo541/IDEARM/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-Windows%20%2B%20Linux-3976F6?style=flat" alt="CI workflow for Windows and Linux"></a>
-  <img src="https://img.shields.io/badge/Java-25-3976F6?style=flat" alt="Java 25">
+  <a href="https://github.com/Dinamo541/IDEARM/actions/workflows/ci.yml"><img src="https://github.com/Dinamo541/IDEARM/actions/workflows/ci.yml/badge.svg" alt="CI workflow: tests on Windows and Linux"></a>
+  <a href="https://github.com/Dinamo541/IDEARM/actions/workflows/release.yml"><img src="https://github.com/Dinamo541/IDEARM/actions/workflows/release.yml/badge.svg" alt="Release workflow"></a>
+  <img src="https://img.shields.io/badge/Rust%20%2B%20React-Tauri%202-3976F6?style=flat" alt="Rust, React and Tauri 2">
   <img src="https://img.shields.io/badge/Assembly-x86%20%7C%20x86--64-101B2D?style=flat" alt="x86 and x86-64 Assembly">
-  <img src="https://img.shields.io/badge/UI-English%20%2F%20Espa%C3%B1ol-52C6FF?style=flat" alt="Interface in English and Spanish">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-79EFD2?style=flat" alt="MIT License"></a>
 </p>
 
@@ -22,12 +22,17 @@
   <a href="#first-project">First project</a> ·
   <a href="#inside-the-workbench">Screenshots</a> ·
   <a href="#documentation">Documentation</a> ·
+  <a href="#building-from-source">Build from source</a> ·
   <a href="#contributing-and-support">Contribute</a>
 </p>
 
 IDEARM brings your editor, assembler, linker and debugger into one workspace. Create a project, write your
 program, then build, run or debug it with a keyboard shortcut. Every tool command remains visible in the
 **Build Log**, so you can learn what happens between source code and a running program.
+
+**IDEARM 3** is written in Rust, React and TypeScript on Tauri 2, with the Monaco editor
+([ADR-017](docs/adr/ADR-017-rust-and-react-rewrite.md)). It replaces IDEARM 2, the Java application; see
+[Coming from IDEARM 2](#coming-from-idearm-2).
 
 ## About this project / Acerca de este proyecto
 
@@ -48,42 +53,20 @@ apoyara mi propio aprendizaje de ensamblador. Espero que les sea tan útil como 
 ### 1. Get the app
 
 Download the file for your system from the
-[latest release](https://github.com/Dinamo541/IDEARM/releases/latest). Every package carries its own Java
-runtime, so there is nothing else to install first.
+[latest release](https://github.com/Dinamo541/IDEARM/releases/latest).
 
-| Platform | Download | How to install |
-| --- | --- | --- |
-| Windows 10 / 11, x64 | `IDEARM-<version>-windows-x64.msi` | Double-click it. It installs for your user only, so it asks for no administrator rights, and adds IDEARM to the Start menu and the desktop. |
-| Windows, without installing | `IDEARM-<version>-windows-x64-portable.zip` | Unzip it anywhere and run `IDEARM\IDEARM.exe`. |
-| Ubuntu / Debian, x64 | `IDEARM-<version>-linux-x64.deb` | `sudo apt install ./IDEARM-<version>-linux-x64.deb`, which also installs DOSBox, NASM, binutils and GDB. |
-| Other Linux, x64 | `IDEARM-<version>-linux-x64.tar.gz` | Extract it and run `IDEARM/bin/IDEARM`. Needs GTK 3 (`libgtk-3-0`), which every desktop has. |
-| macOS | — | Untested; build from source. |
+| Platform | Download | How to install | How to remove |
+| --- | --- | --- | --- |
+| Windows 10 / 11, x64 | `IDEARM_<version>_x64_en-US.msi` | Double-click it and follow the steps. It asks for administrator rights and adds IDEARM to the Start menu. It needs the WebView2 runtime, which Windows 11 has; on a Windows without it the installer downloads it from Microsoft. | **Settings → Apps → Installed apps → IDEARM → Uninstall** |
+| Ubuntu / Debian, x64 | `IDEARM_<version>_amd64.deb` | `sudo apt install ./IDEARM_<version>_amd64.deb` | `sudo apt remove idearm` |
+| Other Linux, x64 | `IDEARM_<version>_amd64.AppImage` | `chmod +x IDEARM_<version>_amd64.AppImage`, then run it. Nothing is installed. | Delete the file. |
+| macOS | — | Untested, and no package is built for it. | — |
 
-The installer is not signed, so Windows shows "Windows protected your PC": choose **More info → Run anyway**.
-The release page also has `SHA256SUMS.txt` if you want to check the download. Each package includes
-`idearm-cli`, the command line, next to the application.
+The installer is not signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
 
-<details>
-<summary><strong>Or build and run it from source</strong></summary>
-
-Install [Git](https://git-scm.com/downloads), [JDK 25](https://adoptium.net/temurin/releases/?version=25) and
-[Maven 3.9+](https://maven.apache.org/download.cgi), then run these commands in PowerShell or a Linux terminal:
-
-```sh
-git clone https://github.com/Dinamo541/IDEARM.git
-cd IDEARM
-mvn install -DskipTests
-mvn -f idearm-app/pom.xml javafx:run
-```
-
-The first build needs an internet connection to download Maven dependencies. Check `java -version` and
-`mvn -version` if the build fails: Maven must use JDK 25 or newer. Linux needs a graphical desktop session.
-After pulling changes, run `mvn install -DskipTests` again before `javafx:run`, which only builds the app module.
-
-`pwsh scripts/package-native.ps1` builds the packages above for the system you run it on (the Windows installer
-needs the WiX Toolset; the Linux package needs `fakeroot`).
-
-</details>
+No package contains or downloads an assembler, DOSBox or a debugger: you install those in the next step.
+The [user guide](docs/user/user-guide.md#1-before-you-start) has the details, and says where IDEARM keeps
+your settings.
 
 ### 2. Install your Assembly tools
 
@@ -96,7 +79,7 @@ Choose the row that matches the programs you want to write. These tools are sepa
 | 32-bit / 64-bit Windows | NASM + GNU ld | GDB |
 | 64-bit Linux | NASM + GNU ld (binutils) | GDB |
 
-**Windows — native Assembly tools:** install [MSYS2](https://www.msys2.org/), open its **UCRT64** terminal,
+**Windows, native Assembly tools:** install [MSYS2](https://www.msys2.org/), open its **UCRT64** terminal,
 and run:
 
 ```sh
@@ -107,7 +90,7 @@ IDEARM detects the default `C:\msys64\ucrt64\bin` location automatically. For DO
 [DOSBox](https://www.dosbox.com/), [DOSBox-X](https://dosbox-x.com/) or
 [DOSBox Staging](https://www.dosbox-staging.org/), and register your TASM or MASM folder in the next step.
 
-**Debian / Ubuntu — DOSBox and native Assembly tools:**
+**Debian / Ubuntu, DOSBox and native Assembly tools:**
 
 ```sh
 sudo apt update
@@ -119,17 +102,14 @@ IDEARM**. You supply your own copies. The default DOSBox selection prefers 0.74-
 
 ### 3. Check your setup
 
-Open **Help → Tool Doctor...** to see detected tools, versions and paths. If a tool is missing, choose
-**Add Tools Folder...** and select its installation folder. IDEARM remembers it for future sessions.
-
-You can switch the interface to Spanish with the **EN/ES** control in the top-right corner. Menu names in
-this README use the default English interface.
+Open **Help → Tool Doctor...** to see the detected tools, their versions and paths, and to register the
+folder of a tool that was not found. IDEARM remembers it for future sessions.
 
 ## First project
 
 1. Choose **File → New Project...** (`Ctrl+Shift+N`), select a target profile and toolchain, and create a project.
 2. Open `src/main.asm` and edit the generated starter program.
-3. Press **F7** to build, then **Ctrl+F5** to run. Use **Run → Run (Pause on Exit)** to keep the output visible.
+3. Press **F7** to build, then **Ctrl+F5** to run.
 4. Set a breakpoint with **F9** and press **F5** to debug. Inspect registers, flags, watches and memory as you step.
 
 You can also open an existing example folder with **File → Open Project...**:
@@ -145,28 +125,32 @@ example uses the Windows API and is intended for Windows.
 
 ## Inside the workbench
 
-![IDEARM in the dark theme: Assembly editor, project explorer, document outline and Problems panel](docs/images/workbench-dark.png)
+![IDEARM in the dark theme: Assembly editor, project explorer, document outline and Problems panel](docs/user/images/workbench-dark.png)
 
-<p align="center"><em>The IDEARM workbench in English, with the dark theme and the hello project open.</em></p>
+<p align="center"><em>The workbench in English, with the dark theme and the hello project open.</em></p>
 
 <details>
-<summary><strong>See the light theme and Spanish interface</strong></summary>
+<summary><strong>See the light theme, the Spanish interface and the welcome screen</strong></summary>
 
-![IDEARM in the light theme with Spanish menus, the Assembly editor and project panels](docs/images/workbench-light-es.png)
+![IDEARM in the light theme with Spanish menus, the Assembly editor and project panels](docs/user/images/workbench-light-es.png)
 
-Both the theme and interface language can be changed from the workbench.
+![The IDEARM welcome screen: action cards for new, open and recent projects, commands and the instruction reference](docs/user/images/welcome-dark.png)
 
 </details>
 
+These three captures were taken from IDEARM 2. IDEARM 3 keeps the same parts (explorer, outline, editor
+tabs, bottom panel and status bar) with a look closer to VS Code
+([ADR-021](docs/adr/ADR-021-vs-code-look.md)); new captures are pending.
+
 | Capability | What you can do |
 | --- | --- |
-| **Assembly-aware editing** | Syntax highlighting, completion, instruction and number hover help, definitions, references and educational warnings. |
-| **Build, run and package** | Let IDEARM coordinate assemblers, linkers and execution environments; inspect every command in the Build Log. |
-| **Visual debugging** | Use breakpoints, stepping, registers, flags, watches and memory; GDB adds a native call stack. |
-| **Built-in 8086 emulator** | Debug DOS programs in the IDE, type into their console and inspect runtime faults at the failing instruction. |
-| **Familiar workspace** | Project explorer, document outline, tabs, integrated terminal, command palette and recent items. |
-| **English and Spanish** | Switch languages at runtime, including messages already on screen; choose a light or dark theme. |
-| **Source encoding preservation** | Open UTF-8 and Windows-1252 files while preserving their encoding and line endings when possible. |
+| **Assembly-aware editing** | Monaco with syntax highlighting, completion, hover help, go to definition, find references and educational warnings. |
+| **Build, run and package** | Let IDEARM coordinate assemblers, linkers and execution environments; inspect every command in the Build Log. A file opened on its own runs as an implicit project. |
+| **Visual debugging** | Breakpoints, stepping, pause and continue, with views for registers and flags, watches, memory, the stack, the call stack and the disassembly. |
+| **Built-in 8086 emulator** | Debug DOS programs in the IDE, type a line for them and see a runtime fault at the failing instruction. |
+| **Integrated terminal** | A real terminal of your system inside the bottom panel. |
+| **Academic Center** | Search and browse instructions, registers, concepts, DOS and BIOS services, syntax, learning paths and examples (`Shift+F1`). |
+| **Themes and languages** | Dark, light and Midnight themes. The interface is written in English and Spanish; Portuguese (Brazil), Italian, German, Japanese, Russian and French are machine translations not yet reviewed by a native speaker. |
 | **Command-line workflow** | Build, run, package and diagnose projects from scripts, with JSON output for supported commands. |
 
 ### Execution and compatibility
@@ -175,15 +159,13 @@ Programs run from a staging copy of the project. DOSBox sessions enter secure mo
 working folders, preventing the DOS program from mounting other host folders. **Native Windows and Linux
 programs run with your operating-system permissions; staging is not an OS sandbox.**
 
-- Native programs run and debug on their matching operating system. The Windows linker integration currently
-  supports `kernel32`; other Windows libraries are not linked by the IDE yet.
+- Native programs run and debug on their matching operating system.
 - The built-in debugger focuses on the 8086 and selected DOS/BIOS services. For programs needing unsupported
   instructions, DOS file services or graphics, use Turbo Debugger or CodeView through DOSBox.
-- Linux program input is available during normal execution; interactive input under GDB is currently limited.
-- Linux window controls still need verification on a real desktop; macOS remains untested.
+- macOS remains untested.
 
-See the [user guide](docs/user-guide.md) for target configuration and the
-[troubleshooting guide](docs/troubleshooting.md) for tool-specific limitations.
+See the [user guide](docs/user/user-guide.md) for target configuration and the
+[troubleshooting guide](docs/user/troubleshooting.md) for tool-specific limitations.
 
 ## Essential shortcuts
 
@@ -198,100 +180,96 @@ See the [user guide](docs/user-guide.md) for target configuration and the
 | `Ctrl+Space` | Code completion |
 | `F12` / `Shift+F12` | Go to definition / find references |
 | `Ctrl+Shift+P` | Open the command palette |
+| `Shift+F1` | Open the Academic Center |
 
-See [all editor and workbench shortcuts](docs/workbench-shortcuts.md).
+See [all editor and workbench shortcuts](docs/user/workbench-shortcuts.md).
 
 ## Command line
 
-After building from source, run the launcher from the repository root.
-
-**Windows / PowerShell:**
-
-```powershell
-.\scripts\idearm.ps1 doctor
-.\scripts\idearm.ps1 build examples/hello64-nasm --config debug
-.\scripts\idearm.ps1 run examples/hello64-nasm
-.\scripts\idearm.ps1 dist examples/hello64-nasm
-```
-
-**Linux / shell:**
+The headless `idearm` binary builds everything the IDE builds. From a clone of the repository, with Rust
+installed (see [Building from source](#building-from-source)):
 
 ```sh
-sh scripts/idearm.sh doctor
-sh scripts/idearm.sh build /path/to/your/linux-project --config debug
-sh scripts/idearm.sh run /path/to/your/linux-project
+cargo run -q -p idearm-cli -- doctor
+cargo run -q -p idearm-cli -- build examples/hello64-nasm --config debug
+cargo run -q -p idearm-cli -- run examples/hello64-nasm
+cargo run -q -p idearm-cli -- dist examples/hello64-nasm
 ```
 
-Replace `/path/to/your/linux-project` with a project created using the `linux-elf64` profile. DOS projects
-work through the same launchers when their required tools are installed. See the
-[CLI reference](docs/user-guide.md#8-the-command-line) for `clean`, `import`, `tools add` and `--json` options.
+`cargo run -q -p idearm-cli -- --help` lists every command: `build`, `run`, `dist`, `clean`, `import`, `new`,
+`doctor` and `tools add`. See the [CLI reference](docs/user/user-guide.md#8-the-command-line) for their options.
 
 ## Documentation
 
 | Resource | Contents |
 | --- | --- |
-| [User guide](docs/user-guide.md) | Tool setup, project configuration, DOS and native workflows, debugger and CLI. |
-| [Troubleshooting](docs/troubleshooting.md) | Build, link, run, debug and packaging problems with causes and fixes. |
-| [Keyboard shortcuts](docs/workbench-shortcuts.md) | Editing commands, navigation and workbench controls. |
+| [User guide](docs/user/user-guide.md) | Tool setup, project configuration, DOS and native workflows, debugger and CLI. |
+| [Troubleshooting](docs/user/troubleshooting.md) | Build, link, run, debug and packaging problems with causes and fixes. |
+| [Keyboard shortcuts](docs/user/workbench-shortcuts.md) | Editing commands, navigation and workbench controls. |
+| [Release notes](docs/release-notes/v3.0.0.md) | What IDEARM 3.0.0 brings. |
 | [Contributing](CONTRIBUTING.md) | Development setup, checks and pull request guidance. |
-| [Project brief and status](PLAN.md) | Architecture, verified facts, current status and next steps. |
-| [Technical plan](docs/technical-plan.md) | Requirements, design, domain model and toolchain strategy. |
+| [Project brief and status](PLAN.md) | Rules, key decisions, architecture and current status. |
+| [Vision](docs/product/vision.md) and [roadmap](docs/product/roadmap.md) | What the product must be, and the order of the work. |
+| [Architecture](docs/dev/architecture.md) | The crates, the layers, the contract between the frontend and the backend, and the Tauri shell. |
+| [Build](docs/dev/build.md) and [verified facts](docs/dev/verified-facts.md) | Build and run commands, and facts about the tools that were already proven. |
 | [Architecture decisions](docs/adr/) | Recorded decisions and their rationale. |
-| [Action plan](docs/action-plan.md) | Prioritized work and completion criteria. |
-| [Visual identity](docs/branding.md) | Logo assets, colors and regeneration instructions. |
+| [Project history](docs/history/README.md) | Archive: the original [technical plan](docs/history/technical-plan.md), the [action plan](docs/history/action-plan.md), reviews and older status entries. |
 
-## Development
+## Building from source
 
-IDEARM uses **Java 25**, **JavaFX 25**, **RichTextFX**, **AtlantaFX**, **Maven** and **JPMS**. Its modules follow
-the dependency direction `Presentation → Application → Domain ← Infrastructure`.
+You need [Git](https://git-scm.com/downloads), a stable [Rust](https://rustup.rs/) toolchain,
+[Node.js](https://nodejs.org/) and [pnpm](https://pnpm.io/). CI uses Node.js 24 and pnpm 10. On Linux, Tauri
+also needs WebKitGTK and its companions; the [CI workflow](.github/workflows/ci.yml) lists the `apt` packages.
 
-| Layer | Modules |
+```sh
+git clone https://github.com/Dinamo541/IDEARM.git
+cd IDEARM
+cargo test --workspace -q
+```
+
+The frontend and the app are built from `app/`:
+
+```sh
+cd app
+pnpm install
+pnpm build        # type-check and build the frontend
+pnpm test         # frontend tests
+pnpm tauri dev    # run the app
+pnpm tauri build  # build the package for the system you are on
+```
+
+The repository is one Cargo workspace. Its crates follow the dependency direction
+`Presentation → Application → Domain ← Infrastructure`.
+
+| Layer | Where |
 | --- | --- |
-| Presentation | `idearm-app` — JavaFX desktop UI; `idearm-cli` — command-line interface |
-| Application | `idearm-application` — project, build, run, debug and packaging use cases |
-| Domain | `idearm-domain` — models, rules and ports; `idearm-language` — Assembly language services |
-| Infrastructure | `idearm-infrastructure`, `idearm-toolchain-dos`, `idearm-toolchain-nasm`, `idearm-emu8086` |
+| Presentation | `app/src` (React and TypeScript frontend), `app/src-tauri` (Tauri shell), `crates/idearm-cli` (command line) |
+| Application | `crates/idearm-application`: project, build, run, debug and packaging use cases |
+| Domain | `crates/idearm-domain`: models, rules and ports; `crates/idearm-language`: Assembly language services |
+| Infrastructure | `crates/idearm-infrastructure`, `crates/idearm-toolchain-dos`, `crates/idearm-toolchain-nasm`, `crates/idearm-emu8086` |
+| Contract | `crates/idearm-contract`: the types and command names the frontend and the backend share |
 
-### Build and test
+The tests that need TASM, MASM, NASM, DOSBox or GDB are marked `#[ignore]` and do not run by default. See
+[`docs/dev/build.md`](docs/dev/build.md) for running them and for the other commands, and
+[`docs/dev/architecture.md`](docs/dev/architecture.md) for the design.
+[CI](https://github.com/Dinamo541/IDEARM/actions/workflows/ci.yml) runs the default tests on Windows and
+Linux; proprietary tools are never installed there.
 
-```sh
-mvn verify
-```
+## Coming from IDEARM 2
 
-For tests only, use `mvn test`. Tests tagged `requires-tasm`, `requires-masm`, `requires-nasm` or
-`requires-dosbox` are excluded by default. With TASM, DOSBox, NASM, GNU ld and GDB registered locally:
+IDEARM 2.x was a Java and JavaFX application. IDEARM 3 is a new program that does what IDEARM 2 did; the
+user guide lists [what works differently](docs/user/user-guide.md#10-what-changed-from-idearm-2).
 
-```sh
-mvn test -Plocal-tools
-```
-
-The `local-tools` profile keeps `requires-masm` tests excluded. See
-[contributing](CONTRIBUTING.md#validation) for selecting tool-dependent tests explicitly.
-[CI](https://github.com/Dinamo541/IDEARM/actions/workflows/ci.yml) runs the default suite on Windows and also
-tests against real NASM, GNU ld, GDB and DOSBox on Ubuntu. Proprietary tools are excluded from CI.
-
-### Create a portable build
-
-From the repository root, with **PowerShell 7+** and the source-build prerequisites installed:
-
-```powershell
-.\scripts\package-native.ps1 -Type app-image
-```
-
-On Windows this creates `dist/release/IDEARM-<version>-windows-x64-portable.zip` and its SHA-256 file.
-Extract the ZIP and start `IDEARM/IDEARM.exe`. On Linux, run
-`pwsh -File scripts/package-native.ps1 -Type app-image` to create a `.tar.gz` archive instead.
-
-The [packaging script](scripts/package-native.ps1) also supports `-Type installer` for Windows MSI or Linux
-DEB packages. Installer builds need WiX on Windows, or `dpkg-deb` and `fakeroot` on Linux. See the
-[release workflow](.github/workflows/release.yml) for automated release builds.
+The Java sources are no longer on `main`. They are kept in the tag
+[`v2-java-final`](https://github.com/Dinamo541/IDEARM/tree/v2-java-final), and the 2.x packages stay on the
+[releases page](https://github.com/Dinamo541/IDEARM/releases).
 
 ## Contributing and support
 
 Bug reports, documentation improvements, reproducible examples and code contributions are welcome. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-- **Need help?** Start with [troubleshooting](docs/troubleshooting.md).
+- **Need help?** Start with [troubleshooting](docs/user/troubleshooting.md).
 - **Found a bug?** [Open a bug report](https://github.com/Dinamo541/IDEARM/issues/new?template=bug_report.yml)
   with steps to reproduce, your target profile, Tool Doctor results and the relevant Build Log.
 - **Have an idea?** [Suggest an improvement](https://github.com/Dinamo541/IDEARM/issues/new?template=feature_request.yml)
@@ -301,8 +279,9 @@ Bug reports, documentation improvements, reproducible examples and code contribu
 
 Created by **Dominique Mariano Castro**. IDEARM is available under the [MIT License](LICENSE).
 
-Built with JavaFX, RichTextFX and AtlantaFX, and designed to work with DOSBox, NASM, GNU binutils and GDB.
-Third-party software retains its own licenses. TASM, TLINK, Turbo Debugger, MASM, LINK and CodeView belong to
-their respective owners and are not included in this repository or its packages.
+Built with Tauri, React, the Monaco editor and xterm.js, and designed to work with DOSBox, NASM, GNU binutils
+and GDB. Third-party software retains its own licenses; [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt)
+lists what the app carries. TASM, TLINK, Turbo Debugger, MASM, LINK and CodeView belong to their respective
+owners and are not included in this repository or its packages.
 
 <p align="center"><a href="#idearm">Back to top ↑</a></p>

@@ -1,0 +1,2 @@
+# The code was written to 120 columns before rustfmt was installed (2026-12-04).
+max_width = 120

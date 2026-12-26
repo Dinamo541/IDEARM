@@ -1,0 +1,92 @@
+Microsoft (R) Macro Assembler Version 6.11		    11/27/26 21:01:14
+C:\IDEARM-FIXTURE\S\DATA.ASM  Page 1 - 1
+
+
+				; DATA.ASM - data definitions of every listing shape
+				.MODEL small
+				.STACK 100h
+				
+ 0000				.DATA
+ 0000  000A [			buffer  DB 10 DUP(0)
+        00
+       ]
+ 000A  0004 [			words   DW 4 DUP(?)
+        0000
+       ]
+ 0012 00			flag    DB ?
+ 0013 1234			count   DW 1234h
+ 0015  0002 [			grid    DB 2 DUP(3 DUP(7))
+        0003 [
+	 07
+	]
+       ]
+ 001B  0002 [			pair    DB 2 DUP(1, 2)
+        01 02
+       ]
+ 001F  0003 [			wide    DW 3 DUP(0ABCDh)
+        ABCD
+       ]
+ 0025 44 61 74 61 20 73		text    DB 'Data shapes', 13, 10, '$'
+       68 61 70 65 73 0D
+       0A 24
+				
+ 0000				.CODE
+ 0000				main PROC
+ 0000  B8 ---- R		    mov ax, @DATA
+ 0003  8E D8			    mov ds, ax
+ 0005  A0 0012 R		    mov al, flag
+ 0008  8B 1E 0013 R		    mov bx, count
+ 000C  BA 0025 R		    mov dx, OFFSET text
+ 000F  B4 09			    mov ah, 09h
+ 0011  CD 21			    int 21h
+ 0013  B8 4C00			    mov ax, 4C00h
+ 0016  CD 21			    int 21h
+ 0018				main ENDP
+				END main
+Microsoft (R) Macro Assembler Version 6.11		    11/27/26 21:01:14
+C:\IDEARM-FIXTURE\S\DATA.ASM  Symbols 2 - 1
+
+
+
+
+Segments and Groups:
+
+                N a m e                 Size     Length   Align   Combine Class
+
+DGROUP . . . . . . . . . . . . .	GROUP
+_DATA  . . . . . . . . . . . . .	16 Bit	 0033	  Word	  Public  'DATA'	
+STACK  . . . . . . . . . . . . .	16 Bit	 0100	  Para	  Stack	  'STACK'	 
+_TEXT  . . . . . . . . . . . . .	16 Bit	 0018	  Word	  Public  'CODE'	
+
+
+Procedures,  parameters and locals:
+
+                N a m e                 Type     Value    Attr
+
+main . . . . . . . . . . . . . .	P Near	 0000	  _TEXT	Length= 0018 Public
+
+
+Symbols:
+
+                N a m e                 Type     Value    Attr
+
+@CodeSize  . . . . . . . . . . .	Number	 0000h	 
+@DataSize  . . . . . . . . . . .	Number	 0000h	 
+@Interface . . . . . . . . . . .	Number	 0000h	 
+@Model . . . . . . . . . . . . .	Number	 0002h	 
+@code  . . . . . . . . . . . . .	Text   	 _TEXT
+@data  . . . . . . . . . . . . .	Text   	 DGROUP
+@fardata?  . . . . . . . . . . .	Text   	 FAR_BSS
+@fardata . . . . . . . . . . . .	Text   	 FAR_DATA
+@stack . . . . . . . . . . . . .	Text   	 DGROUP
+buffer . . . . . . . . . . . . .	Byte	 0000	  _DATA	
+count  . . . . . . . . . . . . .	Word	 0013	  _DATA	
+flag . . . . . . . . . . . . . .	Byte	 0012	  _DATA	
+grid . . . . . . . . . . . . . .	Byte	 0015	  _DATA	
+pair . . . . . . . . . . . . . .	Byte	 001B	  _DATA	
+text . . . . . . . . . . . . . .	Byte	 0025	  _DATA	
+wide . . . . . . . . . . . . . .	Word	 001F	  _DATA	
+words  . . . . . . . . . . . . .	Word	 000A	  _DATA	
+
+	   0 Warnings
+	   0 Errors

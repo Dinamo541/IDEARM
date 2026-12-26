@@ -1,0 +1,11 @@
+[package]
+name = "idearm-language"
+description = "IDEARM x86 Assembly language services: lexer, parser, symbol index, linter and knowledge corpus. No I/O."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+idearm-domain = { path = "../idearm-domain" }
+serde_json.workspace = true
+unicode-normalization = "0.1"

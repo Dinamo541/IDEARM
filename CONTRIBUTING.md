@@ -7,25 +7,32 @@ fixes, small example programs, accessibility improvements and focused code chang
 
 - Search [existing issues](https://github.com/Dinamo541/IDEARM/issues) for related work. For a substantial
   feature or architectural change, open an issue explaining the problem and proposed approach first.
-- Read [PLAN.md](PLAN.md) for project rules and verified facts, and the
+- Read [PLAN.md](PLAN.md) for project rules, the [verified facts](docs/dev/verified-facts.md), and the
   [architecture decisions](docs/adr/) for the reasoning behind the design.
-- Keep code, comments, documentation and commit messages in **English**. The application interface supports
-  both **English and Spanish**; UI changes must update both message bundles.
+- Keep code, comments, documentation and commit messages in **English**. Every UI string goes into
+  `app/src/i18n/en.json` first, and the other seven language files get the same key
+  ([translations](docs/dev/translations.md)).
 - Keep proprietary tools and their binaries out of commits, attachments, CI and distributable packages.
 
 ## Development setup
 
-Use JDK 25 and Maven 3.9 or newer. Clone your fork, then run from the repository root:
+You need a stable Rust toolchain, Node.js and pnpm (CI uses Node.js 24 and pnpm 10). On Linux, Tauri also
+needs WebKitGTK and its companions; the [CI workflow](.github/workflows/ci.yml) lists the `apt` packages.
+Clone your fork, then run from the repository root:
 
 ```sh
-mvn install
-mvn -f idearm-app/pom.xml javafx:run
+cargo test --workspace -q
 ```
 
-`javafx:run` builds only `idearm-app` and takes the other modules from your local Maven repository. After
-changing another module, run `mvn -pl idearm-app -am install -DskipTests` first, or the app compiles against the
-old jars and fails with errors such as `cannot find symbol`. NetBeans does this for you: the Run, Debug and
-Profile actions in `idearm-app/nbactions.xml` build the changed modules first.
+and from `app/`:
+
+```sh
+pnpm install
+pnpm tauri dev
+```
+
+`pnpm dev` (in `app/`) shows the workbench in a browser against a mock backend, without Tauri.
+[`docs/dev/build.md`](docs/dev/build.md) has every command.
 
 See the [installation guide](README.md#installation) for platform requirements and external Assembly tools.
 The default test suite does not require TASM, MASM, NASM or DOSBox. Register tools through
@@ -33,13 +40,18 @@ The default test suite does not require TASM, MASM, NASM or DOSBox. Register too
 
 ## Design conventions
 
-The dependency direction is `Presentation → Application → Domain ← Infrastructure`.
+The dependency direction is `Presentation → Application → Domain ← Infrastructure`. The crates are under
+`crates/`, the React and TypeScript frontend in `app/src` and the Tauri shell in `app/src-tauri`;
+[`docs/dev/architecture.md`](docs/dev/architecture.md) describes them.
 
-- Keep JavaFX in the presentation layer and file/process I/O out of the domain.
-- Add assembler-specific behavior through provider and adapter ports. Keep concrete infrastructure wiring in
-  composition roots; desktop views and view models receive services through `WorkbenchServices`.
-- Represent UI messages with localization keys. Update `messages_en.properties` and `messages_es.properties`
-  together, including accessible names and failure messages.
+- Keep Tauri and React in the presentation layer and file/process I/O out of the domain.
+- Add assembler-specific behavior through providers and adapters, never with a conditional on the
+  assembler. Keep concrete infrastructure wiring in the composition roots.
+- A new command of the backend goes into `crates/idearm-contract` and into `app/src-tauri/src/commands.rs`.
+  The frontend reaches the backend only through `app/src/contract/api.ts`; never edit
+  `app/src/contract/generated/`, regenerate it with `cargo test -q -p idearm-contract`.
+- Represent UI messages with keys of `app/src/i18n/`, including accessible names and failure messages.
+  `pnpm test` fails when a language lacks a key.
 - Preserve source encodings, project portability and the separation between project configuration and local
   tool paths. Projects must not depend on a contributor's machine-specific directories.
 - Keep changes focused and follow the style of the surrounding code. Add tests for meaningful behavior changes
@@ -47,38 +59,30 @@ The dependency direction is `Presentation → Application → Domain ← Infrast
 
 ## Validation
 
-Run the standard checks before submitting code changes:
+Run the standard checks before submitting code changes. From the repository root:
 
 ```sh
-mvn verify
+cargo fmt --all --check
+cargo test --workspace -q
 ```
 
-For tests only, use `mvn test`. By default Maven excludes these tags:
-`requires-tasm`, `requires-masm`, `requires-nasm` and `requires-dosbox`.
-
-With TASM, DOSBox, NASM, GNU ld and GDB available, include local integration tests:
+From `app/`:
 
 ```sh
-mvn test -Plocal-tools
+pnpm build
+pnpm test
 ```
 
-This profile still excludes `requires-masm`. To include MASM tests as well, first register MASM 6.11 and its
-companion tools, then clear the exclusions explicitly:
+The tests that need TASM, MASM, NASM, DOSBox or GDB are marked `#[ignore]`, so the default run skips them.
+With the tools registered on your machine, add `-- --include-ignored`, for example:
 
 ```sh
-mvn test -DexcludedGroups=
+cargo test -q -p idearm-cli --test local_tools -- --include-ignored
 ```
 
-For the Linux CI selection, which uses freely available tools and excludes TASM/MASM:
-
-```sh
-xvfb-run -a mvn -B verify -DexcludedGroups=requires-tasm,requires-masm
-```
-
-That command requires NASM, binutils, GDB, DOSBox, Xvfb and xauth. See the
-[CI workflow](.github/workflows/ci.yml) for its setup. UI changes should also be checked in both themes and
-languages; the [workbench verification guide](docs/workbench-shortcuts.md#maintenance-and-verification)
-documents the desktop smoke test and isolated history configuration.
+CI runs the default checks on Windows and Linux and never installs proprietary tools; see the
+[CI workflow](.github/workflows/ci.yml). UI changes should also be checked in the themes and in English and
+Spanish. After moving or renaming a document, run `node scripts/check-doc-links.cjs`.
 
 ## Reporting bugs
 

@@ -1,8 +1,8 @@
 # ADR-001 — Technology stack
 
-- **Status:** Proposed (mostly verified by spike S1; installer check pending)
+- **Status:** Superseded by [ADR-017](ADR-017-rust-and-react-rewrite.md) on 2026-12-26. It was the stack of IDEARM 1.x and 2.x, which the tag `v2-java-final` keeps.
 - **Date:** 2026-09-14
-- **Reference:** `docs/technical-plan.md` §18
+- **Reference:** `docs/history/technical-plan.md` §18
 
 ## Context
 The IDE needs a code editor, a VS Code-like UI, robust management of external processes (assemblers, linkers,

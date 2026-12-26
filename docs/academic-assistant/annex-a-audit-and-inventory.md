@@ -288,7 +288,7 @@ meeting a requirement of the assignment · **C** localized defect, direct fix.
 **Severity A · `INSTRUCTION` is a valid mnemonic.**
 `reg()` derives aliases from the first token of each syntax variant; `LOCK` declares `"LOCK instruction"`, so
 `ALIASES` gets `INSTRUCTION → LOCK`
-([`InstructionCatalog.java:1313-1314`](../../idearm-language/src/main/java/io/github/dinamo541/idearm/language/catalog/InstructionCatalog.java)).
+(`InstructionCatalog.java:1313-1314`).
 Consequence: the word `instruction` in source code is colored as an instruction and the analyzer accepts it.
 **Fix:** declare `aliases[]` in the data and delete `extractMnemonicFromVariant`. → AA-P1-02.
 
@@ -304,7 +304,7 @@ form, not at the mnemonic. → AA-P2-02.
 **Severity B · `CMOVcc` declared as Pentium, and `CpuLevel` has no P6.**
 The 12 `CMOV*` entries declare `CPU_PENTIUM`; `CMOVcc` appears in the P6 (Pentium Pro), not in the P5. The
 `CpuLevel` scale has no value for P6, so the correct fact cannot be represented
-([`CpuLevel.java:9-15`](../../idearm-language/src/main/java/io/github/dinamo541/idearm/language/catalog/CpuLevel.java)).
+(`CpuLevel.java:9-15`).
 **[assumption, to be confirmed against SDM vol. 2 → AA-P0-03]**. **Fix:** extend the generation scale and also
 declare the matching CPUID bit. → AA-P2-01.
 
@@ -321,7 +321,7 @@ registers that appear in no queryable structure. **Fix:** `Operand` with `role �
 #### A-06
 **Severity A · `BT`, `BTS`, `BTR`, `BTC` declare no flag effect and their own prose says otherwise.**
 `BT` describes "copies the selected bit of the first operand into the carry flag (CF)" and declares
-`FlagSummary.none()` ([`InstructionCatalog.java:1337-1342`](../../idearm-language/src/main/java/io/github/dinamo541/idearm/language/catalog/InstructionCatalog.java)).
+`FlagSummary.none()` (`InstructionCatalog.java:1337-1342`).
 The source: "The CF flag contains the value of the selected bit. The ZF flag is unaffected. The OF, SF, AF, and
 PF flags are undefined" **[source: HTML rendering of the SDM, `bt`]**. The catalog's own example (`bt eax,5` /
 `jc bit_activo`) only works if CF changes. **Fix:** correct table + test. → AA-P1-03.
@@ -398,14 +398,14 @@ It does not detect `IMUL ax, bx, 3` on the 8086 (the mnemonic's `minCpu` is 8086
 `push offset msg` (`isImmediate` only checks whether the first character is a digit or a quote). It calls `FS`
 and `GS` a "32-bit register that requires the 80386+", while they are 16-bit segment registers introduced with
 the 386: the requirement is right, the concept is not
-([`CpuBaselineRule.java:112-114`](../../idearm-language/src/main/java/io/github/dinamo541/idearm/language/linter/CpuBaselineRule.java)).
+(`CpuBaselineRule.java:112-114`).
 Also, the warning for a shift with an immediate count fires on a symbol (`shl ax, CUENTA`) even when it equals 1.
 **Fix:** per-form requirements and typed operands. → AA-P2-05.
 
 #### A-18
 **Severity A · On 32/64 bits the only active rule is the one that produces the false errors.**
 `LintSource` builds `portableLinter = new AssemblyLinter(List.of(new UnknownInstructionRule()))`
-([`LintSource.java:29`](../../idearm-application/src/main/java/io/github/dinamo541/idearm/application/editor/LintSource.java)).
+(`LintSource.java:29`).
 A double consequence: the mnemonics of §A.4 are marked as errors, and no other warning works (the CPU baseline is
 not checked in native projects). **Fix:** AA-P1-04 (boundary and severity) and AA-P2-05 (rules per profile).
 
@@ -422,18 +422,18 @@ one key and add the test. → AA-P1-06.
 #### A-20
 **Severity A · The catalog is consulted before the project's symbols.**
 `QueryHover` resolves number → catalog → symbol index
-([`QueryHover.java:39-63`](../../idearm-application/src/main/java/io/github/dinamo541/idearm/application/editor/QueryHover.java)),
+(`QueryHover.java:39-63`),
 and `UnknownInstructionRule` checks `isKnownInstruction` **before** looking at the declared symbols
-([`UnknownInstructionRule.java:57-60`](../../idearm-language/src/main/java/io/github/dinamo541/idearm/language/linter/UnknownInstructionRule.java)).
+(`UnknownInstructionRule.java:57-60`).
 A user macro or label named like an instruction is explained as an instruction. Acceptance case 10. **Fix:**
 reverse the order and offer the instruction as a secondary card. → AA-P1-05.
 
 #### A-21
 **Severity A · The help cannot see punctuation and explains `21h` out of context.**
 `getWordAt` requires `isWordChar` (letter, digit, `_ @ $ ? .`), so `:` , `[` , `]` , `,` return an empty string
-([`RichTextFxEditorComponent.java:512-541`](../../idearm-app/src/main/java/io/github/dinamo541/idearm/app/editor/RichTextFxEditorComponent.java)).
+(`RichTextFxEditorComponent.java:512-541`).
 And `21h` in `int 21h` produces a numeric conversion card announcing "ASCII '!'", because 0x21 = 33 is in the
-printable range ([`QueryHover.java:111-113`](../../idearm-application/src/main/java/io/github/dinamo541/idearm/application/editor/QueryHover.java)).
+printable range (`QueryHover.java:111-113`).
 Acceptance cases 1, 2 and 4. **Fix:** `QueryExplain(file, line, column)` with an operand parser and awareness of
 the instruction around the token. → AA-P4.
 
@@ -441,7 +441,7 @@ the instruction around the token. → AA-P4.
 **Severity B · Completion encodes its own world, in a single language.**
 `QueryCompletion` carries 30 registers and 30 directives written in the class, and uses `summaryEn()` and
 `descriptionEn()` without looking at the UI language
-([`QueryCompletion.java:15-44`](../../idearm-application/src/main/java/io/github/dinamo541/idearm/application/editor/QueryCompletion.java)).
+(`QueryCompletion.java:15-44`).
 With the UI in Spanish, completion explains in English. It offers no aliases (`JNBE`) either and does not know
 `R8`–`R15`. **Fix:** a `CompletionView` over the corpus, with a language. → AA-P3-04.
 
@@ -451,7 +451,7 @@ With the UI in Spanish, completion explains in English. It offers no aliases (`J
 (no 64-bit register at all, no `FS`/`GS`); `CpuBaselineRule.REGS_32BIT` has 10. `DIRECTIVES` mixes
 `.MODEL`/`ASSUME`/`PROC` with `SECTION`/`RESB`/`TIMES`/`BITS`/`GLOBAL`/`DEFAULT`/`REL`, without marking a
 dialect, and the `%` character is silently dropped, so `%macro` tokenizes as the `MACRO` directive
-([`AssemblyLexer.java:12-37,156-158`](../../idearm-language/src/main/java/io/github/dinamo541/idearm/language/lexer/AssemblyLexer.java)).
+(`AssemblyLexer.java:12-37,156-158`).
 **Fix:** registers and syntax as corpus entities; a lexer parameterized by dialect. → AA-P2-06 and AA-P3-01.
 
 #### A-24
@@ -469,7 +469,7 @@ not look at the example and there are no concept, symbol or service entities. Ac
 (`PUSH imm`), which are 80186, are there; **missing** are `60`–`67` (`PUSHA`/`POPA`), `69`/`6B` (`IMUL` with an
 immediate), `6C`–`6F` (`INS`/`OUTS`), `C8`/`C9` (`ENTER`/`LEAVE`) and the whole x87 range `D8`–`DF`, which falls
 into `default → fail("emu.invalid-opcode")`
-([`Cpu8086.java:196-614`](../../idearm-emu8086/src/main/java/io/github/dinamo541/idearm/emu8086/cpu/Cpu8086.java)).
+(`Cpu8086.java:196-614`).
 The `LOCK` prefix (`F0`) is ignored; `F2`/`F3` only apply to `A6`, `A7`, `AE`, `AF` for `REPE`/`REPNE`.
 **Fix:** the corpus declares `availability.emu8086` per form, from a table generated from the emulator itself (a
 test compares the two lists so they cannot drift apart). → AA-P2-07.
@@ -478,7 +478,7 @@ test compares the two lists so they cannot drift apart). → AA-P2-07.
 **Severity B · `INT 21h` function 0Ah accepts one character more than the documented contract.**
 `DosInterruptHandler` loops `while (sb.length() < maxLen)` and writes the carriage return at
 `off + 2 + sb.length()`
-([`DosInterruptHandler.java:168-188`](../../idearm-emu8086/src/main/java/io/github/dinamo541/idearm/emu8086/dos/DosInterruptHandler.java)).
+(`DosInterruptHandler.java:168-188`).
 The contract says: "The maxInput field specifies the maximum number of characters the user can enter,
 **including the Enter key**" **[source: Irvine 5th ed. (Spanish), §13.2.3, printed 443 / PDF 475]**. With
 `maxInput = 10` DOS accepts 9 characters plus the return; the emulator accepts 10 and writes 11 bytes after the
@@ -489,14 +489,14 @@ counter. **Fix:** document the contract in the corpus and open an emulator fix t
 **Severity C · The unimplemented `INT 10h` and `INT 16h` services give no warning; those of `INT 21h` do.**
 `handleInt21` reports once per function with the code `emu.dos.unsupported`; `handleInt10` and `handleInt16`
 have `default -> return true`, that is, they do nothing and do not say so
-([`DosInterruptHandler.java:218-282`](../../idearm-emu8086/src/main/java/io/github/dinamo541/idearm/emu8086/dos/DosInterruptHandler.java)).
+(`DosInterruptHandler.java:218-282`).
 A program that uses `INT 10h` function 13h for graphics "works" without drawing anything. **Fix:** the same
 warning mechanism, with the corpus as the source of the service name. → AA-P3-05.
 
 #### A-28
 **Severity C · "Does not modify any flag" is misleading for the x87.**
 The sheet shows `dialog.dictionary.flags.none` when `isAnyAffected()` is false
-([`MnemonicsDictionaryDialog.java:488-497`](../../idearm-app/src/main/java/io/github/dinamo541/idearm/app/view/MnemonicsDictionaryDialog.java)),
+(`MnemonicsDictionaryDialog.java:488-497`),
 and the 23 x87 entries fall there. They do not touch FLAGS but they do touch the x87 status word (C0–C3), which is
 exactly what `FSTSW AX` + `SAHF` moves into FLAGS, a sequence the catalog itself uses in its examples.
 **Fix:** the model tells the "flags register" apart from the "x87 status word", and the sheet says so. → AA-P2-03.
@@ -505,7 +505,7 @@ exactly what `FSTSW AX` + `SAHF` moves into FLAGS, a sequence the catalog itself
 **Severity B · The debugger registers do not reach the x87 or SIMD, and the native panel shows a fixed 24.**
 `RegisterState` holds the 13 16-bit registers of the 8086 plus an `extended` map, and masks `flags` to 16 bits,
 so the EFLAGS bits above bit 15 (`AC`, `VM`, `RF`, `ID`…) are lost
-([`RegisterState.java`](../../idearm-domain/src/main/java/io/github/dinamo541/idearm/domain/debug/RegisterState.java)).
+(`RegisterState.java`).
 `GdbProcessDebugSession` deliberately selects `GENERAL_64` (24 names) or `GENERAL_32` (16), although GDB lists 92
 on amd64 **[code + PLAN.md §8]**. **Fix:** the corpus marks, per register, whether any backend exposes it; the
 sheet says so instead of promising it. Widening the panel is a separate decision (D-AA-13). → AA-P2-06.

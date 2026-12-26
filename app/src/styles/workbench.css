@@ -1,0 +1,2105 @@
+/*
+ * The workbench shell (ADR-021). Every colour is a token of tokens.css, so the three themes share these
+ * rules; the sizes are the ones measured from VS Code at 100 % scaling.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--shell);
+  color: var(--fg);
+  font: var(--font-size-ui) / 1.4 var(--font-ui);
+  user-select: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+:focus {
+  outline: none;
+}
+
+/* The focus border: visible on whatever the keyboard reaches. */
+:focus-visible {
+  outline: 1px solid var(--focus-border);
+  outline-offset: -1px;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+kbd {
+  font: 11px var(--font-ui);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+}
+
+svg {
+  flex: none;
+}
+
+.mono {
+  font-family: var(--font-code);
+  font-size: 12.5px;
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-hover);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ---- Frame: the title bar, then the cards over the shell colour, then the status bar ---- */
+
+.workbench {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--shell);
+}
+
+.workbench-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--size-gap);
+}
+
+.workbench-center {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+/* What the centre says when it has nothing to show: quiet, in the colours of the theme. */
+.workbench-hint {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--fg-muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.workbench-hint kbd {
+  color: var(--fg);
+}
+
+/* A flat surface with a 1 px border; the areas of the workbench are cards a gap apart. */
+.card {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.card > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.side-card {
+  flex: none;
+  background: var(--sidebar);
+}
+
+.side-card > .activity-bar,
+.side-card > .pane {
+  flex: none;
+}
+
+.editor-card {
+  flex: 1;
+}
+
+.pane {
+  flex: none;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pane > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The sash between two areas is the gap itself; it lights up when it can be dragged. */
+.splitter,
+.gap {
+  flex: none;
+  position: relative;
+  z-index: 5;
+  touch-action: none;
+}
+
+.splitter.vertical,
+.gap {
+  width: var(--size-gap);
+}
+
+.splitter.vertical {
+  cursor: col-resize;
+}
+
+.splitter.horizontal {
+  height: var(--size-gap);
+  cursor: row-resize;
+}
+
+.splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transition: background 0.1s ease-out 0.25s;
+}
+
+.splitter:hover::after,
+.splitter:active::after {
+  background: var(--sash-hover);
+}
+
+/* ---- Controls ---- */
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border-radius: var(--radius-control);
+  color: var(--fg);
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--strong);
+}
+
+.icon-button:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.run-action,
+.run-action:hover:not(:disabled) {
+  color: var(--success-fg);
+}
+
+.debug-action,
+.debug-action:hover:not(:disabled) {
+  color: var(--warning-fg);
+}
+
+.stop-action,
+.stop-action:hover:not(:disabled) {
+  color: var(--danger-fg);
+}
+
+.button {
+  padding: 4px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.button.accent {
+  background: var(--accent-emphasis);
+  border-color: var(--accent-emphasis);
+  color: var(--button-fg);
+}
+
+.button.accent:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+/* A fill of the accent has the colour of the focus border, which would not show on it: it stands off instead. */
+.button.accent:focus-visible,
+.segmented button.active:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+
+/* Two or three choices side by side, one of them chosen. */
+.segmented {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.segmented button {
+  flex: 1;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.segmented button.active {
+  background: var(--accent-emphasis);
+  border-color: var(--accent-emphasis);
+  color: var(--button-fg);
+}
+
+.result-row:disabled {
+  opacity: 0.5;
+}
+
+input {
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  user-select: text;
+}
+
+input:focus {
+  border-color: var(--focus-border);
+  outline: none;
+}
+
+input::placeholder {
+  color: var(--fg-subtle);
+}
+
+.badge {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: var(--radius-control);
+  background: var(--accent-subtle);
+  color: var(--accent-fg);
+  font: 600 10px var(--font-code);
+  text-transform: uppercase;
+}
+
+.badge.kind-procedure,
+.badge.kind-label {
+  background: var(--warning-subtle);
+  color: var(--token-label);
+}
+
+.badge.kind-register,
+.badge.kind-variable {
+  background: var(--success-subtle);
+  color: var(--token-register);
+}
+
+.badge.kind-directive {
+  color: var(--token-directive);
+}
+
+.badge.running {
+  background: var(--success-subtle);
+  color: var(--success-fg);
+}
+
+/* ---- Title bar (ADR-020): the window's own bar, so it drags the window except on its controls ---- */
+
+/*
+ * The menus and the window's buttons always keep their width. The search box takes what is left between
+ * them, up to its own width, so in a narrow window it shrinks and is never drawn over a menu.
+ */
+.title-bar {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, min(38vw, 600px)) minmax(max-content, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  flex: none;
+  height: var(--size-title-bar);
+  background: var(--title-bar);
+  color: var(--title-bar-fg);
+  app-region: drag;
+}
+
+/* Nothing that opens over the bar may drag the window: not a menu, the palette, a dialog or their backdrop. */
+.title-bar button,
+.menu-popup,
+.menu-backdrop,
+.overlay,
+.palette,
+.dialog {
+  app-region: no-drag;
+}
+
+.title-left,
+.title-right {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.title-right {
+  justify-content: flex-end;
+}
+
+.brand-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 10px;
+}
+
+.menu-bar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.menu {
+  position: relative;
+}
+
+/* Under the open menu and its titles, over everything else: the bar, its buttons and the workbench. */
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+}
+
+.menu-title {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+}
+
+.menu-title:hover,
+.menu-title.open {
+  background: var(--hover);
+  color: var(--strong);
+}
+
+.menu-popup {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 40;
+  min-width: 250px;
+  max-height: calc(100vh - 48px);
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--fg);
+  overflow-y: auto;
+}
+
+.menu-popup button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  width: 100%;
+  height: 26px;
+  padding: 0 12px 0 24px;
+  border-radius: var(--radius-control);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.menu-popup button:hover,
+.menu-popup button:focus-visible {
+  background: var(--menu-focus);
+  color: var(--menu-focus-fg);
+}
+
+.menu-popup button:hover kbd,
+.menu-popup button:focus-visible kbd {
+  color: inherit;
+}
+
+.menu-popup hr {
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+}
+
+.menu-popup h3 {
+  margin: 0;
+  padding: 6px 12px 2px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.command-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: var(--size-command-center);
+  overflow: hidden;
+  padding: 0 8px;
+  border: 1px solid var(--command-center-border);
+  border-radius: 6px;
+  background: var(--command-center);
+  color: inherit;
+  font-size: var(--font-size-small);
+}
+
+.command-center span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-center:hover {
+  background: var(--hover);
+}
+
+.title-layout {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 10px;
+}
+
+.title-layout .icon-button {
+  color: inherit;
+}
+
+.window-controls {
+  display: flex;
+  flex: none;
+  height: 100%;
+}
+
+.window-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-window-button);
+  height: 100%;
+  color: inherit;
+}
+
+.window-control:hover,
+.window-control.hover {
+  background: var(--status-hover);
+}
+
+.window-control.close:hover {
+  background: var(--window-close-hover);
+  color: var(--window-close-hover-fg);
+}
+
+/* The bar dims while another window has the focus. */
+.workbench.unfocused .title-bar {
+  color: var(--title-bar-inactive-fg);
+}
+
+.workbench.unfocused .brand-mark {
+  opacity: 0.6;
+}
+
+/* ---- Activity bar and side bars ---- */
+
+.activity-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(var(--size-activity-bar) + 1px);
+  border-right: 1px solid var(--border);
+  background: var(--rail);
+}
+
+.activity-item {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-activity-bar);
+  height: var(--size-activity-item);
+  color: var(--activity-fg);
+}
+
+.activity-item::before {
+  content: "";
+  position: absolute;
+  inset: 6px 5px;
+  border-radius: 6px;
+}
+
+.activity-item svg {
+  position: relative;
+}
+
+.activity-item:hover {
+  color: var(--activity-active-fg);
+}
+
+.activity-item.active {
+  color: var(--activity-active-fg);
+}
+
+.activity-item.active::before {
+  background: var(--activity-active);
+}
+
+.activity-spacer {
+  flex: 1;
+}
+
+.side-bar,
+.debug-bar {
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+}
+
+.side-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--size-side-title);
+  padding: 0 8px 0 13px;
+  color: var(--fg);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-title {
+  padding: 10px 13px 4px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.side-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* A collapsible section of the side bar: a header that folds the body under it. */
+.side-section {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+}
+
+.side-section.open.grow {
+  flex: 1;
+}
+
+.side-section + .side-section {
+  border-top: 1px solid var(--border-strong);
+  margin: 0 10px;
+}
+
+.side-section + .side-section > .side-section-header {
+  padding-left: 0;
+}
+
+.side-section-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 26px;
+  padding: 0 4px 0 10px;
+}
+
+.side-section-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+  font-weight: 700;
+  text-align: left;
+}
+
+.side-section-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-section-actions {
+  display: none;
+}
+
+.side-section:hover .side-section-actions,
+.side-section:focus-within .side-section-actions {
+  display: flex;
+}
+
+.side-section-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.side-section + .side-section > .side-section-body {
+  max-height: 40vh;
+  margin: 0 -10px;
+}
+
+.tree ul {
+  margin: 0;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: calc(100% - 9px);
+  height: var(--size-tree-row);
+  margin: 0 4px 0 5px;
+  padding-right: 8px;
+  border-radius: var(--radius-control);
+  text-align: left;
+}
+
+.tree-row:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.tree-row.selected {
+  background: var(--selection);
+  color: var(--strong);
+}
+
+/* The explorer's tree fills its section, so a right click below the last row still opens its menu. */
+.tree-area {
+  min-height: 100%;
+}
+
+/* A name being typed in the tree, with what the check says about it right under the field. */
+.tree-edit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--size-tree-row);
+  margin: 0 4px 0 5px;
+}
+
+.tree-input {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--size-tree-row) - 2px);
+  padding: 0 4px;
+}
+
+.tree-input.warning {
+  border-color: var(--warning-fg);
+}
+
+.tree-input.error {
+  border-color: var(--danger-emphasis);
+}
+
+.name-feedback {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 5;
+  padding: 4px 8px;
+  border: 1px solid var(--focus-border);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  box-shadow: 0 2px 8px var(--shadow);
+  white-space: normal;
+}
+
+.name-feedback.warning {
+  border-color: var(--warning-fg);
+}
+
+.name-feedback.error {
+  border-color: var(--danger-emphasis);
+}
+
+/* A menu opened with the right button, where the pointer was. */
+.menu-popup.context-menu {
+  position: fixed;
+}
+
+.tree-indent {
+  flex: none;
+  width: 16px;
+}
+
+.tree-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-row > svg + .tree-label,
+.tree-row > .badge + .tree-label {
+  margin-left: 2px;
+}
+
+.tree-detail {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: 11px;
+}
+
+.row-with-action {
+  display: flex;
+  align-items: center;
+}
+
+.row-with-action .tree-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon-folder {
+  color: var(--icon-folder);
+}
+
+.icon-assembly {
+  color: var(--icon-assembly);
+}
+
+.icon-breakpoint {
+  color: var(--danger-emphasis);
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 8px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  color: var(--fg-muted);
+}
+
+.search-field:focus-within {
+  border-color: var(--focus-border);
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+}
+
+.result-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(100% - 9px);
+  margin: 0 4px 2px 5px;
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
+  text-align: left;
+}
+
+.result-row:hover {
+  background: var(--hover);
+}
+
+.result-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--strong);
+  font-weight: 600;
+}
+
+.result-subtitle {
+  color: var(--accent-fg);
+  font-size: 11px;
+}
+
+.result-summary {
+  color: var(--fg-muted);
+  font-size: var(--font-size-small);
+}
+
+.knowledge-entry {
+  padding: 0 13px 14px;
+}
+
+.knowledge-entry h2 {
+  margin: 12px 0 2px;
+  font-size: 15px;
+}
+
+.knowledge-entry p {
+  margin: 4px 0 8px;
+}
+
+.knowledge-entry pre {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.knowledge-entry .section-title,
+.knowledge-entry .flags {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.recent-list {
+  max-height: 340px;
+  margin-top: 8px;
+  overflow: auto;
+}
+
+.dialog .search-field {
+  flex-direction: row;
+  margin: 0;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  min-height: 90px;
+  padding: 16px;
+  color: var(--fg-muted);
+  text-align: center;
+}
+
+.empty-state p {
+  margin: 0;
+}
+
+.empty-state .button {
+  margin-top: 8px;
+}
+
+.hint {
+  color: var(--fg-subtle);
+}
+
+/* ---- Editor area: the tab strip, the breadcrumbs under it, then the code ---- */
+
+.editor-area {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--editor);
+  container: editor / size;
+}
+
+.editor-header {
+  display: flex;
+  flex: none;
+  height: var(--size-tab);
+  background: var(--tab-strip);
+}
+
+.editor-tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.editor-tabs::-webkit-scrollbar {
+  height: 3px;
+}
+
+/* Where the Run group of the active file sits, at the right end of the tab strip. */
+.editor-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+}
+
+.editor-actions:empty {
+  display: none;
+}
+
+/* A flat strip: the active file opens into the code under an accent line. */
+.editor-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 6px 0 9px;
+  border-right: 1px solid var(--border);
+  color: var(--tab-fg);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The file is gone from the disk: the name is struck out, as a deleted file is in other editors. */
+.editor-tab.deleted > span {
+  color: var(--danger-fg);
+  text-decoration: line-through;
+}
+
+.editor-tab:hover {
+  color: var(--tab-active-fg);
+}
+
+.editor-tab.active {
+  background: var(--tab-active);
+  color: var(--tab-active-fg);
+}
+
+.editor-tab.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--tab-accent);
+}
+
+.tab-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  border-radius: var(--radius-control);
+  color: inherit;
+  visibility: hidden;
+}
+
+.editor-tab:hover .tab-close,
+.editor-tab.active .tab-close,
+.tab-close.dirty {
+  visibility: visible;
+}
+
+.tab-close:hover {
+  background: var(--hover);
+}
+
+/* A dot marks unsaved changes until the pointer reaches the tab. */
+.editor-tab:not(:hover) .tab-close.dirty svg {
+  display: none;
+}
+
+.editor-tab:not(:hover) .tab-close.dirty::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--size-breadcrumbs);
+  padding: 0 16px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.breadcrumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  color: inherit;
+}
+
+.breadcrumb.symbol:hover,
+.breadcrumb.symbol:focus-visible {
+  color: var(--strong);
+}
+
+.breadcrumb-separator {
+  margin: 0 1px;
+  color: var(--fg-subtle);
+}
+
+.editor-host {
+  flex: 1;
+  min-height: 0;
+}
+
+/*
+ * The welcome page. Its content is centred by its own margins, not by the container: a centred flex item
+ * that is taller than its container loses its top, a margin lets the page scroll from the logo down.
+ */
+.welcome {
+  display: flex;
+  height: 100%;
+  padding: 16px 24px;
+  overflow: auto;
+}
+
+.welcome-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: auto;
+}
+
+.welcome-logo {
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+
+.welcome-logo.compact {
+  display: none;
+}
+
+.welcome h1 {
+  margin: 10px 0 0;
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.welcome-subtitle {
+  margin: 0 0 22px;
+  color: var(--fg-muted);
+  font-size: 14px;
+}
+
+.welcome-groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
+.welcome-groups section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 300px;
+}
+
+.welcome h2 {
+  margin: 0 0 2px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.welcome-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  text-align: left;
+}
+
+.welcome-card:hover {
+  border-color: var(--accent-emphasis);
+  background: var(--hover);
+}
+
+.welcome-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--accent-subtle);
+  color: var(--accent-fg);
+}
+
+.welcome-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.welcome-text strong {
+  color: var(--strong);
+  font-weight: 600;
+}
+
+.welcome-text span {
+  color: var(--fg-muted);
+  font-size: var(--font-size-small);
+}
+
+.welcome-card kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.welcome-footer {
+  margin: 22px 0 0;
+  color: var(--fg-subtle);
+  font-size: var(--font-size-small);
+}
+
+/* A short window: the brand shrinks so the actions stay in view. */
+@container editor (max-height: 560px) {
+  .welcome-logo {
+    display: none;
+  }
+
+  .welcome-logo.compact {
+    display: block;
+    width: 40px;
+    height: 40px;
+  }
+
+  .welcome h1 {
+    margin-top: 4px;
+    font-size: 22px;
+  }
+
+  .welcome-subtitle {
+    margin-bottom: 12px;
+  }
+
+  .welcome-footer {
+    margin-top: 12px;
+  }
+}
+
+/* ---- Bottom panel and debug bar ---- */
+
+.bottom-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+
+.pane-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--size-panel-header);
+  padding-right: 8px;
+  background: var(--tab-strip);
+}
+
+.pane-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The tabs of a panel: text on the strip, the active one opening into the panel. */
+.panel-tabs {
+  display: flex;
+  align-self: stretch;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.panel-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  color: var(--tab-fg);
+  white-space: nowrap;
+}
+
+.debug-bar .panel-tabs button {
+  padding: 0 10px;
+}
+
+.panel-tabs button:hover {
+  color: var(--tab-active-fg);
+}
+
+.panel-tabs button.active {
+  background: var(--panel);
+  color: var(--tab-active-fg);
+}
+
+.count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent-muted);
+  color: var(--strong);
+  font-size: 11px;
+  text-align: center;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  user-select: text;
+}
+
+.data-table th {
+  position: sticky;
+  top: 0;
+  padding: 4px 12px;
+  background: var(--panel);
+  color: var(--fg-muted);
+  font: 600 var(--font-size-small) var(--font-ui);
+  text-align: left;
+}
+
+.data-table td {
+  padding: 3px 12px;
+  border-top: 1px solid var(--border-muted);
+  white-space: nowrap;
+}
+
+.data-table td:last-child {
+  width: 100%;
+  white-space: normal;
+}
+
+.data-table tr.clickable:hover,
+.data-table tr.current {
+  background: var(--selection-muted);
+  cursor: pointer;
+}
+
+.data-table tr.current {
+  box-shadow: inset 2px 0 0 var(--warning-fg);
+  cursor: default;
+}
+
+.register-name {
+  color: var(--token-register);
+}
+
+.severity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.severity-warning {
+  color: var(--warning-fg);
+}
+
+.severity-error,
+.severity-fatal {
+  color: var(--danger-fg);
+}
+
+.severity-info {
+  color: var(--accent-fg);
+}
+
+.log {
+  min-height: 100%;
+  margin: 0;
+  padding: 8px 20px;
+  font: 12.5px/1.5 var(--font-code);
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.log-note {
+  font-weight: 600;
+}
+
+.log-note.running {
+  color: var(--fg-muted);
+}
+
+.log-note.succeeded {
+  color: var(--success-fg);
+}
+
+.log-note.failed {
+  color: var(--danger-fg);
+}
+
+.console {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.console > :first-child {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.console-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 3px 12px;
+  border-top: 1px solid var(--border-muted);
+  color: var(--fg-muted);
+}
+
+.console-input.waiting {
+  color: var(--warning-fg);
+}
+
+.console-input input {
+  flex: 1;
+  border: 0;
+  background: none;
+}
+
+.debug-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  height: 100%;
+}
+
+.debug-panel .section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+}
+
+.debug-panel .row-with-action > input[type="checkbox"] {
+  flex: none;
+  margin: 0 0 0 13px;
+}
+
+.icon-breakpoint.disabled {
+  opacity: 0.45;
+}
+
+.watch-form {
+  display: flex;
+  gap: 6px;
+  padding: 2px 13px 6px;
+}
+
+.watch-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.watch-row {
+  gap: 8px;
+  padding-left: 13px;
+}
+
+.watch-row .tree-label {
+  flex: 0 1 auto;
+}
+
+.watch-row .watch-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debug-panel section {
+  min-width: 0;
+  overflow: auto;
+}
+
+.debug-panel section + section {
+  border-left: 1px solid var(--border-muted);
+}
+
+.debug-controls {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 13px 12px;
+}
+
+.flag {
+  padding: 2px 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--fg-subtle);
+  font: 11.5px var(--font-code);
+}
+
+.flag.on {
+  border-color: var(--accent-muted);
+  background: var(--accent-subtle);
+  color: var(--accent-fg);
+}
+
+.inline-form {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.inline-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- Status bar ---- */
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--size-status-bar);
+  padding: 3px 8px 0;
+  background: var(--status);
+  color: var(--status-fg);
+  font-size: var(--font-size-small);
+}
+
+/* The whole bar changes colour while a debug session is live. */
+.status-bar.debugging {
+  background: var(--status-debug);
+  color: var(--status-debug-fg);
+}
+
+.status-message {
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where the one line of the Run session's status goes. */
+.status-session {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.status-session:empty {
+  display: none;
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+}
+
+button.status-item:hover {
+  background: var(--status-hover);
+}
+
+/* A narrow window keeps the message, the problems and the caret, and drops what the project already says. */
+@media (max-width: 700px) {
+  .status-item.wide-only {
+    display: none;
+  }
+}
+
+.status-spacer {
+  flex: 1;
+}
+
+/* ---- Overlays ---- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 6px;
+  background: var(--overlay-dim);
+}
+
+.palette,
+.dialog {
+  width: min(600px, calc(100vw - 32px));
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: 0 0 12px var(--shadow);
+}
+
+.palette {
+  padding: 6px;
+}
+
+.palette input {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.palette ul {
+  max-height: min(440px, calc(100vh - 80px));
+  overflow: auto;
+}
+
+.palette li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.palette li.selected {
+  background: var(--selection);
+  color: var(--strong);
+}
+
+.palette li.empty {
+  color: var(--fg-muted);
+  cursor: default;
+}
+
+.dialog {
+  margin-top: 80px;
+  padding: 20px 24px;
+}
+
+.dialog h2 {
+  margin: 0 0 14px;
+  color: var(--strong);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--fg-muted);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.dialog.wide {
+  width: min(960px, calc(100vw - 32px));
+}
+
+/* ---- Forms in a dialog: New Project, Set up this folder, Project Properties ---- */
+
+/* A form sits in the middle of the window, with room above and below it. */
+.overlay:has(.form) {
+  align-items: center;
+  padding: 24px 0;
+}
+
+/* The dialog itself does not scroll: its fields do, between the title and the buttons. */
+.dialog:has(.form) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+  margin-top: 0;
+  padding: 24px 0 0;
+  overflow: hidden;
+}
+
+.dialog:has(.form) h2 {
+  flex: none;
+  margin: 0 28px 18px;
+}
+
+.form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.form-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  /* Room at the top and the sides for the focus ring of a field at the edge. */
+  padding: 2px 28px 16px;
+  overflow: auto;
+}
+
+.form > .form-error {
+  flex: none;
+  padding: 0 28px 10px;
+}
+
+.form p {
+  margin: 0;
+}
+
+/* The buttons are below the scrolling fields, not over them: no field is ever behind the buttons. */
+.form .dialog-actions {
+  flex: none;
+  margin: 0;
+  padding: 14px 28px 22px;
+  border-top: 1px solid var(--border-strong);
+}
+
+/* A short window gives the dialog its height back. */
+@media (max-height: 640px) {
+  .dialog {
+    margin-top: 12px;
+  }
+
+  .overlay:has(.form) {
+    padding: 12px 0;
+  }
+
+  .dialog:has(.form) {
+    max-height: calc(100vh - 24px);
+    margin-top: 0;
+  }
+}
+
+/* Text boxes and lists look alike: the same height, a border that shows, and a ring while they have the focus. */
+.form input:not([type="checkbox"], [type="radio"]),
+.form .select {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background-color: var(--input);
+  color: var(--fg);
+  font: inherit;
+}
+
+.form input:not([type="checkbox"], [type="radio"]):hover,
+.form .select:hover {
+  border-color: var(--fg-muted);
+}
+
+.form input:not([type="checkbox"], [type="radio"]):focus,
+.form .select:focus {
+  border-color: var(--focus-border);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus-border);
+}
+
+/* A list is a button that shows the chosen text and an arrow; its options open in the colours of the theme. */
+.form .select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.select:disabled {
+  cursor: default;
+}
+
+/* Placed by the component from where its button is, so the scrolling fields never cut it. */
+.select-list {
+  position: fixed;
+  z-index: 200;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--fg);
+  list-style: none;
+}
+
+.select-list[hidden] {
+  display: none;
+}
+
+.select-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.select-list li.active {
+  background: var(--selection);
+  color: var(--strong);
+}
+
+.select-list li svg {
+  flex: none;
+}
+
+/* Check boxes and radio buttons are drawn here, so they are told apart from the text beside them. */
+.form input[type="checkbox"],
+.form input[type="radio"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 1px solid var(--control-border);
+  background: var(--input);
+  cursor: pointer;
+}
+
+.form input[type="checkbox"] {
+  border-radius: 3px;
+}
+
+.form input[type="radio"] {
+  border-radius: 50%;
+}
+
+.form input[type="checkbox"]:hover,
+.form input[type="radio"]:hover {
+  border-color: var(--fg-muted);
+}
+
+.form input[type="checkbox"]:checked,
+.form input[type="radio"]:checked {
+  border-color: var(--accent-emphasis);
+  background: var(--accent-emphasis);
+}
+
+.form input[type="radio"]:checked {
+  box-shadow: inset 0 0 0 3px var(--input);
+}
+
+.form input[type="checkbox"]:checked {
+  background-image:
+    linear-gradient(45deg, transparent 44%, var(--button-fg) 44%, var(--button-fg) 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 44%, var(--button-fg) 44%, var(--button-fg) 58%, transparent 58%);
+  background-position:
+    2px 7px,
+    6px 4px;
+  background-size:
+    5px 5px,
+    8px 8px;
+  background-repeat: no-repeat;
+}
+
+.form input[type="checkbox"]:focus-visible,
+.form input[type="radio"]:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+
+/* The choices of a radio group, each a row that can be clicked anywhere; the chosen one stands out. */
+.form-group[role="radiogroup"] label.check-row {
+  align-items: center;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.form-group[role="radiogroup"] label.check-row:hover {
+  background: var(--hover);
+}
+
+.form-group[role="radiogroup"] label.check-row:has(input:checked) {
+  border-color: var(--accent-emphasis);
+  background: var(--accent-subtle);
+  color: var(--strong);
+}
+
+.form-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-legend {
+  color: var(--fg-muted);
+}
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form-section:disabled {
+  opacity: 0.5;
+}
+
+.dialog label.check-row {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  color: inherit;
+}
+
+.form-inline {
+  display: flex;
+  gap: 8px;
+}
+
+.form-inline input {
+  flex: 1;
+  min-width: 0;
+}
+
+.form-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.form-note .button {
+  flex: none;
+}
+
+.form-warning {
+  color: var(--warning-fg);
+}
+
+.form-error {
+  color: var(--danger-fg);
+  user-select: text;
+}
+
+.include-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1px 0;
+}
+
+/* What the explorer says of a folder that is not a project, with the way to set it up. */
+.explorer-notice {
+  margin: 0;
+  padding: 4px 12px 8px;
+  color: var(--fg-subtle);
+}
+
+.link-button {
+  color: var(--accent-fg);
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.tool-list {
+  max-height: min(360px, calc(100vh - 320px));
+  margin-top: 12px;
+  overflow: auto;
+  border: 1px solid var(--border-muted);
+}
+
+.tool-list td:last-child {
+  overflow-wrap: anywhere;
+}
+
+.tool-ready {
+  color: var(--success-fg);
+}
+
+.tool-unusable {
+  color: var(--danger-fg);
+}
+
+.about {
+  display: flex;
+  gap: 16px;
+}
+
+.about p {
+  margin: 0 0 6px;
+}
+
+.debug-bar .data-table th {
+  background: var(--sidebar);
+}
+
+.recent-list .row-with-action .result-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.dialog .search-field + .segmented {
+  margin-top: 8px;
+}
+
+.form .form-inline .button {
+  height: 30px;
+}
+
+/* ---- Tooltips: drawn by the app for whatever has a title, above every overlay ---- */
+
+.tooltip {
+  position: fixed;
+  z-index: 300;
+  max-width: min(360px, calc(100vw - 8px));
+  padding: 5px 9px;
+  border: 1px solid var(--control-border);
+  border-radius: 5px;
+  background: var(--raised);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  pointer-events: none;
+  app-region: no-drag;
+}
+
+/* ---- The language menu: over the right end of the status bar, with nothing dimmed behind it ---- */
+
+.overlay.clear {
+  background: none;
+}
+
+.menu-popup.language-menu {
+  position: fixed;
+  top: auto;
+  right: 8px;
+  bottom: calc(var(--size-status-bar) + 4px);
+  left: auto;
+  min-width: 200px;
+}
+
+.menu-popup.language-menu button {
+  padding-left: 12px;
+}
