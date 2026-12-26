@@ -172,6 +172,17 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### Phase 8 is approved to start, and waits for its conditions — 2026-12-25 (Claude)
+
+- The owner approved starting phase 8. Section 0 of `docs/dev/release-3.0.0.md` is not met: phase 7 is open
+  (Linux check: only L1 and L28 were seen, in the VM, and none is ticked; N35 is open), `git status` is not
+  empty (an uncommitted proposal in the main checkout), and CI has not run on the commits after `2876048`.
+- So no tag, no removal of the Java product, no move and no version change were done, and nothing was pushed.
+- Done, the one part of step 5 that depends on none of that: the draft `docs/release-notes/v3.0.0.md`, checked
+  by a read-only reviewer against the repository; its first comment lists what is still to settle. The
+  AppImage's need of AVX is in `docs/dev/verified-facts.md`.
+- Checks: `node scripts/check-doc-links.cjs`; only docs changed since the checks of `6143b77`.
+
 ### Open Project asks about a folder inside a project — 2026-12-25 (Claude)
 
 - GTK completes a typed project path to its `src`; IDEARM then offered to set `src` up. A chosen folder without `idearm.toml` under a project now asks: Enter opens the project, or only the folder (hand check N35, open).
@@ -202,34 +213,6 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
   that says only registered toolchains are listed (N26; new step N34). Before, only without a ready one.
 - M6, N34 and D24 passed by hand on 2026-12-14.
 - Checks: `cargo test --workspace -q` 0 failed; `pnpm test` 377 passed; `pnpm build`.
-
-### Going on without the owner's reviews: decisions, the last parity gaps and CI — 2026-12-11 (Claude)
-
-The owner asked on 2026-12-11 that the work go on without waiting for reviews. **Decisions taken for the
-owner, each one reversible, to be looked at together:**
-
-1. The ghost breakpoint is ported, not dropped (`7f2a982`): P8 recommended porting the debugger's marks,
-   VS Code has it, and it is one CSS rule and a pure function. Undo: revert that commit.
-2. Import from the app is labelled Dropped in the checklist. P2 and ADR-023 had already decided it; only
-   the row's label was stale.
-3. The parity checklist was taken as approved for now, so that phases 7 and 8 were not held. No longer
-   a decision of the session: **the owner approved the checklist later on 2026-12-11.** Phase 6 keeps
-   only its first box open, for W14, N26 and D24.
-4. Nothing of phase 8 was started: tags, deletions and the move change `main` or cannot be undone.
-
-Also done:
-
-- Phase 5: W10 and the box of the failed steps are ticked; the owner wrote "Step closed" on 2026-12-04.
-- Phase 7: the CI box is ticked. The roadmap said the Rust workflow had never run; `gh run view` shows
-  run 47905593073 of 2026-12-07 on `7c735aa` green in its four jobs. The MSI built here and the `.deb`
-  of that run hold `THIRD-PARTY-NOTICES.txt` (opened without installing); the AppImage was not opened.
-- `8fbacd8`: content tests of the 32-bit Windows and the Linux starters. Hand check D24 is new.
-- Checks: `cargo test --workspace -q` 1291 passed, 0 failed, 19 ignored; `pnpm test` 371 passed;
-  `pnpm build`; `cargo fmt --all --check`; `mvn -q compile`.
-
-**Only the owner:** W14, N26, D24; M1 to M14 in Windows Sandbox; the Linux check of phase 7; whether the
-ghost breakpoint stays and whether `origin/feature/midnight-dark-theme` is deleted; every step of phase 8.
-On the owner's word the branch was pushed up to `45d3d3b` and draft pull request #2 into `main` was opened.
 
 ## 8. Verified facts
 

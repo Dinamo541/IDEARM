@@ -152,6 +152,13 @@ Details and numbers: [`spikes/REPORT.md`](../../spikes/REPORT.md).
   version folder that does not exist. Proven in Windows Sandbox on 2026-12-14: it named 158.0.4370.61, only
   159.0.4402.55 was there, and changing that value alone ended the error. The Sandbox's base image was rebuilt
   on 2026-12-13 at 05:11 with the Windows update KB5143579; the owner's run before that had no error.
+- The AppImage needs a CPU that reports AVX. Seen in the VirtualBox guest `IDEARM-Ubuntu-26.04` (Ubuntu
+  26.04.1) with the AppImage of run 49508183308 (`2876048`): on 2026-12-18, while VBS on the Windows host hid
+  AVX from the guest, `./IDEARM_*.AppImage` ended with `Illegal instruction (core dumped)`, exit 132, at
+  `vpxor %xmm0,%xmm0,%xmm0` in the `libglib-2.0.so.0` the AppImage carries; the `.deb` of the same run opened
+  on that guest. On 2026-12-25, with VBS off and `avx` in `/proc/cpuinfo`, the same file opened, built and ran
+  a `linux-elf64` project, and `nasm -v` and `git --version` worked in its terminal. `libfuse2t64` was not
+  installed in either run. The report is `~/idearm-check/results.md` in that guest, not in this repository.
 - On the page's own clock the skeleton is in the page 50 to 150 ms after the page begins to load: most of
   the time before the window shows is WebView2 starting, not the page.
 - A window created with `visible: false` and maximized while hidden is not shown by `maximize()`; `show()` then

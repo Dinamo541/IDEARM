@@ -9,6 +9,34 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Going on without the owner's reviews: decisions, the last parity gaps and CI — 2026-12-11 (Claude)
+
+The owner asked on 2026-12-11 that the work go on without waiting for reviews. **Decisions taken for the
+owner, each one reversible, to be looked at together:**
+
+1. The ghost breakpoint is ported, not dropped (`7f2a982`): P8 recommended porting the debugger's marks,
+   VS Code has it, and it is one CSS rule and a pure function. Undo: revert that commit.
+2. Import from the app is labelled Dropped in the checklist. P2 and ADR-023 had already decided it; only
+   the row's label was stale.
+3. The parity checklist was taken as approved for now, so that phases 7 and 8 were not held. No longer
+   a decision of the session: **the owner approved the checklist later on 2026-12-11.** Phase 6 keeps
+   only its first box open, for W14, N26 and D24.
+4. Nothing of phase 8 was started: tags, deletions and the move change `main` or cannot be undone.
+
+Also done:
+
+- Phase 5: W10 and the box of the failed steps are ticked; the owner wrote "Step closed" on 2026-12-04.
+- Phase 7: the CI box is ticked. The roadmap said the Rust workflow had never run; `gh run view` shows
+  run 47905593073 of 2026-12-07 on `7c735aa` green in its four jobs. The MSI built here and the `.deb`
+  of that run hold `THIRD-PARTY-NOTICES.txt` (opened without installing); the AppImage was not opened.
+- `8fbacd8`: content tests of the 32-bit Windows and the Linux starters. Hand check D24 is new.
+- Checks: `cargo test --workspace -q` 1291 passed, 0 failed, 19 ignored; `pnpm test` 371 passed;
+  `pnpm build`; `cargo fmt --all --check`; `mvn -q compile`.
+
+**Only the owner:** W14, N26, D24; M1 to M14 in Windows Sandbox; the Linux check of phase 7; whether the
+ghost breakpoint stays and whether `origin/feature/midnight-dark-theme` is deleted; every step of phase 8.
+On the owner's word the branch was pushed up to `45d3d3b` and draft pull request #2 into `main` was opened.
+
 ### Every automatic check, the Academic Center's test gaps and the roadmap reconciled — 2026-12-11 (Claude)
 
 - Run on `7c735aa` before any change: `cargo test --workspace -q` 1286 passed, 0 failed, 19 ignored, and
