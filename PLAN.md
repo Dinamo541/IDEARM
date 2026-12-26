@@ -172,6 +172,18 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md)**, all of
 [`docs/dev/parity-checklist.md`](docs/dev/parity-checklist.md); the work is listed in [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
+### The fixes and N35 seen in the Ubuntu VM with new packages — 2026-12-25 (Claude)
+
+- The owner had the branch pushed (six commits, to `cb58266`). CI on it passed: runs 51901138814 and
+  51901143960 (CI), 51901138827 and 51901144295 (Rust); the packages are artifacts of 51901144295.
+- Its `.deb`, installed in the VM over the earlier one, showed in the window: a start maximized on the
+  1280 x 800 screen is restored to 1024 x 640, inside the screen; New Project opens on "Windows/Linux
+  (NASM)" with "Linux, 64-bit", and the project it creates builds and runs; N35 passes and is ticked.
+- C7 of the hand check asked for "The session was stopped." in the Debug Console, which shows
+  "[Ended: stopped by the user.]" there. Only its text was corrected; it was not run again.
+- Still open in section 11: L8 (the pointer's shape), L26 and L27, for the owner.
+- Checks: `node scripts/check-doc-links.cjs`. No code changed.
+
 ### The proposal to use Antigravity CLI as a subagent is saved — 2026-12-25 (Claude)
 
 - The owner approved saving it. It is still a **proposal**: `agy` has had no work package, and there are
@@ -211,22 +223,6 @@ failures are fixed; P14 is settled. The hand check of 2026-12-05 is recorded and
 - Seen and not fixed, written under the table of section 11: Restore Down after a maximized start gives a
   window larger than the screen; New Project on Linux starts with DOS and the "Windows, 64-bit" profile.
 - Checks: `node scripts/check-doc-links.cjs`. No code changed.
-
-### Phase 8 is approved to start, and waits for its conditions — 2026-12-25 (Claude)
-
-- The owner approved starting phase 8. Section 0 of `docs/dev/release-3.0.0.md` is not met: phase 7 is open
-  (Linux check: only L1 and L28 were seen, in the VM, and none is ticked; N35 is open), `git status` is not
-  empty (an uncommitted proposal in the main checkout), and CI has not run on the commits after `2876048`.
-- So no tag, no removal of the Java product, no move and no version change were done, and nothing was pushed.
-- Done, the one part of step 5 that depends on none of that: the draft `docs/release-notes/v3.0.0.md`, checked
-  by a read-only reviewer against the repository; its first comment lists what is still to settle. The
-  AppImage's need of AVX is in `docs/dev/verified-facts.md`.
-- Checks: `node scripts/check-doc-links.cjs`; only docs changed since the checks of `6143b77`.
-
-### Open Project asks about a folder inside a project — 2026-12-25 (Claude)
-
-- GTK completes a typed project path to its `src`; IDEARM then offered to set `src` up. A chosen folder without `idearm.toml` under a project now asks: Enter opens the project, or only the folder (hand check N35, open).
-- Merged into `feature/rust-react-migration` at `6143b77` (fast-forward from `fix/open-project-subfolder`, not pushed). `cargo test --workspace -q` 1305 passed, 0 failed, 20 ignored; `pnpm test` 381; `pnpm build`; fmt and clippy clean. Not seen in the real window.
 
 ## 8. Verified facts
 

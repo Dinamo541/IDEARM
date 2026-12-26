@@ -9,6 +9,22 @@ and §10 is [`../dev/build.md`](../dev/build.md). Current work follows
 
 ## 7. Roadmap and status
 
+### Phase 8 is approved to start, and waits for its conditions — 2026-12-25 (Claude)
+
+- The owner approved starting phase 8. Section 0 of `docs/dev/release-3.0.0.md` is not met: phase 7 is open
+  (Linux check: only L1 and L28 were seen, in the VM, and none is ticked; N35 is open), `git status` is not
+  empty (an uncommitted proposal in the main checkout), and CI has not run on the commits after `2876048`.
+- So no tag, no removal of the Java product, no move and no version change were done, and nothing was pushed.
+- Done, the one part of step 5 that depends on none of that: the draft `docs/release-notes/v3.0.0.md`, checked
+  by a read-only reviewer against the repository; its first comment lists what is still to settle. The
+  AppImage's need of AVX is in `docs/dev/verified-facts.md`.
+- Checks: `node scripts/check-doc-links.cjs`; only docs changed since the checks of `6143b77`.
+
+### Open Project asks about a folder inside a project — 2026-12-25 (Claude)
+
+- GTK completes a typed project path to its `src`; IDEARM then offered to set `src` up. A chosen folder without `idearm.toml` under a project now asks: Enter opens the project, or only the folder (hand check N35, open).
+- Merged into `feature/rust-react-migration` at `6143b77` (fast-forward from `fix/open-project-subfolder`, not pushed). `cargo test --workspace -q` 1305 passed, 0 failed, 20 ignored; `pnpm test` 381; `pnpm build`; fmt and clippy clean. Not seen in the real window.
+
 ### The guide of the Linux check — 2026-12-15 (Claude)
 
 - Section 11 of `docs/dev/hand-check.md`, L1 to L28: the AppImage and the `.deb`, the window controls, the
