@@ -148,9 +148,7 @@ const HELLO_LISTING: &str = concat!(
 /// in DX first, so it fails if the instruction does not write it.
 #[test]
 fn dx_holds_the_offset_of_message_in_the_hello_example() {
-    let source: Vec<&str> = include_str!("../../../examples/hello/src/main.asm")
-        .lines()
-        .collect();
+    let source: Vec<&str> = include_str!("../../../examples/hello/src/main.asm").lines().collect();
     let line_of = |text: &str| source.iter().position(|line| line.trim() == text).unwrap() as u32 + 1;
     let map = SourceMap::parse_listing_with_source("src/main.asm", HELLO_LISTING, &source);
     let mut session = Emu8086Debugger::launch(&hello_executable(), &[], map, &[], |_| {});

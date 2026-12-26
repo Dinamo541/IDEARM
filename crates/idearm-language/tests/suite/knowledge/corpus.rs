@@ -323,10 +323,7 @@ fn the_coverage_report_lists_all_18_families_without_omissions() {
 /// opposite direction: the report it generates is the committed one, byte for byte apart from line endings.
 #[test]
 fn the_coverage_report_equals_the_committed_document() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/academic-assistant/coverage.md"
-    );
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/academic-assistant/coverage.md");
     let committed = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
     assert_eq!(generate_markdown(corpus()), committed.replace("\r\n", "\n"));
 }
