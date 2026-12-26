@@ -336,7 +336,8 @@ check is older than them.
 
 The ordered steps, with their commands, checks and undo, are in
 [`docs/dev/release-3.0.0.md`](../dev/release-3.0.0.md), written on 2026-12-04. Its steps 0 and 3 to 7 were done on 2026-12-26, in local commits. Still to do, each
-with the owner's yes: the tags `v2.0.0` and `v2-java-final` (steps 1 and 2), the push and the pull request
+with the owner's yes: the tag `v2-java-final` (step 2; `v2.0.0`, step 1, is not tagged, see open decision 7),
+the push and the pull request
 (step 8), the release (step 9) and GitHub (step 10).
 
 - [ ] Tag the last Java commit, with the name from open decision 4. Then remove the Maven modules, `pom.xml`
@@ -371,7 +372,7 @@ Settled by the owner on 2026-12-04:
 | 4 | Name of the tag that keeps the Java product | `v2-java-final` |
 | 5 | The final product name | It stays IDEARM in 3.0.0 |
 | 6 | Whether native programs link more than `kernel32` | Only `kernel32` in 3.0.0; `user32` and `msvcrt` come after |
-| 7 | Whether the Java product still gets its `v2.0.0` tag | Yes: `v2.0.0` is tagged in phase 8, next to `v2-java-final` |
+| 7 | Whether the Java product still gets its `v2.0.0` tag | No, decided on 2026-12-26: `v2.0.0-rc.1` stays the last release of the Java product. Before that day the answer was yes |
 | 9 | A DOS `.COM` target profile | Not before 3.0.0. The Academic Center example stays `dos-exe-16` on the built-in emulator, which closes point 9 of P11 |
 | 10 | The Linux packages | AppImage and `.deb` ([ADR-028](../adr/ADR-028-packages-and-ci-for-3.0.0.md)) |
 | 11 | CI for the Rust product | GitHub Actions on Windows and Linux (ADR-028) |

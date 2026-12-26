@@ -37,6 +37,9 @@ says about GitHub Actions was read from the workflow files, not tried.
 
 ## 1. Tag `v2.0.0` (owner's yes, twice: the tag and its push)
 
+**Not done, by the owner's decision of 2026-12-26: `v2.0.0` is not tagged or published.** `v2.0.0-rc.1`
+stays the last release of the Java product. What follows is kept as it was written.
+
 The Java product 2.0.0 is the commit `v2.0.0-rc.1` points at; nothing was released after it.
 
 ```bash
@@ -65,8 +68,11 @@ git tag -a v2-java-final 5cb7325113f77055fb1b4611c8df62cc563d97e2 -m "Last commi
 git push origin v2-java-final
 ```
 
-- The tag starts no workflow: `release.yml` of the tagged commit runs only for tags matching `v[0-9]*`.
-  Check on GitHub, under Actions, that no Release run appeared.
+- **Corrected on 2026-12-26, from the file, not tried:** the tag does start the Release workflow of the
+  tagged commit, because its pattern `v[0-9]*` matches `v2-java-final` (`v`, a digit, then anything). The
+  run tests the Java product, and then its step "Check that the tag matches the project version" fails
+  both package jobs, since the tag is neither `v2.0.0` nor starts with `v2.0.0-`. The job that publishes
+  needs them, so it is skipped: a red run and no release. Check on GitHub that no release was created.
 - Check: `git ls-tree --name-only v2-java-final | grep -c '^pom.xml$'` prints `1`.
 - Undo: `git tag -d v2-java-final`; if pushed, `git push origin :refs/tags/v2-java-final`.
 

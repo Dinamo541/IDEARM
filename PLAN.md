@@ -162,7 +162,7 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 Roadmap phases 0 to 7 are done. Phase 8: steps 0 and 3 to 7 of
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md) are done in local commits on
 `feature/rust-react-migration`, pushed to `origin` up to `7f67c06` with CI green; draft pull request #2 into `main` is open since
-2026-12-11. **Next, each with the owner's yes: the tags `v2.0.0` and `v2-java-final` (steps 1 and 2), the
+2026-12-11. **Next, each with the owner's yes: the tag `v2-java-final` (step 2; `v2.0.0` is not published), the
 push and the pull request (step 8), the release (step 9) and GitHub (step 10).** The work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
