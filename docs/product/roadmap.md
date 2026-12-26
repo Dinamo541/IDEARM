@@ -340,9 +340,9 @@ with the owner's yes: the tag `v2-java-final` (step 2; `v2.0.0`, step 1, is not 
 the push and the pull request
 (step 8), the release (step 9) and GitHub (step 10).
 
-- [ ] Tag the last Java commit, with the name from open decision 4. Then remove the Maven modules, `pom.xml`
+- [x] Tag the last Java commit, with the name from open decision 4. Then remove the Maven modules, `pom.xml`
       and `spikes/` from `main`. The tag keeps them. The removal is done on the branch (2026-12-26). The
-      box waits for the tag `v2-java-final`, which goes on `5cb7325` and is not created.
+      tag `v2-java-final` is on `5cb7325` and pushed (2026-12-26).
 - [x] Move `idearm-next/` to the repository root: `Cargo.toml`, `Cargo.lock`, `crates/` and `app/`.
       Done on 2026-12-26.
 - [x] Rewrite these for the Rust product (2026-12-26; `ci.yml` ran green on GitHub in runs 52002931373 and 52002937884, `release.yml` was only read):

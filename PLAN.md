@@ -161,9 +161,9 @@ slice and leftovers and phases 3 to 5 (2026-11-20 to 2026-12-01), is in [`docs/h
 **In short:** the repository holds one product, the Rust, React and Tauri application, at version 3.0.0.
 Roadmap phases 0 to 7 are done. Phase 8: steps 0 and 3 to 7 of
 [`docs/dev/release-3.0.0.md`](docs/dev/release-3.0.0.md) are done in local commits on
-`feature/rust-react-migration`, pushed to `origin` up to `7f67c06` with CI green; draft pull request #2 into `main` is open since
-2026-12-11. **Next, each with the owner's yes: the tag `v2-java-final` (step 2; `v2.0.0` is not published), the
-push and the pull request (step 8), the release (step 9) and GitHub (step 10).** The work is listed in
+`feature/rust-react-migration`, pushed to `origin` with CI green; pull request #2 into `main` is ready for
+review. **Next: the owner merges pull request #2; then, each with the owner's yes, the release (step 9) and
+GitHub (step 10). `v2.0.0` is not published.** The work is listed in
 [`docs/product/roadmap.md`](docs/product/roadmap.md).
 
 ### Phase 8, steps 0 and 3 to 7: the repository holds only the Rust product — 2026-12-26 (Claude)
@@ -172,7 +172,7 @@ push and the pull request (step 8), the release (step 9) and GitHub (step 10).**
   and not done: steps 1, 2, 8, 9 and 10.** No tag, no push, no merge, no release. Every commit is local.
 - Step 0: clean tree, all checks green, `backup/pre-3.0.0` at `5cb7325`. `f19f705` is right for `v2.0.0`.
 - **The tag `v2-java-final` goes on `5cb7325113f77055fb1b4611c8df62cc563d97e2`**, the last commit that
-  holds the Java product. It is not created.
+  holds the Java product.
 - Step 3 (`f01b243`): `pom.xml`, the nine Maven modules, `spikes/` and `scripts/package-native.ps1` are
   removed. The two `.java` files left, in `docs/academic-assistant/tools/`, are research tools of those
   docs. Links to the removed files became plain text.
@@ -193,11 +193,15 @@ push and the pull request (step 8), the release (step 9) and GitHub (step 10).**
   icon exporters in `scripts/` still describe the Java assets; the user guide keeps statements its
   rewrite could not confirm in the code (4.2 "Build only this file", the Academic Center's numbers,
   troubleshooting's "Library Folders"); the installed 3.0.0 was tried by the owner, not row by row.
-- **Pushed on the owner's word, 2026-12-26:** `feature/rust-react-migration` to `origin`, up to `7f67c06`,
-  which also updated draft pull request #2. The new `ci.yml` ran green for the first time: run 52002931373
-  (push) passed both test jobs; run 52002937884 (pull request) passed both test jobs and both package
-  jobs, with the artifacts `idearm-windows-msi` (7.2 MiB) and `idearm-linux-packages` (94.7 MiB).
-  `release.yml` has not run: it needs a tag. This entry's commit is local.
+- **Pushed on the owner's word, 2026-12-26:** the branch, twice, up to `a26e564`. The new `ci.yml` is
+  green on it: run 52011114207 (push) passed both test jobs; run 52011119145 (pull request) passed both
+  test jobs and both package jobs, with the artifacts `idearm-windows-msi` (7.2 MiB) and
+  `idearm-linux-packages` (94.7 MiB). Runs 52002931373 and 52002937884, on `7f67c06`, were green too.
+  Pull request #2 has the title and the notes of 3.0.0 and is no longer a draft. The owner merges.
+- **The tag `v2-java-final` is on `5cb7325` and pushed.** As read beforehand, it started Release run
+  52011094626: the Java tests passed, "Check that the tag matches the project version" failed the
+  package job, and nothing was published. The releases are still `v1.0.0` and `v2.0.0-rc.1`.
+  `release.yml` of the Rust product has not run: it needs a `v3.0.0` tag. This entry's commit is local.
 - **The owner tried the MSI of 3.0.0 on his own Windows, 2026-12-26:** install, start, Tool Doctor, build
   and run `hello`, and the two window changes of `3887986`, all passed (hand check, end of section 10).
   IDEARM 3 next to an installed IDEARM 2 is not confirmed. **`v2.0.0` is not tagged or published**, by
